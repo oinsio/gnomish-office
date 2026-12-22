@@ -1,0 +1,47 @@
+# macOS
+.DS_Store
+._*
+
+# Зависимости
+node_modules/
+.pnpm-store/
+
+# Сборка
+dist/
+dist-ssr/
+build/
+*.tsbuildinfo
+
+# Кэш инструментов
+.vite/
+.cache/
+.eslintcache
+
+# Отчёты и временные файлы тестов (Vitest, Playwright, playwright-bdd).
+# Эталонные снимки экрана (папки *-snapshots) сюда не входят, они хранятся в Git.
+coverage/
+reports/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+playwright/.auth/
+.features-gen/
+.vitest-attachments/
+.playwright-mcp/
+
+# Журналы
+logs/
+*.log
+
+# Секреты и личные настройки
+.env
+.env.*
+!.env.example
+*.local
+.claude/settings.local.json
+
+# Редакторы
+.idea/
+.vscode/
+*.swp
