@@ -1,0 +1,52 @@
+// КАТАЛОГ МОДЕЛЕЙ. Сцена просит роль («верстак», «стена», «судья»), каталог решает, чем её показать.
+// Чтобы заменить модель, меняют только паспорт здесь. Логика и сцена не меняются.
+//
+// Паспорт предмета:   { model, tint, scale, yaw, at:[x,y,z] } | { parts:[…] } | { make }  (make — предмет рисуется кодом)
+// Паспорт персонажа:  { model, clips, height, yaw, hide, hat, tool, head, recolor, moves:{ команда: имя анимации в файле } }
+import {make} from './shapes.js';import './brass.js';
+
+/** Команды, которые сцена может отдать любому персонажу. */
+export const COMMANDS=['idle','walk','run','carry','forge','read','inspect','judge','call','approve','refuse','jump','sit','rest','sleep'];
+/** Роли предметов, из которых собран цех. */
+// top: высота поверхности, на которой сидят или лежат; back: где начинается спинка, если смотреть от середины.
+export const PROPS=['floor','wall','window','doorway','bench','anvil','books','papers','tools','barrel','crates','treasure','keg','torch','banner','seat','couch','lowtable','lamp','rug','waitrug','catbed','bell','cactus','signpost'];
+/** Роли персонажей. Работников несколько, чтобы их можно было отличить друг от друга. */
+export const WORKERS=['workerA','workerB','workerC','workerD','workerE','workerF','workerG','workerH'];
+export const CATS=['cat','catB','catE','catC','catF','catD','catG','catH','catI','catJ','catK','catL'];
+// Окрасы котят: шерсть, полоски и пятна [цвет, где]. Первый котёнок рыжий, как в исходной модели.
+const coats={catB:{base:'#b0aba4',stripe:'#5f5a56'},catC:{base:'#2a2829',stripe:'#1b1a1b'},catD:{base:'#f7f1e6',stripe:'#e9dfcd'},catE:{base:'#f7f1e6',stripe:'#f7f1e6',spots:['#2a2829']},
+ catF:{base:'#8a6242',stripe:'#44291a'},catG:{base:'#f7f1e6',stripe:'#f7f1e6',spots:['#2a2829','#ee9a48']},catH:{base:'#878a90',stripe:'#7e8187'},
+ catI:{base:'#f0d9b0',stripe:'#cfa468'},catJ:{base:'#ee9a48',stripe:'#d9742c',spots:['#f7f1e6']},catK:{base:'#f7f1e6',stripe:'#f7f1e6',spots:['#8b8d93']},catL:{base:'#2a2829',stripe:'#1b1a1b',spots:['#f7f1e6']}};
+
+const human={idle:'Idle',walk:'Walking_A',run:'Walking_A',carry:'Walking_A',forge:'1H_Melee_Attack_Chop',read:'Use_Item',inspect:'Interact',judge:'Spellcasting',call:'Cheer',approve:'Cheer',refuse:'Hit_A',jump:'Idle',sit:'Sit_Floor_Idle',rest:'Sit_Floor_Idle',sleep:'Lie_Idle'};
+const cat={idle:'idle',walk:'walk',run:'run',carry:'walk',forge:'attack',read:'idle_alt',inspect:'idle_alt',judge:'idle_alt',call:'call',approve:'jump',refuse:'hit',jump:'jump',sit:'sit',rest:'sit',sleep:'sleep'};
+const barbarian=hat=>({model:'barbarian',height:1.7,hide:/Hat|Cape/,hat,tool:'hammer',moves:human});
+// У персонажей KayKit один скелет, поэтому движения лежат в одном файле, а остальные берут их оттуда.
+const rogue=hat=>({model:'rogue',clips:'barbarian',height:1.62,hide:/Cape/,hat,tool:'hammer',moves:human});
+
+const kaykit={actors:{workerA:barbarian('#d8452e'),workerB:rogue('#2f8f6b'),workerC:barbarian('#2f6fb0'),workerD:rogue('#e0a52b'),workerE:barbarian('#7a4fa8'),workerF:rogue('#d95d8b'),workerG:barbarian('#5f9a3a'),workerH:rogue('#3fa7b5'),
+  judge:{model:'mage',clips:'barbarian',height:1.75,moves:human},arbiter:{model:'knight',clips:'barbarian',height:1.75,moves:human},cat:{model:'cat',height:.8,moves:cat},...Object.fromEntries(Object.entries(coats).map(([k,coat])=>[k,{model:'cat',height:.8,moves:cat,coat}]))},
+ props:{floor:{model:'floor_wood_large_dark'},wall:{model:'wall'},window:{model:'wall_window_open'},doorway:{model:'wall_doorway'},bench:{model:'table_medium',scale:.85},
+  anvil:{make:make.anvil},books:{parts:[{model:'book_set',scale:.9,at:[.4,0,-.55]},{model:'candle_triple',scale:.6,at:[-.65,0,-.55]}]},papers:{parts:[{model:'book_single',yaw:1.2,scale:.9,at:[.6,0,-.5]},{model:'bottle_A_green',scale:.45,at:[-.65,0,-.5]}]},tools:{model:'keyring',scale:.7,at:[.35,.02,-.5]},
+  barrel:{model:'barrel_large',scale:.7},crates:{model:'crates_stacked',scale:.8},treasure:{model:'chest_gold',scale:.9},keg:{model:'keg_decorated',scale:.8},torch:{model:'torch_mounted'},banner:{model:'banner_red'},
+  seat:{top:.5,back:-.2,model:'armchair_pillows'},couch:{top:.5,back:-.2,model:'couch_pillows'},lowtable:{model:'table_low',scale:.55},lamp:{model:'lamp_standing'},rug:{model:'rug_rectangle_A',scale:1.5,tint:'#8a5a78'},waitrug:{model:'rug_oval_A',scale:1.8,tint:'#b0787c'},
+  catbed:{top:.22,make:make.catbed},bell:{make:make.bell},signpost:{make:make.signpost},cactus:{model:'cactus_medium_A'}}};
+
+// Набор по рисункам Gnomish Factory: тела и мебель KayKit, а головы, верстаки и кубы свои.
+const cloth={hue:[70,190],to:'#9a6038'};
+const gnome=(hair,o={})=>({...barbarian(),hat:null,head:{hair,beard:true,...o},recolor:cloth,tool:'welder'}),gnomess=hair=>({...rogue(),hat:null,head:{hair,bun:true},recolor:cloth,tool:'welder'});
+const brass={parcel:make.cube,
+ actors:{workerA:gnome('#7ed321'),workerB:gnomess('#e8309a'),workerC:gnome('#ff8a1f'),workerD:gnomess('#a64dff'),workerE:gnome('#d9402c'),workerF:gnomess('#f5c518'),workerG:gnome('#14b89a'),workerH:gnomess('#ff6b5e'),
+  judge:{...gnome('#e9ebf0'),height:1.75,tool:null},arbiter:{...gnome('#2f86e8',{brow:true}),height:1.75,tool:null,sheet:'sheet'},...Object.fromEntries(CATS.map(k=>[k,kaykit.actors[k]]))},
+ props:{...kaykit.props,bench:{make:make.bench},anvil:{make:make.laser},books:{make:make.terminal},papers:{make:make.blueprint},tools:{make:make.toolcup},barrel:{make:make.scrolls},crates:{make:make.chest},treasure:{make:make.vitrine},keg:{make:make.machine,scale:.85},lamp:{make:make.lamp},
+  seat:{top:.5,back:-.2,model:'armchair_pillows',tint:'#7d5a48'},couch:{top:.5,back:-.2,model:'couch_pillows',tint:'#7d5a48'},lowtable:{model:'table_low',scale:.55,tint:'#8a6a5a'},rug:{model:'rug_rectangle_A',scale:1.5,paint:'accent'},waitrug:{model:'rug_oval_A',scale:1.8,paint:'accent'},banner:{model:'banner_red',paint:'accent'}}};
+
+// Третий набор нарочно не похож на первый: он показывает, что цех работает с любыми моделями.
+const box=(w,h,d,c)=>({make:()=>make.box(w,h,d,c)}),pawn=(c,height)=>({make:()=>make.pawn(c),height});
+const blocks={actors:{workerA:pawn('#d8452e',1.6),workerB:pawn('#2f8f6b',1.6),workerC:pawn('#2f6fb0',1.6),workerD:pawn('#e0a52b',1.6),workerE:pawn('#7a4fa8',1.6),workerF:pawn('#d95d8b',1.6),workerG:pawn('#5f9a3a',1.6),workerH:pawn('#3fa7b5',1.6),judge:pawn('#7a4fc0',1.9),arbiter:pawn('#3fa7b5',1.9),cat:pawn('#ff9b45',.7),...Object.fromEntries(Object.entries(coats).map(([k,c])=>[k,pawn(c.base,.7)]))},
+ props:{floor:box(3.96,.1,3.96,'#8d7b6a'),wall:box(4,4,.6,'#5d5470'),window:box(4,3,.6,'#7f76a0'),bench:box(1.7,.85,1.5,'#b98d5f'),anvil:box(.8,.5,.4,'#555b66'),books:box(.5,.35,.3,'#b04a4a'),papers:box(.5,.1,.4,'#eee3c8'),tools:box(.3,.1,.3,'#e8c14a'),doorway:box(4,1,.6,'#c98b5a'),
+  couch:{top:.5,...box(2.8,.5,1.2,'#8b3f5c')},lowtable:box(1.3,.4,.8,'#b98d5f'),lamp:box(.3,1.6,.3,'#ffd88a'),waitrug:box(4,.16,3,'#a05a3a'),barrel:box(1,1.3,1,'#80552f'),crates:box(1.5,1.6,1.5,'#a87a48'),treasure:box(1.3,1,1,'#e8b93a'),keg:box(2.4,1.5,1.4,'#80552f'),torch:box(.2,.6,.2,'#ff9a3c'),banner:{parts:[{...box(1.2,2,.1,'#c23b3b'),at:[0,1.4,.5]}]},seat:{top:.5,...box(1.4,.5,1.2,'#8b3f5c')},rug:box(3.6,.16,2.4,'#8b3f5c'),catbed:{top:.2,...box(1.3,.2,1.3,'#6c8fb8')},bell:box(.4,1.7,.4,'#e8b93a'),signpost:box(.25,1.9,.25,'#4fb3bf'),cactus:box(.4,.8,.4,'#5f9a55')}};
+
+export const SETS={brass,kaykit,blocks};
+/** Проверка полноты набора: такая же станет тестом в настоящем проекте. */
+export const gaps=(set,clips)=>[...PROPS.filter(r=>!set.props[r]).map(r=>'нет предмета '+r),...Object.entries(set.actors).flatMap(([r,a])=>a.make?[]:COMMANDS.filter(c=>!clips(a.clips||a.model)?.includes(a.moves[c])).map(c=>`${r}: нет движения ${c}`))];

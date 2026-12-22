@@ -1,0 +1,18 @@
+// Языки интерфейса. Приём взят из time-zones: файл языка описывает себя сам в _meta, строки берутся по ключам «раздел.ключ».
+// Тексты фабрики и задач сюда не попадают: их показываем на том языке, на котором они написаны.
+import {look} from './themes.js';
+import * as files from './locales/index.js';
+const BASE='en',tag=x=>{try{return Intl.getCanonicalLocales(x)[0]}catch{return}};
+export const LANGS=Object.values(files).filter(f=>{const m=f._meta;return m&&['code','name','nativeName','baseLanguage','emoji'].every(k=>m[k])&&tag(m.code)===m.code}).sort((a,b)=>a._meta.name.localeCompare(b._meta.name,BASE));
+const find=c=>LANGS.find(l=>l._meta.code===c);
+/** Выбранный язык, иначе первый подходящий язык браузера, иначе английский. Диалект по браузеру берём только при точном совпадении. */
+export const lang=()=>{if(find(look.lang))return look.lang;for(const b of navigator.languages??[navigator.language]){const c=tag(b);if(!c)continue;if(find(c))return c;const p=c.split('-')[0];if(find(p)?._meta.baseLanguage===p)return p}return BASE};
+const get=(l,key)=>key.split('.').reduce((o,k)=>o?.[k],l);
+/** Строка интерфейса. params.count выбирает форму числа: _one, _few, _many, _other. Чего нет в языке, берём из основного, затем из английского. */
+export const ui=(key,params={})=>{const c=lang();for(const code of new Set([c,find(c)?._meta.baseLanguage,BASE])){const l=find(code);if(!l)continue;
+  const s=(params.count!=null?get(l,key+'_'+new Intl.PluralRules(code).select(params.count))??get(l,key+'_other'):undefined)??get(l,key);if(typeof s==='string')return s.replace(/\{\{(\w+)\}\}/g,(_,k)=>tr(params[k]??''))}
+ return key};
+/** Сообщение логики. Строка — чужой текст, его не трогаем. [ключ, параметры] — наш текст, его переводим при показе. */
+export const tr=m=>Array.isArray(m)?ui(...m):String(m??'');
+/** Расставляет переводы по разметке страницы. */
+export const translatePage=()=>{const d=document;d.documentElement.lang=lang();d.title=ui('app.title');d.querySelectorAll('[data-t]').forEach(e=>e.textContent=ui(e.dataset.t));d.querySelectorAll('[data-label]').forEach(e=>e.setAttribute('aria-label',ui(e.dataset.label)));d.querySelectorAll('[data-count]').forEach(e=>e.textContent=ui('app.slots',{count:+e.dataset.count}))};
