@@ -1,9 +1,13 @@
-// Языки интерфейса. Приём взят из time-zones: файл языка описывает себя сам в _meta, строки берутся по ключам «раздел.ключ».
+// Языки интерфейса. Файл языка описывает себя сам в _meta, строки берутся по ключам «раздел.ключ».
+// Новый язык, диалект или пасхалка — это новый файл JSON в папке locales. Больше ничего менять не нужно.
+// Диалект — файл, у которого baseLanguage не равен code; пасхалка устроена так же.
 // Тексты фабрики и задач сюда не попадают: их показываем на том языке, на котором они написаны.
 import {look} from './themes.js';
-import * as files from './locales/index.js';
+// Сборки у макета нет, поэтому список файлов берём со страницы папки, которую показывает http.server.
+const folder=new URL('./locales/',import.meta.url),listing=new DOMParser().parseFromString(await (await fetch(folder)).text(),'text/html');
+const files=await Promise.all([...listing.links].map(a=>a.getAttribute('href')).filter(h=>h.endsWith('.json')).map(async h=>(await fetch(new URL(h,folder))).json()));
 const BASE='en',tag=x=>{try{return Intl.getCanonicalLocales(x)[0]}catch{return}};
-export const LANGS=Object.values(files).filter(f=>{const m=f._meta;return m&&['code','name','nativeName','baseLanguage','emoji'].every(k=>m[k])&&tag(m.code)===m.code}).sort((a,b)=>a._meta.name.localeCompare(b._meta.name,BASE));
+export const LANGS=files.filter(f=>{const m=f._meta;return m&&['code','name','nativeName','baseLanguage','emoji'].every(k=>m[k])&&tag(m.code)===m.code}).sort((a,b)=>a._meta.name.localeCompare(b._meta.name,BASE));
 const find=c=>LANGS.find(l=>l._meta.code===c);
 /** Выбранный язык, иначе первый подходящий язык браузера, иначе английский. Диалект по браузеру берём только при точном совпадении. */
 export const lang=()=>{if(find(look.lang))return look.lang;for(const b of navigator.languages??[navigator.language]){const c=tag(b);if(!c)continue;if(find(c))return c;const p=c.split('-')[0];if(find(p)?._meta.baseLanguage===p)return p}return BASE};

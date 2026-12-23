@@ -193,7 +193,7 @@ export const REAL={
   ],
   "judge": null
  },
- "tz-implement": {
+ "shop-implement": {
   "checks": [
    {
     "note": "The worktree starts without node_modules; idempotent and fast once installed.",
@@ -225,11 +225,11 @@ export const REAL={
    },
    {
     "note": "",
-    "code": "pnpm --filter @time-zones/client check:bundle-size"
+    "code": "pnpm --filter @shop/client check:bundle-size"
    },
    {
     "note": "BDD E2E via playwright-bdd; needs Chromium from `playwright install chromium` on this host.",
-    "code": "pnpm --filter @time-zones/client test:bdd"
+    "code": "pnpm --filter @shop/client test:bdd"
    },
    {
     "note": "The contract stays as fix-specs left it: of the change only tasks.md moves, of the reports only the handoff/ folder, and no process or ADR file changes; docs/ outside docs/adr/ is open. The baseline is the last round commit of the previous stage. package.json / the lockfile change only when tasks.md asks for a dependency or names package.json.",
