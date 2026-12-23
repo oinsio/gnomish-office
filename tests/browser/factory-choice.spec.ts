@@ -112,3 +112,21 @@ test.describe("Фабрик нет", () => {
     await expect(page.getByRole("button", { name: "Выбрать папку" })).toBeEnabled();
   });
 });
+
+test.describe("Одинаковые фабрики в папках с длинными путями", () => {
+  const longPath = "a-very-long-folder-name/".repeat(4);
+  test.use({ paths: [serve("bakery"), serve("bakery", `${longPath}work`)] });
+
+  // Scenario: ui/factory-choice / Одинаковые фабрики в разных папках
+  test("Одинаковые фабрики в разных папках: конец пути не обрезан", async ({ page, office }) => {
+    await page.goto(office.address);
+    await pathField(page).fill(office.computer.at(`${longPath}work`));
+    await pathField(page).press("Enter");
+    await factoryRow(page).click();
+    await expect(options(page)).toHaveCount(2);
+    const hiddenWidths = await options(page).evaluateAll((all) =>
+      all.map((option) => option.scrollWidth - option.clientWidth),
+    );
+    expect(hiddenWidths).toEqual([0, 0]);
+  });
+});

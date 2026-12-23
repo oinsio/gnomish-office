@@ -16,8 +16,12 @@
   min-height: 44px;
 }
 
-.search-place button {
-  margin-left: auto;
+.search-place .path {
+  flex: 1 1 320px;
+}
+
+.search-places li + li {
+  border-top: 1px solid var(--chip);
 }
 
 .search-places form {

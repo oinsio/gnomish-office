@@ -30,6 +30,8 @@ function OpenedFactory({ opening }: { opening: Opening }) {
   }
 }
 
+// Requirement: ui/factory-choice / Незапускавшийся проект на странице
+// Requirement: ui/factory-choice / Выбор фабрики
 /** Список найденных фабрик и та из них, цех которой открыт. */
 export function FactoryChoice({ list, opening, onChoose }: FactoryChoiceProps) {
   const { t } = useTranslation();

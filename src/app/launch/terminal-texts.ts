@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type InterfaceTexts, prepareTexts } from "../../ui/interface-texts.ts";
 
+// Requirement: app/launch / Язык сообщений в терминале
 /** Тексты для терминала на языке системы. */
 export async function readTerminalTexts(
   localesFolder: string,

@@ -4,6 +4,7 @@ import "./connection-status.css";
 
 const launchCommand = "npx github:oinsio/gnomish-office";
 
+// Requirement: app/connection / Показ связи
 /** Показывает, получает ли страница сведения от приложения, и советует, что делать без связи. */
 export function ConnectionStatus({ status }: { status: Status }) {
   const { t } = useTranslation();

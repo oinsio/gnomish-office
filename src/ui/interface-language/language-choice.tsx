@@ -9,6 +9,8 @@ const storedName = "language";
 /** Язык, который человек выбрал в этом браузере. */
 export const readChosenLanguage = () => readStoredChoice(storedName, z.string());
 
+// Requirement: ui/interface-language / Выбор языка
+// Requirement: ui/interface-language / Вид языка в списке
 export function LanguageChoice({ locales }: { locales: readonly Locale[] }) {
   const { t, i18n } = useTranslation();
   return (

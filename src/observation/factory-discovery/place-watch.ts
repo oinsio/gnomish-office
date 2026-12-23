@@ -6,6 +6,7 @@ const silenceLimit = 1000;
 
 export type PlaceWatch = { contents: FactoryHomeContents | undefined; stop: () => void };
 
+// Requirement: observation/factory-discovery / Недоступное место
 /**
  * Перечитывает одну папку фабрик раз в секунду и сообщает о каждом чтении.
  * Новое чтение начинается только после прежнего, даже если оно зависло.

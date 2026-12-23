@@ -40,6 +40,8 @@ function useClosingOutside(
   }, [area, isOpen, close]);
 }
 
+// Requirement: ui/choice-list / Открытие и закрытие списка
+// Requirement: ui/choice-list / Список с клавиатуры
 /** Выпадающий список. Что именно выбирают, фабрику или язык, он не знает. */
 export function ChoiceList({ caption, placeholder, choices, chosenId, onChoose }: ChoiceListProps) {
   const [isOpen, setIsOpen] = useState(false);

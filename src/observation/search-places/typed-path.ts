@@ -11,6 +11,7 @@ export function expandTypedPath(typed: string, homeFolder: string): string | und
   return isAbsolute(path) ? resolve(path) : undefined;
 }
 
+// Requirement: observation/search-places / Отказ принять путь
 /** Почему папка не годится как место поиска. Если годится, возвращает `undefined`. */
 export async function findPlaceRefusal(path: string): Promise<PlaceRefusal | undefined> {
   try {

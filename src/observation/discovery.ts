@@ -8,7 +8,7 @@ export { defaultFactoryHome } from "./search-places/default-home.ts";
 
 type Listener = (list: FactoryList) => void;
 
-export type Discovery = {
+export type FactoryDiscovery = {
   /** Присылает список сразу и при каждом изменении, пока подписку не отменят. */
   subscribe: (listener: Listener) => () => void;
   addPlace: (typedPath: string) => Promise<PlaceChange>;
@@ -21,7 +21,7 @@ export type Discovery = {
 export function createDiscovery(
   settings: SearchPlacesSettings,
   readHome: (home: string) => Promise<FactoryHomeContents> = readFactoryHome,
-): Discovery {
+): FactoryDiscovery {
   const places = createSearchPlaces(settings);
   const listeners = new Set<Listener>();
   let search: FactorySearch | undefined;

@@ -28,6 +28,7 @@ export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: Sear
   let lastChange: Promise<unknown> = Promise.resolve();
   let known: { added: string; homes: string[] } | undefined;
 
+  // Requirement: observation/search-places / Одно место один раз
   /** Одна и та же папка входит в места один раз, даже если к ней ведут разные пути. */
   async function withoutRepeats(homes: readonly string[]): Promise<string[]> {
     const realPaths = await Promise.all(homes.map(followLinks));
@@ -55,6 +56,7 @@ export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: Sear
     }
   }
 
+  // Requirement: observation/search-places / Добавление места по пути
   async function addNow(typed: string): Promise<PlaceChange> {
     const { homes, brokenFile } = await read();
     if (brokenFile) return { outcome: "fileBroken", file: brokenFile };
@@ -66,6 +68,7 @@ export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: Sear
     return isNew ? save([...homes.slice(1), path]) : refuse("alreadyAdded");
   }
 
+  // Requirement: observation/search-places / Удаление места
   async function removeNow(home: string): Promise<PlaceChange> {
     const { homes, brokenFile } = await read();
     if (home === defaultHome) return refuse("defaultPlace");

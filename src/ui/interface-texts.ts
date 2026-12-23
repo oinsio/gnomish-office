@@ -8,6 +8,7 @@ import { buildLocales, type Locale } from "./interface-language/locale.ts";
 
 export type { InterfaceTexts, Locale };
 
+// Requirement: ui/interface-language / Недостающий текст
 /** Готовит тексты приложения из файлов языков. Этим пользуются и страница, и терминал. */
 export function prepareTexts(
   files: Record<string, unknown>,

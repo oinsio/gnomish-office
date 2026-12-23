@@ -35,6 +35,7 @@ function readLocale(fileName: string, content: unknown): Locale {
   return { ..._meta, texts };
 }
 
+// Requirement: ui/interface-language / Новый язык одним файлом
 /** Собирает языки из файлов. Ключ в `files` это имя файла, например `ru.json`. */
 export function buildLocales(files: Record<string, unknown>): Locale[] {
   const alphabet = new Intl.Collator("en");

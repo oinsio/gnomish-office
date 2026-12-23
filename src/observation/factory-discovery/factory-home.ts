@@ -68,6 +68,9 @@ const availabilityByProblem = {
   noAccess: "noAccess",
 } as const;
 
+// Requirement: observation/factory-discovery / Что считается фабрикой
+// Requirement: observation/factory-discovery / Незапускавшийся проект
+// Requirement: observation/factory-discovery / Папка фабрик остаётся нетронутой
 /** Находит фабрики и незапускавшиеся проекты в одной папке фабрик. */
 export async function readFactoryHome(home: string): Promise<FactoryHomeContents> {
   try {

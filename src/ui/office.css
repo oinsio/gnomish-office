@@ -111,6 +111,7 @@ header {
   gap: 8px 24px;
   align-items: center;
   flex-wrap: wrap;
+  min-height: 71px;
   padding: 12px 24px;
   background: var(--panel);
   border-bottom: 3px solid var(--accent);

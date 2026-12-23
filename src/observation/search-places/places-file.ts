@@ -21,6 +21,7 @@ export async function readPlacesFile(file: string): Promise<string[] | undefined
   }
 }
 
+// Requirement: observation/search-places / Места сохраняются
 /** Заменяет файл целиком, поэтому обрыв записи не портит прежний список. */
 export async function writePlacesFile(file: string, places: readonly string[]): Promise<void> {
   const temporaryFile = `${file}.${process.pid}.tmp`;

@@ -6,6 +6,8 @@ import "./settings-page.css";
 
 type SettingsPageProps = { locales: readonly Locale[]; onBack: () => void };
 
+// Requirement: ui/settings-page / Переход к настройкам
+// Requirement: ui/settings-page / Возврат из настроек
 /** Страница, где человек меняет настройки приложения. */
 export function SettingsPage({ locales, onBack }: SettingsPageProps) {
   const { t } = useTranslation();

@@ -18,12 +18,16 @@ async function showPage(address: string, { t }: InterfaceTexts): Promise<void> {
   if (!(await openInBrowser(address))) say(t("terminal.browserFailed", { address }));
 }
 
+// Requirement: app/launch / Завершение приложения
 /** Открытые страницы держат подключения. Система закроет их вместе с программой и освободит адрес. */
 function stopOnSignal(): void {
   process.on("SIGINT", () => process.exit(0));
   process.on("SIGTERM", () => process.exit(0));
 }
 
+// Requirement: app/launch / Запуск одной командой
+// Requirement: app/launch / Запуск без браузера
+// Requirement: app/launch / Повторный запуск
 /** Запускает приложение или открывает страницу уже работающего. `root` это папка пакета. */
 export async function launch(settings: Settings, root: string): Promise<void> {
   const texts = await readTerminalTexts(join(root, "src/ui/locales"), settings.systemLanguage);

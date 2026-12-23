@@ -61,6 +61,7 @@ function FolderContents({
   );
 }
 
+// Requirement: observation/search-places / Выбор папки на странице
 /** Окно выбора папки. Браузер не сообщает странице полный путь, поэтому папки показывает приложение. */
 export function FolderDialog({ isConnected, openFolder, onChoose, onClose }: FolderDialogProps) {
   const { t } = useTranslation();

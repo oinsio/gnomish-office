@@ -9,6 +9,7 @@ const refuse = (reason: FolderRefusal): FolderView => ({ outcome: "refused", rea
 const isSecret = (name: string) => name.toLowerCase() === "secrets";
 const leadsToSecrets = (path: string) => path.split(sep).some(isSecret);
 
+// Requirement: observation/search-places / Папки с ключами доступа
 /** Папки внутри `path`. Файлы и папки с ключами доступа не называются. */
 export async function openFolder(path: string): Promise<FolderView> {
   const fullPath = resolve(path);

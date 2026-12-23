@@ -58,6 +58,7 @@ export type FactorySearch = {
   stop: () => void;
 };
 
+// Requirement: observation/factory-discovery / Свежесть списка
 /** Ищет фабрики во всех местах и сообщает о списке, только когда он изменился. */
 export function startFactorySearch(
   readPlaces: () => Promise<KnownPlaces>,

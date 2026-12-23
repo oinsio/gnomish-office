@@ -96,6 +96,7 @@ function PathField({
   );
 }
 
+// Requirement: ui/factory-choice / Страница без фабрик
 /** Где приложение ищет фабрики. Здесь человек добавляет и убирает места поиска. */
 export function SearchPlaces({ list, isConnected, requests }: SearchPlacesProps) {
   const { t } = useTranslation();
@@ -131,15 +132,15 @@ export function SearchPlaces({ list, isConnected, requests }: SearchPlacesProps)
         <p className="trouble">{t("places.fileBroken", { file: brokenPlacesFile })}</p>
       )}
       <PathField canChange={canChange} path={path} onType={setPath} onSubmit={() => add(path)} />
-      <button type="button" disabled={!canChange} onClick={() => setIsPicking(true)}>
-        {t("places.pick")}
-      </button>
-      {!isConnected && <p className="quiet">{t("connection.neededForPlaces")}</p>}
       {refusal && (
         <p role="alert" className="trouble">
           {refusal}
         </p>
       )}
+      <button type="button" disabled={!canChange} onClick={() => setIsPicking(true)}>
+        {t("places.pick")}
+      </button>
+      {!isConnected && <p className="quiet">{t("connection.neededForPlaces")}</p>}
       {isPicking && (
         <FolderDialog
           isConnected={isConnected}

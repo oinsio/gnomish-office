@@ -13,6 +13,7 @@ export type SelectedFactoryState = {
   acceptFound: (factories: readonly Factory[]) => void;
 };
 
+// Requirement: ui/factory-choice / Какая фабрика открыта сначала
 export function createSelectedFactory() {
   return createStore<SelectedFactoryState>((set, get) => ({
     selected: readStoredChoice(storedName, factorySchema),
@@ -30,6 +31,7 @@ export function createSelectedFactory() {
 export type Opening =
   { state: "open"; factory: Factory } | { state: "missing"; factory: Factory } | { state: "none" };
 
+// Requirement: ui/factory-choice / Выбранная фабрика исчезла
 export function findOpening(selected: Factory | undefined, found: readonly Factory[]): Opening {
   if (!selected) return { state: "none" };
   const isFound = found.some((factory) => factoryKey(factory) === factoryKey(selected));

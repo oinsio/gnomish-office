@@ -15,6 +15,9 @@ type OpenChoicesProps = {
   onFocusLost: () => void;
 };
 
+// Requirement: ui/choice-list / Поиск в списке
+// Requirement: ui/choice-list / Прокрутка списка
+// Requirement: ui/choice-list / Список изменился, пока открыт
 /** Открытая часть списка. Введённый в поиск текст живёт, пока она открыта. */
 export function OpenChoices(props: OpenChoicesProps) {
   const { listId, caption, choices, chosenId, onChoose, onFocusLost } = props;
@@ -59,7 +62,6 @@ export function OpenChoices(props: OpenChoicesProps) {
             role="option"
             aria-selected={id === chosenId}
             tabIndex={-1}
-            title={text}
             onClick={() => onChoose(id)}
             onKeyDown={(event) => {
               if (event.key !== "Enter") return;

@@ -31,6 +31,7 @@ function useDocumentLanguage() {
   }, [i18n.language, title]);
 }
 
+// Requirement: app/connection / Последние сведения без связи
 function StaleNote({ receivedAt }: { receivedAt: Date }) {
   const { t, i18n } = useTranslation();
   const time = new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit" });
@@ -77,6 +78,7 @@ function OfficePages({ locales, ...props }: PagesProps & { locales: Locale[] }) 
   );
 }
 
+// Requirement: ui/factory-choice / Управление с клавиатуры
 /** Всё, что человек видит на странице. Откуда взялись сведения, «Интерфейс» не знает. */
 export function Office({ texts, ...pages }: OfficeProps) {
   return (

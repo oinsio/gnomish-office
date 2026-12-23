@@ -7,6 +7,7 @@ const answerLimit = 2000;
 
 export type Occupant = "nobody" | "gnomish-office" | "other";
 
+// Requirement: app/launch / Занятый адрес
 /** Кто отвечает на этом порту. Молчание дольше двух секунд значит, что там другая программа. */
 export function findOccupant(port: number): Promise<Occupant> {
   const { promise, resolve } = Promise.withResolvers<Occupant>();

@@ -2,6 +2,7 @@ import type { IncomingMessage } from "node:http";
 
 const readingMethods = new Set(["GET", "HEAD"]);
 
+// Requirement: app/launch / Доступ только с этого компьютера
 /**
  * Пришёл ли запрос от человека за этим компьютером. Слушать только 127.0.0.1 мало,
  * потому что любой сайт в том же браузере может отправить запрос на этот адрес.

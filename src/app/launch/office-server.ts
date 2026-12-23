@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
-import type { Discovery } from "../../observation/discovery.ts";
+import type { FactoryDiscovery } from "../../observation/discovery.ts";
 import { answerApi } from "../api.ts";
 import { createBuiltPage } from "./built-page.ts";
 import { isRequestAllowed } from "./request-guard.ts";
@@ -23,7 +23,7 @@ async function preparePage(root: string, server: Server, isDevelopment: boolean)
 
 /** Сервер приложения. Каждый запрос сначала проходит проверку, откуда он пришёл. */
 export async function createOfficeServer(
-  discovery: Discovery,
+  discovery: FactoryDiscovery,
   { port, root, isDevelopment }: { port: number; root: string; isDevelopment: boolean },
 ): Promise<Server> {
   const server = createServer();

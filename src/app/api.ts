@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { text } from "node:stream/consumers";
 import { z } from "zod";
-import type { Discovery } from "../observation/discovery.ts";
+import type { FactoryDiscovery } from "../observation/discovery.ts";
 import { streamEvents } from "./connection/event-stream.ts";
 import { healthAnswer } from "./launch/address-occupant.ts";
 
@@ -33,7 +33,7 @@ async function changePlaces(
 
 /** Отвечает на запросы страницы к адресам `/api/…`. */
 export async function answerApi(
-  discovery: Discovery,
+  discovery: FactoryDiscovery,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {

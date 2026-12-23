@@ -19,9 +19,7 @@
 .choice-list-current {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-weight: 600;
 }
 
@@ -55,12 +53,11 @@
 }
 
 .choice-list-options [role="option"] {
-  height: var(--option-height);
-  padding: 0 12px;
-  line-height: var(--option-height);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-height: var(--option-height);
+  padding: 8px 12px;
+  line-height: 24px;
+  /* Путь переносится целиком: одинаковые фабрики различает именно его конец. */
+  overflow-wrap: anywhere;
   border-radius: 6px;
   cursor: pointer;
 }

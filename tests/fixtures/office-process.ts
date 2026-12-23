@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { createPaths, createTemporaryFolder } from "./temporary-folder.ts";
@@ -17,14 +17,7 @@ export async function findFreePort(): Promise<number> {
 export function createComputer(paths: readonly string[] = [], browserExitCode = 0) {
   const folder = createTemporaryFolder(["home/", ...paths.map((path) => `home/${path}`)]);
   const home = join(folder.path, "home");
-  const commands = join(folder.path, "commands");
   const openedFile = join(folder.path, "opened.txt");
-  mkdirSync(commands);
-  for (const command of ["open", "xdg-open"]) {
-    const script = `#!/bin/sh\necho "$1" >> "${openedFile}"\nexit ${browserExitCode}\n`;
-    writeFileSync(join(commands, command), script);
-    chmodSync(join(commands, command), 0o755);
-  }
   return {
     home,
     at: (path: string) => join(home, path),
@@ -32,7 +25,9 @@ export function createComputer(paths: readonly string[] = [], browserExitCode = 
     openedAddresses: () =>
       existsSync(openedFile) ? readFileSync(openedFile, "utf8").trim().split("\n") : [],
     environment: {
-      PATH: `${commands}:${process.env.PATH}`,
+      PATH: `${resolve("tests/fixtures/commands")}:${process.env.PATH}`,
+      OPENED_ADDRESSES_FILE: openedFile,
+      BROWSER_EXIT_CODE: String(browserExitCode),
       HOME: home,
       LC_ALL: "ru_RU.UTF-8",
     } satisfies NodeJS.ProcessEnv,

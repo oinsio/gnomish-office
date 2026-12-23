@@ -11,6 +11,7 @@ export function describeFactory({ project, instanceName }: Factory): string {
   return instanceName === defaultInstanceName ? project : `${project} · ${instanceName}`;
 }
 
+// Requirement: ui/factory-choice / Список фабрик
 /** Варианты списка по алфавиту. Путь к папке фабрик есть только там, где без него фабрики не различить. */
 export function toFactoryChoices(factories: readonly Factory[]): Choice[] {
   const { compare } = new Intl.Collator("en");

@@ -5,6 +5,7 @@ export const fallbackLanguage = "en";
 /** Что известно о желании человека: его прежний выбор и языки из настроек браузера или системы. */
 export type LanguageWishes = { chosen?: string | undefined; preferred: readonly string[] };
 
+// Requirement: ui/interface-language / Язык при открытии
 /** Прежний выбор, иначе первый подходящий язык из настроек, иначе английский. */
 export function pickInitialLanguage(
   { chosen, preferred }: LanguageWishes,
