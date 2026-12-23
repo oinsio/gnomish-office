@@ -32,7 +32,9 @@ function type(command: string, keys: string[], port: number) {
   }
   const finished = new Promise<number | null>((done) => child.on("exit", done));
   const stop = async () => {
-    if (child.exitCode === null && child.pid) process.kill(-child.pid, "SIGTERM");
+    // Программу, которую завершил сигнал, узнают по signalCode, а exitCode у неё пустой.
+    const isRunning = child.exitCode === null && child.signalCode === null;
+    if (isRunning && child.pid) process.kill(-child.pid, "SIGTERM");
     await finished;
   };
   onTestFinished(stop);
