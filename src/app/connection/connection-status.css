@@ -1,0 +1,30 @@
+.connection-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+  color: var(--soft);
+}
+
+.connection-status span::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.connection-status[data-status="connected"] span::before {
+  background: var(--good);
+}
+
+.connection-status[data-status="lost"] span {
+  color: var(--trouble);
+  font-weight: 600;
+}
+
+.connection-status[data-status="lost"] span::before {
+  background: var(--trouble);
+}

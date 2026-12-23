@@ -1,0 +1,43 @@
+.folder-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  padding: 24px;
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+}
+
+.folder-dialog::backdrop {
+  background: rgb(28 42 64 / 55%);
+}
+
+.folder-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.folder-dialog ul {
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.folder-dialog li button {
+  width: 100%;
+  text-align: left;
+  background: none;
+  overflow-wrap: anywhere;
+}
+
+.folder-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.folder-dialog .main {
+  background: var(--accent);
+  font-weight: 600;
+}

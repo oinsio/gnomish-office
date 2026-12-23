@@ -1,0 +1,42 @@
+name: Проверки
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 4 * * *" # раз в сутки, потому что об уязвимости могут узнать и после отправки
+
+permissions:
+  contents: read
+
+jobs:
+  vulnerabilities:
+    name: Известные уязвимости
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 26 }
+      - run: npm audit
+
+  code:
+    name: Код
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check:commit
+
+  package:
+    name: Запуск готового пакета
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: npm run check:package

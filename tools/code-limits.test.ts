@@ -1,0 +1,57 @@
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { expect, onTestFinished, test } from "vitest";
+
+const biome = resolve("node_modules/.bin/biome");
+
+/** Проверяет текст настройками проекта в отдельной папке, чтобы не класть пробный файл в код. */
+function lint(code: string, path = "src/probe.ts"): string {
+  const folder = mkdtempSync(join(tmpdir(), "code-limits-"));
+  onTestFinished(() => rmSync(folder, { recursive: true }));
+  copyFileSync("biome.json", join(folder, "biome.json"));
+  copyFileSync(".gitignore", join(folder, ".gitignore"));
+  mkdirSync(join(folder, "src"));
+  writeFileSync(join(folder, path), code);
+  const { stdout, stderr } = spawnSync(biome, ["lint"], { cwd: folder, encoding: "utf8" });
+  return stdout + stderr;
+}
+
+const repeat = (count: number, line: (index: number) => string) =>
+  Array.from({ length: count }, (_, index) => line(index)).join("\n");
+
+const functionOfLines = (count: number) =>
+  `export function probe(log: (n: number) => void) {\n${repeat(count, (n) => `  log(${n});`)}\n}\n`;
+
+const nestedConditions = `export function probe(a: number) {
+  if (a > 1) { if (a > 2) { if (a > 3) { if (a > 4) { if (a > 5) { return 1; } } } } }
+  return 0;
+}
+`;
+
+test.each([
+  ["запутанность функции", nestedConditions, "noExcessiveCognitiveComplexity"],
+  ["длина функции", functionOfLines(60), "noExcessiveLinesPerFunction"],
+  ["длина файла", repeat(301, (n) => `export const probe${n} = ${n};`), "noExcessiveLinesPerFile"],
+  [
+    "число параметров",
+    "export const probe = (a: number, b: number, c: number, d: number, e: number) => a + b + c + d + e;\n",
+    "useMaxParams",
+  ],
+])("Превышен предел: %s", (_limit, code, rule) => {
+  expect(lint(code)).toContain(rule);
+});
+
+test("Длина функции в тестах не ограничена", () => {
+  expect(lint(functionOfLines(60), "src/probe.test.ts")).not.toContain(
+    "noExcessiveLinesPerFunction",
+  );
+});
+
+test.each([
+  ["отключён", "test.skip", "noSkippedTests"],
+  ["запускается в одиночку", "test.only", "noFocusedTests"],
+])("Тест %s", (_state, call, rule) => {
+  expect(lint(`${call}("probe", () => {});\n`, "src/probe.test.ts")).toContain(rule);
+});

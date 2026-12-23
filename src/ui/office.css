@@ -1,0 +1,135 @@
+/* Цвета и общий вид всех страниц. Стили отдельной части лежат рядом с её компонентом. */
+:root {
+  color-scheme: light;
+  --ink: #1c2a40;
+  --soft: #4f5f77;
+  --panel: #ffffff;
+  --page: #dfe9f2;
+  --chip: #e6edf5;
+  --line: #a9b7c9;
+  --accent: #ff7a2f;
+  --trouble: #a3310d;
+  --good: #2c7a3f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--page);
+  color: var(--ink);
+  font:
+    16px / 1.5 system-ui,
+    sans-serif;
+}
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+main > section {
+  padding: 20px 24px 24px;
+  background: var(--panel);
+  border-radius: 12px;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 32px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  font-size: 20px;
+}
+
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+  min-height: 44px;
+  border-radius: 8px;
+}
+
+button {
+  padding: 8px 16px;
+  border: 0;
+  background: var(--chip);
+  cursor: pointer;
+}
+
+header button {
+  margin-left: auto;
+  min-width: 44px;
+  font-size: 22px;
+  line-height: 1;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+button:hover:enabled {
+  background: color-mix(in srgb, var(--chip), var(--line) 35%);
+}
+
+input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+header {
+  display: flex;
+  gap: 8px 24px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 12px 24px;
+  background: var(--panel);
+  border-bottom: 3px solid var(--accent);
+}
+
+header strong {
+  font-size: 20px;
+}
+
+.path {
+  font-family: ui-monospace, monospace;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.quiet {
+  color: var(--soft);
+}
+
+.trouble {
+  color: var(--trouble);
+}

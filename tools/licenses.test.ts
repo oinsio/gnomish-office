@@ -1,0 +1,40 @@
+import { readFileSync } from "node:fs";
+import { build } from "vite";
+import { expect, test } from "vitest";
+
+type Built = { output: { map?: { sources: string[] } | null }[] };
+
+/** Библиотеки, код которых попал в сборку. Их называет карта исходного кода. */
+async function findBundledLibraries(configFile: string): Promise<string[]> {
+  const built = (await build({
+    configFile,
+    logLevel: "silent",
+    build: { write: false, sourcemap: true },
+  })) as unknown as Built | Built[];
+  const sources = [built]
+    .flat()
+    .flatMap(({ output }) => output.flatMap(({ map }) => map?.sources ?? []));
+  const names = sources.flatMap((source) => {
+    const path = source.split("node_modules/").at(-1);
+    return path === source || path === undefined
+      ? []
+      : [path.match(/^(@[^/]+\/)?[^/]+/)?.[0] ?? path];
+  });
+  return [...new Set(names)].sort();
+}
+
+const listedLibraries = (file: string) =>
+  [...readFileSync(file, "utf8").matchAll(/^## (\S+)/gm)].map(([, name]) => name).sort();
+
+test.each([
+  ["страницы", "vite.config.ts", "dist/page/licenses.md", "react-dom"],
+  ["сервера", "vite.server.config.ts", "dist/server/licenses.md", "zod"],
+])("В сборке %s лежат лицензии всех её библиотек", async (_part, config, file, knownLibrary) => {
+  const bundled = await findBundledLibraries(config);
+  expect(bundled).toContain(knownLibrary);
+  expect(listedLibraries(file)).toEqual(bundled);
+});
+
+test("В пакете лежит лицензия приложения", () => {
+  expect(readFileSync("LICENSE", "utf8")).toContain("Apache License");
+});

@@ -1,0 +1,31 @@
+.search-places {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.search-places > button {
+  justify-self: start;
+}
+
+.search-place {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+  min-height: 44px;
+}
+
+.search-place button {
+  margin-left: auto;
+}
+
+.search-places form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+}
+
+.search-places label {
+  grid-column: 1 / -1;
+}

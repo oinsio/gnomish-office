@@ -1,0 +1,80 @@
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
+import type { Availability, Factory, NeverStartedProject } from "../contract.ts";
+import { folderProblemOf, readFolderNames } from "../folder-reading/folder-names.ts";
+
+/** Что нашлось в одной папке фабрик. */
+export type FactoryHomeContents = {
+  availability: Availability;
+  factories: Factory[];
+  neverStartedProjects: NeverStartedProject[];
+  unreadableFolders: string[];
+};
+
+const isHidden = (name: string) => name.startsWith(".");
+
+export function emptyFactoryHome(availability: Availability): FactoryHomeContents {
+  return { availability, factories: [], neverStartedProjects: [], unreadableFolders: [] };
+}
+
+/** Имена папок, а если самой папки нет, пустой список. */
+async function readNamesIfPresent(path: string): Promise<string[]> {
+  try {
+    return (await readFolderNames(path)).filter((name) => !isHidden(name));
+  } catch (error) {
+    const problem = folderProblemOf(error);
+    if (problem === "notFound" || problem === "notAFolder") return [];
+    throw error;
+  }
+}
+
+async function isConfigured(projectFolder: string): Promise<boolean> {
+  try {
+    return (await stat(join(projectFolder, "project.yaml"))).isFile();
+  } catch (error) {
+    if (folderProblemOf(error) === "notFound") return false;
+    throw error;
+  }
+}
+
+async function addProject(contents: FactoryHomeContents, home: string, project: string) {
+  const projectFolder = join(home, "projects", project);
+  const instanceNames = await readNamesIfPresent(join(projectFolder, "serve"));
+  for (const instanceName of instanceNames) {
+    contents.factories.push({ home, project, instanceName });
+  }
+  if (instanceNames.length === 0 && (await isConfigured(projectFolder))) {
+    contents.neverStartedProjects.push({ home, project });
+  }
+}
+
+async function readProjects(home: string): Promise<FactoryHomeContents> {
+  const contents = emptyFactoryHome("available");
+  // Папки читаются по одной. Зависший диск тогда занимает одно системное чтение, а не все сразу.
+  for (const project of await readNamesIfPresent(join(home, "projects"))) {
+    try {
+      await addProject(contents, home, project);
+    } catch (error) {
+      if (!folderProblemOf(error)) throw error;
+      contents.unreadableFolders.push(join(home, "projects", project));
+    }
+  }
+  return contents;
+}
+
+const availabilityByProblem = {
+  notFound: "notFound",
+  notAFolder: "notFound",
+  noAccess: "noAccess",
+} as const;
+
+/** Находит фабрики и незапускавшиеся проекты в одной папке фабрик. */
+export async function readFactoryHome(home: string): Promise<FactoryHomeContents> {
+  try {
+    await readFolderNames(home);
+    return await readProjects(home);
+  } catch (error) {
+    const problem = folderProblemOf(error);
+    return emptyFactoryHome(problem ? availabilityByProblem[problem] : "unreadable");
+  }
+}

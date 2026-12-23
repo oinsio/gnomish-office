@@ -1,0 +1,25 @@
+import { constants } from "node:fs";
+import { access, stat } from "node:fs/promises";
+import { isAbsolute, join, resolve } from "node:path";
+import type { PlaceRefusal } from "../contract.ts";
+import { folderProblemOf, readFolderNames } from "../folder-reading/folder-names.ts";
+
+/** Полный путь из того, что ввёл человек, или `undefined`, если путь неполный. */
+export function expandTypedPath(typed: string, homeFolder: string): string | undefined {
+  const path = typed.trim();
+  if (path === "~" || path.startsWith("~/")) return join(homeFolder, path.slice(1));
+  return isAbsolute(path) ? resolve(path) : undefined;
+}
+
+/** Почему папка не годится как место поиска. Если годится, возвращает `undefined`. */
+export async function findPlaceRefusal(path: string): Promise<PlaceRefusal | undefined> {
+  try {
+    if (!(await stat(path)).isDirectory()) return "notAFolder";
+    await access(path, constants.R_OK | constants.X_OK);
+    return (await readFolderNames(path)).includes("projects") ? undefined : "noProjects";
+  } catch (error) {
+    const problem = folderProblemOf(error);
+    if (problem) return problem;
+    throw error;
+  }
+}

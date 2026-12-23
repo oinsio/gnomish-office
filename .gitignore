@@ -4,7 +4,6 @@
 
 # Зависимости
 node_modules/
-.pnpm-store/
 
 # Сборка
 dist/
