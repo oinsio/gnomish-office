@@ -1,5 +1,5 @@
-import { readChosenLanguage } from "./interface-language/language-choice.tsx";
 import { prepareTexts } from "./interface-texts.ts";
+import { readPreference } from "./preferences/preferences.ts";
 
 const localePaths = import.meta.glob<unknown>("./locales/*.json", {
   eager: true,
@@ -11,5 +11,8 @@ export function preparePageTexts() {
   const files = Object.fromEntries(
     Object.entries(localePaths).map(([path, content]) => [path.replace("./locales/", ""), content]),
   );
-  return prepareTexts(files, { chosen: readChosenLanguage(), preferred: navigator.languages });
+  return prepareTexts(files, {
+    chosen: readPreference("language"),
+    preferred: navigator.languages,
+  });
 }

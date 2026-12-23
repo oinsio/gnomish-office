@@ -10,7 +10,7 @@ export default {
       comment: "Правило 1. «Цех» не зависит от других контекстов, библиотек показа, сети и файлов.",
       severity: "error",
       from: { path: "^src/workshop/" },
-      to: { pathNot: "^src/workshop/" },
+      to: { pathNot: "^src/(workshop|shared)/" },
     },
     {
       name: "factory-files-only-in-observation",
@@ -39,6 +39,37 @@ export default {
       severity: "error",
       from: { path: "^src/(?!app/)" },
       to: { path: "^src/app/" },
+    },
+    {
+      name: "shared-stands-alone",
+      comment: "Общий код не знает слов предметной области и ни от кого не зависит.",
+      severity: "error",
+      from: { path: "^src/shared/" },
+      to: { path: "^src/(?!shared/)" },
+    },
+    {
+      name: "view-only-shows",
+      comment: "Представление рисует готовое. Ему доступны React, стили и другие представления.",
+      severity: "error",
+      from: { path: "-view\\.tsx$" },
+      to: {
+        pathNot: ["-view\\.(tsx|css)$", "-view-model\\.ts$", "node_modules/(@types/)?react/"],
+      },
+    },
+    {
+      name: "view-gets-model-ready",
+      comment:
+        "Представление знает только вид своей модели. Запускает модель тот, кто их соединяет.",
+      severity: "error",
+      from: { path: "-view\\.tsx$" },
+      to: { path: "-view-model\\.ts$", dependencyTypesNot: ["type-only"] },
+    },
+    {
+      name: "view-model-without-look",
+      comment: "Модель представления не знает, как её показывают, поэтому вид можно заменить.",
+      severity: "error",
+      from: { path: "-view-model\\.ts$" },
+      to: { path: "\\.(tsx|css)$" },
     },
     {
       name: "only-listed-libraries",

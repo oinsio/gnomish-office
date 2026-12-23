@@ -1,8 +1,9 @@
+import { Availability } from "../contract.ts";
 import { late, within } from "../folder-reading/deadline.ts";
 import { emptyFactoryHome, type FactoryHomeContents } from "./factory-home.ts";
 
-export const pauseBetweenReadings = 1000;
-const silenceLimit = 1000;
+export const pauseBetweenReadingsMs = 1000;
+const silenceLimitMs = 1000;
 
 export type PlaceWatch = { contents: FactoryHomeContents | undefined; stop: () => void };
 
@@ -27,12 +28,12 @@ export function watchPlace(
 
   async function readOnce() {
     const reading = read();
-    const answer = await within(silenceLimit, reading);
+    const answer = await within(silenceLimitMs, reading);
     if (isStopped) return;
-    watch.contents = answer === late ? emptyFactoryHome("notResponding") : answer;
+    watch.contents = answer === late ? emptyFactoryHome(Availability.notResponding) : answer;
     onRead();
     await reading;
-    if (!isStopped) timer = setTimeout(readOnce, pauseBetweenReadings);
+    if (!isStopped) timer = setTimeout(readOnce, pauseBetweenReadingsMs);
   }
 
   void readOnce();

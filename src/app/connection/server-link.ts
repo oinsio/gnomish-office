@@ -1,17 +1,24 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { type FactoryList, factoryListSchema } from "../../observation/contract.ts";
+import { type Clock, systemClock, type Temporal } from "../../shared/clock.ts";
+import type { ValueOf } from "../../shared/named-values.ts";
+import { ApiAddress, StreamEvent } from "../office-address.ts";
 
-const silenceLimit = 5000;
-const firstPause = 500;
-const longestPause = 3000;
+const silenceLimitMs = 5000;
+const firstPauseMs = 500;
+const longestPauseMs = 3000;
 
-export type ConnectionStatus = "connecting" | "connected" | "lost";
+export const ConnectionStatus = {
+  connecting: "connecting",
+  connected: "connected",
+  lost: "lost",
+} as const;
+export type ConnectionStatus = ValueOf<typeof ConnectionStatus>;
 
 export type LinkState = {
   status: ConnectionStatus;
-  list?: FactoryList;
-  /** Когда пришёл этот список. */
-  receivedAt?: Date;
+  /** Последний список и время, когда он пришёл. */
+  received?: { list: FactoryList; receivedAt: Temporal.Instant };
 };
 
 type EventsSource = {
@@ -25,30 +32,31 @@ type EventsSource = {
  * подключения не закрывает, поэтому встроенного в браузер восстановления мало.
  */
 export function openServerLink(
-  openSource: () => EventsSource = () => new EventSource("/api/events"),
+  openSource: () => EventsSource = () => new EventSource(ApiAddress.events),
+  clock: Clock = systemClock,
 ): { store: StoreApi<LinkState>; close: () => void } {
-  const store = createStore<LinkState>(() => ({ status: "connecting" }));
+  const store = createStore<LinkState>(() => ({ status: ConnectionStatus.connecting }));
   let source: EventsSource;
-  let lastHeardAt = Date.now();
-  let pause = firstPause;
+  let lastHeardAt = clock.now();
+  let pause = firstPauseMs;
   let silenceTimer: ReturnType<typeof setTimeout>;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
   function waitForSilence() {
     clearTimeout(silenceTimer);
-    silenceTimer = setTimeout(onSilence, silenceLimit);
+    silenceTimer = setTimeout(onSilence, silenceLimitMs);
   }
 
   function connect() {
     clearTimeout(retryTimer);
     retryTimer = undefined;
     // Новая попытка тоже может зависнуть, поэтому тишину для неё считаем с начала.
-    if (store.getState().status === "lost") waitForSilence();
+    if (store.getState().status === ConnectionStatus.lost) waitForSilence();
     source = openSource();
-    source.addEventListener("alive", onHeard);
-    source.addEventListener("list", (event) => {
+    source.addEventListener(StreamEvent.alive, onHeard);
+    source.addEventListener(StreamEvent.list, (event) => {
       const list = factoryListSchema.parse(JSON.parse((event as MessageEvent<string>).data));
-      store.setState({ list, receivedAt: new Date() });
+      store.setState({ received: { list, receivedAt: clock.now() } });
       onHeard();
     });
     source.addEventListener("error", reconnectLater);
@@ -57,25 +65,26 @@ export function openServerLink(
   function reconnectLater() {
     source.close();
     retryTimer = setTimeout(connect, pause);
-    pause = Math.min(pause * 2, longestPause);
+    pause = Math.min(pause * 2, longestPauseMs);
   }
 
   function onHeard() {
-    lastHeardAt = Date.now();
-    pause = firstPause;
-    store.setState({ status: "connected" });
+    lastHeardAt = clock.now();
+    pause = firstPauseMs;
+    store.setState({ status: ConnectionStatus.connected });
     waitForSilence();
   }
 
   function onSilence() {
-    store.setState({ status: "lost" });
+    store.setState({ status: ConnectionStatus.lost });
     if (!retryTimer) reconnectLater();
   }
 
   /** Браузер замедляет таймеры скрытой вкладки, поэтому при возврате к ней проверяем связь сами. */
   function onVisibilityChange() {
-    if (document.visibilityState !== "visible" || Date.now() - lastHeardAt < silenceLimit) return;
-    store.setState({ status: "lost" });
+    const silenceMs = clock.now().since(lastHeardAt).total("milliseconds");
+    if (document.visibilityState !== "visible" || silenceMs < silenceLimitMs) return;
+    store.setState({ status: ConnectionStatus.lost });
     source.close();
     connect();
   }

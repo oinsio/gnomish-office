@@ -1,6 +1,6 @@
 import { z } from "zod";
+import type { ValueOf } from "../shared/named-values.ts";
 
-/** Фабрику отличают от других папка фабрик, проект и имя экземпляра вместе. */
 export const factorySchema = z.object({
   home: z.string(),
   project: z.string(),
@@ -8,22 +8,30 @@ export const factorySchema = z.object({
 });
 export type Factory = z.infer<typeof factorySchema>;
 
+/** Имя экземпляра, которое фабрика получает, если человек не выбрал другое. */
+export const defaultInstanceName = "default";
+
+/** Фабрику отличают от других папка фабрик, проект и имя экземпляра вместе. */
+export const factoryKey = ({ home, project, instanceName }: Factory) =>
+  JSON.stringify([home, project, instanceName]);
+
 const neverStartedProjectSchema = z.object({ home: z.string(), project: z.string() });
 export type NeverStartedProject = z.infer<typeof neverStartedProjectSchema>;
 
-const availabilitySchema = z.enum([
-  "available",
-  "notFound",
-  "noAccess",
-  "notResponding",
-  "unreadable",
-]);
-export type Availability = z.infer<typeof availabilitySchema>;
+/** Можно ли прочитать место поиска, а если нельзя, то почему. */
+export const Availability = {
+  available: "available",
+  notFound: "notFound",
+  noAccess: "noAccess",
+  notResponding: "notResponding",
+  unreadable: "unreadable",
+} as const;
+export type Availability = ValueOf<typeof Availability>;
 
 const searchPlaceSchema = z.object({
   home: z.string(),
   isDefault: z.boolean(),
-  availability: availabilitySchema,
+  availability: z.enum(Availability),
   /** Папки внутри доступного места, которые не удалось прочитать. */
   unreadableFolders: z.array(z.string()),
 });
@@ -39,37 +47,56 @@ export const factoryListSchema = z.object({
 });
 export type FactoryList = z.infer<typeof factoryListSchema>;
 
-const placeRefusalSchema = z.enum([
-  "incompletePath",
-  "notFound",
-  "notAFolder",
-  "noAccess",
-  "noProjects",
-  "alreadyAdded",
-  "defaultPlace",
-]);
-export type PlaceRefusal = z.infer<typeof placeRefusalSchema>;
+/** Почему место нельзя добавить или убрать. */
+export const PlaceRefusal = {
+  incompletePath: "incompletePath",
+  notFound: "notFound",
+  notAFolder: "notAFolder",
+  noAccess: "noAccess",
+  noProjects: "noProjects",
+  alreadyAdded: "alreadyAdded",
+  defaultPlace: "defaultPlace",
+} as const;
+export type PlaceRefusal = ValueOf<typeof PlaceRefusal>;
 
 /** Чем кончилась просьба добавить или убрать место поиска. */
+export const PlaceOutcome = {
+  changed: "changed",
+  refused: "refused",
+  notSaved: "notSaved",
+  fileBroken: "fileBroken",
+} as const;
+
 export const placeChangeSchema = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("changed") }),
-  z.object({ outcome: z.literal("refused"), reason: placeRefusalSchema }),
-  z.object({ outcome: z.literal("notSaved"), file: z.string() }),
-  z.object({ outcome: z.literal("fileBroken"), file: z.string() }),
+  z.object({ outcome: z.literal(PlaceOutcome.changed) }),
+  z.object({ outcome: z.literal(PlaceOutcome.refused), reason: z.enum(PlaceRefusal) }),
+  z.object({ outcome: z.literal(PlaceOutcome.notSaved), file: z.string() }),
+  z.object({ outcome: z.literal(PlaceOutcome.fileBroken), file: z.string() }),
 ]);
 export type PlaceChange = z.infer<typeof placeChangeSchema>;
 
-const folderRefusalSchema = z.enum(["notFound", "notAFolder", "noAccess", "secrets"]);
-export type FolderRefusal = z.infer<typeof folderRefusalSchema>;
+/** Почему папку нельзя открыть в выборе папки. */
+export const FolderRefusal = {
+  notFound: "notFound",
+  notAFolder: "notAFolder",
+  noAccess: "noAccess",
+  secrets: "secrets",
+} as const;
+export type FolderRefusal = ValueOf<typeof FolderRefusal>;
+
+export const FolderOutcome = { opened: "opened", refused: "refused" } as const;
+
+const openedFolderSchema = z.object({
+  outcome: z.literal(FolderOutcome.opened),
+  path: z.string(),
+  parent: z.string().nullable(),
+  folders: z.array(z.object({ name: z.string(), path: z.string() })),
+});
+export type OpenedFolder = z.infer<typeof openedFolderSchema>;
 
 /** Содержимое папки, которую человек открыл в выборе папки. */
 export const folderViewSchema = z.discriminatedUnion("outcome", [
-  z.object({
-    outcome: z.literal("opened"),
-    path: z.string(),
-    parent: z.string().nullable(),
-    folders: z.array(z.object({ name: z.string(), path: z.string() })),
-  }),
-  z.object({ outcome: z.literal("refused"), reason: folderRefusalSchema }),
+  openedFolderSchema,
+  z.object({ outcome: z.literal(FolderOutcome.refused), reason: z.enum(FolderRefusal) }),
 ]);
 export type FolderView = z.infer<typeof folderViewSchema>;

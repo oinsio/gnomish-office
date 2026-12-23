@@ -13,7 +13,9 @@
     "opened": "Цех открыт: {{address}}",
     "alreadyRunning": "Приложение уже запущено: {{address}}",
     "browserFailed": "Браузер не открылся. Откройте адрес вручную: {{address}}",
-    "wrongPort": "GNOMISH_OFFICE_PORT должна быть целым числом от 1 до 65535, а сейчас равна {{value}}.",
+    "wrongSetting": {
+      "GNOMISH_OFFICE_PORT": "GNOMISH_OFFICE_PORT должна быть целым числом от 1 до 65535, а сейчас равна {{value}}."
+    },
     "portTaken": "Порт {{port}} занят другой программой. Закройте её или задайте другой порт в GNOMISH_OFFICE_PORT.",
     "portRefused": "Система не дала занять порт {{port}} и ответила {{reason}}. Задайте другой порт в GNOMISH_OFFICE_PORT.",
     "oldNode": "Нужен Node.js {{required}} или новее, а сейчас стоит {{current}}. Обновите Node.js и повторите команду."

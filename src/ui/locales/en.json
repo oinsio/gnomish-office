@@ -13,7 +13,9 @@
     "opened": "The workshop is open: {{address}}",
     "alreadyRunning": "The application is already running: {{address}}",
     "browserFailed": "The browser did not open. Open this address yourself: {{address}}",
-    "wrongPort": "GNOMISH_OFFICE_PORT must be a whole number from 1 to 65535, but it is {{value}} now.",
+    "wrongSetting": {
+      "GNOMISH_OFFICE_PORT": "GNOMISH_OFFICE_PORT must be a whole number from 1 to 65535, but it is {{value}} now."
+    },
     "portTaken": "Port {{port}} is used by another program. Close it or set another port in GNOMISH_OFFICE_PORT.",
     "portRefused": "The system refused port {{port}} and answered {{reason}}. Set another port in GNOMISH_OFFICE_PORT.",
     "oldNode": "Node.js {{required}} or newer is required, but the current version is {{current}}. Update Node.js and run the command again."

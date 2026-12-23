@@ -1,8 +1,11 @@
 import type { z } from "zod";
 import { folderViewSchema, placeChangeSchema } from "../../observation/contract.ts";
-import type { NoAnswer, OfficeRequests } from "../../ui/office-requests.ts";
+import type { ValueOf } from "../../shared/named-values.ts";
+import { type NoAnswer, noAnswer, type OfficeRequests } from "../../ui/office-requests.ts";
+import { ContentType, HttpHeader, HttpMethod } from "../http.ts";
+import { ApiAddress, folderPathParameter } from "../office-address.ts";
 
-const answerLimit = 5000;
+const answerLimitMs = 5000;
 
 async function ask<Answer>(
   schema: z.ZodType<Answer>,
@@ -10,28 +13,30 @@ async function ask<Answer>(
   options: RequestInit = {},
 ): Promise<Answer | NoAnswer> {
   try {
-    const response = await fetch(address, { ...options, signal: AbortSignal.timeout(answerLimit) });
+    const response = await fetch(address, {
+      ...options,
+      signal: AbortSignal.timeout(answerLimitMs),
+    });
     return schema.parse(await response.json());
   } catch {
     // Связи нет, диск завис или ответ не разобрать. Человеку во всех случаях нужно попробовать ещё раз.
-    return { outcome: "noAnswer" };
+    return { outcome: noAnswer };
   }
 }
 
-const changePlaces = (method: "POST" | "DELETE") => (path: string) =>
-  ask(placeChangeSchema, "/api/search-places", {
+const folderQuery = (path: string) => new URLSearchParams({ [folderPathParameter]: path });
+
+const changePlaces = (method: ValueOf<typeof HttpMethod>) => (path: string) =>
+  ask(placeChangeSchema, ApiAddress.searchPlaces, {
     method,
-    headers: { "content-type": "application/json" },
+    headers: { [HttpHeader.contentType]: ContentType.json },
     body: JSON.stringify({ path }),
   });
 
 /** Просьбы страницы к приложению. */
 export const requests: OfficeRequests = {
-  addPlace: changePlaces("POST"),
-  removePlace: changePlaces("DELETE"),
+  addPlace: changePlaces(HttpMethod.post),
+  removePlace: changePlaces(HttpMethod.delete),
   openFolder: (path) =>
-    ask(
-      folderViewSchema,
-      path === undefined ? "/api/folders" : `/api/folders?path=${encodeURIComponent(path)}`,
-    ),
+    ask(folderViewSchema, `${ApiAddress.folders}?${path ? folderQuery(path) : ""}`),
 };

@@ -10,6 +10,7 @@ import {
   workHome,
 } from "../../tests/fixtures/factory-lists.ts";
 import type { FactoryList } from "../observation/contract.ts";
+import { Temporal } from "../shared/clock.ts";
 import { prepareTexts } from "./interface-texts.ts";
 import en from "./locales/en.json";
 import ru from "./locales/ru.json";
@@ -27,7 +28,6 @@ afterEach(() => {
 type Shown = {
   list?: FactoryList | undefined;
   isConnected?: boolean;
-  receivedAt?: Date;
   requests?: Partial<OfficeRequests>;
   files?: Record<string, unknown>;
 };
@@ -35,16 +35,17 @@ type Shown = {
 const noAnswer = async () => ({ outcome: "noAnswer" as const });
 
 function showOffice(shown: Shown = {}) {
+  const receivedAt = Temporal.Instant.from("2026-01-15T09:05:00Z");
   const texts = prepareTexts(shown.files ?? localeFiles, { chosen: "ru", preferred: [] });
   const page = (changed: Shown) => {
-    const { list, isConnected = true, receivedAt, requests } = { ...shown, ...changed };
+    const { isConnected = true, requests, ...rest } = { ...shown, ...changed };
+    const list = "list" in rest ? rest.list : factoryList([factory("bakery")]);
     return (
       <Office
         texts={texts}
         connectionStatus={<p>Состояние связи</p>}
-        isConnected={isConnected}
-        list={"list" in shown || list ? list : factoryList([factory("bakery")])}
-        receivedAt={receivedAt}
+        received={list && { list, isConnected, receivedAt }}
+        timeZone="Asia/Yekaterinburg"
         requests={{ addPlace: noAnswer, removePlace: noAnswer, openFolder: noAnswer, ...requests }}
       />
     );
@@ -191,7 +192,7 @@ test("Файл с местами испорчен: он назван, а мен�
 
 // Scenario: app/connection / Список остаётся на экране
 test("Список остаётся на экране", async () => {
-  const { user } = showOffice({ isConnected: false, receivedAt: new Date(2026, 0, 15, 14, 5) });
+  const { user } = showOffice({ isConnected: false });
   expect(screen.getByText("Эти сведения получены в 14:05 и могут быть старыми.")).toBeTruthy();
   await user.click(factoryRow());
   expect(optionTexts()).toEqual(["bakery"]);

@@ -2,19 +2,23 @@ import { createReadStream } from "node:fs";
 import { readdir } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { extname, join, relative, sep } from "node:path";
+import { PageAddress } from "../../ui/page-addresses.ts";
+import { CacheControl, ContentType, HttpHeader, HttpStatus } from "../http.ts";
 
 const contentTypes: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
+  ".html": ContentType.html,
+  ".js": ContentType.javascript,
+  ".css": ContentType.css,
 };
 
 /** Адреса, по которым открывается сама страница. Что показать, решает она. */
-export const pageAddresses = ["/", "/settings"];
+export const pageAddresses: readonly string[] = Object.values(PageAddress);
+
+export const pageFileName = "index.html";
 
 /** Отдаёт готовую сборку. Адреса файлов известны заранее, поэтому ничего лишнего прочитать нельзя. */
 export async function createBuiltPage(folder: string) {
-  const files = new Map(pageAddresses.map((address) => [address, join(folder, "index.html")]));
+  const files = new Map(pageAddresses.map((address) => [address, join(folder, pageFileName)]));
   for (const entry of await readdir(folder, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const file = join(entry.parentPath, entry.name);
@@ -23,12 +27,15 @@ export async function createBuiltPage(folder: string) {
   return (address: string, response: ServerResponse) => {
     const file = files.get(address);
     if (!file) {
-      response.writeHead(404).end();
+      response.writeHead(HttpStatus.notFound).end();
       return;
     }
-    const contentType = contentTypes[extname(file)] ?? "application/octet-stream";
+    const contentType = contentTypes[extname(file)] ?? ContentType.unknown;
     // Без этого браузер показал бы прежнюю страницу после выхода новой версии.
-    response.writeHead(200, { "content-type": contentType, "cache-control": "no-cache" });
+    response.writeHead(HttpStatus.ok, {
+      [HttpHeader.contentType]: contentType,
+      [HttpHeader.cacheControl]: CacheControl.checkEveryTime,
+    });
     createReadStream(file).pipe(response);
   };
 }

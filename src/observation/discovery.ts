@@ -1,4 +1,4 @@
-import type { FactoryList, FolderView, PlaceChange } from "./contract.ts";
+import { type FactoryList, type FolderView, type PlaceChange, PlaceOutcome } from "./contract.ts";
 import { type FactoryHomeContents, readFactoryHome } from "./factory-discovery/factory-home.ts";
 import { type FactorySearch, startFactorySearch } from "./factory-discovery/factory-search.ts";
 import { openFolder } from "./search-places/folder-view.ts";
@@ -43,7 +43,7 @@ export function createDiscovery(
 
   async function changePlaces(change: Promise<PlaceChange>): Promise<PlaceChange> {
     const result = await change;
-    if (result.outcome === "changed") await search?.refreshPlaces();
+    if (result.outcome === PlaceOutcome.changed) await search?.refreshPlaces();
     return result;
   }
 

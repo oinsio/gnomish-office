@@ -12,7 +12,10 @@ const allowedCode: Record<string, string> = {
   "src/observation/factory-discovery/find.ts": `import { readdir } from "node:fs/promises"; export const find = readdir;`,
   "src/ui/office.tsx": `import { list } from "../observation/contract.ts"; import { choice } from "./choice-list/choice.ts"; export const Office = [list, choice];`,
   "src/ui/choice-list/choice.ts": "export const choice = 1;",
-  "src/workshop/task-journey.ts": "export const journey = 1;",
+  "src/ui/choice-list/choice-list-view-model.ts": `import { choice } from "./choice.ts"; export type ChoiceListModel = typeof choice; export const useChoiceList = () => choice;`,
+  "src/ui/choice-list/choice-list-view.tsx": `import { useRef } from "react"; import type { ChoiceListModel } from "./choice-list-view-model.ts"; export const ChoiceListView = (list: ChoiceListModel) => useRef(list);`,
+  "src/shared/clock.ts": "export const clock = 1;",
+  "src/workshop/task-journey.ts": `import { clock } from "../shared/clock.ts"; export const journey = clock;`,
 };
 
 /** Проверяет границы в отдельной копии кода, где файлы `changed` заменены или добавлены. */
@@ -95,6 +98,42 @@ test.each([
     "only-listed-libraries",
     {
       "src/ui/choice-list/choice.ts": `import picomatch from "picomatch"; export const choice = picomatch;`,
+    },
+  ],
+  [
+    "представление обращается к логике",
+    "view-only-shows",
+    {
+      "src/ui/choice-list/choice-list-view.tsx": `import { choice } from "./choice.ts"; export const ChoiceListView = choice;`,
+    },
+  ],
+  [
+    "представление само переводит тексты",
+    "view-only-shows",
+    {
+      "src/ui/choice-list/choice-list-view.tsx": `import { useTranslation } from "react-i18next"; export const ChoiceListView = useTranslation;`,
+    },
+  ],
+  [
+    "представление само запускает модель представления",
+    "view-gets-model-ready",
+    {
+      "src/ui/choice-list/choice-list-view.tsx": `import { useChoiceList } from "./choice-list-view-model.ts"; export const ChoiceListView = useChoiceList;`,
+    },
+  ],
+  [
+    "модель представления знает о внешнем виде",
+    "view-model-without-look",
+    {
+      "src/ui/choice-list/choice-list-view-model.ts": `import { ChoiceListView } from "./choice-list-view.tsx"; export const useChoiceList = () => ChoiceListView;`,
+      "src/ui/choice-list/choice-list-view.tsx": "export const ChoiceListView = 1;",
+    },
+  ],
+  [
+    "общий код зависит от контекста",
+    "shared-stands-alone",
+    {
+      "src/shared/clock.ts": `import { choice } from "../ui/choice-list/choice.ts"; export const clock = choice;`,
     },
   ],
   [

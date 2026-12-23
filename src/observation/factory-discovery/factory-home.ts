@@ -1,7 +1,12 @@
 import { stat } from "node:fs/promises";
-import { join } from "node:path";
-import type { Availability, Factory, NeverStartedProject } from "../contract.ts";
-import { folderProblemOf, readFolderNames } from "../folder-reading/folder-names.ts";
+import { Availability, type Factory, type NeverStartedProject } from "../contract.ts";
+import {
+  instancesFolder,
+  projectFile,
+  projectFolder,
+  projectsFolder,
+} from "../folder-reading/factory-home-layout.ts";
+import { FolderProblem, folderProblemOf, readFolderNames } from "../folder-reading/folder-names.ts";
 
 /** Что нашлось в одной папке фабрик. */
 export type FactoryHomeContents = {
@@ -23,49 +28,48 @@ async function readNamesIfPresent(path: string): Promise<string[]> {
     return (await readFolderNames(path)).filter((name) => !isHidden(name));
   } catch (error) {
     const problem = folderProblemOf(error);
-    if (problem === "notFound" || problem === "notAFolder") return [];
+    if (problem === FolderProblem.notFound || problem === FolderProblem.notAFolder) return [];
     throw error;
   }
 }
 
-async function isConfigured(projectFolder: string): Promise<boolean> {
+async function isConfigured(home: string, project: string): Promise<boolean> {
   try {
-    return (await stat(join(projectFolder, "project.yaml"))).isFile();
+    return (await stat(projectFile(home, project))).isFile();
   } catch (error) {
-    if (folderProblemOf(error) === "notFound") return false;
+    if (folderProblemOf(error) === FolderProblem.notFound) return false;
     throw error;
   }
 }
 
 async function addProject(contents: FactoryHomeContents, home: string, project: string) {
-  const projectFolder = join(home, "projects", project);
-  const instanceNames = await readNamesIfPresent(join(projectFolder, "serve"));
+  const instanceNames = await readNamesIfPresent(instancesFolder(home, project));
   for (const instanceName of instanceNames) {
     contents.factories.push({ home, project, instanceName });
   }
-  if (instanceNames.length === 0 && (await isConfigured(projectFolder))) {
+  if (instanceNames.length === 0 && (await isConfigured(home, project))) {
     contents.neverStartedProjects.push({ home, project });
   }
 }
 
 async function readProjects(home: string): Promise<FactoryHomeContents> {
-  const contents = emptyFactoryHome("available");
+  const contents = emptyFactoryHome(Availability.available);
   // Папки читаются по одной. Зависший диск тогда занимает одно системное чтение, а не все сразу.
-  for (const project of await readNamesIfPresent(join(home, "projects"))) {
+  for (const project of await readNamesIfPresent(projectsFolder(home))) {
     try {
       await addProject(contents, home, project);
     } catch (error) {
       if (!folderProblemOf(error)) throw error;
-      contents.unreadableFolders.push(join(home, "projects", project));
+      contents.unreadableFolders.push(projectFolder(home, project));
     }
   }
   return contents;
 }
 
 const availabilityByProblem = {
-  notFound: "notFound",
-  notAFolder: "notFound",
-  noAccess: "noAccess",
+  [FolderProblem.notFound]: Availability.notFound,
+  [FolderProblem.notAFolder]: Availability.notFound,
+  [FolderProblem.noAccess]: Availability.noAccess,
 } as const;
 
 // Requirement: observation/factory-discovery / Что считается фабрикой
@@ -78,6 +82,6 @@ export async function readFactoryHome(home: string): Promise<FactoryHomeContents
     return await readProjects(home);
   } catch (error) {
     const problem = folderProblemOf(error);
-    return emptyFactoryHome(problem ? availabilityByProblem[problem] : "unreadable");
+    return emptyFactoryHome(problem ? availabilityByProblem[problem] : Availability.unreadable);
   }
 }

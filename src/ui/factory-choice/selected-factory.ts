@@ -1,7 +1,6 @@
 import { createStore } from "zustand/vanilla";
-import { type Factory, factorySchema } from "../../observation/contract.ts";
+import { type Factory, factoryKey, factorySchema } from "../../observation/contract.ts";
 import { readStoredChoice, storeChoice } from "../stored-choice/stored-choice.ts";
-import { factoryKey } from "./factory-options.ts";
 
 const storedName = "selected-factory";
 
@@ -28,12 +27,16 @@ export function createSelectedFactory() {
 }
 
 /** Что показывает страница: открытую фабрику, сообщение о пропавшей или просьбу выбрать. */
+export const OpeningState = { open: "open", missing: "missing", none: "none" } as const;
+
 export type Opening =
-  { state: "open"; factory: Factory } | { state: "missing"; factory: Factory } | { state: "none" };
+  | { state: typeof OpeningState.open; factory: Factory }
+  | { state: typeof OpeningState.missing; factory: Factory }
+  | { state: typeof OpeningState.none };
 
 // Requirement: ui/factory-choice / Выбранная фабрика исчезла
 export function findOpening(selected: Factory | undefined, found: readonly Factory[]): Opening {
-  if (!selected) return { state: "none" };
+  if (!selected) return { state: OpeningState.none };
   const isFound = found.some((factory) => factoryKey(factory) === factoryKey(selected));
-  return { state: isFound ? "open" : "missing", factory: selected };
+  return { state: isFound ? OpeningState.open : OpeningState.missing, factory: selected };
 }

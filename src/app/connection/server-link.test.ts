@@ -1,14 +1,21 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import type { FactoryList } from "../../observation/contract.ts";
+import { type Clock, Temporal } from "../../shared/clock.ts";
 import { openServerLink } from "./server-link.ts";
 
 beforeEach(() => {
-  vi.useFakeTimers({ now: new Date(2026, 0, 15, 14, 5) });
+  vi.useFakeTimers({ now: Date.parse("2026-01-15T14:05:00Z") });
 });
 afterEach(() => {
   vi.useRealTimers();
 });
+
+/** Идёт вместе с таймерами, которыми управляет тест. */
+const testClock: Clock = {
+  now: () => Temporal.Instant.fromEpochMilliseconds(Date.now()),
+  timeZone: () => "UTC",
+};
 
 const bakeryList: FactoryList = {
   factories: [{ home: "/Users/anna/.gnomish", project: "bakery", instanceName: "default" }],
@@ -37,7 +44,7 @@ function openLink() {
     const source = new FakeSource();
     sources.push(source);
     return source;
-  });
+  }, testClock);
   onTestFinished(link.close);
   const current = () => {
     const source = sources.at(-1);
@@ -84,8 +91,7 @@ test("Список остаётся на экране: сохраняются с
   vi.advanceTimersByTime(60_000);
   expect(state()).toEqual({
     status: "lost",
-    list: bakeryList,
-    receivedAt: new Date(2026, 0, 15, 14, 5),
+    received: { list: bakeryList, receivedAt: Temporal.Instant.from("2026-01-15T14:05:00Z") },
   });
 });
 
@@ -126,7 +132,7 @@ test("Вкладка снова видна после долгой тишины:
   const { sources, current, state } = openLink();
   current().say("alive");
   // Браузер замедлил таймеры скрытой вкладки: время прошло, а таймер не сработал.
-  vi.setSystemTime(new Date(2026, 0, 15, 14, 15));
+  vi.setSystemTime(Date.parse("2026-01-15T14:15:00Z"));
   document.dispatchEvent(new Event("visibilitychange"));
   expect(state().status).toBe("lost");
   expect(sources).toHaveLength(2);

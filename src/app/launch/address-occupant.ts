@@ -1,24 +1,33 @@
 import { get } from "node:http";
+import type { ValueOf } from "../../shared/named-values.ts";
+import { ApiAddress, ownHost } from "../office-address.ts";
 
 /** По этому ответу второй запуск узнаёт, что приложение уже работает. */
 export const healthAnswer = JSON.stringify({ application: "gnomish-office" });
 
-const answerLimit = 2000;
+const answerLimitMs = 2000;
+const connectionRefused = "ECONNREFUSED";
 
-export type Occupant = "nobody" | "gnomish-office" | "other";
+export const Occupant = {
+  nobody: "nobody",
+  office: "gnomish-office",
+  otherProgram: "otherProgram",
+} as const;
+export type Occupant = ValueOf<typeof Occupant>;
 
 // Requirement: app/launch / Занятый адрес
 /** Кто отвечает на этом порту. Молчание дольше двух секунд значит, что там другая программа. */
 export function findOccupant(port: number): Promise<Occupant> {
   const { promise, resolve } = Promise.withResolvers<Occupant>();
   const request = get({
-    host: "127.0.0.1",
+    host: ownHost,
     port,
-    path: "/api/health",
-    signal: AbortSignal.timeout(answerLimit),
+    path: ApiAddress.health,
+    signal: AbortSignal.timeout(answerLimitMs),
   });
   request.on("error", (error) => {
-    resolve("code" in error && error.code === "ECONNREFUSED" ? "nobody" : "other");
+    const isPortFree = "code" in error && error.code === connectionRefused;
+    resolve(isPortFree ? Occupant.nobody : Occupant.otherProgram);
   });
   request.on("response", (response) => {
     let answer = "";
@@ -26,8 +35,10 @@ export function findOccupant(port: number): Promise<Occupant> {
     response.on("data", (chunk) => {
       answer += chunk;
     });
-    response.on("end", () => resolve(answer === healthAnswer ? "gnomish-office" : "other"));
-    response.on("error", () => resolve("other"));
+    response.on("end", () =>
+      resolve(answer === healthAnswer ? Occupant.office : Occupant.otherProgram),
+    );
+    response.on("error", () => resolve(Occupant.otherProgram));
   });
   return promise;
 }

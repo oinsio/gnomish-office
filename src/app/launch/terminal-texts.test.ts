@@ -14,7 +14,7 @@ test.each([
 // Scenario: app/launch / Порт задан неверно
 test("Сообщение о неверном порте называет переменную и значение", async () => {
   const { t } = await readTerminalTexts("src/ui/locales", "ru");
-  expect(t("terminal.wrongPort", { value: "abc" })).toBe(
+  expect(t("terminal.wrongSetting.GNOMISH_OFFICE_PORT", { value: "abc" })).toBe(
     "GNOMISH_OFFICE_PORT должна быть целым числом от 1 до 65535, а сейчас равна abc.",
   );
 });

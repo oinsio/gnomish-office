@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { WithTexts } from "../../../tests/fixtures/with-texts.tsx";
-import { type Choice, ChoiceList } from "./choice-list.tsx";
+import { ChoiceListView } from "./choice-list-view.tsx";
+import { type Choice, useChoiceList } from "./choice-list-view-model.ts";
 
 afterEach(cleanup);
 
@@ -13,6 +14,10 @@ const manyNames = (count: number) =>
   Array.from({ length: count }, (_, index) => `shop-${String(index + 1).padStart(2, "0")}`);
 /** Двенадцать фабрик, и только в имени `weather` есть буквы `wea`. */
 const twelve = [...manyNames(11), "weather"];
+
+function FactoryList(settings: Parameters<typeof useChoiceList>[0]) {
+  return <ChoiceListView list={useChoiceList(settings)} />;
+}
 
 function Factories({
   names,
@@ -30,7 +35,7 @@ function Factories({
   };
   return (
     <WithTexts>
-      <ChoiceList
+      <FactoryList
         caption="Фабрика"
         placeholder="Выберите фабрику"
         choices={names.map(toChoice)}

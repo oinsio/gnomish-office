@@ -1,7 +1,8 @@
 import type { FolderView, PlaceChange } from "../observation/contract.ts";
 
 /** Приложение не ответило или ответило непонятно. */
-export type NoAnswer = { outcome: "noAnswer" };
+export const noAnswer = "noAnswer";
+export type NoAnswer = { outcome: typeof noAnswer };
 
 /** О чём страница просит приложение. */
 export type OfficeRequests = {

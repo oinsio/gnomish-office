@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
+import { PageAddress } from "../page-addresses.ts";
 
-export type PageAddress = "/" | "/settings";
-
-const readAddress = (): PageAddress => (location.pathname === "/settings" ? "/settings" : "/");
+const readAddress = (): PageAddress =>
+  location.pathname === PageAddress.settings ? PageAddress.settings : PageAddress.main;
 
 /** Адрес открытой страницы. Переход попадает в историю, поэтому работает и кнопка «Назад» браузера. */
 export function usePageAddress(): [PageAddress, (address: PageAddress) => void] {

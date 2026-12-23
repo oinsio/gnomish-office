@@ -60,6 +60,16 @@
             "maxLines": 300,
             "skipBlankLines": true
           }
+        },
+        "noMagicNumbers": "error",
+        "noRestrictedGlobals": {
+          "level": "error",
+          "options": {
+            "deniedGlobals": {
+              "Date": "Время даёт src/shared/clock.ts.",
+              "Temporal": "Бери Temporal из src/shared/clock.ts."
+            }
+          }
         }
       }
     }
@@ -71,6 +81,21 @@
         "rules": {
           "complexity": {
             "noExcessiveLinesPerFunction": "off"
+          },
+          "style": {
+            "noMagicNumbers": "off",
+            "noRestrictedGlobals": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tools/**", "tests/**", "bin/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noMagicNumbers": "off",
+            "noRestrictedGlobals": "off"
           }
         }
       }

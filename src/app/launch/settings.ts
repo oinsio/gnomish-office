@@ -1,33 +1,69 @@
-import { homedir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import { defaultFactoryHome } from "../../observation/discovery.ts";
 
 const defaultPort = 4747;
 const highestPort = 65535;
+const applicationFolder = ".gnomish-office";
+const placesFileName = "search-places.json";
 
-export type PortSetting = { port: number } | { wrongValue: string };
+/** Пустая переменная считается незаданной. */
+const unlessEmpty = <Schema extends z.ZodType>(schema: Schema) =>
+  z.preprocess((value) => (value === "" ? undefined : value), schema);
 
-/** Порт из `GNOMISH_OFFICE_PORT`. Пустое значение считается незаданным, как и в `GNOMISH_HOME`. */
-export function readPort(value: string | undefined): PortSetting {
-  if (!value) return { port: defaultPort };
-  const port = /^\d+$/.test(value) ? Number(value) : 0;
-  return port >= 1 && port <= highestPort ? { port } : { wrongValue: value };
-}
+const portSchema = z
+  .string()
+  .regex(/^\d+$/)
+  .transform(Number)
+  .pipe(z.number().min(1).max(highestPort));
 
-/** Всё, что приложение узнаёт из ключей команды, переменных окружения и настроек системы. */
-export function readSettings(keys: readonly string[]) {
-  const homeFolder = homedir();
+/** Все переменные окружения, которые понимает приложение. Новая добавляется строкой здесь. */
+const environmentSchema = z.object({
+  GNOMISH_OFFICE_PORT: unlessEmpty(portSchema.default(defaultPort)),
+  GNOMISH_HOME: unlessEmpty(z.string().optional()),
+});
+
+/** Все ключи команды. Незнакомый ключ ничего не меняет. */
+const CommandKey = { withoutBrowser: "--no-open", development: "--dev" } as const;
+
+export type SettingSources = {
+  environment: NodeJS.ProcessEnv;
+  keys: readonly string[];
+  computer: { homeFolder: string; systemLanguage: string };
+};
+
+/** Переменная с неверным значением. Для `GNOMISH_HOME` подходит любой текст, поэтому её здесь нет. */
+export type WrongSetting = {
+  name: Exclude<keyof z.input<typeof environmentSchema>, "GNOMISH_HOME">;
+  value: string;
+};
+
+export type Settings = {
+  port: number;
+  opensBrowser: boolean;
+  isDevelopment: boolean;
+  systemLanguage: string;
+  searchPlaces: { homeFolder: string; defaultHome: string; placesFile: string };
+};
+
+/** Проверенные настройки или первая переменная с неверным значением. */
+export function readSettings(sources: SettingSources): Settings | { wrong: WrongSetting } {
+  const { environment, keys, computer } = sources;
+  const parsed = environmentSchema.safeParse(environment);
+  if (!parsed.success) {
+    const name = parsed.error.issues[0]?.path[0] as WrongSetting["name"];
+    return { wrong: { name, value: environment[name] ?? "" } };
+  }
+  const { homeFolder, systemLanguage } = computer;
   return {
-    port: readPort(process.env.GNOMISH_OFFICE_PORT),
-    opensBrowser: !keys.includes("--no-open"),
-    isDevelopment: keys.includes("--dev"),
-    systemLanguage: Intl.DateTimeFormat().resolvedOptions().locale,
+    port: parsed.data.GNOMISH_OFFICE_PORT,
+    opensBrowser: !keys.includes(CommandKey.withoutBrowser),
+    isDevelopment: keys.includes(CommandKey.development),
+    systemLanguage,
     searchPlaces: {
       homeFolder,
-      defaultHome: defaultFactoryHome(process.env.GNOMISH_HOME, homeFolder),
-      placesFile: join(homeFolder, ".gnomish-office", "search-places.json"),
+      defaultHome: defaultFactoryHome(parsed.data.GNOMISH_HOME, homeFolder),
+      placesFile: join(homeFolder, applicationFolder, placesFileName),
     },
   };
 }
-
-export type Settings = ReturnType<typeof readSettings>;

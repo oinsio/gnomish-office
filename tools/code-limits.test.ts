@@ -22,7 +22,7 @@ const repeat = (count: number, line: (index: number) => string) =>
   Array.from({ length: count }, (_, index) => line(index)).join("\n");
 
 const functionOfLines = (count: number) =>
-  `export function probe(log: (n: number) => void) {\n${repeat(count, (n) => `  log(${n});`)}\n}\n`;
+  `export function probe(log: () => void) {\n${repeat(count, () => "  log();")}\n}\n`;
 
 const nestedConditions = `export function probe(a: number) {
   if (a > 1) { if (a > 2) { if (a > 3) { if (a > 4) { if (a > 5) { return 1; } } } } }
@@ -54,4 +54,11 @@ test.each([
   ["запускается в одиночку", "test.only", "noFocusedTests"],
 ])("Тест %s", (_state, call, rule) => {
   expect(lint(`${call}("probe", () => {});\n`, "src/probe.test.ts")).toContain(rule);
+});
+
+test.each([
+  ["время мимо общих часов", "export const now = () => new Date();\n", "noRestrictedGlobals"],
+  ["число без имени", "export const isLong = (size: number) => size > 42;\n", "noMagicNumbers"],
+])("Нельзя: %s", (_ban, code, rule) => {
+  expect(lint(code)).toContain(rule);
 });

@@ -2,8 +2,18 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { join } from "node:path";
 import type { FactoryDiscovery } from "../../observation/discovery.ts";
 import { answerApi } from "../api.ts";
+import { HttpHeader, HttpStatus } from "../http.ts";
+import { isApiAddress, officeAddress, ownHost } from "../office-address.ts";
 import { createBuiltPage } from "./built-page.ts";
 import { isRequestAllowed } from "./request-guard.ts";
+
+/** Чужой сайт не сможет показать нашу страницу внутри своей и подставить нажатие человека. */
+const protectiveHeaders = new Map([
+  [HttpHeader.contentSecurityPolicy, "frame-ancestors 'none'"],
+  [HttpHeader.contentTypeOptions, "nosniff"],
+]);
+
+const builtPageFolder = "dist/page";
 
 type PageAnswer = (
   address: string,
@@ -16,7 +26,7 @@ async function preparePage(root: string, server: Server, isDevelopment: boolean)
     const { createDevelopmentPage } = await import("./development-page.ts");
     return createDevelopmentPage(root, server);
   }
-  const answerPage = await createBuiltPage(join(root, "dist/page"));
+  const answerPage = await createBuiltPage(join(root, builtPageFolder));
   const answer: PageAnswer = (address, _request, response) => answerPage(address, response);
   return answer;
 }
@@ -31,21 +41,19 @@ export async function createOfficeServer(
 
   async function answer(request: IncomingMessage, response: ServerResponse) {
     if (!isRequestAllowed(request, port)) {
-      response.writeHead(403).end();
+      response.writeHead(HttpStatus.forbidden).end();
       return;
     }
-    // Чужой сайт не сможет показать нашу страницу внутри своей и подставить нажатие человека.
-    response.setHeader("content-security-policy", "frame-ancestors 'none'");
-    response.setHeader("x-content-type-options", "nosniff");
-    const { pathname } = new URL(request.url ?? "/", `http://127.0.0.1:${port}`);
-    if (pathname.startsWith("/api/")) await answerApi(discovery, request, response);
+    response.setHeaders(protectiveHeaders);
+    const { pathname } = new URL(request.url ?? "", officeAddress(port));
+    if (isApiAddress(pathname)) await answerApi(discovery, request, response);
     else await answerPage(pathname, request, response);
   }
 
   server.on("request", (request, response) => {
     answer(request, response).catch((error: unknown) => {
       process.stderr.write(`${request.method} ${request.url}: ${String(error)}\n`);
-      if (!response.headersSent) response.writeHead(500);
+      if (!response.headersSent) response.writeHead(HttpStatus.serverError);
       response.end();
     });
   });
@@ -56,6 +64,6 @@ export async function createOfficeServer(
 export function listen(server: Server, port: number): Promise<string | undefined> {
   const { promise, resolve } = Promise.withResolvers<string | undefined>();
   server.once("error", (error) => resolve("code" in error ? String(error.code) : error.message));
-  server.listen(port, "127.0.0.1", () => resolve(undefined));
+  server.listen(port, ownHost, () => resolve(undefined));
   return promise;
 }

@@ -1,14 +1,22 @@
 import type { Dirent } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { compareNames } from "../../shared/alphabet.ts";
+import type { ValueOf } from "../../shared/named-values.ts";
 
-export type FolderProblem = "notFound" | "notAFolder" | "noAccess";
+/** Почему система не дала прочитать папку. */
+export const FolderProblem = {
+  notFound: "notFound",
+  notAFolder: "notAFolder",
+  noAccess: "noAccess",
+} as const;
+export type FolderProblem = ValueOf<typeof FolderProblem>;
 
 const problemByCode: Record<string, FolderProblem> = {
-  ENOENT: "notFound",
-  ENOTDIR: "notAFolder",
-  EACCES: "noAccess",
-  EPERM: "noAccess",
+  ENOENT: FolderProblem.notFound,
+  ENOTDIR: FolderProblem.notAFolder,
+  EACCES: FolderProblem.noAccess,
+  EPERM: FolderProblem.noAccess,
 };
 
 /** Понятная причина отказа системы. Для остальных ошибок возвращает `undefined`. */
@@ -34,5 +42,5 @@ export async function readFolderNames(path: string): Promise<string[]> {
   for (const entry of await readdir(path, { withFileTypes: true })) {
     if (await isFolder(path, entry)) names.push(entry.name);
   }
-  return names.sort(new Intl.Collator("en").compare);
+  return names.sort(compareNames);
 }

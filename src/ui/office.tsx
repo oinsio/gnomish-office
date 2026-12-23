@@ -1,26 +1,31 @@
-import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
-import { useStore } from "zustand";
-import type { FactoryList } from "../observation/contract.ts";
-import { FactoryChoice } from "./factory-choice/factory-choice.tsx";
-import { SearchPlaces } from "./factory-choice/search-places.tsx";
-import { createSelectedFactory, findOpening } from "./factory-choice/selected-factory.ts";
+import { MainPageView } from "./factory-choice/main-page-view.tsx";
+import { type ReceivedList, useMainPage } from "./factory-choice/main-page-view-model.ts";
+import { createSelectedFactory } from "./factory-choice/selected-factory.ts";
 import type { InterfaceTexts, Locale } from "./interface-texts.ts";
-import "./office.css";
 import type { OfficeRequests } from "./office-requests.ts";
+import { OfficeView } from "./office-view.tsx";
+import { PageAddress } from "./page-addresses.ts";
 import { usePageAddress } from "./settings-page/page-address.ts";
-import { SettingsPage } from "./settings-page/settings-page.tsx";
+import { SettingsPageView } from "./settings-page/settings-page-view.tsx";
+import { useSettingsPage } from "./settings-page/settings-page-view-model.ts";
 
-type PagesProps = {
+const officeName = "Gnomish Office";
+
+type OfficePagesProps = {
+  locales: Locale[];
   connectionStatus: ReactNode;
-  isConnected: boolean;
-  /** Последний полученный список. Его нет, пока приложение ничего не прислало. */
-  list: FactoryList | undefined;
-  receivedAt: Date | undefined;
+  /** Списка нет, пока приложение ничего не прислало. */
+  received: ReceivedList | undefined;
   requests: OfficeRequests;
+  /** Часовой пояс, в котором человек видит время. */
+  timeZone: string;
 };
 
-type OfficeProps = PagesProps & { texts: { i18n: InterfaceTexts; locales: Locale[] } };
+type OfficeProps = Omit<OfficePagesProps, "locales"> & {
+  texts: { i18n: InterfaceTexts; locales: Locale[] };
+};
 
 function useDocumentLanguage() {
   const { t, i18n } = useTranslation();
@@ -31,50 +36,37 @@ function useDocumentLanguage() {
   }, [i18n.language, title]);
 }
 
-// Requirement: app/connection / Последние сведения без связи
-function StaleNote({ receivedAt }: { receivedAt: Date }) {
-  const { t, i18n } = useTranslation();
-  const time = new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit" });
-  return <p className="trouble">{t("connection.stale", { time: time.format(receivedAt) })}</p>;
+// Здесь модели страниц встречаются с их видом. Чтобы заменить вид, достаточно подставить другие
+// представления в этом файле.
+function MainPage(settings: Parameters<typeof useMainPage>[0]) {
+  return <MainPageView page={useMainPage(settings)} />;
 }
 
-function OfficePages({ locales, ...props }: PagesProps & { locales: Locale[] }) {
-  const { connectionStatus, isConnected, list, receivedAt, requests } = props;
+function SettingsPage({ locales, onBack }: { locales: Locale[]; onBack: () => void }) {
+  return <SettingsPageView page={useSettingsPage(locales, onBack)} />;
+}
+
+function OfficePages(props: OfficePagesProps) {
+  const { locales, connectionStatus, received, requests, timeZone } = props;
   const { t } = useTranslation();
   const [address, go] = usePageAddress();
   const [selectedFactory] = useState(createSelectedFactory);
-  const { selected, choose, acceptFound } = useStore(selectedFactory);
   useDocumentLanguage();
-  useLayoutEffect(() => {
-    if (list) acceptFound(list.factories);
-  }, [list, acceptFound]);
 
+  const isMainPage = address === PageAddress.main;
+  const settings = { label: t("settings.open"), open: () => go(PageAddress.settings) };
   return (
-    <>
-      <header>
-        <strong>Gnomish Office</strong>
-        {connectionStatus}
-        {address === "/" && (
-          <button type="button" aria-label={t("settings.open")} onClick={() => go("/settings")}>
-            <span aria-hidden="true">⚙</span>
-          </button>
-        )}
-      </header>
-      <main>
-        {address === "/settings" && <SettingsPage locales={locales} onBack={() => go("/")} />}
-        {address === "/" && list && (
-          <>
-            {!isConnected && receivedAt && <StaleNote receivedAt={receivedAt} />}
-            <FactoryChoice
-              list={list}
-              opening={findOpening(selected, list.factories)}
-              onChoose={choose}
-            />
-            <SearchPlaces list={list} isConnected={isConnected} requests={requests} />
-          </>
-        )}
-      </main>
-    </>
+    <OfficeView
+      name={officeName}
+      connectionStatus={connectionStatus}
+      settings={isMainPage ? settings : undefined}
+    >
+      {isMainPage ? (
+        received && <MainPage {...{ received, requests, timeZone, selectedFactory }} />
+      ) : (
+        <SettingsPage locales={locales} onBack={() => go(PageAddress.main)} />
+      )}
+    </OfficeView>
   );
 }
 

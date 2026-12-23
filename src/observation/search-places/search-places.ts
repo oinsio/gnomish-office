@@ -1,91 +1,97 @@
 import { realpath } from "node:fs/promises";
-import type { PlaceChange, PlaceRefusal } from "../contract.ts";
+import { type PlaceChange, PlaceOutcome, PlaceRefusal } from "../contract.ts";
 import { late, within } from "../folder-reading/deadline.ts";
+import {
+  addPlace,
+  createKnownPlaces,
+  type FactoryHome,
+  type KnownPlaces,
+  removePlace,
+} from "./known-places.ts";
 import { readPlacesFile, writePlacesFile } from "./places-file.ts";
 import { expandTypedPath, findPlaceRefusal } from "./typed-path.ts";
 
 export type SearchPlacesSettings = { homeFolder: string; defaultHome: string; placesFile: string };
 
-/** Папка по умолчанию стоит первой. */
-export type KnownPlaces = { homes: string[]; brokenFile: string | null };
+/** Места поиска и путь к файлу с ними, если этот файл испорчен. */
+export type PlacesReading = { places: KnownPlaces; brokenFile: string | null };
 
-const changed: PlaceChange = { outcome: "changed" };
-const refuse = (reason: PlaceRefusal): PlaceChange => ({ outcome: "refused", reason });
+const changed: PlaceChange = { outcome: PlaceOutcome.changed };
+const refuse = (reason: PlaceRefusal): PlaceChange => ({ outcome: PlaceOutcome.refused, reason });
+const isRefusal = (result: KnownPlaces | PlaceRefusal) => typeof result === "string";
 
-const linkReadingLimit = 1000;
+const linkReadingLimitMs = 1000;
 
-/** Путь, в котором система раскрыла ссылки. Если диск недоступен, прежний путь. */
-async function followLinks(path: string): Promise<string> {
+/** Раскрывает ссылки. Если диск недоступен, путь остаётся прежним. */
+async function followLinks(path: string): Promise<FactoryHome> {
   const real = await within(
-    linkReadingLimit,
+    linkReadingLimitMs,
     realpath(path).catch(() => path),
   );
-  return real === late ? path : real;
+  return { path, realPath: real === late ? path : real };
 }
 
-/** Места поиска. Единственный источник правды о добавленных местах это файл приложения. */
+/** Читает и меняет места поиска. Единственный источник правды о них это файл приложения. */
 export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: SearchPlacesSettings) {
   let lastChange: Promise<unknown> = Promise.resolve();
-  let known: { added: string; homes: string[] } | undefined;
+  let lastRead: { paths: string; places: KnownPlaces } | undefined;
 
-  // Requirement: observation/search-places / Одно место один раз
-  /** Одна и та же папка входит в места один раз, даже если к ней ведут разные пути. */
-  async function withoutRepeats(homes: readonly string[]): Promise<string[]> {
-    const realPaths = await Promise.all(homes.map(followLinks));
-    return homes.filter((_home, index) => realPaths.indexOf(realPaths[index] ?? "") === index);
+  async function resolvePlaces(paths: readonly string[]): Promise<KnownPlaces> {
+    return createKnownPlaces(
+      await followLinks(defaultHome),
+      await Promise.all(paths.map(followLinks)),
+    );
   }
 
-  async function read(): Promise<KnownPlaces> {
-    const added = await readPlacesFile(placesFile);
-    if (!added) return { homes: [defaultHome], brokenFile: placesFile };
-    // Список читают раз в секунду, а ссылки раскрываем заново, только когда он изменился.
-    const key = JSON.stringify(added);
-    if (known?.added !== key) {
-      known = { added: key, homes: await withoutRepeats([defaultHome, ...added]) };
-    }
-    return { homes: known.homes, brokenFile: null };
+  async function read(): Promise<PlacesReading> {
+    const saved = await readPlacesFile(placesFile);
+    const paths = saved ?? [];
+    // Файл читают раз в секунду, а ссылки раскрываем заново, только когда он изменился.
+    const key = JSON.stringify(paths);
+    if (lastRead?.paths !== key) lastRead = { paths: key, places: await resolvePlaces(paths) };
+    return { places: lastRead.places, brokenFile: saved ? null : placesFile };
   }
 
-  async function save(places: readonly string[]): Promise<PlaceChange> {
+  // Requirement: observation/search-places / Места сохраняются
+  async function save({ added }: KnownPlaces): Promise<PlaceChange> {
     try {
-      await writePlacesFile(placesFile, places);
+      const paths = added.map(({ path }) => path);
+      await writePlacesFile(placesFile, paths);
       return changed;
     } catch {
       // Причин много: нет прав, кончилось место, диск отключён. Человеку важно, какой файл не записан.
-      return { outcome: "notSaved", file: placesFile };
+      return { outcome: PlaceOutcome.notSaved, file: placesFile };
     }
   }
 
-  // Requirement: observation/search-places / Добавление места по пути
-  async function addNow(typed: string): Promise<PlaceChange> {
-    const { homes, brokenFile } = await read();
-    if (brokenFile) return { outcome: "fileBroken", file: brokenFile };
-    const path = expandTypedPath(typed, homeFolder);
-    if (!path) return refuse("incompletePath");
-    const reason = await findPlaceRefusal(path);
-    if (reason) return refuse(reason);
-    const isNew = (await withoutRepeats([...homes, path])).length > homes.length;
-    return isNew ? save([...homes.slice(1), path]) : refuse("alreadyAdded");
-  }
-
-  // Requirement: observation/search-places / Удаление места
-  async function removeNow(home: string): Promise<PlaceChange> {
-    const { homes, brokenFile } = await read();
-    if (home === defaultHome) return refuse("defaultPlace");
-    if (brokenFile) return { outcome: "fileBroken", file: brokenFile };
-    return homes.includes(home) ? save(homes.slice(1).filter((other) => other !== home)) : changed;
+  /** Меняет места по правилам агрегата и сохраняет итог. Испорченный файл не затирает. */
+  async function change(
+    decide: (places: KnownPlaces) => Promise<KnownPlaces | PlaceRefusal>,
+  ): Promise<PlaceChange> {
+    const { places, brokenFile } = await read();
+    if (brokenFile) return { outcome: PlaceOutcome.fileBroken, file: brokenFile };
+    const result = await decide(places);
+    return isRefusal(result) ? refuse(result) : save(result);
   }
 
   /** Изменения идут по очереди, иначе второе затёрло бы первое. */
-  function afterLastChange(change: () => Promise<PlaceChange>): Promise<PlaceChange> {
-    const next = lastChange.then(change);
+  function afterLastChange(
+    decide: (places: KnownPlaces) => Promise<KnownPlaces | PlaceRefusal>,
+  ): Promise<PlaceChange> {
+    const next = lastChange.then(() => change(decide));
     lastChange = next.catch(() => undefined);
     return next;
   }
 
   return {
     read,
-    add: (typed: string) => afterLastChange(() => addNow(typed)),
-    remove: (home: string) => afterLastChange(() => removeNow(home)),
+    // Requirement: observation/search-places / Добавление места по пути
+    add: (typed: string) =>
+      afterLastChange(async (places) => {
+        const path = expandTypedPath(typed, homeFolder);
+        if (!path) return PlaceRefusal.incompletePath;
+        return (await findPlaceRefusal(path)) ?? addPlace(places, await followLinks(path));
+      }),
+    remove: (path: string) => afterLastChange(async (places) => removePlace(places, path)),
   };
 }
