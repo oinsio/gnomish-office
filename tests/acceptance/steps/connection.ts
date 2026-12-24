@@ -9,7 +9,11 @@ const lost = "Связи нет";
 
 Given("страница показывает {text}", async ({ application, page, site }, text: string) => {
   await site.openMainPage();
-  if (text === lost) await application.stop("SIGKILL");
+  if (text === lost) {
+    // Поле появляется вместе с первым списком. Без списка на странице нечего было бы проверять.
+    await expect(site.pathField).toBeVisible();
+    await application.stop("SIGKILL");
+  }
   await expect(page.getByText(text, { exact: true })).toBeVisible({ timeout: preparationMs });
 });
 
