@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { expect } from "@playwright/test";
 import en from "../../../src/ui/locales/en.json" with { type: "json" };
 import ru from "../../../src/ui/locales/ru.json" with { type: "json" };
+import type { Application } from "../application.ts";
 import { copyWithLocales } from "../application-build.ts";
 import { Given, Then, When } from "../scenario-test.ts";
 import type { Site } from "../site.ts";
@@ -10,6 +11,7 @@ import type { Site } from "../site.ts";
 const meta = (code: string, changed: object = {}) => ({
   _meta: { code, name: code, nativeName: code, baseLanguage: code, emoji: "🏳️", ...changed },
 });
+type Texts = Record<string, Record<string, string>>;
 const dialect = "Гномий";
 const connected: Record<string, string> = {
   en: en.connection.connected,
@@ -115,6 +117,52 @@ Given(
   },
 );
 
+/** Тексты языка вместе с правками, которые сценарий внёс раньше. */
+const textsOf = (application: Application, file: string) =>
+  structuredClone(application.locales.get(file) ?? { "en.json": en, "ru.json": ru }[file]) as Texts;
+
+function changeText(application: Application, file: string, change: (texts: Texts) => void) {
+  const texts = textsOf(application, file);
+  change(texts);
+  application.locales.set(file, texts);
+}
+
+function splitName(name: string): [section: string, key: string] {
+  const [section = "", key = ""] = name.split(".");
+  return [section, key];
+}
+
+Given("в файле {value} нет текста {value}", ({ application }, file: string, name: string) => {
+  const [section, key] = splitName(name);
+  changeText(application, file, (texts) => {
+    expect(texts[section]).toHaveProperty(key);
+    delete texts[section]?.[key];
+  });
+});
+
+Given(
+  "в файле {value} текст {value} звучит {text}",
+  ({ application }, file: string, name: string, text: string) => {
+    const [section, key] = splitName(name);
+    changeText(application, file, (texts) => {
+      expect(texts[section]).toHaveProperty(key);
+      texts[section] = { ...texts[section], [key]: text };
+    });
+  },
+);
+
+Given(
+  "в файле {value} текст {value} записан в формах {values}",
+  ({ application }, file: string, name: string, forms: string[]) => {
+    changeText(application, file, (texts) => {
+      texts.list = {
+        ...texts.list,
+        ...Object.fromEntries(forms.map((form) => [`${name}_${form}`, "{{count}}"])),
+      };
+    });
+  },
+);
+
 When("человек открывает список языков", async ({ site }) => {
   await openLanguages(site);
 });
@@ -145,6 +193,19 @@ When("агент запускает проверки перед коммитом
 Then("проверки не проходят", ({ application }) => {
   expect(application.lastAnswer().status).toBe(1);
 });
+
+Then("проверки проходят", ({ application }) => {
+  const { status, body } = application.lastAnswer();
+  expect(status, body).toBe(0);
+});
+
+Then(
+  "проверки называют файл {value} и текст {value}",
+  ({ application }, file: string, name: string) => {
+    const lines = application.lastAnswer().body.split("\n");
+    expect(lines.filter((line) => line.includes(file) && line.includes(name))).not.toEqual([]);
+  },
+);
 
 Then(
   "проверки называют файл {value} и поле {value}",

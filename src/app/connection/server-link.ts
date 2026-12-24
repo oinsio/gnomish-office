@@ -6,6 +6,7 @@ import { Attempt, ConnectionStatus, firstLink, LinkEvent, nextLink } from "./lin
 import { createPageRefresh, type PageRefresh } from "./page-refresh.ts";
 
 const silenceLimitMs = 5000;
+const visibilityChange = "visibilitychange" satisfies keyof DocumentEventMap;
 const visibleTab: DocumentVisibilityState = "visible";
 
 export type LinkState = {
@@ -105,14 +106,14 @@ export function openServerLink({
 
   connect();
   waitForSilence();
-  document.addEventListener("visibilitychange", onVisibilityChange);
+  document.addEventListener(visibilityChange, onVisibilityChange);
   return {
     store,
     close: () => {
       source.close();
       clearTimeout(silenceTimer);
       clearTimeout(pauseTimer);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
+      document.removeEventListener(visibilityChange, onVisibilityChange);
     },
   };
 }

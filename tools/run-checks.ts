@@ -47,6 +47,6 @@ export async function runInOrder(groups: Check[][]): Promise<void> {
 
 export const quickChecks: Check[] = [
   { name: "Оформление и пределы кода", command: "biome check --error-on-warnings" },
-  { name: "Типы", command: "tsc" },
+  { name: "Типы", command: "node tools/texts/write-text-types.ts && tsc" },
   { name: "Быстрые тесты", command: "vitest run --project fast" },
 ];

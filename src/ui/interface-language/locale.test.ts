@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { buildLocales } from "./locale.ts";
+import { findTranslationGaps } from "./translation-gaps.ts";
 
 const german = {
   code: "de",
@@ -40,25 +41,17 @@ const localeFiles = Object.fromEntries(
   ]),
 );
 
-function textNames(texts: object, prefix = ""): string[] {
-  return Object.entries(texts).flatMap(([name, text]) =>
-    typeof text === "string" ? [prefix + name] : textNames(text, `${prefix}${name}.`),
-  );
-}
-
 test("Все файлы языков приложения описаны полно", () => {
-  expect(buildLocales(localeFiles).map(({ code }) => code)).toEqual(["en", "ru"]);
+  expect(() => buildLocales(localeFiles)).not.toThrow();
 });
 
-test("В языках приложения нет текстов, которых нет в английском", () => {
+// Scenario: ui/interface-language / Новый основной язык переведён не полностью
+test("Тексты языков приложения не расходятся с английскими", () => {
   const locales = buildLocales(localeFiles);
-  const known = new Set(
-    locales.filter(({ code }) => code === "en").flatMap(({ texts }) => textNames(texts)),
+  const english = locales.filter(({ code }) => code === "en");
+  expect(english).toHaveLength(1);
+  const gaps = english.flatMap((original) =>
+    locales.flatMap((locale) => findTranslationGaps(locale, original)),
   );
-  const unknown = locales.flatMap(({ code, texts }) =>
-    textNames(texts)
-      .filter((name) => !known.has(name))
-      .map((name) => `${code}: ${name}`),
-  );
-  expect(unknown).toEqual([]);
+  expect(gaps).toEqual([]);
 });

@@ -7,5 +7,8 @@ import { isNodeTooOld } from "../bin/node-version.js";
 if (!isNodeTooOld(process.versions.node)) {
   execSync("npm run build", { stdio: "inherit" });
   // Когда npm скачал приложение архивом, папки .git нет и подключать проверки некуда.
-  if (existsSync(".git")) execSync("git config core.hooksPath .githooks", { stdio: "inherit" });
+  if (existsSync(".git")) {
+    execSync("git config core.hooksPath .githooks", { stdio: "inherit" });
+    execSync("node tools/texts/write-text-types.ts", { stdio: "inherit" });
+  }
 }

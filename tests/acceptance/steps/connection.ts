@@ -84,7 +84,13 @@ Then(
   },
 );
 
-const unclearList = 'event: alive\ndata: {}\n\nevent: list\ndata: {"kind":"новый вид"}\n\n';
+const unclearList = `event: alive
+data: {}
+
+event: list
+data: {"kind":"новый вид"}
+
+`;
 
 /** Приложение новее страницы. Пока `isOutdated` верно, страница получает список, которого не знает. */
 async function sendUnclearList(page: Page, isOutdated: () => boolean) {

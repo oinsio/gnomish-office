@@ -4,6 +4,8 @@ import { Key } from "../keyboard.ts";
 import type { SettingsPageModel } from "./settings-page-view-model.ts";
 import "./settings-page-view.css";
 
+const keyPress = "keydown" satisfies keyof WindowEventMap;
+
 // Requirement: ui/settings-page / Возврат из настроек
 export function SettingsPageView({ page }: { page: SettingsPageModel }) {
   const { title, languages, back } = page;
@@ -13,8 +15,8 @@ export function SettingsPageView({ page }: { page: SettingsPageModel }) {
       // Если Esc закрыл открытый список, страница остаётся.
       if (event.key === Key.escape && !event.defaultPrevented) back.act();
     };
-    addEventListener("keydown", onKeyDown);
-    return () => removeEventListener("keydown", onKeyDown);
+    addEventListener(keyPress, onKeyDown);
+    return () => removeEventListener(keyPress, onKeyDown);
   }, [back]);
 
   return (

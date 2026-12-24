@@ -11,6 +11,8 @@ import type { ChoiceListModel } from "./choice-list-view-model.ts";
 import "./choice-list-view.css";
 import { OpenChoicesView } from "./open-choices-view.tsx";
 
+const press = "pointerdown" satisfies keyof DocumentEventMap;
+
 const focusStops = "input, [role=option]";
 
 /** На сколько остановок сдвигает фокус каждая стрелка. */
@@ -32,8 +34,8 @@ function useClosingOutside(
     const onPress = (event: PointerEvent) => {
       if (!area.current?.contains(event.target as Node)) close();
     };
-    document.addEventListener("pointerdown", onPress);
-    return () => document.removeEventListener("pointerdown", onPress);
+    document.addEventListener(press, onPress);
+    return () => document.removeEventListener(press, onPress);
   }, [area, isOpen, close]);
 }
 
