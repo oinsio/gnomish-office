@@ -3,9 +3,7 @@ import { FolderDialogView } from "./folder-dialog-view.tsx";
 import type { SearchPlacesModel } from "./search-places-view-model.ts";
 import "./search-places-view.css";
 
-type PlaceRowProps = { place: SearchPlacesModel["places"][number]; canChange: boolean };
-
-function PlaceRow({ place, canChange }: PlaceRowProps) {
+function PlaceRow({ place }: { place: SearchPlacesModel["places"][number] }) {
   const { path, troubleText, unreadableFolders, removal } = place;
   return (
     <li>
@@ -16,7 +14,7 @@ function PlaceRow({ place, canChange }: PlaceRowProps) {
           <button
             type="button"
             aria-label={removal.label}
-            disabled={!canChange}
+            disabled={!removal.act}
             onClick={removal.act}
           >
             {removal.text}
@@ -32,13 +30,11 @@ function PlaceRow({ place, canChange }: PlaceRowProps) {
   );
 }
 
-type PathFieldProps = { field: SearchPlacesModel["pathField"]; canChange: boolean };
-
-function PathField({ field, canChange }: PathFieldProps) {
+function PathField({ field }: { field: SearchPlacesModel["pathField"] }) {
   const fieldId = useId();
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    if (canChange) field.submit();
+    field.submit?.();
   };
   return (
     <form onSubmit={submit}>
@@ -52,7 +48,7 @@ function PathField({ field, canChange }: PathFieldProps) {
         value={field.text}
         onChange={(event) => field.type(event.target.value)}
       />
-      <button type="submit" disabled={!canChange}>
+      <button type="submit" disabled={!field.submit}>
         {field.submitText}
       </button>
     </form>
@@ -60,24 +56,24 @@ function PathField({ field, canChange }: PathFieldProps) {
 }
 
 export function SearchPlacesView({ search }: { search: SearchPlacesModel }) {
-  const { title, places, canChange, brokenFileText, pathField } = search;
+  const { title, places, brokenFileText, pathField } = search;
   const { refusalText, pickFolder, hintText, dialog } = search;
   return (
     <section className="search-places">
       <h2>{title}</h2>
       <ul>
         {places.map((place) => (
-          <PlaceRow key={place.path} place={place} canChange={canChange} />
+          <PlaceRow key={place.path} place={place} />
         ))}
       </ul>
       {brokenFileText && <p className="trouble">{brokenFileText}</p>}
-      <PathField field={pathField} canChange={canChange} />
+      <PathField field={pathField} />
       {refusalText && (
         <p role="alert" className="trouble">
           {refusalText}
         </p>
       )}
-      <button type="button" disabled={!canChange} onClick={pickFolder.act}>
+      <button type="button" disabled={!pickFolder.act} onClick={pickFolder.act}>
         {pickFolder.text}
       </button>
       {hintText && <p className="quiet">{hintText}</p>}

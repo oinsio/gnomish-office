@@ -51,13 +51,13 @@ export function ChoiceListView({ list }: { list: ChoiceListModel }) {
     focusRow();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (!isOpen) return;
     const step = focusSteps[event.key];
-    const isHandled = isOpen && (event.key === Key.escape || step !== undefined);
-    if (!isHandled) return;
+    if (event.key === Key.escape) closeByKey();
+    else if (step !== undefined) moveFocus(event.currentTarget, step);
+    else return;
     // Клавишу обработал список. Страница по этому знаку не закрывается вместе с ним.
     event.preventDefault();
-    if (step === undefined) closeByKey();
-    else moveFocus(event.currentTarget, step);
   };
   const onBlur = ({ relatedTarget }: FocusEvent) => {
     const isFocusElsewhere = relatedTarget && !area.current?.contains(relatedTarget);

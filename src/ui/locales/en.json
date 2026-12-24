@@ -25,6 +25,8 @@
     "connected": "Connected",
     "lost": "Disconnected",
     "advice": "If the application is closed, start it with",
+    "unclearList": "The page does not understand the application",
+    "restartAdvice": "Close the application and start it again with",
     "stale": "This information was received at {{time}} and may be out of date.",
     "neededForPlaces": "Search places can be changed only while the page is connected to the application."
   },

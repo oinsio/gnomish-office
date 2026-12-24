@@ -17,19 +17,20 @@ type SearchPlacesSettings = {
   requests: OfficeRequests;
 };
 
+/** Действие, которое сейчас может быть недоступно. Тогда его нет, а кнопка остаётся на месте. */
+type Action = (() => void) | undefined;
+
 type PlaceModel = {
   path: string;
   troubleText: string | undefined;
   unreadableFolders: { path: string; text: string }[];
   /** Место по умолчанию убрать нельзя, поэтому у него такого действия нет. */
-  removal: { text: string; label: string; act: () => void } | undefined;
+  removal: { text: string; label: string; act: Action } | undefined;
 };
 
 export type SearchPlacesModel = {
   title: string;
   places: PlaceModel[];
-  /** Без связи и с испорченным файлом места только показываем. */
-  canChange: boolean;
   brokenFileText: string | undefined;
   pathField: {
     caption: string;
@@ -37,10 +38,10 @@ export type SearchPlacesModel = {
     text: string;
     type: (text: string) => void;
     submitText: string;
-    submit: () => void;
+    submit: Action;
   };
   refusalText: string | undefined;
-  pickFolder: { text: string; act: () => void };
+  pickFolder: { text: string; act: Action };
   hintText: string | undefined;
   dialog: FolderDialogModel | undefined;
 };
@@ -63,7 +64,7 @@ function describeRefusal(change: PlaceChange | NoAnswer, t: TFunction): string |
   }
 }
 
-function toPlaceModel(place: SearchPlace, t: TFunction, remove: () => void): PlaceModel {
+function toPlaceModel(place: SearchPlace, t: TFunction, remove: Action): PlaceModel {
   const { home, isDefault, availability, unreadableFolders } = place;
   const removal = {
     text: t("places.remove"),
@@ -109,10 +110,18 @@ export function useSearchPlaces(settings: SearchPlacesSettings): SearchPlacesMod
   const { openFolder } = requests;
   const { open, dialog } = useFolderDialog({ isConnected, openFolder, onChoose: add });
 
+  /** Без связи и с испорченным файлом места только показываем. */
+  const whenChangeable = (act: () => void): Action => (isConnected && !file ? act : undefined);
+
   return {
     title: t("places.title"),
-    places: searchPlaces.map((place) => toPlaceModel(place, t, () => remove(place.home))),
-    canChange: isConnected && !file,
+    places: searchPlaces.map((place) =>
+      toPlaceModel(
+        place,
+        t,
+        whenChangeable(() => void remove(place.home)),
+      ),
+    ),
     brokenFileText: file ? t("places.fileBroken", { file }) : undefined,
     pathField: {
       caption: t("places.path"),
@@ -120,10 +129,10 @@ export function useSearchPlaces(settings: SearchPlacesSettings): SearchPlacesMod
       text: path,
       type: setPath,
       submitText: t("places.add"),
-      submit: () => void add(path),
+      submit: whenChangeable(() => void add(path)),
     },
     refusalText: lastChange && describeRefusal(lastChange, t),
-    pickFolder: { text: t("places.pick"), act: open },
+    pickFolder: { text: t("places.pick"), act: whenChangeable(open) },
     hintText: isConnected ? undefined : t("connection.neededForPlaces"),
     dialog,
   };

@@ -6,24 +6,26 @@ import { Office } from "../ui/office.tsx";
 import { preparePageTexts } from "../ui/page-texts.ts";
 import { ConnectionStatusView } from "./connection/connection-status-view.tsx";
 import { useConnectionStatus } from "./connection/connection-status-view-model.ts";
+import { ConnectionStatus } from "./connection/link-transitions.ts";
 import { requests } from "./connection/requests.ts";
-import { ConnectionStatus, openServerLink } from "./connection/server-link.ts";
+import { type LinkState, openServerLink } from "./connection/server-link.ts";
 
 const texts = preparePageTexts();
 const { store } = openServerLink();
 
 /** Тексты даёт `Office`, поэтому модель запускается внутри него. */
-function Connection({ status }: { status: ConnectionStatus }) {
-  return <ConnectionStatusView connection={useConnectionStatus(status)} />;
+function Connection({ link }: { link: LinkState }) {
+  return <ConnectionStatusView connection={useConnectionStatus(link)} />;
 }
 
 function Page() {
-  const { status, received } = useStore(store);
+  const link = useStore(store);
+  const { status, received } = link;
   const isConnected = status === ConnectionStatus.connected;
   return (
     <Office
       texts={texts}
-      connectionStatus={<Connection status={status} />}
+      connectionStatus={<Connection link={link} />}
       received={received && { ...received, isConnected }}
       requests={requests}
       timeZone={systemClock.timeZone()}

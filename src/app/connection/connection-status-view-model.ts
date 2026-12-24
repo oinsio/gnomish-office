@@ -1,23 +1,33 @@
 import { useTranslation } from "react-i18next";
-import { ConnectionStatus } from "./server-link.ts";
+import { ConnectionStatus } from "./link-transitions.ts";
+import type { LinkState } from "./server-link.ts";
 
 const launchCommand = "npx github:oinsio/gnomish-office";
 
 export type ConnectionStatusModel = {
   status: ConnectionStatus;
   text: string;
-  /** Что делать, когда связи нет. */
+  /** Почему сведений нет, хотя связь есть. */
+  troubleText: string | undefined;
+  /** Что делать, когда связи нет или страница не понимает приложение. */
   advice: { text: string; command: string } | undefined;
 };
 
 // Requirement: app/connection / Показ связи
+// Requirement: app/connection / Страница старее приложения
 /** Получает ли страница сведения от приложения. */
-export function useConnectionStatus(status: ConnectionStatus): ConnectionStatusModel {
+export function useConnectionStatus({
+  status,
+  isListUnclear,
+}: Pick<LinkState, "status" | "isListUnclear">): ConnectionStatusModel {
   const { t } = useTranslation();
-  const advice = { text: t("connection.advice"), command: launchCommand };
+  const isLost = status === ConnectionStatus.lost;
+  const isUnclear = isListUnclear && !isLost;
+  const adviceText = isUnclear ? t("connection.restartAdvice") : t("connection.advice");
   return {
     status,
     text: t(`connection.${status}`),
-    advice: status === ConnectionStatus.lost ? advice : undefined,
+    troubleText: isUnclear ? t("connection.unclearList") : undefined,
+    advice: isLost || isUnclear ? { text: adviceText, command: launchCommand } : undefined,
   };
 }

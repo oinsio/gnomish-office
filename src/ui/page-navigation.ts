@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { PageAddress } from "../page-addresses.ts";
+import { PageAddress } from "./page-addresses.ts";
 
 const readAddress = (): PageAddress =>
   location.pathname === PageAddress.settings ? PageAddress.settings : PageAddress.main;

@@ -1,59 +1,39 @@
-import type { FactoryList } from "../contract.ts";
-import { allHomes, type KnownPlaces } from "../search-places/known-places.ts";
+import { Availability, type FactoryList } from "../contract.ts";
+import { late, within } from "../folder-reading/deadline.ts";
 import type { PlacesReading } from "../search-places/search-places.ts";
-import type { FactoryHomeContents } from "./factory-home.ts";
-import { type PlaceWatch, pauseBetweenReadingsMs, watchPlace } from "./place-watch.ts";
+import { emptyFactoryHome, type FactoryHomeContents } from "./factory-home.ts";
+import { afterEvent, DiscoveryEvent, homesOf, listOf, nothingFound } from "./found-factories.ts";
+import { readRepeatedly } from "./repeated-reading.ts";
+
+const silenceLimitMs = 1000;
 
 type ReadHome = (home: string) => Promise<FactoryHomeContents>;
-type PlaceContents = FactoryHomeContents & { home: string };
+type Tell = (event: DiscoveryEvent) => void;
 
-function buildList(
-  places: readonly PlaceContents[],
-  { places: { defaultHome }, brokenFile }: PlacesReading,
-): FactoryList {
-  return {
-    factories: places.flatMap(({ factories }) => factories),
-    neverStartedProjects: places.flatMap(({ neverStartedProjects }) => neverStartedProjects),
-    searchPlaces: places.map(({ home, availability, unreadableFolders }) => ({
-      home,
-      isDefault: home === defaultHome.path,
-      availability,
-      unreadableFolders,
-    })),
-    brokenPlacesFile: brokenFile,
-  };
-}
+// Requirement: observation/factory-discovery / Недоступное место
+/** Раз в секунду сообщает, что лежит в папке. О папке, которая молчит, говорит, не дожидаясь ответа. */
+const watchHome = (home: string, readHome: ReadHome, tell: Tell) =>
+  readRepeatedly(async (isStopped) => {
+    const reading = readHome(home);
+    const answer = await within(silenceLimitMs, reading);
+    const contents = answer === late ? emptyFactoryHome(Availability.notResponding) : answer;
+    if (!isStopped()) tell({ type: DiscoveryEvent.homeRead, home, contents });
+    await reading;
+  });
 
-const pathsOf = (places: KnownPlaces) => allHomes(places).map(({ path }) => path);
-
-/** Следит ровно за теми папками, которые названы в последнем вызове `follow`. */
-function createPlaceWatches(readHome: ReadHome, onRead: () => void) {
-  const watches = new Map<string, PlaceWatch>();
-
-  function follow(homes: readonly string[]) {
-    for (const [home, watch] of watches) {
+/** Следит ровно за теми папками, которые названы в последнем вызове. */
+function createHomeWatches(readHome: ReadHome, tell: Tell) {
+  const stops = new Map<string, () => void>();
+  return (homes: readonly string[]) => {
+    for (const [home, stop] of stops) {
       if (homes.includes(home)) continue;
-      watch.stop();
-      watches.delete(home);
+      stop();
+      stops.delete(home);
     }
     for (const home of homes) {
-      if (!watches.has(home))
-        watches.set(
-          home,
-          watchPlace(() => readHome(home), onRead),
-        );
+      if (!stops.has(home)) stops.set(home, watchHome(home, readHome, tell));
     }
-  }
-
-  /** Содержимое мест в порядке `homes` без тех, которые ещё ни разу не прочитаны. */
-  function contentsOf(homes: readonly string[]): PlaceContents[] {
-    return homes.flatMap((home) => {
-      const contents = watches.get(home)?.contents;
-      return contents ? [{ home, ...contents }] : [];
-    });
-  }
-
-  return { follow, contentsOf };
+  };
 }
 
 export type FactorySearch = {
@@ -71,45 +51,34 @@ export function startFactorySearch(
   readHome: ReadHome,
   onChange: (list: FactoryList) => void,
 ): FactorySearch {
-  let reading: PlacesReading | undefined;
+  let found = nothingFound;
   let list: FactoryList | undefined;
-  let timer: NodeJS.Timeout | undefined;
   let isStopped = false;
-  const watches = createPlaceWatches(readHome, publish);
+  const watchHomes = createHomeWatches(readHome, happen);
 
-  function publish() {
-    if (!reading) return;
-    const homes = pathsOf(reading.places);
-    const contents = watches.contentsOf(homes);
-    // Пока хотя бы одно место ещё не прочитано ни разу, список был бы неполным.
-    if (contents.length < homes.length) return;
-    const next = buildList(contents, reading);
-    if (JSON.stringify(next) === JSON.stringify(list)) return;
+  /** Весь путь от прочитанной папки до страницы: событие меняет найденное, а новый список уходит. */
+  function happen(event: DiscoveryEvent) {
+    found = afterEvent(found, event);
+    watchHomes(homesOf(found));
+    const next = listOf(found);
+    if (!next || JSON.stringify(next) === JSON.stringify(list)) return;
     list = next;
     onChange(next);
   }
 
   async function refreshPlaces() {
-    const next = await readPlaces();
-    if (isStopped) return;
-    reading = next;
-    watches.follow(pathsOf(next.places));
-    publish();
+    const reading = await readPlaces();
+    if (!isStopped) happen({ type: DiscoveryEvent.placesRead, reading });
   }
 
-  async function keepRefreshing() {
-    await refreshPlaces();
-    if (!isStopped) timer = setTimeout(keepRefreshing, pauseBetweenReadingsMs);
-  }
-
-  void keepRefreshing();
+  const stopRefreshing = readRepeatedly(refreshPlaces);
   return {
     list: () => list,
     refreshPlaces,
     stop: () => {
       isStopped = true;
-      clearTimeout(timer);
-      watches.follow([]);
+      stopRefreshing();
+      watchHomes([]);
     },
   };
 }

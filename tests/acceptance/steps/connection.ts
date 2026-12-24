@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { Given, Then, When } from "../scenario-test.ts";
 
 /** Playwright смотрит на страницу не постоянно, поэтому к проверяемому сроку добавлен запас. */
@@ -83,3 +83,33 @@ Then(
     await expect(page.getByText(mark)).toBeVisible();
   },
 );
+
+const unclearList = 'event: alive\ndata: {}\n\nevent: list\ndata: {"kind":"новый вид"}\n\n';
+
+/** Приложение новее страницы. Пока `isOutdated` верно, страница получает список, которого не знает. */
+async function sendUnclearList(page: Page, isOutdated: () => boolean) {
+  await page.route("**/api/events", (route) =>
+    isOutdated()
+      ? route.fulfill({ contentType: "text/event-stream", body: unclearList })
+      : route.continue(),
+  );
+}
+
+Given("приложение присылает список, который страница не понимает", async ({ page, site }) => {
+  await sendUnclearList(page, () => true);
+  site.countRefreshes();
+});
+
+When(
+  "открытая страница не понимает список обновлённого приложения",
+  async ({ application, page, site }) => {
+    site.countRefreshes(1);
+    await sendUnclearList(page, () => site.refreshes() === 0);
+    await application.stop("SIGINT");
+    await application.start();
+  },
+);
+
+Then("страница обновилась сама {int} раз", async ({ site }, count: number) => {
+  await expect.poll(site.refreshes).toBe(count);
+});

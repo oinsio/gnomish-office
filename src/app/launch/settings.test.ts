@@ -10,7 +10,6 @@ test("Без настроек действуют обычные значения
     port: 4747,
     opensBrowser: true,
     isDevelopment: false,
-    systemLanguage: "ru-RU",
     searchPlaces: {
       homeFolder: "/Users/anna",
       defaultHome: "/Users/anna/.gnomish",

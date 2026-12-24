@@ -7,7 +7,7 @@ import type { InterfaceTexts, Locale } from "./interface-texts.ts";
 import type { OfficeRequests } from "./office-requests.ts";
 import { OfficeView } from "./office-view.tsx";
 import { PageAddress } from "./page-addresses.ts";
-import { usePageAddress } from "./settings-page/page-address.ts";
+import { usePageAddress } from "./page-navigation.ts";
 import { SettingsPageView } from "./settings-page/settings-page-view.tsx";
 import { useSettingsPage } from "./settings-page/settings-page-view-model.ts";
 
@@ -70,7 +70,6 @@ function OfficePages(props: OfficePagesProps) {
   );
 }
 
-// Requirement: ui/factory-choice / Управление с клавиатуры
 /** Всё, что человек видит на странице. Откуда взялись сведения, «Интерфейс» не знает. */
 export function Office({ texts, ...pages }: OfficeProps) {
   return (

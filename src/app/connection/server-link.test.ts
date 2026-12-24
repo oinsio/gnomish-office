@@ -38,24 +38,26 @@ class FakeSource extends EventTarget {
   }
 }
 
-function openLink() {
+function openLink(canRefresh = false) {
   const sources: FakeSource[] = [];
-  const link = openServerLink(() => {
+  const refresh = { tryOnce: vi.fn(() => canRefresh), allowAgain: vi.fn() };
+  const openSource = () => {
     const source = new FakeSource();
     sources.push(source);
     return source;
-  }, testClock);
+  };
+  const link = openServerLink({ openSource, clock: testClock, refresh });
   onTestFinished(link.close);
   const current = () => {
     const source = sources.at(-1);
     if (!source) throw new Error("Подключения нет");
     return source;
   };
-  return { sources, current, state: link.store.getState };
+  return { sources, current, refresh, state: link.store.getState };
 }
 
 test("Пока ничего не пришло, страница подключается", () => {
-  expect(openLink().state()).toEqual({ status: "connecting" });
+  expect(openLink().state()).toEqual({ status: "connecting", isListUnclear: false });
 });
 
 test("Ни одного сообщения за 5 секунд", () => {
@@ -91,6 +93,7 @@ test("Список остаётся на экране: сохраняются с
   vi.advanceTimersByTime(60_000);
   expect(state()).toEqual({
     status: "lost",
+    isListUnclear: false,
     received: { list: bakeryList, receivedAt: Temporal.Instant.from("2026-01-15T14:05:00Z") },
   });
 });
@@ -136,4 +139,45 @@ test("Вкладка снова видна после долгой тишины:
   document.dispatchEvent(new Event("visibilitychange"));
   expect(state().status).toBe("lost");
   expect(sources).toHaveLength(2);
+});
+
+const unclearList = { kind: "новый вид" };
+
+test("Непонятный список: страница обновляется и ничего не говорит", () => {
+  const { current, refresh, state } = openLink(true);
+  current().say("list", unclearList);
+  expect(refresh.tryOnce).toHaveBeenCalledOnce();
+  expect(state().isListUnclear).toBe(false);
+});
+
+// Scenario: app/connection / Обновление страницы не помогло
+test("Обновление страницы не помогло: сообщение исчезает, когда список снова понятен", () => {
+  const { current, refresh, state } = openLink();
+  current().say("list", unclearList);
+  expect(state()).toEqual({ status: "connected", isListUnclear: true });
+  expect(refresh.allowAgain).not.toHaveBeenCalled();
+  current().say("list", bakeryList);
+  expect(state().isListUnclear).toBe(false);
+  expect(refresh.allowAgain).toHaveBeenCalledOnce();
+});
+
+test("Подключение оборвалось, пока связь была: до 5 секунд тишины страница ничего не говорит", () => {
+  const { current, state } = openLink();
+  current().say("alive");
+  current().breakDown();
+  vi.advanceTimersByTime(4999);
+  expect(state().status).toBe("connected");
+  vi.advanceTimersByTime(1);
+  expect(state().status).toBe("lost");
+});
+
+test("Подключения обрываются с самого начала: через 5 секунд связи нет", () => {
+  const { current, state } = openLink();
+  for (const pauseMs of [500, 1000, 2000]) {
+    current().breakDown();
+    vi.advanceTimersByTime(pauseMs);
+  }
+  expect(state().status).toBe("connecting");
+  vi.advanceTimersByTime(1500);
+  expect(state().status).toBe("lost");
 });

@@ -4,6 +4,21 @@ import { annaHome } from "./human-computer.ts";
 
 const nothingOpened = "about:blank";
 
+/** Считает, сколько раз страница обновилась сама после того, как её открыл человек. */
+function createRefreshCounter(page: Page) {
+  let loads = 0;
+  return {
+    /** Начинает считать. `already` говорит, сколько раз страницу уже открыли. */
+    countRefreshes(already = 0) {
+      loads = already;
+      page.on("load", () => {
+        loads += 1;
+      });
+    },
+    refreshes: () => Math.max(loads - 1, 0),
+  };
+}
+
 /** Страницы приложения глазами человека. */
 export function createSite(page: Page, application: Application) {
   const { real } = application;
@@ -32,6 +47,7 @@ export function createSite(page: Page, application: Application) {
   return {
     places,
     patience,
+    ...createRefreshCounter(page),
     visit,
     isOpen,
     openMainPage,

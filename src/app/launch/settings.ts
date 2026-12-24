@@ -42,7 +42,6 @@ export type Settings = {
   port: number;
   opensBrowser: boolean;
   isDevelopment: boolean;
-  systemLanguage: string;
   searchPlaces: { homeFolder: string; defaultHome: string; placesFile: string };
 };
 
@@ -54,12 +53,11 @@ export function readSettings(sources: SettingSources): Settings | { wrong: Wrong
     const name = parsed.error.issues[0]?.path[0] as WrongSetting["name"];
     return { wrong: { name, value: environment[name] ?? "" } };
   }
-  const { homeFolder, systemLanguage } = computer;
+  const { homeFolder } = computer;
   return {
     port: parsed.data.GNOMISH_OFFICE_PORT,
     opensBrowser: !keys.includes(CommandKey.withoutBrowser),
     isDevelopment: keys.includes(CommandKey.development),
-    systemLanguage,
     searchPlaces: {
       homeFolder,
       defaultHome: defaultFactoryHome(parsed.data.GNOMISH_HOME, homeFolder),

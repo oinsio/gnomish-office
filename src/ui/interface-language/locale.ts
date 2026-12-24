@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { compareNames } from "../../shared/alphabet.ts";
 
 function isLanguageTag(code: string): boolean {
   try {
@@ -38,8 +39,7 @@ function readLocale(fileName: string, content: unknown): Locale {
 // Requirement: ui/interface-language / Новый язык одним файлом
 /** Собирает языки из файлов. Ключ в `files` это имя файла, например `ru.json`. */
 export function buildLocales(files: Record<string, unknown>): Locale[] {
-  const alphabet = new Intl.Collator("en");
   return Object.entries(files)
     .map(([fileName, content]) => readLocale(fileName, content))
-    .sort((first, second) => alphabet.compare(first.name, second.name));
+    .sort((first, second) => compareNames(first.name, second.name));
 }
