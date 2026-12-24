@@ -175,13 +175,6 @@ test("Изменение мест поиска без связи: убрать �
   ).toBeTruthy();
 });
 
-const _anna = {
-  outcome: "opened" as const,
-  path: "/Users/anna",
-  parent: "/Users",
-  folders: [{ name: "closed", path: "/Users/anna/closed" }],
-};
-
 // В jsdom нет showModal. Настоящее окно проверяют тесты в браузере.
 HTMLDialogElement.prototype.showModal = function open() {
   this.open = true;
@@ -191,16 +184,6 @@ function openSettings(shown: Shown = {}) {
   history.replaceState(null, "", "/settings");
   return showOffice(shown);
 }
-
-const _german = {
-  _meta: { code: "de", name: "German", nativeName: "Deutsch", baseLanguage: "de", emoji: "🇩🇪" },
-};
-const _otherLanguages = Object.fromEntries(
-  ["cs", "es", "fi", "fr", "it", "ja", "pl"].map((code) => [
-    `${code}.json`,
-    { _meta: { code, name: code, nativeName: code, baseLanguage: code, emoji: "🏳️" } },
-  ]),
-);
 
 // Scenario: ui/interface-language / Браузер запрещает хранить выбор
 test("Браузер запрещает хранить выбор: читать можно, а записать нельзя", async () => {

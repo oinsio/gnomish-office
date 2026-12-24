@@ -7,6 +7,15 @@ import { CacheControl, ContentType, HttpHeader, HttpMethod, HttpStatus } from ".
 import { healthAnswer } from "./launch/address-occupant.ts";
 import { ApiAddress, folderPathParameter, officeAddress } from "./office-address.ts";
 
+type Answer = (
+  discovery: FactoryDiscovery,
+  request: IncomingMessage,
+  response: ServerResponse,
+) => void | Promise<void>;
+
+/** Порт здесь не важен: из адреса нужны только путь и параметры. */
+const readUrl = ({ url = "" }: IncomingMessage) => new URL(url, officeAddress(0));
+
 const placeRequestSchema = z.object({ path: z.string() });
 
 /** Путь из тела запроса. Если тело не похоже на просьбу о месте поиска, возвращает `undefined`. */
@@ -26,7 +35,7 @@ function sendJson(response: ServerResponse, json: string) {
   response.end(json);
 }
 
-async function changePlaces(
+async function answerPlaceChange(
   change: (path: string) => Promise<unknown>,
   request: IncomingMessage,
   response: ServerResponse,
@@ -36,20 +45,10 @@ async function changePlaces(
   else sendJson(response, JSON.stringify(await change(path)));
 }
 
-type Answer = (
-  discovery: FactoryDiscovery,
-  request: IncomingMessage,
-  response: ServerResponse,
-) => void | Promise<void>;
-
-async function answerFolder(
-  discovery: FactoryDiscovery,
-  request: IncomingMessage,
-  response: ServerResponse,
-) {
+const answerFolder: Answer = async (discovery, request, response) => {
   const path = readUrl(request).searchParams.get(folderPathParameter) ?? undefined;
   sendJson(response, JSON.stringify(await discovery.openFolder(path)));
-}
+};
 
 /** Всё, о чём страница может просить приложение. Новая просьба добавляется строкой здесь. */
 const answers: Record<string, Answer> = {
@@ -59,13 +58,10 @@ const answers: Record<string, Answer> = {
     streamEvents(discovery, response),
   [`${HttpMethod.get} ${ApiAddress.folders}`]: answerFolder,
   [`${HttpMethod.post} ${ApiAddress.searchPlaces}`]: ({ addPlace }, request, response) =>
-    changePlaces(addPlace, request, response),
+    answerPlaceChange(addPlace, request, response),
   [`${HttpMethod.delete} ${ApiAddress.searchPlaces}`]: ({ removePlace }, request, response) =>
-    changePlaces(removePlace, request, response),
+    answerPlaceChange(removePlace, request, response),
 };
-
-/** Порт здесь не важен: из адреса нужны только путь и параметры. */
-const readUrl = ({ url = "" }: IncomingMessage) => new URL(url, officeAddress(0));
 
 /** Отвечает на просьбу страницы. */
 export async function answerApi(

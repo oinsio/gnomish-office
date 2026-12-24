@@ -1,14 +1,8 @@
-import { lstatSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { request } from "node:http";
-import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { readEvents } from "../../tests/fixtures/event-reader.ts";
-import {
-  type Computer,
-  createComputer,
-  findFreePort,
-  startOffice,
-} from "../../tests/fixtures/office-process.ts";
+import { createComputer, findFreePort, startOffice } from "../../tests/fixtures/office-process.ts";
 
 /** За 2 секунды изменение в папке должно дойти до страницы. Сами папки читаются раз в секунду. */
 const freshness = { timeout: 2000 };
@@ -16,26 +10,13 @@ const freshness = { timeout: 2000 };
 async function openOffice(paths: string[]) {
   const computer = createComputer(paths);
   onTestFinished(computer.remove);
-  return { computer, ...(await openOfficeOn(computer)) };
-}
-
-async function openOfficeOn(computer: Computer) {
   const port = await findFreePort();
   const office = await startOffice(computer, port);
   onTestFinished(office.close);
   const events = await readEvents(office.address);
   onTestFinished(events.stop);
   await expect.poll(events.last, freshness).toBeDefined();
-  return { port, office, events };
-}
-
-async function _changePlace(address: string, method: "POST" | "DELETE", path: string) {
-  const response = await fetch(`${address}/api/search-places`, {
-    method,
-    headers: { origin: address, "content-type": "application/json" },
-    body: JSON.stringify({ path }),
-  });
-  return response.json();
+  return { computer, port, office, events };
 }
 
 /** Запрос с любыми заголовками. `fetch` не даёт подменить `Host`. */
@@ -126,17 +107,6 @@ test("Неизвестный адрес", async () => {
   expect((await fetch(`${office.address}/api/none`)).status).toBe(404);
   expect((await fetch(`${office.address}/../package.json`)).status).toBe(404);
 });
-
-/** Опись папки: каждый путь с временем изменения и содержимым. */
-function _describeFolder(folder: string): string[] {
-  return readdirSync(folder, { recursive: true, encoding: "utf8" })
-    .sort()
-    .map((name) => {
-      const path = join(folder, name);
-      const entry = lstatSync(path);
-      return `${name} ${entry.mtimeMs} ${entry.isFile() ? readFileSync(path, "utf8") : ""}`;
-    });
-}
 
 test("Папка фабрик по умолчанию может появиться позже", async () => {
   const { computer, events } = await openOffice([]);

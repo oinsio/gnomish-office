@@ -10,13 +10,6 @@ const german = {
   baseLanguage: "de",
   emoji: "🇩🇪",
 };
-const _english = {
-  code: "en",
-  name: "English",
-  nativeName: "English",
-  baseLanguage: "en",
-  emoji: "🇺🇸",
-};
 
 // Scenario: ui/interface-language / Файл языка описан неполно
 test.each(["code", "name", "nativeName", "baseLanguage"])(

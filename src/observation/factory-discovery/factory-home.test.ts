@@ -1,4 +1,3 @@
-import { chmodSync } from "node:fs";
 import { expect, onTestFinished, test } from "vitest";
 import { createTemporaryFolder } from "../../../tests/fixtures/temporary-folder.ts";
 import { readFactoryHome } from "./factory-home.ts";
@@ -7,11 +6,6 @@ function createHome(paths: string[]): string {
   const folder = createTemporaryFolder(paths);
   onTestFinished(folder.remove);
   return folder.path;
-}
-
-function _forbidReading(path: string): void {
-  chmodSync(path, 0o000);
-  onTestFinished(() => chmodSync(path, 0o700));
 }
 
 const instances = async (home: string) =>
