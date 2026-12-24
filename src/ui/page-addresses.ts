@@ -1,0 +1,5 @@
+import type { ValueOf } from "../shared/named-values.ts";
+
+/** Адреса страниц, которые видит человек. */
+export const PageAddress = { main: "/", settings: "/settings" } as const;
+export type PageAddress = ValueOf<typeof PageAddress>;

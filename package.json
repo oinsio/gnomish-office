@@ -1,0 +1,76 @@
+{
+  "name": "gnomish-office",
+  "version": "0.1.0",
+  "description": "Показывает работу Gnomish Factory как живой цех в браузере",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oinsio/gnomish-office.git"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "bin": {
+    "gnomish-office": "bin/gnomish-office.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "src/ui/locales"
+  ],
+  "scripts": {
+    "dev": "node src/app/main.ts --dev",
+    "build": "vite build && vite build --config vite.server.config.ts",
+    "prepare": "node tools/prepare.js",
+    "format": "biome check --write",
+    "check": "node tools/check.ts",
+    "check:commit": "node tools/check-commit.ts",
+    "check:browser": "node tools/scenarios/write-features.ts && bddgen && playwright test",
+    "check:package": "vitest run --project package",
+    "check:mutations": "node tools/mutations/check-mutations.ts",
+    "check:boundaries": "depcruise src --config .dependency-cruiser.js"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@fission-ai/openspec": "2.4.1",
+    "@playwright/test": "1.66.0",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "dependency-cruiser": "18.9.1",
+    "fast-check": "4.11.0",
+    "i18next": "27.2.13",
+    "jsdom": "31.3.0",
+    "knip": "6.56.2",
+    "playwright-bdd": "9.2.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-i18next": "18.0.3",
+    "temporal-polyfill": "1.0.9",
+    "typescript": "7.1.1-rc",
+    "vite": "8.4.4",
+    "vitest": "5.1.2",
+    "zod": "4.6.7",
+    "zustand": "5.1.0"
+  },
+  "overrides": {
+    "@stryker-mutator/core": {
+      "minimatch": "^11.0.8",
+      "qs": "^6.16.1"
+    },
+    "skills": {
+      "tar": "^8.1.5"
+    },
+    "react-i18next": {
+      "typescript": "$typescript"
+    }
+  }
+}

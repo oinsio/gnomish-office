@@ -1,0 +1,14 @@
+language js(typescript, jsx)
+
+// Адрес сайта или запроса внутри функции должен иметь имя.
+or {
+  JsStringLiteralExpression(),
+  JsTemplateExpression()
+} as $text where {
+  $text <: r"^[\"'`](?:https?://|/[a-z])[\s\S]*",
+  $text <: within or {
+    JsFunctionBody(),
+    JsArrowFunctionExpression()
+  },
+  register_diagnostic(span=$text, message="Адрес внутри функции без имени. Заведи константу рядом с кодом, который владеет адресом.", severity="error")
+}

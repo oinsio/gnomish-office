@@ -1,0 +1,78 @@
+.choice-list {
+  position: relative;
+}
+
+.choice-list-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.choice-list-caption {
+  color: var(--soft);
+}
+
+.choice-list-current {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.choice-list-open {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgb(28 42 64 / 25%);
+}
+
+.choice-list-open input {
+  margin-bottom: 8px;
+}
+
+.choice-list-open p {
+  padding: 8px;
+}
+
+/* Видно не больше 10 вариантов, остальные прокруткой. Страница при этом не сдвигается. */
+.choice-list-options {
+  --option-height: 40px;
+  max-height: calc(var(--option-height) * 10);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.choice-list-options [role="option"] {
+  min-height: var(--option-height);
+  padding: 8px 12px;
+  line-height: 24px;
+  /* Путь переносится целиком: одинаковые фабрики различает именно его конец. */
+  overflow-wrap: anywhere;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.choice-list-options [role="option"]:hover,
+.choice-list-options [role="option"]:focus {
+  background: var(--chip);
+  outline-offset: -3px;
+}
+
+.choice-list-options [aria-selected="true"] {
+  font-weight: 600;
+}
+
+.choice-list-options [aria-selected="true"]::before {
+  content: "✓ ";
+  color: var(--good);
+}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Git передаёт свои переменные, и тогда программы внутри проверок принимают чужую папку за этот репозиторий.
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX
+exec npm run --silent check:commit

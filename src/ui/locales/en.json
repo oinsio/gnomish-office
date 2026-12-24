@@ -1,0 +1,96 @@
+{
+  "_meta": {
+    "code": "en",
+    "name": "English",
+    "nativeName": "English",
+    "baseLanguage": "en",
+    "emoji": "🇺🇸"
+  },
+  "app": {
+    "tabTitle": "Gnomish Office: live workshop"
+  },
+  "terminal": {
+    "opened": "The workshop is open: {{address}}",
+    "alreadyRunning": "The application is already running: {{address}}",
+    "browserFailed": "The browser did not open. Open this address yourself: {{address}}",
+    "wrongSetting": {
+      "GNOMISH_OFFICE_PORT": "GNOMISH_OFFICE_PORT must be a whole number from 1 to 65535, but it is {{value}} now."
+    },
+    "portTaken": "Port {{port}} is used by another program. Close it or set another port in GNOMISH_OFFICE_PORT.",
+    "portRefused": "The system refused port {{port}} and answered {{reason}}. Set another port in GNOMISH_OFFICE_PORT.",
+    "oldNode": "Node.js {{required}} or newer is required, but the current version is {{current}}. Update Node.js and run the command again."
+  },
+  "connection": {
+    "connecting": "Connecting",
+    "connected": "Connected",
+    "lost": "Disconnected",
+    "advice": "If the application is closed, start it with",
+    "unclearList": "The page does not understand the application",
+    "restartAdvice": "Close the application and start it again with",
+    "stale": "This information was received at {{time}} and may be out of date.",
+    "neededForPlaces": "Search places can be changed only while the page is connected to the application."
+  },
+  "list": {
+    "search": "Search",
+    "nothingFound": "Nothing found"
+  },
+  "factory": {
+    "caption": "Factory",
+    "choose": "Choose a factory",
+    "noneFound": "No factories found",
+    "noneFoundHint": "Check the search places below or add another one.",
+    "missing": "Factory {{name}} was not found. It will open by itself when it appears again.",
+    "neverStarted": "The factory of project {{project}} has never been started.",
+    "workshopNotBuilt": "The workshop of this factory is not built yet."
+  },
+  "places": {
+    "title": "Where to look for factories",
+    "remove": "Remove",
+    "removePlace": "Remove {{path}}",
+    "path": "Path to the factory home folder",
+    "add": "Add",
+    "pick": "Choose a folder",
+    "unreadableFolder": "Could not read {{path}}",
+    "fileBroken": "The file {{file}} with search places cannot be read or contains an error. Search places cannot be changed until it is fixed.",
+    "availability": {
+      "notFound": "folder not found",
+      "noAccess": "no permission to read",
+      "notResponding": "folder is not responding",
+      "unreadable": "folder could not be read"
+    },
+    "refusal": {
+      "incompletePath": "Enter a full path that starts with / or ~",
+      "notFound": "There is no such folder",
+      "notAFolder": "This is a file, but a folder is needed",
+      "noAccess": "No permission to read this folder",
+      "notResponding": "The folder is not responding. Check that the disk is available",
+      "noProjects": "There is no projects folder inside. Choose the folder where Gnomish Factory keeps all its projects, usually named .gnomish",
+      "alreadyAdded": "This place is already in the list",
+      "defaultPlace": "The default factory home folder cannot be removed",
+      "notSaved": "Could not save the place to the file {{file}}. The list of places has not changed.",
+      "noAnswer": "The application did not answer. Try again."
+    }
+  },
+  "folders": {
+    "title": "Choose the factory home folder",
+    "up": "One level up",
+    "empty": "There are no folders inside",
+    "choose": "Choose this folder",
+    "cancel": "Cancel",
+    "refusal": {
+      "notFound": "There is no such folder",
+      "notAFolder": "This is a file, but a folder is needed",
+      "noAccess": "No permission to read this folder",
+      "notResponding": "The folder is not responding. Check that the disk is available",
+      "secrets": "The application does not show folders with access keys",
+      "noAnswer": "The application did not answer. Try again."
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "open": "Settings",
+    "back": "Back",
+    "language": "Language",
+    "chooseLanguage": "Choose a language"
+  }
+}
