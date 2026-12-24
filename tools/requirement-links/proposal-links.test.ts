@@ -103,6 +103,15 @@ test.each([
   expect(problemsAfter(change)).toHaveLength(1);
 });
 
+// Scenario: tooling/requirement-links / Ошибка в ссылке на источник
+test("Ошибка в ссылке на источник: сообщение о двух строках не говорит, что строки нет", () => {
+  const source = "**Implements**: FR2, BR1 of launch-app\n";
+  const change = replace(launchSpec, source, source + source);
+  expect(messages(problemsAfter(change))).toEqual([
+    "У требования «Запуск без браузера» несколько строк об источнике.",
+  ]);
+});
+
 // Scenario: tooling/requirement-links / Название повторилось
 test("Название повторилось внутри спецификации изменения", () => {
   const change = replace(bellSpec, "Scenario: Тихий звонок", "Scenario: Гном звонит в колокольчик");
