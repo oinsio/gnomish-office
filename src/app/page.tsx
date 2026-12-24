@@ -4,28 +4,28 @@ import { useStore } from "zustand";
 import { systemClock } from "../shared/clock.ts";
 import { Office } from "../ui/office.tsx";
 import { preparePageTexts } from "../ui/page-texts.ts";
+import { type ConnectionState, openConnection } from "./connection/connection.ts";
 import { ConnectionStatusView } from "./connection/connection-status-view.tsx";
 import { useConnectionStatus } from "./connection/connection-status-view-model.ts";
-import { ConnectionStatus } from "./connection/link-transitions.ts";
+import { ConnectionStatus } from "./connection/connection-transitions.ts";
 import { requests } from "./connection/requests.ts";
-import { type LinkState, openServerLink } from "./connection/server-link.ts";
 
 const texts = preparePageTexts();
-const { store } = openServerLink();
+const { store } = openConnection();
 
 /** Тексты даёт `Office`, поэтому модель запускается внутри него. */
-function Connection({ link }: { link: LinkState }) {
-  return <ConnectionStatusView connection={useConnectionStatus(link)} />;
+function ConnectionArea({ connection }: { connection: ConnectionState }) {
+  return <ConnectionStatusView connection={useConnectionStatus(connection)} />;
 }
 
 function Page() {
-  const link = useStore(store);
-  const { status, received } = link;
+  const connection = useStore(store);
+  const { status, received } = connection;
   const isConnected = status === ConnectionStatus.connected;
   return (
     <Office
       texts={texts}
-      connectionStatus={<Connection link={link} />}
+      connectionStatus={<ConnectionArea connection={connection} />}
       received={received && { ...received, isConnected }}
       requests={requests}
       timeZone={systemClock.timeZone()}

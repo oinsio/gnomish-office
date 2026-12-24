@@ -11,7 +11,7 @@ export const ConnectionStatus = {
 } as const;
 export type ConnectionStatus = ValueOf<typeof ConnectionStatus>;
 
-export type Link = {
+export type Connection = {
   status: ConnectionStatus;
   /** Подключение закрыто, и страница ждёт, прежде чем открыть новое. */
   isWaiting: boolean;
@@ -19,7 +19,7 @@ export type Link = {
   pauseMs: number;
 };
 
-export const LinkEvent = {
+export const ConnectionEvent = {
   /** От приложения пришло любое сообщение. */
   heard: "heard",
   /** Подключение оборвалось. */
@@ -29,26 +29,30 @@ export const LinkEvent = {
   /** Пора подключаться снова. */
   pauseEnded: "pauseEnded",
 } as const;
-export type LinkEvent = ValueOf<typeof LinkEvent>;
+export type ConnectionEvent = ValueOf<typeof ConnectionEvent>;
 
-export const firstLink: Link = {
+export const firstConnection: Connection = {
   status: ConnectionStatus.connecting,
   isWaiting: false,
   pauseMs: firstPauseMs,
 };
 
-const startWaiting = (link: Link): Link => ({ ...link, isWaiting: true });
+const startWaiting = (connection: Connection): Connection => ({ ...connection, isWaiting: true });
 
 /** Все переходы связи. Потеряна ли она, решает только тишина, а обрыв лишь начинает паузу. */
-const transitions: Record<LinkEvent, (link: Link) => Link> = {
-  [LinkEvent.heard]: () => ({ ...firstLink, status: ConnectionStatus.connected }),
-  [LinkEvent.broken]: startWaiting,
-  [LinkEvent.silent]: (link) => ({ ...startWaiting(link), status: ConnectionStatus.lost }),
-  [LinkEvent.pauseEnded]: (link) => ({
-    ...link,
+const transitions: Record<ConnectionEvent, (connection: Connection) => Connection> = {
+  [ConnectionEvent.heard]: () => ({ ...firstConnection, status: ConnectionStatus.connected }),
+  [ConnectionEvent.broken]: startWaiting,
+  [ConnectionEvent.silent]: (connection) => ({
+    ...startWaiting(connection),
+    status: ConnectionStatus.lost,
+  }),
+  [ConnectionEvent.pauseEnded]: (connection) => ({
+    ...connection,
     isWaiting: false,
-    pauseMs: Math.min(link.pauseMs * 2, longestPauseMs),
+    pauseMs: Math.min(connection.pauseMs * 2, longestPauseMs),
   }),
 };
 
-export const nextLink = (link: Link, event: LinkEvent): Link => transitions[event](link);
+export const nextConnection = (connection: Connection, event: ConnectionEvent): Connection =>
+  transitions[event](connection);

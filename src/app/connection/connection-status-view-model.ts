@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { ConnectionStatus } from "./link-transitions.ts";
-import type { LinkState } from "./server-link.ts";
+import type { ConnectionState } from "./connection.ts";
+import { ConnectionStatus } from "./connection-transitions.ts";
 
 const launchCommand = "npx github:oinsio/gnomish-office";
 
@@ -19,7 +19,7 @@ export type ConnectionStatusModel = {
 export function useConnectionStatus({
   status,
   isListUnclear,
-}: Pick<LinkState, "status" | "isListUnclear">): ConnectionStatusModel {
+}: Pick<ConnectionState, "status" | "isListUnclear">): ConnectionStatusModel {
   const { t } = useTranslation();
   const shown = { status, text: t(`connection.${status}`) };
 

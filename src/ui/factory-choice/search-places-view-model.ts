@@ -18,14 +18,14 @@ type SearchPlacesSettings = {
 };
 
 /** Действие, которое сейчас может быть недоступно. Тогда его нет, а кнопка остаётся на месте. */
-type Action = (() => void) | undefined;
+type ButtonAction = (() => void) | undefined;
 
 type PlaceModel = {
   path: string;
   troubleText: string | undefined;
   unreadableFolders: { path: string; text: string }[];
   /** Место по умолчанию убрать нельзя, поэтому у него такого действия нет. */
-  removal: { text: string; label: string; act: Action } | undefined;
+  removal: { text: string; label: string; act: ButtonAction } | undefined;
 };
 
 export type SearchPlacesModel = {
@@ -38,10 +38,10 @@ export type SearchPlacesModel = {
     text: string;
     type: (text: string) => void;
     submitText: string;
-    submit: Action;
+    submit: ButtonAction;
   };
   refusalText: string | undefined;
-  pickFolder: { text: string; act: Action };
+  pickFolder: { text: string; act: ButtonAction };
   hintText: string | undefined;
   dialog: FolderDialogModel | undefined;
 };
@@ -64,7 +64,7 @@ function describeRefusal(change: PlaceChange | NoAnswer, t: TFunction): string |
   }
 }
 
-function toPlaceModel(place: SearchPlace, t: TFunction, remove: Action): PlaceModel {
+function toPlaceModel(place: SearchPlace, t: TFunction, remove: ButtonAction): PlaceModel {
   const { home, isDefault, availability, unreadableFolders } = place;
   const removal = {
     text: t("places.remove"),
@@ -113,7 +113,8 @@ export function useSearchPlaces(settings: SearchPlacesSettings): SearchPlacesMod
   const { open, dialog } = useFolderDialog({ isConnected, openFolder, onChoose: add });
 
   /** Без связи и с испорченным файлом места только показываем. */
-  const whenChangeable = (act: () => void): Action => (isConnected && !file ? act : undefined);
+  const whenChangeable = (act: () => void): ButtonAction =>
+    isConnected && !file ? act : undefined;
 
   return {
     title: t("places.title"),

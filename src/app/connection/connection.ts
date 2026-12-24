@@ -2,7 +2,12 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { type FactoryList, factoryListSchema } from "../../observation/contract.ts";
 import { type Clock, systemClock, type Temporal } from "../../shared/clock.ts";
 import { ApiAddress, StreamEvent } from "../office-address.ts";
-import { ConnectionStatus, firstLink, LinkEvent, nextLink } from "./link-transitions.ts";
+import {
+  ConnectionEvent,
+  ConnectionStatus,
+  firstConnection,
+  nextConnection,
+} from "./connection-transitions.ts";
 import { createPageRefresh, type PageRefresh } from "./page-refresh.ts";
 
 const silenceLimitMs = 5000;
@@ -11,7 +16,7 @@ const visibleTab: DocumentVisibilityState = "visible";
 
 const isTabVisible = () => document.visibilityState === visibleTab;
 
-export type LinkState = {
+export type ConnectionState = {
   status: ConnectionStatus;
   /** Последний понятный список и время, когда он пришёл. */
   received?: { list: FactoryList; receivedAt: Temporal.Instant };
@@ -19,12 +24,14 @@ export type LinkState = {
   isListUnclear: boolean;
 };
 
+const firstState: ConnectionState = { status: firstConnection.status, isListUnclear: false };
+
 type EventsSource = {
   addEventListener: (type: string, listener: (event: Event) => void) => void;
   close: () => void;
 };
 
-type LinkSurroundings = {
+type ConnectionSurroundings = {
   openSource?: () => EventsSource;
   clock?: Clock;
   refresh?: PageRefresh;
@@ -32,7 +39,7 @@ type LinkSurroundings = {
 
 // Requirement: app/connection / Страница старее приложения
 /** Принимает списки. Понятный запоминает, а из-за непонятного обновляет страницу. */
-function createListReceiver(store: StoreApi<LinkState>, clock: Clock, refresh: PageRefresh) {
+function createListReceiver(store: StoreApi<ConnectionState>, clock: Clock, refresh: PageRefresh) {
   function remember(list: FactoryList) {
     refresh.allowAgain();
     store.setState({ received: { list, receivedAt: clock.now() }, isListUnclear: false });
@@ -56,55 +63,55 @@ function createListReceiver(store: StoreApi<LinkState>, clock: Clock, refresh: P
  * Держит связь страницы с приложением. О потере связи говорит только тишина: зависшее приложение
  * подключения не закрывает, поэтому встроенного в браузер восстановления мало.
  */
-export function openServerLink({
+export function openConnection({
   openSource = () => new EventSource(ApiAddress.events),
   clock = systemClock,
   refresh = createPageRefresh(),
-}: LinkSurroundings = {}): { store: StoreApi<LinkState>; close: () => void } {
-  const store = createStore<LinkState>(() => ({ status: firstLink.status, isListUnclear: false }));
+}: ConnectionSurroundings = {}): { store: StoreApi<ConnectionState>; close: () => void } {
+  const store = createStore<ConnectionState>(() => firstState);
   const receiveList = createListReceiver(store, clock, refresh);
-  let link = firstLink;
+  let connection = firstConnection;
   let source: EventsSource;
   let lastHeardAt = clock.now();
   let silenceTimer: ReturnType<typeof setTimeout>;
   let pauseTimer: ReturnType<typeof setTimeout>;
 
   /** Переводит связь в следующее состояние и делает то, чего оно требует. */
-  function happen(event: LinkEvent) {
-    const previous = link;
-    link = nextLink(previous, event);
-    store.setState({ status: link.status });
-    if (link.isWaiting === previous.isWaiting) return;
-    if (link.isWaiting) waitBeforeNextAttempt();
+  function happen(event: ConnectionEvent) {
+    const previous = connection;
+    connection = nextConnection(previous, event);
+    store.setState({ status: connection.status });
+    if (connection.isWaiting === previous.isWaiting) return;
+    if (connection.isWaiting) waitBeforeNextAttempt();
     else connect();
   }
 
   function waitBeforeNextAttempt() {
     source.close();
-    pauseTimer = setTimeout(() => happen(LinkEvent.pauseEnded), link.pauseMs);
+    pauseTimer = setTimeout(() => happen(ConnectionEvent.pauseEnded), connection.pauseMs);
   }
 
   function connect() {
     clearTimeout(pauseTimer);
     // Новая попытка тоже может зависнуть, поэтому тишину для неё считаем с начала.
-    if (link.status === ConnectionStatus.lost) waitForSilence();
+    if (connection.status === ConnectionStatus.lost) waitForSilence();
     source = openSource();
     source.addEventListener(StreamEvent.alive, onHeard);
     source.addEventListener(StreamEvent.list, (event) => {
       receiveList((event as MessageEvent<string>).data);
       onHeard();
     });
-    source.addEventListener("error", () => happen(LinkEvent.broken));
+    source.addEventListener("error", () => happen(ConnectionEvent.broken));
   }
 
   function waitForSilence() {
     clearTimeout(silenceTimer);
-    silenceTimer = setTimeout(() => happen(LinkEvent.silent), silenceLimitMs);
+    silenceTimer = setTimeout(() => happen(ConnectionEvent.silent), silenceLimitMs);
   }
 
   function onHeard() {
     lastHeardAt = clock.now();
-    happen(LinkEvent.heard);
+    happen(ConnectionEvent.heard);
     waitForSilence();
   }
 
@@ -113,8 +120,8 @@ export function openServerLink({
   }
 
   function reconnectNow() {
-    happen(LinkEvent.silent);
-    happen(LinkEvent.pauseEnded);
+    happen(ConnectionEvent.silent);
+    happen(ConnectionEvent.pauseEnded);
   }
 
   /** Браузер замедляет таймеры скрытой вкладки, поэтому при возврате к ней проверяем связь сами. */

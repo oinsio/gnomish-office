@@ -7,7 +7,7 @@ import { CacheControl, ContentType, HttpHeader, HttpMethod, HttpStatus } from ".
 import { healthAnswer } from "./launch/address-occupant.ts";
 import { ApiAddress, folderPathParameter, officeAddress } from "./office-address.ts";
 
-type Answer = (
+type RequestHandler = (
   discovery: FactoryDiscovery,
   request: IncomingMessage,
   response: ServerResponse,
@@ -45,13 +45,13 @@ async function answerPlaceChange(
   else sendJson(response, JSON.stringify(await change(path)));
 }
 
-const answerFolder: Answer = async (discovery, request, response) => {
+const answerFolder: RequestHandler = async (discovery, request, response) => {
   const path = readUrl(request).searchParams.get(folderPathParameter) ?? undefined;
   sendJson(response, JSON.stringify(await discovery.openFolder(path)));
 };
 
 /** Всё, о чём страница может просить приложение. Новая просьба добавляется строкой здесь. */
-const answers: Record<string, Answer> = {
+const answers: Record<string, RequestHandler> = {
   [`${HttpMethod.get} ${ApiAddress.health}`]: (_discovery, _request, response) =>
     sendJson(response, healthAnswer),
   [`${HttpMethod.get} ${ApiAddress.events}`]: (discovery, _request, response) =>
