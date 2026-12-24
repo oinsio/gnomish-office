@@ -1,6 +1,7 @@
 import { realpath } from "node:fs/promises";
 import { type PlaceChange, PlaceOutcome, PlaceRefusal } from "../contract.ts";
 import { late, silenceLimitMs, within } from "../folder-reading/deadline.ts";
+import { expandTypedPath } from "../folder-reading/full-path.ts";
 import { limitReading } from "../folder-reading/limited-reading.ts";
 import {
   addPlace,
@@ -9,8 +10,8 @@ import {
   type KnownPlaces,
   removePlace,
 } from "./known-places.ts";
-import { readPlacesFile, writePlacesFile } from "./places-file.ts";
-import { expandTypedPath, findPlaceRefusal } from "./typed-path.ts";
+import { createPlacesFile } from "./places-file.ts";
+import { findPlaceRefusal } from "./typed-path.ts";
 
 export type SearchPlacesSettings = { homeFolder: string; defaultHome: string; placesFile: string };
 
@@ -36,6 +37,7 @@ async function followLinks(path: string): Promise<FactoryHome> {
 /** Читает и меняет места поиска. Единственный источник правды о них это файл приложения. */
 export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: SearchPlacesSettings) {
   const checkFolder = limitReading(findPlaceRefusal);
+  const file = createPlacesFile(placesFile);
   let lastChange: Promise<unknown> = Promise.resolve();
   let lastRead: { pathsKey: string; places: KnownPlaces } | undefined;
 
@@ -47,7 +49,7 @@ export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: Sear
   }
 
   async function read(): Promise<PlacesReading> {
-    const saved = await readPlacesFile(placesFile);
+    const saved = await file.read();
     const paths = saved ?? [];
     // Файл читают раз в секунду, а ссылки раскрываем заново, только когда он изменился.
     const pathsKey = JSON.stringify(paths);
@@ -60,8 +62,7 @@ export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: Sear
   // Requirement: observation/search-places / Места сохраняются
   async function save({ added }: KnownPlaces): Promise<PlaceChange> {
     try {
-      const paths = added.map(({ path }) => path);
-      await writePlacesFile(placesFile, paths);
+      await file.write(added.map(({ path }) => path));
       return changed;
     } catch {
       // Причин много: нет прав, кончилось место, диск отключён. Человеку важно, какой файл не записан.

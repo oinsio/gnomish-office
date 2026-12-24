@@ -1,9 +1,9 @@
 import { Availability, type FactoryList } from "../contract.ts";
 import { late, silenceLimitMs, within } from "../folder-reading/deadline.ts";
+import { readRepeatedly } from "../folder-reading/repeated-reading.ts";
 import type { PlacesReading } from "../search-places/search-places.ts";
 import { emptyFactoryHome, type FactoryHomeContents } from "./factory-home.ts";
 import { afterEvent, DiscoveryEvent, homesOf, listOf, nothingFound } from "./found-factories.ts";
-import { readRepeatedly } from "./repeated-reading.ts";
 
 type ReadHome = (home: string) => Promise<FactoryHomeContents>;
 type Tell = (event: DiscoveryEvent) => void;
