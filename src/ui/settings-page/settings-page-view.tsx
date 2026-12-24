@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { ChoiceListView } from "../choice-list/choice-list-view.tsx";
+import { Key } from "../keyboard.ts";
 import type { SettingsPageModel } from "./settings-page-view-model.ts";
 import "./settings-page-view.css";
 
@@ -10,7 +11,7 @@ export function SettingsPageView({ page }: { page: SettingsPageModel }) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       // Если Esc закрыл открытый список, страница остаётся.
-      if (event.key === "Escape" && !event.defaultPrevented) back.act();
+      if (event.key === Key.escape && !event.defaultPrevented) back.act();
     };
     addEventListener("keydown", onKeyDown);
     return () => removeEventListener("keydown", onKeyDown);

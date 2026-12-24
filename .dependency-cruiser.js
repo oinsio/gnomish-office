@@ -49,11 +49,17 @@ export default {
     },
     {
       name: "view-only-shows",
-      comment: "Представление рисует готовое. Ему доступны React, стили и другие представления.",
+      comment:
+        "Представление рисует готовое. Ему доступны React, стили, имена клавиш и другие представления.",
       severity: "error",
       from: { path: "-view\\.tsx$" },
       to: {
-        pathNot: ["-view\\.(tsx|css)$", "-view-model\\.ts$", "node_modules/(@types/)?react/"],
+        pathNot: [
+          "-view\\.(tsx|css)$",
+          "-view-model\\.ts$",
+          "^src/ui/keyboard\\.ts$",
+          "node_modules/(@types/)?react/",
+        ],
       },
     },
     {

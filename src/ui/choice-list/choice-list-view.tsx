@@ -6,6 +6,7 @@ import {
   useId,
   useRef,
 } from "react";
+import { Key } from "../keyboard.ts";
 import type { ChoiceListModel } from "./choice-list-view-model.ts";
 import "./choice-list-view.css";
 import { OpenChoicesView } from "./open-choices-view.tsx";
@@ -13,7 +14,7 @@ import { OpenChoicesView } from "./open-choices-view.tsx";
 const focusStops = "input, [role=option]";
 
 /** На сколько остановок сдвигает фокус каждая стрелка. */
-const focusSteps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
+const focusSteps: Record<string, number> = { [Key.arrowDown]: 1, [Key.arrowUp]: -1 };
 
 /** Переводит фокус на соседнее поле поиска или вариант. На краях фокус остаётся на месте. */
 function moveFocus(area: HTMLElement, step: number) {
@@ -51,7 +52,7 @@ export function ChoiceListView({ list }: { list: ChoiceListModel }) {
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const step = focusSteps[event.key];
-    const isHandled = isOpen && (event.key === "Escape" || step !== undefined);
+    const isHandled = isOpen && (event.key === Key.escape || step !== undefined);
     if (!isHandled) return;
     // Клавишу обработал список. Страница по этому знаку не закрывается вместе с ним.
     event.preventDefault();

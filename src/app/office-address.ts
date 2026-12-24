@@ -1,17 +1,24 @@
 /** Приложение отвечает только этому компьютеру, поэтому адрес один. */
 export const ownHost = "127.0.0.1";
 
-export const officeAddress = (port: number) => `http://${ownHost}:${port}`;
+const protocol = "http://";
+
+/** Адрес сайта по имени узла из заголовка `Host`. */
+export const siteAddress = (host: string) => `${protocol}${host}`;
+
+export const officeAddress = (port: number) => siteAddress(`${ownHost}:${port}`);
+
+const apiRoot = "/api/";
 
 /** Адреса, по которым страница просит сведения у приложения. */
 export const ApiAddress = {
-  health: "/api/health",
-  events: "/api/events",
-  folders: "/api/folders",
-  searchPlaces: "/api/search-places",
+  health: `${apiRoot}health`,
+  events: `${apiRoot}events`,
+  folders: `${apiRoot}folders`,
+  searchPlaces: `${apiRoot}search-places`,
 } as const;
 
-export const isApiAddress = (address: string) => address.startsWith("/api/");
+export const isApiAddress = (address: string) => address.startsWith(apiRoot);
 
 /** Имя параметра с путём в запросе содержимого папки. */
 export const folderPathParameter = "path";

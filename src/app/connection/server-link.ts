@@ -7,6 +7,7 @@ import { ApiAddress, StreamEvent } from "../office-address.ts";
 const silenceLimitMs = 5000;
 const firstPauseMs = 500;
 const longestPauseMs = 3000;
+const visibleTab: DocumentVisibilityState = "visible";
 
 export const ConnectionStatus = {
   connecting: "connecting",
@@ -83,7 +84,7 @@ export function openServerLink(
   /** Браузер замедляет таймеры скрытой вкладки, поэтому при возврате к ней проверяем связь сами. */
   function onVisibilityChange() {
     const silenceMs = clock.now().since(lastHeardAt).total("milliseconds");
-    if (document.visibilityState !== "visible" || silenceMs < silenceLimitMs) return;
+    if (document.visibilityState !== visibleTab || silenceMs < silenceLimitMs) return;
     store.setState({ status: ConnectionStatus.lost });
     source.close();
     connect();

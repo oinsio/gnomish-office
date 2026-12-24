@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
@@ -12,6 +12,7 @@ function lint(code: string, path = "src/probe.ts"): string {
   onTestFinished(() => rmSync(folder, { recursive: true }));
   copyFileSync("biome.json", join(folder, "biome.json"));
   copyFileSync(".gitignore", join(folder, ".gitignore"));
+  cpSync("tools/named-strings", join(folder, "tools/named-strings"), { recursive: true });
   mkdirSync(join(folder, "src"));
   writeFileSync(join(folder, path), code);
   const { stdout, stderr } = spawnSync(biome, ["lint"], { cwd: folder, encoding: "utf8" });
@@ -61,4 +62,38 @@ test.each([
   ["число без имени", "export const isLong = (size: number) => size > 42;\n", "noMagicNumbers"],
 ])("Нельзя: %s", (_ban, code, rule) => {
   expect(lint(code)).toContain(rule);
+});
+
+const unnamedInComparison = "Строка в сравнении без имени";
+const unnamedInCase = "Строка в case без имени";
+const unnamedAddress = "Адрес внутри функции без имени";
+const comparison = (condition: string) =>
+  `export const probe = (state: unknown) => ${condition};\n`;
+const choice =
+  'export function probe(state: string) {\n  switch (state) {\n    case "active":\n      return 1;\n    default:\n      return 0;\n  }\n}\n';
+
+test.each([
+  ["справа", comparison('state === "active"'), unnamedInComparison],
+  ["слева", comparison('"active" !== state'), unnamedInComparison],
+  ["в обратных кавычках", comparison("state === `active`"), unnamedInComparison],
+  ["в case", choice, unnamedInCase],
+  ["адрес запроса", 'export const probe = () => fetch("/api/x");\n', unnamedAddress],
+  [
+    "адрес сайта",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: это текст пробного файла
+    "export function probe(host: string) {\n  return `http://${host}`;\n}\n",
+    unnamedAddress,
+  ],
+])("Нужно имя строке: %s", (_place, code, message) => {
+  expect(lint(code)).toContain(message);
+  expect(lint(code, "src/probe.test.ts")).not.toContain(message);
+});
+
+test.each([
+  ["пустая строка", comparison('state === ""')],
+  ["проверка типа", comparison('typeof state === "string"')],
+  ["именованное значение", `const active = "active";\n${comparison("state === active")}`],
+  ["адрес в константе", 'export const Address = { health: "/api/health" } as const;\n'],
+])("Строке не нужно имя: %s", (_place, code) => {
+  expect(lint(code)).not.toContain("без имени");
 });

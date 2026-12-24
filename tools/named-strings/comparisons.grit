@@ -1,0 +1,40 @@
+language js(typescript, jsx)
+
+// Строка, от которой зависит ветвление, должна иметь имя. Пустая строка и typeof понятны и так.
+or {
+  or {
+    `$left === $right`,
+    `$left !== $right`,
+    `$left == $right`,
+    `$left != $right`
+  } where {
+    or {
+      and {
+        $right <: or {
+          JsStringLiteralExpression(),
+          r"^`[^$]*`$"
+        },
+        $text = $right,
+        $other = $left
+      },
+      and {
+        $left <: or {
+          JsStringLiteralExpression(),
+          r"^`[^$]*`$"
+        },
+        $text = $left,
+        $other = $right
+      }
+    },
+    $text <: not or {
+      `""`,
+      `''`
+    },
+    $other <: not `typeof $_`,
+    register_diagnostic(span=$text, message="Строка в сравнении без имени. Возьми её из списка именованных значений или заведи константу.", severity="error")
+  },
+  JsCaseClause(test=$text) where {
+    $text <: JsStringLiteralExpression(),
+    register_diagnostic(span=$text, message="Строка в case без имени. Возьми её из списка именованных значений или заведи константу.", severity="error")
+  }
+}

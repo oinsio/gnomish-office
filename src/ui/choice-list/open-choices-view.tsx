@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { Key } from "../keyboard.ts";
 import type { ChoiceListModel } from "./choice-list-view-model.ts";
 
 /** Куда встаёт фокус при открытии: в поиск, на текущий выбор или на первый вариант. */
@@ -54,7 +55,7 @@ export function OpenChoicesView({ list, listId, onChoose, onFocusLost }: OpenCho
             tabIndex={-1}
             onClick={() => onChoose(id)}
             onKeyDown={(event) => {
-              if (event.key !== "Enter") return;
+              if (event.key !== Key.enter) return;
               // Фокус вернётся на строку списка, и без этого та же клавиша открыла бы список снова.
               event.preventDefault();
               onChoose(id);

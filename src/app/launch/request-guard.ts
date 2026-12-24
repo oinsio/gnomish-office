@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 import { ContentType, HttpHeader, HttpMethod } from "../http.ts";
-import { isApiAddress, ownHost } from "../office-address.ts";
+import { isApiAddress, ownHost, siteAddress } from "../office-address.ts";
 
 const readingMethods: readonly string[] = [HttpMethod.get, HttpMethod.head];
 
@@ -35,8 +35,8 @@ function isSentByOtherSite(request: IncomingMessage): boolean {
 const hasOrigin = ({ headers }: IncomingMessage) => headers.origin !== undefined;
 
 function namesOtherOrigin(request: IncomingMessage): boolean {
-  const { origin, host } = request.headers;
-  return hasOrigin(request) && origin !== `http://${host}`;
+  const { origin, host = "" } = request.headers;
+  return hasOrigin(request) && origin !== siteAddress(host);
 }
 
 /** Картинку или скрипт чужая страница запрашивает без `Origin`, но браузер всё равно помечает запрос. */
