@@ -10,6 +10,9 @@ import {
   startOffice,
 } from "../../tests/fixtures/office-process.ts";
 
+/** За 2 секунды изменение в папке должно дойти до страницы. Сами папки читаются раз в секунду. */
+const freshness = { timeout: 2000 };
+
 async function openOffice(paths: string[]) {
   const computer = createComputer(paths);
   onTestFinished(computer.remove);
@@ -22,7 +25,7 @@ async function openOfficeOn(computer: Computer) {
   onTestFinished(office.close);
   const events = await readEvents(office.address);
   onTestFinished(events.stop);
-  await expect.poll(events.last).toBeDefined();
+  await expect.poll(events.last, freshness).toBeDefined();
   return { port, office, events };
 }
 
@@ -139,5 +142,6 @@ test("Папка фабрик по умолчанию может появить�
   const { computer, events } = await openOffice([]);
   expect(events.last()?.searchPlaces[0]?.availability).toBe("notFound");
   mkdirSync(computer.at(".gnomish"));
-  await expect.poll(() => events.last()?.searchPlaces[0]?.availability).toBe("available");
+  const availability = () => events.last()?.searchPlaces[0]?.availability;
+  await expect.poll(availability, freshness).toBe("available");
 });
