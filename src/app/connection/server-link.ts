@@ -9,6 +9,8 @@ const silenceLimitMs = 5000;
 const visibilityChange = "visibilitychange" satisfies keyof DocumentEventMap;
 const visibleTab: DocumentVisibilityState = "visible";
 
+const isTabVisible = () => document.visibilityState === visibleTab;
+
 export type LinkState = {
   status: ConnectionStatus;
   /** Последний понятный список и время, когда он пришёл. */
@@ -29,15 +31,24 @@ type LinkSurroundings = {
 };
 
 // Requirement: app/connection / Страница старее приложения
-/** Понятный список запоминается. Из-за непонятного страница обновляется, а если нельзя, говорит о нём. */
-function readList(
-  data: string,
-  { clock, refresh }: { clock: Clock; refresh: PageRefresh },
-): Partial<LinkState> {
-  const { data: list } = factoryListSchema.safeParse(JSON.parse(data));
-  if (!list) return { isListUnclear: !refresh.tryOnce() };
-  refresh.allowAgain();
-  return { received: { list, receivedAt: clock.now() }, isListUnclear: false };
+/** Принимает списки. Понятный запоминает, а из-за непонятного обновляет страницу. */
+function createListReceiver(store: StoreApi<LinkState>, clock: Clock, refresh: PageRefresh) {
+  function remember(list: FactoryList) {
+    refresh.allowAgain();
+    store.setState({ received: { list, receivedAt: clock.now() }, isListUnclear: false });
+  }
+
+  /** Если обновить страницу нельзя, она говорит, что не понимает список. */
+  function refreshOutdatedPage() {
+    const isRefreshing = refresh.tryOnce();
+    store.setState({ isListUnclear: !isRefreshing });
+  }
+
+  return (data: string) => {
+    const { data: list } = factoryListSchema.safeParse(JSON.parse(data));
+    if (list) remember(list);
+    else refreshOutdatedPage();
+  };
 }
 
 // Requirement: app/connection / Восстановление связи
@@ -51,6 +62,7 @@ export function openServerLink({
   refresh = createPageRefresh(),
 }: LinkSurroundings = {}): { store: StoreApi<LinkState>; close: () => void } {
   const store = createStore<LinkState>(() => ({ status: firstLink.status, isListUnclear: false }));
+  const receiveList = createListReceiver(store, clock, refresh);
   let link = firstLink;
   let source: EventsSource;
   let lastHeardAt = clock.now();
@@ -59,17 +71,17 @@ export function openServerLink({
 
   /** Переводит связь в следующее состояние и делает то, чего оно требует. */
   function happen(event: LinkEvent) {
-    const before = link;
-    link = nextLink(before, event);
+    const previous = link;
+    link = nextLink(previous, event);
     store.setState({ status: link.status });
-    if (link.attempt === before.attempt) return;
+    if (link.attempt === previous.attempt) return;
     if (link.attempt === Attempt.paused) waitBeforeNextAttempt();
     else connect();
   }
 
   function waitBeforeNextAttempt() {
     source.close();
-    pauseTimer = setTimeout(happen, link.pauseMs, LinkEvent.pauseEnded);
+    pauseTimer = setTimeout(() => happen(LinkEvent.pauseEnded), link.pauseMs);
   }
 
   function connect() {
@@ -79,7 +91,7 @@ export function openServerLink({
     source = openSource();
     source.addEventListener(StreamEvent.alive, onHeard);
     source.addEventListener(StreamEvent.list, (event) => {
-      store.setState(readList((event as MessageEvent<string>).data, { clock, refresh }));
+      receiveList((event as MessageEvent<string>).data);
       onHeard();
     });
     source.addEventListener("error", () => happen(LinkEvent.broken));
@@ -87,7 +99,7 @@ export function openServerLink({
 
   function waitForSilence() {
     clearTimeout(silenceTimer);
-    silenceTimer = setTimeout(happen, silenceLimitMs, LinkEvent.silent);
+    silenceTimer = setTimeout(() => happen(LinkEvent.silent), silenceLimitMs);
   }
 
   function onHeard() {
@@ -96,24 +108,29 @@ export function openServerLink({
     waitForSilence();
   }
 
-  /** Браузер замедляет таймеры скрытой вкладки, поэтому при возврате к ней проверяем связь сами. */
-  function onVisibilityChange() {
-    const silenceMs = clock.now().since(lastHeardAt).total("milliseconds");
-    if (document.visibilityState !== visibleTab || silenceMs < silenceLimitMs) return;
+  function isSilentTooLong() {
+    return clock.now().since(lastHeardAt).total("milliseconds") >= silenceLimitMs;
+  }
+
+  function reconnectNow() {
     happen(LinkEvent.silent);
     happen(LinkEvent.pauseEnded);
+  }
+
+  /** Браузер замедляет таймеры скрытой вкладки, поэтому при возврате к ней проверяем связь сами. */
+  function onVisibilityChange() {
+    if (isTabVisible() && isSilentTooLong()) reconnectNow();
+  }
+
+  function close() {
+    source.close();
+    clearTimeout(silenceTimer);
+    clearTimeout(pauseTimer);
+    document.removeEventListener(visibilityChange, onVisibilityChange);
   }
 
   connect();
   waitForSilence();
   document.addEventListener(visibilityChange, onVisibilityChange);
-  return {
-    store,
-    close: () => {
-      source.close();
-      clearTimeout(silenceTimer);
-      clearTimeout(pauseTimer);
-      document.removeEventListener(visibilityChange, onVisibilityChange);
-    },
-  };
+  return { store, close };
 }
