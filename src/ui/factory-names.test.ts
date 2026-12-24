@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import { factory, workHome } from "../../../tests/fixtures/factory-lists.ts";
-import { toFactoryChoices } from "./factory-options.ts";
+import { factory, workHome } from "../../tests/fixtures/factory-lists.ts";
+import { nameFactories } from "./factory-names.ts";
 
-const texts = (factories: Parameters<typeof toFactoryChoices>[0]) =>
-  toFactoryChoices(factories).map(({ text }) => text);
+const texts = (factories: Parameters<typeof nameFactories>[0]) =>
+  nameFactories(factories).map(({ name }) => name);
 
 // Scenario: ui/factory-choice / Одинаковые фабрики в разных папках
 test("Одинаковые фабрики в разных папках: у остальных пути нет", () => {
@@ -17,5 +17,5 @@ test("Одинаковые фабрики в разных папках: у ос�
 
 test("У каждой фабрики свой знак отличия", () => {
   const factories = [factory("a", "b"), factory("a", "b", workHome), factory("a", "c")];
-  expect(new Set(toFactoryChoices(factories).map(({ id }) => id)).size).toBe(3);
+  expect(new Set(nameFactories(factories).map(({ id }) => id)).size).toBe(3);
 });

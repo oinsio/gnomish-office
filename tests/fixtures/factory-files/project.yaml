@@ -1,0 +1,15 @@
+clones:
+  "bakery": "/Users/anna/code/bakery"
+  "bakery-runner": "/Users/anna/code/bakery-runner"
+# Template of this project's file in the Gnomish Factory home, host binding:
+#   ~/.gnomish/projects/bakery/project.yaml   (mode 600, outside the clone)
+#
+# The template holds only the factory: section — `gnomish project add` writes clones: itself.
+factory:
+  bindings:
+    default: host
+  # A command check runs at most this long.
+  check-command-timeout: 120m
+  sandbox:
+    env-passthrough:
+      - CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS

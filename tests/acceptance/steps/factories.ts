@@ -3,12 +3,16 @@ import { expect } from "@playwright/test";
 import { annaHome, type HumanComputer } from "../human-computer.ts";
 import { Given, Step, Then, When } from "../scenario-test.ts";
 
-Given("найдены фабрики {values}", ({ computer }, projects: string[]) => {
-  for (const project of projects) computer.addFactory(project);
+Given("найдены фабрики {values}", ({ computer, factoryFiles }, projects: string[]) => {
+  for (const project of projects) {
+    computer.addFactory(project);
+    factoryFiles.registerUsualClone(project);
+  }
 });
 
-Given("найдена фабрика {value}", ({ computer }, project: string) => {
+Given("найдена фабрика {value}", ({ computer, factoryFiles }, project: string) => {
   computer.addFactory(project);
+  factoryFiles.registerUsualClone(project);
 });
 
 Given(
@@ -62,7 +66,7 @@ Given("букв {value} нет ни в одном имени", ({ computer }, le
 Given("в списке фабрик есть {values}", async ({ computer, site }, projects: string[]) => {
   for (const project of projects) computer.addFactory(project);
   await site.openFactories();
-  await expect(site.options).toHaveText(projects);
+  await expect(site.optionNames).toHaveText(projects);
 });
 
 Given("открыта фабрика {value}", async ({ computer, site }, project: string) => {
@@ -127,14 +131,14 @@ Then("в списке фабрик есть {values}", async ({ site }, projects
 
 Then("в списке фабрик есть только {value}", async ({ site }, project: string) => {
   await site.openFactories();
-  await expect(site.options).toHaveText([project]);
+  await expect(site.optionNames).toHaveText([project]);
 });
 
 Then(
   "не позже чем через {seconds} в списке фабрик есть {values}",
   async ({ site }, timeout: number, projects: string[]) => {
     await site.openFactories();
-    await expect(site.options).toHaveText(projects, { timeout });
+    await expect(site.optionNames).toHaveText(projects, { timeout });
   },
 );
 
@@ -142,7 +146,7 @@ Then(
   "не позже чем через {seconds} в списке фабрик есть только {value}",
   async ({ site }, timeout: number, project: string) => {
     await site.openFactories();
-    await expect(site.options).toHaveText([project], { timeout });
+    await expect(site.optionNames).toHaveText([project], { timeout });
   },
 );
 
@@ -151,7 +155,7 @@ Then(
   async ({ computer, site }, timeout: number, count: number) => {
     expect(computer.projects()).toHaveLength(count);
     await site.factoryRow.click({ timeout });
-    await expect(site.options).toHaveText(computer.projects(), { timeout });
+    await expect(site.optionNames).toHaveText(computer.projects(), { timeout });
   },
 );
 

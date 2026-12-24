@@ -1,7 +1,9 @@
-import { expect, type Page, type Request } from "@playwright/test";
+import { expect, type Locator, type Page, type Request } from "@playwright/test";
 import type { Application } from "./application.ts";
 import { annaHome } from "./human-computer.ts";
 
+/** На странице столько остановок не бывает. */
+const longestTabPath = 40;
 const nothingOpened = "about:blank";
 
 /** Считает, сколько раз страница обновилась сама после того, как её открыл человек. */
@@ -68,6 +70,7 @@ function createFolderAnswers(page: Page) {
 function findOnPage(page: Page, real: (text: string) => string) {
   const row = (caption: RegExp) => page.getByRole("button", { name: caption });
   const options = page.getByRole("option");
+  const settingsOf = (name: string) => page.getByRole("group", { name, exact: true });
   // В окне выбора папки есть свой список, он сюда не входит.
   const places = page.locator(".search-places > ul");
   return {
@@ -76,8 +79,24 @@ function findOnPage(page: Page, real: (text: string) => string) {
     languageRow: row(/^(Язык|Language): /),
     list: page.getByRole("listbox"),
     options,
+    /** Названия вариантов без сведений, которые стоят рядом с ними. */
+    optionNames: options.locator(".choice-name"),
     // У выбранного варианта стиль добавляет к имени галочку, поэтому ищем по тексту.
-    option: (name: string) => options.and(page.getByText(real(name), { exact: true })),
+    option: (name: string) => options.filter({ has: page.getByText(real(name), { exact: true }) }),
+    /** Сведения рядом с названием варианта: состояние и число задач. */
+    optionDetails: (name: string) =>
+      options
+        .filter({ has: page.getByText(real(name), { exact: true }) })
+        .locator(".choice-details > span"),
+    refreshButton: page.getByRole("button", { name: /^(Обновить|Узнаём задачи)$/ }),
+    tasks: page.locator(".awaiting-tasks > li"),
+    overview: page.locator(".factory-overview"),
+    settingsHint: page.getByRole("button", { name: "Открыть настройки" }),
+    factoryGroups: page.locator(".factories-section").getByRole("group"),
+    settingsOf,
+    cloneRow: (name: string) => settingsOf(name).getByRole("button", { name: /^Клон: / }),
+    executableField: (name: string) => settingsOf(name).getByLabel("Путь к исполняемому файлу"),
+    saveButton: (name: string) => settingsOf(name).getByRole("button", { name: "Сохранить" }),
     search: page.getByRole("textbox", { name: "Поиск" }),
     pathField: page.getByLabel("Путь к папке фабрик"),
     addButton: page.getByRole("button", { name: "Добавить" }),
@@ -89,26 +108,91 @@ function findOnPage(page: Page, real: (text: string) => string) {
   };
 }
 
-/** Страницы приложения глазами человека. */
-export function createSite(page: Page, application: Application) {
-  const { real } = application;
-  const visible = findOnPage(page, real);
-  const { factoryRow, languageRow, list, option, options } = visible;
-  /** Места поиска, которые человек задал до проверяемого действия. */
-  const places = [annaHome];
-  /** Сколько человек готов ждать, пока страница покажет нужное. */
-  const patience = { ms: 5000 };
+type Visible = ReturnType<typeof findOnPage>;
+
+/** Переходы между страницами приложения. */
+function createNavigation(page: Page, application: Application, { list }: Visible) {
+  const openSettings = () => page.getByRole("button", { name: /^(Настройки|Settings)$/ }).click();
+  const isInSettings = () => page.url().endsWith("/settings");
+  /** Открыта ли сейчас страница приложения, а не пустая или чужая. */
+  const isOpen = () => page.url().startsWith(application.address());
 
   async function visit(path = "/") {
     await application.start();
     await page.goto(`${application.address()}${path}`);
   }
 
-  /** Открыта ли сейчас страница приложения, а не пустая или чужая. */
-  const isOpen = () => page.url().startsWith(application.address());
-  const openMainPage = async () => {
-    if (!isOpen()) await visit();
+  async function closeList() {
+    if (await list.isVisible()) await page.keyboard.press("Escape");
+  }
+
+  return {
+    visit,
+    isOpen,
+    openSettings,
+    closeList,
+    async openMainPage() {
+      if (!isOpen()) await visit();
+    },
+    async leaveSettings() {
+      if (isInSettings()) await page.getByRole("button", { name: "Назад" }).click();
+    },
+    /** Страница настроек, откуда бы человек на неё ни шёл. */
+    async enterSettings() {
+      if (isInSettings()) return;
+      if (!isOpen()) return visit("/settings");
+      await closeList();
+      await openSettings();
+    },
+    /** Человек закрыл страницу. Браузер помнит его выбор. */
+    close: () => page.goto(nothingOpened),
+    /** Человек идёт по странице клавишей Tab, пока фокус не встанет куда нужно. */
+    async tabTo(target: Locator) {
+      await expect(target).toBeVisible();
+      for (let count = 0; count < longestTabPath; count++) {
+        await page.keyboard.press("Tab");
+        if (await target.evaluate((element) => element === document.activeElement)) return;
+      }
+      throw new Error("Клавишей Tab до этого места не дойти");
+    },
   };
+}
+
+/** Просьба от чужого сайта, который открыт в том же браузере. */
+async function askFromForeignPage(
+  page: Page,
+  application: Application,
+  address: string,
+  wish: object,
+) {
+  await application.start();
+  const url = application.address() + address;
+  const answered = page.waitForResponse(url);
+  // Обычная форма чужого сайта может отправить запрос без разрешения, но ответа не прочитает.
+  await page.evaluate(
+    ([to = "", body = ""]) => fetch(to, { method: "POST", mode: "no-cors", body }),
+    [url, JSON.stringify(wish)],
+  );
+  application.remember({ status: (await answered).status(), body: "" });
+}
+
+/** Страницы приложения глазами человека. */
+export function createSite(page: Page, application: Application) {
+  const { real } = application;
+  const visible = findOnPage(page, real);
+  const navigation = createNavigation(page, application, visible);
+  const { factoryRow, languageRow, list, option, options } = visible;
+  const { isOpen, visit, openMainPage, leaveSettings } = navigation;
+  /** Места поиска, которые человек задал до проверяемого действия. */
+  const places = [annaHome];
+  /** Сколько человек готов ждать, пока страница покажет нужное. */
+  const patience = { ms: 5000 };
+  /** Что человек хотел сделать последним. Без связи это недоступно, и страница объясняет почему. */
+  const attempt: { buttons: Locator[]; reason: string } = {
+    buttons: [visible.addButton, visible.pickButton],
+    reason: "Менять места поиска можно, только когда есть связь с приложением.",
+  };
+
   const openLanguages = async () => {
     if (!isOpen()) await visit("/settings");
     await languageRow.click();
@@ -117,18 +201,17 @@ export function createSite(page: Page, application: Application) {
 
   return {
     ...visible,
+    ...navigation,
     places,
     patience,
+    attempt,
     ...createRefreshCounter(page),
     ...createFolderAnswers(page),
-    visit,
-    isOpen,
-    openMainPage,
-    /** Человек закрыл страницу. Браузер помнит его выбор. */
-    close: () => page.goto(nothingOpened),
-    openSettings: () => page.getByRole("button", { name: /^(Настройки|Settings)$/ }).click(),
+    askFromForeignPage: (address: string, wish: object) =>
+      askFromForeignPage(page, application, address, wish),
     async openFactories() {
       await openMainPage();
+      await leaveSettings();
       if (await list.isHidden()) await factoryRow.click();
       await expect(list).toBeVisible();
     },

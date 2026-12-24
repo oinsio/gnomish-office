@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-24T19:58:45.344280Z",
+  "truncated": true,
+  "ready": {
+    "queuedCount": 1,
+    "eligibleNowCount": 1,
+    "inBackoffCount": 0,
+    "finishedCount": 0,
+    "wipHeldCount": 0,
+    "heldCount": 0,
+    "openFrontCount": 10,
+    "wipLimit": 10,
+    "rows": [
+      {
+        "id": "github:anna/bakery#1",
+        "title": "Задача 1",
+        "returned": true,
+        "eligibility": {
+          "eligible": true,
+          "reason": null,
+          "deadline": null,
+          "condition": null
+        }
+      }
+    ]
+  },
+  "working": [],
+  "awaitingHuman": [
+    {
+      "id": "github:anna/bakery#100",
+      "title": "Задача 100",
+      "parkReason": "checkpoint"
+    },
+    {
+      "id": "github:anna/bakery#101",
+      "title": "Задача 101",
+      "parkReason": "infra"
+    },
+    {
+      "id": "github:anna/bakery#102",
+      "title": "Задача 102",
+      "parkReason": "escalation"
+    }
+  ]
+}

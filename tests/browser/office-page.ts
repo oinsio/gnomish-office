@@ -46,4 +46,6 @@ export { expect };
 
 export const factoryRow = (page: Page) => page.getByRole("button", { name: /^Фабрика: / });
 export const options = (page: Page) => page.getByRole("option");
+/** Названия вариантов без сведений, которые стоят рядом с ними. */
+export const optionNames = (page: Page) => options(page).locator(".choice-name");
 export const pathField = (page: Page) => page.getByLabel("Путь к папке фабрик");

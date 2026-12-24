@@ -1,5 +1,11 @@
-import type { z } from "zod";
-import { folderViewSchema, placeChangeSchema } from "../../observation/contract.ts";
+import { z } from "zod";
+import {
+  executableChangeSchema,
+  type Factory,
+  folderViewSchema,
+  placeChangeSchema,
+  refreshAnswerSchema,
+} from "../../observation/contract.ts";
 import type { ValueOf } from "../../shared/named-values.ts";
 import { type NoAnswer, noAnswer, type OfficeRequests } from "../../ui/office-requests.ts";
 import { ContentType, HttpHeader, HttpMethod } from "../http.ts";
@@ -29,16 +35,32 @@ function folderAddress(path?: string) {
   return `${ApiAddress.folders}?${new URLSearchParams({ [folderPathParameter]: path })}`;
 }
 
-const changePlaces = (method: ValueOf<typeof HttpMethod>) => (path: string) =>
-  ask(placeChangeSchema, ApiAddress.searchPlaces, {
+/** Просьба, которая что-то меняет. Другой сайт такую отправить не может, потому что в ней JSON. */
+const send = <Answer>(
+  schema: z.ZodType<Answer>,
+  address: string,
+  wish: object,
+  method: ValueOf<typeof HttpMethod> = HttpMethod.post,
+) =>
+  ask(schema, address, {
     method,
     headers: { [HttpHeader.contentType]: ContentType.json },
-    body: JSON.stringify({ path }),
+    body: JSON.stringify(wish),
   });
 
+/** Называет приложению фабрику, которая открыта на странице с этим подключением. */
+export const sendOpenFactory = (connection: string, factory: Factory | undefined) =>
+  send(z.object({}), ApiAddress.openFactory, { connection, factory: factory ?? null });
+
 /** Просьбы страницы к приложению. */
-export const requests: OfficeRequests = {
-  addPlace: changePlaces(HttpMethod.post),
-  removePlace: changePlaces(HttpMethod.delete),
+export const requests: Omit<OfficeRequests, "showFactory"> = {
+  addPlace: (path) => send(placeChangeSchema, ApiAddress.searchPlaces, { path }),
+  removePlace: (path) =>
+    send(placeChangeSchema, ApiAddress.searchPlaces, { path }, HttpMethod.delete),
   openFolder: (path) => ask(folderViewSchema, folderAddress(path)),
+  chooseClone: (factory, clone) =>
+    send(executableChangeSchema, ApiAddress.factoryClone, { factory, clone }),
+  choosePath: (factory, path) =>
+    send(executableChangeSchema, ApiAddress.factoryExecutable, { factory, path }),
+  refreshAwaiting: (factory) => send(refreshAnswerSchema, ApiAddress.awaitingTasks, { factory }),
 };

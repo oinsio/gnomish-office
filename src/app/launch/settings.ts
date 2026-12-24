@@ -6,6 +6,7 @@ const defaultPort = 4747;
 const highestPort = 65535;
 const applicationFolder = ".gnomish-office";
 const placesFileName = "search-places.json";
+const executablesFileName = "factory-executables.json";
 
 /** Пустая переменная считается незаданной. */
 const unlessEmpty = <Schema extends z.ZodType>(schema: Schema) =>
@@ -43,6 +44,8 @@ export type Settings = {
   opensBrowser: boolean;
   isDevelopment: boolean;
   searchPlaces: { homeFolder: string; defaultHome: string; placesFile: string };
+  /** Файл с клонами и путями к исполняемым файлам фабрик. */
+  executablesFile: string;
 };
 
 function findWrongSetting(error: z.ZodError, environment: NodeJS.ProcessEnv): WrongSetting {
@@ -65,5 +68,6 @@ export function readSettings(sources: SettingSources): Settings | { wrong: Wrong
       defaultHome: defaultFactoryHome(parsed.data.GNOMISH_HOME, homeFolder),
       placesFile: join(homeFolder, applicationFolder, placesFileName),
     },
+    executablesFile: join(homeFolder, applicationFolder, executablesFileName),
   };
 }

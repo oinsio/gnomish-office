@@ -2,6 +2,19 @@ import { builtinModules } from "node:module";
 
 const nodeModules = builtinModules.filter((name) => !name.startsWith("_"));
 
+/**
+ * Модели «Наблюдения». Они хранят правила предметной области и ничего не читают. Новая модель
+ * добавляется строкой здесь.
+ */
+const observationModels = [
+  "factory-status/observed-factory",
+  "factory-executable/factory-executable",
+  "awaiting-tasks/awaiting-knowledge",
+  "awaiting-tasks/asking-schedule",
+  "awaiting-tasks/known-targets",
+];
+const observationModel = `^src/observation/(${observationModels.join("|")})\\.ts$`;
+
 /** Границы контекстов из docs/context-map.md. Номера правил взяты из конца этого документа. */
 export default {
   forbidden: [
@@ -32,6 +45,23 @@ export default {
       severity: "error",
       from: { path: "^src/([^/]+)/" },
       to: { path: "^src/(?!app/)[^/]+/[^/]+/", pathNot: "^src/$1/" },
+    },
+    {
+      name: "observation-model-reads-nothing",
+      comment:
+        "Модель «Наблюдения» не обращается к диску, запуску программ и файлам, которые получают и преобразуют данные фабрики. Решение 0009.",
+      severity: "error",
+      from: { path: observationModel },
+      to: {
+        pathNot: [
+          observationModel,
+          "^src/observation/contract\\.ts$",
+          "^src/observation/folder-reading/full-path\\.ts$",
+          "^src/(shared|workshop)/",
+          // Складывает пути как строки и к диску не обращается.
+          "^(node:)?path$",
+        ],
+      },
     },
     {
       name: "contexts-do-not-know-app",

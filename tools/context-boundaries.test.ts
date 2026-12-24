@@ -10,6 +10,8 @@ const allowedCode: Record<string, string> = {
   "src/observation/contract.ts": `import { z } from "zod"; export const list = z.string();`,
   "src/observation/discovery.ts": `export { find } from "./factory-discovery/find.ts";`,
   "src/observation/factory-discovery/find.ts": `import { readdir } from "node:fs/promises"; export const find = readdir;`,
+  "src/observation/factory-status/snapshot-format.ts": `import type { Snapshot } from "./observed-factory.ts"; export const read = (snapshot: Snapshot) => snapshot;`,
+  "src/observation/factory-status/observed-factory.ts": `import { join } from "node:path"; import { list } from "../contract.ts"; export type Snapshot = typeof list; export const path = join;`,
   "src/ui/office.tsx": `import { list } from "../observation/contract.ts"; import { choice } from "./choice-list/choice.ts"; export const Office = [list, choice];`,
   "src/ui/choice-list/choice.ts": "export const choice = 1;",
   "src/ui/choice-list/choice-list-view-model.ts": `import { choice } from "./choice.ts"; export type ChoiceListModel = typeof choice; export const useChoiceList = () => choice;`,
@@ -83,6 +85,21 @@ test.each([
     "only-open-files",
     {
       "src/ui/choice-list/choice.ts": `import { find } from "../../observation/factory-discovery/find.ts"; export const choice = find;`,
+    },
+  ],
+  [
+    "модель «Наблюдения» читает файлы",
+    "observation-model-reads-nothing",
+    {
+      "src/observation/factory-status/observed-factory.ts": `import { readFile } from "node:fs/promises"; export type Snapshot = typeof readFile;`,
+    },
+  ],
+  [
+    "модель «Наблюдения» знает формат фабрики",
+    "observation-model-reads-nothing",
+    {
+      "src/observation/factory-status/observed-factory.ts": `import type { read } from "./snapshot-format.ts"; export type Snapshot = typeof read;`,
+      "src/observation/factory-status/snapshot-format.ts": "export const read = 1;",
     },
   ],
   [

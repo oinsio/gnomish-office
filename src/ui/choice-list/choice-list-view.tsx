@@ -77,6 +77,7 @@ export function ChoiceListView({ list }: { list: ChoiceListModel }) {
         aria-expanded={isOpen}
         aria-controls={isOpen ? listId : undefined}
         aria-label={`${caption}: ${current}`}
+        disabled={!toggle}
         onClick={toggle}
       >
         <span className="choice-list-caption">{caption}</span>

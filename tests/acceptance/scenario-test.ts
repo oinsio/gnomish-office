@@ -1,12 +1,17 @@
 import { test as base, createBdd, defineParameterType } from "playwright-bdd";
 import { type Application, createApplication } from "./application.ts";
+import { createFactoryFiles, type FactoryFiles } from "./factory-files.ts";
 import { createHumanComputer, type HumanComputer } from "./human-computer.ts";
 import { changeFile, createLinkedProject, type LinkedProject } from "./linked-project.ts";
 import { createLocaleChecks, type LocaleChecks } from "./locale-checks.ts";
 import { createSite, type Site } from "./site.ts";
+import { createSnapshots, type Snapshots } from "./snapshots.ts";
 
 type World = {
   computer: HumanComputer;
+  snapshots: Snapshots;
+  /** Клоны, исполняемые файлы и трекеры проектов. */
+  factoryFiles: FactoryFiles;
   application: Application;
   site: Site;
   localeChecks: LocaleChecks;
@@ -23,7 +28,18 @@ export const test = base.extend<World>({
     await use(computer);
     computer.remove();
   },
-  application: async ({ computer }, use) => {
+  snapshots: async ({ computer }, use) => {
+    const snapshots = createSnapshots(computer);
+    await use(snapshots);
+    snapshots.stopAll();
+  },
+  factoryFiles: async ({ computer }, use) => {
+    const files = createFactoryFiles(computer);
+    await use(files);
+    files.stopRuns();
+  },
+  // Приложение закрывается раньше, чем убирают файлы фабрик, иначе оно запустило бы их снова.
+  application: async ({ computer, factoryFiles: _files }, use) => {
     const application = await createApplication(computer);
     await use(application);
     await application.leave();
@@ -70,10 +86,24 @@ defineParameterType({
   transformer: (file: string, change: string) => changeFile(change, file),
 });
 
+/** Задача: `github:anna/bakery#155` «Починить нестабильный тест». */
+defineParameterType({
+  name: "task",
+  regexp: /`([^`]*)` «([^»]*)»/,
+  transformer: (id: string, title: string) => ({ id, title }),
+});
+
+/** Состояние в снимке и промежуток между записями: `running` и промежутком 120 секунд. */
+defineParameterType({
+  name: "pacedState",
+  regexp: /`([^`]*)` и промежутком (\d+) секунда?/,
+  transformer: (state: string, seconds: string) => ({ state, intervalSeconds: Number(seconds) }),
+});
+
 /** Срок в секундах. */
 defineParameterType({
   name: "seconds",
-  regexp: /(\d+) секунд[ыу]?/,
+  regexp: /(\d+) секунд[аыу]?/,
   transformer: (count: string) => Number(count) * 1000,
 });
 

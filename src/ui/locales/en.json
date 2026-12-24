@@ -6,9 +6,6 @@
     "baseLanguage": "en",
     "emoji": "🇺🇸"
   },
-  "app": {
-    "tabTitle": "Gnomish Office: live workshop"
-  },
   "terminal": {
     "opened": "The workshop is open: {{address}}",
     "alreadyRunning": "The application is already running: {{address}}",
@@ -28,7 +25,9 @@
     "unclearList": "The page does not understand the application",
     "restartAdvice": "Close the application and start it again with",
     "stale": "This information was received at {{time}} and may be out of date.",
-    "neededForPlaces": "Search places can be changed only while the page is connected to the application."
+    "neededForPlaces": "Search places can be changed only while the page is connected to the application.",
+    "neededForRefresh": "You can refresh the tasks only while the page is connected to the application.",
+    "neededForExecutables": "You can change the clone and the executable only while the page is connected to the application."
   },
   "list": {
     "search": "Search",
@@ -40,8 +39,7 @@
     "noneFound": "No factories found",
     "noneFoundHint": "Check the search places below or add another one.",
     "missing": "Factory {{name}} was not found. It will open by itself when it appears again.",
-    "neverStarted": "The factory of project {{project}} has never been started.",
-    "workshopNotBuilt": "The workshop of this factory is not built yet."
+    "neverStarted": "The factory of project {{project}} has never been started."
   },
   "places": {
     "title": "Where to look for factories",
@@ -92,5 +90,75 @@
     "back": "Back",
     "language": "Language",
     "chooseLanguage": "Choose a language"
+  },
+  "status": {
+    "running": "running",
+    "draining": "finishing its tasks",
+    "stopping": "shutting down",
+    "stopped": "stopped",
+    "unresponsive": "not responding",
+    "unknown": "unknown",
+    "lastSnapshot": "The last snapshot was written on {{time}}.",
+    "gap": {
+      "noSnapshot": "The factory {{name}} has no snapshot.",
+      "unreadable": "The snapshot of the factory {{name}} could not be read.",
+      "unfamiliarFormat": "The snapshot of the factory {{name}} has an unfamiliar format {{version}}.",
+      "unnamedFormat": "The snapshot of the factory {{name}} does not name its format number.",
+      "unfamiliarStatus": "The factory {{name}} reported an unfamiliar status {{word}}."
+    }
+  },
+  "awaiting": {
+    "count_zero": "No tasks are waiting for you",
+    "count_one": "{{count}} task is waiting for you",
+    "count_other": "{{count}} tasks are waiting for you",
+    "notYet": "Finding out how many tasks are waiting for you",
+    "unknown": "The number of tasks waiting for you is unknown",
+    "short": "waiting: {{number}}",
+    "shortOutdated": "waiting: {{number}}, out of date",
+    "shortNotYet": "waiting: finding out",
+    "shortUnknown": "waiting: unknown",
+    "ofProject": "These are the tasks of the whole project {{project}}.",
+    "mayBeIncomplete": "The list may be incomplete, because Gnomish Factory names no more than 100 tasks.",
+    "received": "The tasks were received at {{time}}.",
+    "receivedEarlier": "The tasks were received on {{time}}.",
+    "outdated": "The tasks were received at {{time}} and are out of date.",
+    "outdatedEarlier": "The tasks were received on {{time}} and are out of date.",
+    "refresh": "Refresh",
+    "refreshing": "Finding out the tasks",
+    "openSettings": "Open settings",
+    "registerClone": "Register a clone with the command",
+    "stopReason": {
+      "escalation": "escalation",
+      "checkpoint": "checkpoint",
+      "infra": "failure",
+      "unknown": "unknown"
+    },
+    "trouble": {
+      "noClones": "The project {{project}} has no clones.",
+      "cloneNotChosen": "No clone is chosen for the factory {{name}}.",
+      "executableMissing": "The executable of the factory {{name}} is not at {{path}}.",
+      "executableNotRunnable": "The file {{path}} is not allowed to run.",
+      "failed": "The executable of the factory {{name}} ended with an error.",
+      "silent": "The executable of the factory {{name}} did not answer in 30 seconds.",
+      "unfamiliarFormat": "The executable of the factory {{name}} answered in an unfamiliar format {{version}}.",
+      "unclear": "The answer of the executable of the factory {{name}} could not be understood."
+    },
+    "noAnswer": "The application did not answer. Try again."
+  },
+  "executables": {
+    "title": "Factories",
+    "clone": "Clone",
+    "chooseClone": "Choose a clone",
+    "path": "Path to the executable",
+    "save": "Save",
+    "location": "The application looks for the executable at",
+    "found": "The executable of the factory {{name}} is found.",
+    "fileBroken": "The file {{file}} with the clones and executables of the factories cannot be read or contains an error. Until it is fixed, the clone and the executable cannot be changed.",
+    "refusal": {
+      "foreignClone": "The project no longer has this clone.",
+      "unknownFactory": "This factory no longer exists.",
+      "notSaved": "The clone and the executable could not be saved to the file {{file}}. The previous values are in effect.",
+      "noAnswer": "The application did not answer. Try again."
+    }
   }
 }

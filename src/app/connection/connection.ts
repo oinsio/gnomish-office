@@ -1,5 +1,13 @@
+import { z } from "zod";
 import { createStore, type StoreApi } from "zustand/vanilla";
-import { type FactoryList, factoryListSchema } from "../../observation/contract.ts";
+import {
+  type AwaitingTasks,
+  awaitingTasksSchema,
+  type FactoryDetails,
+  type FactoryList,
+  factoryDetailsSchema,
+  factoryListSchema,
+} from "../../observation/contract.ts";
 import { type Clock, systemClock, type Temporal } from "../../shared/clock.ts";
 import { ApiAddress, StreamEvent } from "../office-address.ts";
 import {
@@ -10,6 +18,7 @@ import {
 } from "./connection-transitions.ts";
 import { createPageRefresh, type PageRefresh } from "./page-refresh.ts";
 
+const connectedSchema = z.object({ connection: z.string() });
 const silenceLimitMs = 5000;
 const visibilityChange = "visibilitychange" satisfies keyof DocumentEventMap;
 const visibleTab: DocumentVisibilityState = "visible";
@@ -20,7 +29,11 @@ export type ConnectionState = {
   status: ConnectionStatus;
   /** Последний понятный список и время, когда он пришёл. */
   received?: { list: FactoryList; receivedAt: Temporal.Instant };
-  /** Приложение прислало список, которого страница не понимает, и обновить её не удалось. */
+  details?: FactoryDetails;
+  awaiting?: AwaitingTasks;
+  /** Номер подключения. Новое подключение получает новый номер. */
+  connectionId?: string;
+  /** Приложение прислало сведения, которых страница не понимает, и обновить её не удалось. */
   isListUnclear: boolean;
 };
 
@@ -38,24 +51,52 @@ type ConnectionSurroundings = {
 };
 
 // Requirement: app/connection / Страница старее приложения
-/** Принимает списки. Понятный запоминает, а из-за непонятного обновляет страницу. */
-function createListReceiver(store: StoreApi<ConnectionState>, clock: Clock, refresh: PageRefresh) {
-  function remember(list: FactoryList) {
-    refresh.allowAgain();
-    store.setState({ received: { list, receivedAt: clock.now() }, isListUnclear: false });
-  }
+/** Принимает сообщения. Понятное запоминает, а из-за непонятного обновляет страницу. */
+function createReceiver(store: StoreApi<ConnectionState>, refresh: PageRefresh) {
+  const unclear = new Set<string>();
 
-  /** Если обновить страницу нельзя, она говорит, что не понимает список. */
-  function refreshOutdatedPage() {
-    const isRefreshing = refresh.tryOnce();
-    store.setState({ isListUnclear: !isRefreshing });
-  }
-
-  return (data: string) => {
-    const { data: list } = factoryListSchema.safeParse(JSON.parse(data));
-    if (list) remember(list);
-    else refreshOutdatedPage();
+  return function receive<Message>(
+    kind: string,
+    schema: z.ZodType<Message>,
+    remember: (message: Message) => Partial<ConnectionState>,
+  ) {
+    return (data: string) => {
+      const { success, data: message } = schema.safeParse(JSON.parse(data));
+      if (success) {
+        refresh.allowAgain(kind);
+        unclear.delete(kind);
+      } else if (!refresh.tryOnce(kind)) {
+        // Обновить страницу нельзя, поэтому она говорит, что не понимает приложение.
+        unclear.add(kind);
+      }
+      const isListUnclear = unclear.size > 0;
+      store.setState({ ...(success && remember(message)), isListUnclear });
+    };
   };
+}
+
+/** Что страница делает с каждым видом сообщений. */
+function createReceivers(
+  store: StoreApi<ConnectionState>,
+  clock: Clock,
+  refresh: PageRefresh,
+): [string, (data: string) => void][] {
+  const receive = createReceiver(store, refresh);
+  const { list, details, awaiting, connected } = StreamEvent;
+  return [
+    [
+      list,
+      receive(list, factoryListSchema, (message) => ({
+        received: { list: message, receivedAt: clock.now() },
+      })),
+    ],
+    [details, receive(details, factoryDetailsSchema, (message) => ({ details: message }))],
+    [awaiting, receive(awaiting, awaitingTasksSchema, (message) => ({ awaiting: message }))],
+    [
+      connected,
+      receive(connected, connectedSchema, ({ connection }) => ({ connectionId: connection })),
+    ],
+  ];
 }
 
 // Requirement: app/connection / Восстановление связи
@@ -69,7 +110,7 @@ export function openConnection({
   refresh = createPageRefresh(),
 }: ConnectionSurroundings = {}): { store: StoreApi<ConnectionState>; close: () => void } {
   const store = createStore<ConnectionState>(() => firstState);
-  const receiveList = createListReceiver(store, clock, refresh);
+  const receivers = createReceivers(store, clock, refresh);
   let connection = firstConnection;
   let source: EventsSource;
   let lastHeardAt = clock.now();
@@ -97,10 +138,12 @@ export function openConnection({
     if (connection.status === ConnectionStatus.lost) waitForSilence();
     source = openSource();
     source.addEventListener(StreamEvent.alive, onHeard);
-    source.addEventListener(StreamEvent.list, (event) => {
-      receiveList((event as MessageEvent<string>).data);
-      onHeard();
-    });
+    for (const [kind, receive] of receivers) {
+      source.addEventListener(kind, (event) => {
+        receive((event as MessageEvent<string>).data);
+        onHeard();
+      });
+    }
     source.addEventListener("error", () => happen(ConnectionEvent.broken));
   }
 

@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { expect, factoryRow, options, serve, test } from "./office-page.ts";
+import { expect, factoryRow, optionNames, serve, test } from "./office-page.ts";
 
 // Scenario: app/connection / Приложение запустили снова
 test("Приложение запустили снова: после долгого перерыва", async ({ page, office }) => {
@@ -13,7 +13,7 @@ test("Приложение запустили снова: после долго�
   await office.start();
   await expect(page.getByRole("status")).toHaveText("Связь есть", { timeout: 5000 });
   await factoryRow(page).click();
-  await expect(options(page)).toHaveText(["bakery", "weather"]);
+  await expect(optionNames(page)).toHaveText(["bakery", "weather"]);
 });
 
 test.describe("Список меняется на открытой странице", () => {

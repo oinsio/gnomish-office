@@ -25,3 +25,17 @@ export function limitReading<Answer>(read: (path: string) => Promise<Answer>) {
     return answer;
   };
 }
+
+/** Пока диск молчит, отвечает последним прочитанным, а если прочитать не успели ни разу, `initial`. */
+export function rememberReading<Answer>(
+  read: (path: string) => Promise<Answer>,
+  initial: Answer,
+): (path: string) => Promise<Answer> {
+  const readInTime = limitReading(read);
+  const last = new Map<string, Answer>();
+  return async (path) => {
+    const answer = await readInTime(path);
+    if (answer !== late) last.set(path, answer);
+    return last.get(path) ?? initial;
+  };
+}
