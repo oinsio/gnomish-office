@@ -8,6 +8,8 @@ const never = () => false;
 
 const isStep = (line = "") => step.test(line);
 const isTableRow = (line = "") => line.startsWith("|");
+const isBlank = (line: string) => line.trim() === "";
+const scenarioNameIn = (line = "") => line.match(scenarioHeading)?.[1];
 
 /** Есть ли в сценарии таблица примеров. Он кончается там, где начинается следующий заголовок. */
 function hasExamples(linesAfter: string[]): boolean {
@@ -20,16 +22,14 @@ function translateTableRow(line: string, previous: string | undefined): string {
   return tableEdge.test(line) ? "" : line;
 }
 
-function translateStep(line: string, next: string | undefined): string {
-  if (isTableRow(next) && line.trim() === "") return "Examples:";
-  if (line.trim() === "") return "";
+function translateStep(line: string): string {
   if (!isStep(line)) throw new Error(`не понимаю «${line}»`);
   return line.replace(step, (_line, keyword, text) => `${keywords[keyword]} ${text}`);
 }
 
 /** Названия сценариев спецификации по порядку. */
 export const scenarioNames = (spec: string): string[] =>
-  spec.split("\n").flatMap((line) => line.match(scenarioHeading)?.[1] ?? []);
+  spec.split("\n").flatMap((line) => scenarioNameIn(line) ?? []);
 
 /**
  * Переводит спецификацию OpenSpec на язык Cucumber строка в строку. Номера строк совпадают,
@@ -44,14 +44,13 @@ export function toFeatureText(
   const lines = spec.split("\n");
   let isInScenario = false;
 
-  const opensSkipped = (next = "") => {
-    const scenario = next.match(scenarioHeading)?.[1];
+  const opensSkipped = (line: string | undefined) => {
+    const scenario = scenarioNameIn(line);
     return scenario !== undefined && isSkipped(scenario);
   };
 
   function translateHeading(line: string, index: number): string {
-    const scenario = line.match(scenarioHeading)?.[1];
-    isInScenario = scenario !== undefined;
+    const scenario = scenarioNameIn(line);
     if (scenario) {
       const kind = hasExamples(lines.slice(index + 1)) ? "Scenario Outline" : "Scenario";
       return `${kind}: ${scenario}`;
@@ -63,9 +62,9 @@ export function toFeatureText(
 
   function translateScenarioLine(line: string, index: number): string {
     try {
-      return isTableRow(line)
-        ? translateTableRow(line, lines[index - 1])
-        : translateStep(line, lines[index + 1]);
+      if (isTableRow(line)) return translateTableRow(line, lines[index - 1]);
+      if (isBlank(line)) return isTableRow(lines[index + 1]) ? "Examples:" : "";
+      return translateStep(line);
     } catch (error) {
       throw new Error(`${capability}, строка ${index + 1}: ${(error as Error).message}`);
     }
@@ -73,8 +72,11 @@ export function toFeatureText(
 
   return lines
     .map((line, index) => {
-      if (heading.test(line)) return translateHeading(line, index);
-      if (line.trim() === "" && opensSkipped(lines[index + 1])) return "@skipped";
+      if (heading.test(line)) {
+        isInScenario = scenarioNameIn(line) !== undefined;
+        return translateHeading(line, index);
+      }
+      if (isBlank(line) && opensSkipped(lines[index + 1])) return "@skipped";
       return isInScenario ? translateScenarioLine(line, index) : "";
     })
     .join("\n");

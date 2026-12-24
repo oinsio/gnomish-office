@@ -69,8 +69,15 @@ const unnamedInCase = "Строка в case без имени";
 const unnamedAddress = "Адрес внутри функции без имени";
 const comparison = (condition: string) =>
   `export const probe = (state: unknown) => ${condition};\n`;
-const choice =
-  'export function probe(state: string) {\n  switch (state) {\n    case "active":\n      return 1;\n    default:\n      return 0;\n  }\n}\n';
+const choice = `export function probe(state: string) {
+  switch (state) {
+    case "active":
+      return 1;
+    default:
+      return 0;
+  }
+}
+`;
 
 test.each([
   ["справа", comparison('state === "active"'), unnamedInComparison],

@@ -4,6 +4,9 @@ import { expect, test } from "vitest";
 
 type Built = { output: { map?: { sources: string[] } | null }[] };
 
+/** Имя библиотеки, которой принадлежит файл. У файлов самого приложения его нет. */
+const libraryOf = (source: string) => source.match(/.*node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1];
+
 /** Библиотеки, код которых попал в сборку. Их называет карта исходного кода. */
 async function findBundledLibraries(configFile: string): Promise<string[]> {
   const built = (await build({
@@ -14,13 +17,7 @@ async function findBundledLibraries(configFile: string): Promise<string[]> {
   const sources = [built]
     .flat()
     .flatMap(({ output }) => output.flatMap(({ map }) => map?.sources ?? []));
-  const names = sources.flatMap((source) => {
-    const path = source.split("node_modules/").at(-1);
-    return path === source || path === undefined
-      ? []
-      : [path.match(/^(@[^/]+\/)?[^/]+/)?.[0] ?? path];
-  });
-  return [...new Set(names)].sort();
+  return [...new Set(sources.flatMap((source) => libraryOf(source) ?? []))].sort();
 }
 
 const listedLibraries = (file: string) =>

@@ -1,5 +1,5 @@
 import { existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { scenarioNames, toFeatureText } from "./feature-text.ts";
 import { chooseWaiting, readExceptions } from "./scenario-selection.ts";
 
@@ -11,6 +11,14 @@ const chosenChange = process.env.CHANGE;
 
 type Source = { name: string; folder: string; waitingIn: (scenarios: string[]) => string[] };
 
+type Spec = {
+  source: string;
+  capability: string;
+  text: string;
+  scenarios: string[];
+  waiting: string[];
+};
+
 // shortcut: изменённое требование выполняется и по старому тексту, переделать, когда первое
 // изменение поправит готовую спецификацию.
 function findSources(): Source[] {
@@ -19,7 +27,7 @@ function findSources(): Source[] {
     { name: "specs", folder: "openspec/specs", waitingIn: () => [] },
     ...changes.map((folder) => {
       const change = dirname(folder);
-      const name = change.slice(changesFolder.length + 1);
+      const name = basename(change);
       const tasks = readFileSync(join(change, "tasks.md"), "utf8");
       const waitingIn = (scenarios: string[]) =>
         name === chosenChange ? [] : chooseWaiting(scenarios, tasks);
@@ -28,23 +36,28 @@ function findSources(): Source[] {
   ];
 }
 
+function readSpecs({ name, folder, waitingIn }: Source): Spec[] {
+  return globSync("**/spec.md", { cwd: folder }).map((file) => {
+    const text = readFileSync(join(folder, file), "utf8");
+    const scenarios = scenarioNames(text);
+    const waiting = waitingIn(scenarios);
+    return { source: name, capability: dirname(file), text, scenarios, waiting };
+  });
+}
+
 const exceptions = new Set(
   existsSync(exceptionsFile) ? readExceptions(readFileSync(exceptionsFile, "utf8")) : [],
 );
-const known = new Set<string>();
 
-function writeFeature({ name, folder, waitingIn }: Source, file: string) {
-  const capability = dirname(file);
-  const spec = readFileSync(join(folder, file), "utf8");
-  const scenarios = scenarioNames(spec);
-  const waiting = waitingIn(scenarios);
-  const fullName = (scenario: string) => `${capability} / ${scenario}`;
-  for (const scenario of scenarios) known.add(fullName(scenario));
+/** Так сценарий назван в списке исключений. */
+const fullName = (capability: string, scenario: string) => `${capability} / ${scenario}`;
+
+function writeFeature({ source, capability, text, waiting }: Spec) {
   const isSkipped = (scenario: string) =>
-    waiting.includes(scenario) || exceptions.has(fullName(scenario));
-  const target = join(featuresFolder, name, `${capability}.feature`);
+    waiting.includes(scenario) || exceptions.has(fullName(capability, scenario));
+  const target = join(featuresFolder, source, `${capability}.feature`);
   mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, toFeatureText(capability, spec, isSkipped));
+  writeFileSync(target, toFeatureText(capability, text, isSkipped));
 }
 
 rmSync(featuresFolder, { recursive: true, force: true });
@@ -52,9 +65,14 @@ const sources = findSources();
 if (chosenChange && !sources.some(({ name }) => name === chosenChange)) {
   throw new Error(`Изменения «${chosenChange}» нет в папке ${changesFolder}`);
 }
-for (const source of sources) {
-  for (const file of globSync("**/spec.md", { cwd: source.folder })) writeFeature(source, file);
-}
+const specs = sources.flatMap(readSpecs);
+for (const spec of specs) writeFeature(spec);
+
+const known = new Set(
+  specs.flatMap(({ capability, scenarios }) =>
+    scenarios.map((scenario) => fullName(capability, scenario)),
+  ),
+);
 const unknown = [...exceptions].filter((scenario) => !known.has(scenario));
 if (unknown.length > 0) {
   throw new Error(`${exceptionsFile} называет сценарии, которых нет: ${unknown.join("; ")}`);
