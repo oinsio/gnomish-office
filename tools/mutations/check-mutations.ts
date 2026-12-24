@@ -6,8 +6,9 @@ if (paths.length === 0) {
   throw new Error("Назови файлы или папки: npm run check:mutations -- src/app/connection");
 }
 
-const toPattern = (path: string) => (statSync(path).isDirectory() ? `${path}/**/*.ts` : path);
-const spoiled = [...paths.map(toPattern), "!**/*.test.ts", "!**/*.d.ts"].join(",");
+const toPatterns = (path: string) =>
+  statSync(path).isDirectory() ? [`${path}/**/*.ts`, `${path}/**/*.js`] : [path];
+const spoiled = [...paths.flatMap(toPatterns), "!**/*.test.ts", "!**/*.d.ts"].join(",");
 
 const { status } = spawnSync(
   "stryker",

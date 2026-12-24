@@ -1,6 +1,6 @@
 ---
 paths:
-  - "**/*.{ts,tsx}"
+  - "**/*.{ts,tsx,js}"
   - "openspec/changes/**/design.md"
 ---
 
