@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { dirname } from "node:path";
 import { expect } from "@playwright/test";
-import type { HumanComputer } from "../human-computer.ts";
+import { annaHome, type HumanComputer } from "../human-computer.ts";
 import { Given, Then, When } from "../scenario-test.ts";
 import type { Site } from "../site.ts";
 
@@ -19,11 +19,8 @@ const brokenContent = '{"version":1,"places":["/Vol';
 /** Показанные места совпадают с перечисленными, и лишних нет. */
 async function expectPlaces(site: Site, computer: HumanComputer, homes: string[]) {
   await site.openMainPage();
-  await expect(site.placeRows).toContainText(homes.map(computer.real));
+  await expect(site.placePaths).toHaveText(homes.map(computer.real));
 }
-
-const placeRow = (site: Site, computer: HumanComputer, home: string) =>
-  site.placeRows.filter({ hasText: computer.real(home) });
 
 Given("место по умолчанию {value}", async ({ computer, site }, home: string) => {
   await expectPlaces(site, computer, [home]);
@@ -47,11 +44,11 @@ Given("домашняя папка человека {value}", ({ computer }, hom
 });
 
 Given("в папке {value} есть папка {value}", ({ computer }, parent: string, path: string) => {
-  computer.change(parent, `${path}/`);
+  computer.addPath(parent, `${path}/`);
 });
 
 Given("в папке {value} есть папки {values}", ({ computer }, parent: string, names: string[]) => {
-  for (const name of names) computer.change(parent, `${name}/`);
+  for (const name of names) computer.addPath(parent, `${name}/`);
 });
 
 Given("папку {value} запрещено читать", ({ computer }, path: string) => {
@@ -114,7 +111,7 @@ When("человек вводит путь {value}", async ({ computer, site }, 
 When("человек убирает место {value}", async ({ computer, page, site }, home: string) => {
   await site.openMainPage();
   await page.getByRole("button", { name: `Убрать ${computer.real(home)}`, exact: true }).click();
-  await expect(placeRow(site, computer, home)).toHaveCount(0);
+  await expect(site.placeRow(home)).toHaveCount(0);
 });
 
 When(
@@ -136,26 +133,26 @@ Then("место по умолчанию {value}", async ({ computer, page, site
 });
 
 Then("приложение ищет фабрики в месте по умолчанию", async ({ computer, site }) => {
-  await expectPlaces(site, computer, site.places.slice(0, 1));
+  await expectPlaces(site, computer, [annaHome]);
 });
 
 Then("места поиска прежние", async ({ computer, site }) => {
   await expectPlaces(site, computer, site.places);
 });
 
-Then("среди мест поиска есть {value}", async ({ computer, site }, home: string) => {
+Then("среди мест поиска есть {value}", async ({ site }, home: string) => {
   await site.openMainPage();
-  await expect(placeRow(site, computer, home)).toBeVisible();
+  await expect(site.placeRow(home)).toBeVisible();
 });
 
-Then("место {value} в списке одно", async ({ computer, site }, home: string) => {
-  await expect(placeRow(site, computer, home)).toHaveCount(1);
+Then("место {value} в списке одно", async ({ site }, home: string) => {
+  await expect(site.placeRow(home)).toHaveCount(1);
 });
 
 Then(
   /^рядом с местом `(.+)` написано, что (.+)$/,
-  async ({ computer, site }, home: string, trouble: string) => {
-    await expect(placeRow(site, computer, home)).toContainText(trouble);
+  async ({ site }, home: string, trouble: string) => {
+    await expect(site.placeRow(home)).toContainText(trouble);
   },
 );
 

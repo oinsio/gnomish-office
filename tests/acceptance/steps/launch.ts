@@ -1,6 +1,7 @@
 import { createServer, type RequestListener } from "node:http";
-import { createServer as createTcpServer } from "node:net";
+import { createServer as createTcpServer, type Server } from "node:net";
 import { expect } from "@playwright/test";
+import type { Application } from "../application.ts";
 import { Given, Then, When } from "../scenario-test.ts";
 
 Given("приложение не запущено", async ({ application }) => {
@@ -37,23 +38,26 @@ Given("язык системы {value}", ({ application }, language: string) => 
   application.environment.LC_ALL = `${language.replace("-", "_")}.UTF-8`;
 });
 
+/** Другая программа занимает порт до конца сценария. */
+async function occupyPort(application: Application, port: string, program: Server) {
+  await new Promise<void>((done) => program.listen(application.port(port), "127.0.0.1", done));
+  application.cleanLater(() => program.close());
+}
+
 const greet: RequestListener = (_request, response) => response.end("<h1>Hello</h1>");
 
 Given(
   "порт {value} занят программой, которая отвечает на запросы",
   async ({ application }, port: string) => {
-    const other = createServer(greet);
-    await new Promise<void>((done) => other.listen(application.port(port), "127.0.0.1", done));
-    application.cleanLater(() => other.close());
+    await occupyPort(application, port, createServer(greet));
   },
 );
 
 Given(
   "порт {value} занят программой, которая принимает подключения и не отвечает",
   async ({ application }, port: string) => {
-    const silent = createTcpServer(() => undefined);
-    await new Promise<void>((done) => silent.listen(application.port(port), "127.0.0.1", done));
-    application.cleanLater(() => silent.close());
+    const keepSilent = () => undefined;
+    await occupyPort(application, port, createTcpServer(keepSilent));
   },
 );
 

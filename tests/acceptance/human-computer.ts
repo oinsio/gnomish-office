@@ -39,7 +39,7 @@ export function createHumanComputer() {
     text.replace("/Users/anna", computer.home).replace("/Volumes", volumes);
 
   /** Создаёт папку или файл внутри папки фабрик и запоминает, как она теперь выглядит. */
-  function change(home: string, path: string) {
+  function addPath(home: string, path: string) {
     mkdirSync(real(home), { recursive: true });
     createPaths(real(home), [path]);
     descriptions.set(home, describeFolder(real(home)));
@@ -48,10 +48,10 @@ export function createHumanComputer() {
   return {
     ...computer,
     real,
-    change,
+    addPath,
     addFactory(project: string, { home = annaHome, instance = "default" } = {}) {
       factories.set(home, (factories.get(home) ?? new Set()).add(project));
-      change(home, `projects/${project}/serve/${instance}/snapshot.json`);
+      addPath(home, `projects/${project}/serve/${instance}/snapshot.json`);
     },
     removeFactory(project: string) {
       factories.get(annaHome)?.delete(project);

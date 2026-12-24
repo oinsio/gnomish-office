@@ -15,9 +15,13 @@ type RunningOffice = {
   start: () => Promise<void>;
 };
 
+/** Путь к записям фабрики. По нему приложение её находит. */
+export const serve = (project: string, home = ".gnomish") =>
+  `${home}/projects/${project}/serve/default/`;
+
 /** Приложение на временном компьютере. Папки перечислены в `paths` каждого теста. */
 export const test = base.extend<{ paths: string[]; office: RunningOffice }>({
-  paths: [[".gnomish/projects/bakery/serve/default/"], { option: true }],
+  paths: [[serve("bakery")], { option: true }],
   office: async ({ paths }, use) => {
     const computer = createComputer(paths);
     const port = await findFreePort();
@@ -39,9 +43,6 @@ export const test = base.extend<{ paths: string[]; office: RunningOffice }>({
 });
 
 export { expect };
-
-export const serve = (project: string, home = ".gnomish") =>
-  `${home}/projects/${project}/serve/default/`;
 
 export const factoryRow = (page: Page) => page.getByRole("button", { name: /^Фабрика: / });
 export const options = (page: Page) => page.getByRole("option");

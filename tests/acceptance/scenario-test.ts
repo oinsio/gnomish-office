@@ -1,14 +1,16 @@
 import { test as base, createBdd, defineParameterType } from "playwright-bdd";
 import { type Application, createApplication } from "./application.ts";
 import { createHumanComputer, type HumanComputer } from "./human-computer.ts";
+import { createLocaleChecks, type LocaleChecks } from "./locale-checks.ts";
 import { createSite, type Site } from "./site.ts";
 
 type World = {
   computer: HumanComputer;
   application: Application;
   site: Site;
+  localeChecks: LocaleChecks;
   /** Фабрики, которые сценарий уже назвал найденными. */
-  named: Set<string>;
+  namedFactories: Set<string>;
 };
 
 export const test = base.extend<World>({
@@ -24,8 +26,9 @@ export const test = base.extend<World>({
     await application.leave();
   },
   site: async ({ page, application }, use) => use(createSite(page, application)),
+  localeChecks: async ({ application }, use) => use(createLocaleChecks(application.locales)),
   // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
-  named: async ({}, use) => use(new Set()),
+  namedFactories: async ({}, use) => use(new Set()),
 });
 
 /** Значение в обратных кавычках: имя фабрики, введённый текст, путь, клавиша. */

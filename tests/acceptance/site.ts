@@ -51,9 +51,36 @@ function createHeldAnswers(page: Page) {
   };
 }
 
+/** То, что человек находит на странице. Имена из сценария `real` превращает в настоящие. */
+function findOnPage(page: Page, real: (text: string) => string) {
+  const row = (caption: RegExp) => page.getByRole("button", { name: caption });
+  const options = page.getByRole("option");
+  // В окне выбора папки есть свой список, он сюда не входит.
+  const places = page.locator(".search-places > ul");
+  return {
+    heading: page.getByRole("heading", { level: 1 }),
+    factoryRow: row(/^(Фабрика|Factory): /),
+    languageRow: row(/^(Язык|Language): /),
+    list: page.getByRole("listbox"),
+    options,
+    // У выбранного варианта стиль добавляет к имени галочку, поэтому ищем по тексту.
+    option: (name: string) => options.and(page.getByText(real(name), { exact: true })),
+    search: page.getByRole("textbox", { name: "Поиск" }),
+    pathField: page.getByLabel("Путь к папке фабрик"),
+    addButton: page.getByRole("button", { name: "Добавить" }),
+    pickButton: page.getByRole("button", { name: "Выбрать папку" }),
+    dialog: page.getByRole("dialog"),
+    placePaths: places.locator(".path"),
+    placeRow: (home: string) =>
+      places.getByRole("listitem").filter({ has: page.getByText(real(home), { exact: true }) }),
+  };
+}
+
 /** Страницы приложения глазами человека. */
 export function createSite(page: Page, application: Application) {
   const { real } = application;
+  const visible = findOnPage(page, real);
+  const { factoryRow, languageRow, list, option, options } = visible;
   /** Места поиска, которые человек задал до проверяемого действия. */
   const places = [annaHome];
   /** Сколько человек готов ждать, пока страница покажет нужное. */
@@ -66,17 +93,17 @@ export function createSite(page: Page, application: Application) {
 
   /** Открыта ли сейчас страница приложения, а не пустая или чужая. */
   const isOpen = () => page.url().startsWith(application.address());
-  const row = (caption: RegExp) => page.getByRole("button", { name: caption });
-  const list = page.getByRole("listbox");
-  const factoryRow = row(/^(Фабрика|Factory): /);
-  // У выбранного варианта стиль добавляет к имени галочку, поэтому ищем по тексту.
-  const option = (name: string) =>
-    page.getByRole("option").and(page.getByText(real(name), { exact: true }));
   const openMainPage = async () => {
     if (!isOpen()) await visit();
   };
+  const openLanguages = async () => {
+    if (!isOpen()) await visit("/settings");
+    await languageRow.click();
+    await expect(list).toBeVisible();
+  };
 
   return {
+    ...visible,
     places,
     patience,
     ...createRefreshCounter(page),
@@ -97,25 +124,17 @@ export function createSite(page: Page, application: Application) {
       await factoryRow.click();
       await option(name).click();
     },
+    openLanguages,
+    async chooseLanguage(name: string) {
+      await openLanguages();
+      await options.filter({ hasText: name }).click();
+    },
     async addPlace(home: string) {
-      application.computer.change(home, "projects/");
+      application.computer.addPath(home, "projects/");
       await application.start();
       await application.ask("POST", "/api/search-places", { path: real(home) });
       places.push(home);
     },
-    heading: page.getByRole("heading", { level: 1 }),
-    factoryRow,
-    languageRow: row(/^(Язык|Language): /),
-    options: page.getByRole("option"),
-    option,
-    list,
-    search: page.getByRole("textbox", { name: "Поиск" }),
-    pathField: page.getByLabel("Путь к папке фабрик"),
-    addButton: page.getByRole("button", { name: "Добавить" }),
-    pickButton: page.getByRole("button", { name: "Выбрать папку" }),
-    dialog: page.getByRole("dialog"),
-    /** Строки мест поиска. В окне выбора папки есть свой список, он сюда не входит. */
-    placeRows: page.locator(".search-places > ul > li"),
   };
 }
 

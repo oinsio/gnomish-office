@@ -1,24 +1,33 @@
 import { request } from "node:http";
 
-export type Answer = { status: number; body: string };
+/** Ответ приложения на запрос. */
+export type OfficeAnswer = { status: number; body: string };
 
 /** Запрос с любыми заголовками. `fetch` не даёт подменить `Host`. */
-type Sent = { method: string; path: string; headers: Record<string, string>; body?: string };
+type OutgoingRequest = {
+  method: string;
+  path: string;
+  headers: Record<string, string>;
+  body?: string;
+};
 
-function send(port: number, { method, path, headers, body = "" }: Sent): Promise<Answer> {
-  const { promise, resolve, reject } = Promise.withResolvers<Answer>();
+function send(
+  port: number,
+  { method, path, headers, body = "" }: OutgoingRequest,
+): Promise<OfficeAnswer> {
+  const { promise, resolve, reject } = Promise.withResolvers<OfficeAnswer>();
   // Без длины Node.js не отправляет тело вместе с DELETE.
-  const length = { "content-length": String(Buffer.byteLength(body)) };
-  const all = { ...headers, ...length };
-  const sent = request({ host: "127.0.0.1", port, method, path, headers: all }, (response) => {
+  const allHeaders = { ...headers, "content-length": String(Buffer.byteLength(body)) };
+  const address = { host: "127.0.0.1", port, method, path, headers: allHeaders };
+  const outgoing = request(address, (response) => {
     let received = "";
     response.on("data", (chunk) => {
       received += chunk;
     });
     response.on("end", () => resolve({ status: response.statusCode ?? 0, body: received }));
   });
-  sent.on("error", reject);
-  sent.end(body);
+  outgoing.on("error", reject);
+  outgoing.end(body);
   return promise;
 }
 
@@ -28,12 +37,12 @@ export function createRequests(port: number) {
     origin: `http://127.0.0.1:${port}`,
     "content-type": "application/json",
   };
-  let last: Answer | undefined;
+  let last: OfficeAnswer | undefined;
   let connection: Promise<unknown> = Promise.resolve();
 
   return {
-    async send(sent: Sent) {
-      last = await send(port, sent);
+    async send(outgoing: OutgoingRequest) {
+      last = await send(port, outgoing);
     },
     /** Просьба со своей страницы, такая же, как от кнопки. */
     async ask(method: string, path: string, body?: object) {
@@ -45,7 +54,7 @@ export function createRequests(port: number) {
       connection.catch(() => undefined);
     },
     connection: () => connection,
-    remember(answer: Answer) {
+    remember(answer: OfficeAnswer) {
       last = answer;
     },
     lastAnswer() {

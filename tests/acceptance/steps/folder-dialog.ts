@@ -8,7 +8,7 @@ const openDialog = async (site: Site) => {
   await expect(site.dialog).toBeVisible();
 };
 
-const enter = (site: Site, name: string) =>
+const clickInDialog = (site: Site, name: string) =>
   site.dialog.getByRole("button", { name, exact: true }).click();
 
 Given("открыт выбор папки", async ({ site }) => {
@@ -25,17 +25,17 @@ When("человек открывает выбор папки", async ({ site })
 });
 
 When("человек входит в папку {value}", async ({ site }, name: string) => {
-  await enter(site, name);
+  await clickInDialog(site, name);
 });
 
 When("человек выбирает открытую папку", async ({ site }) => {
-  await enter(site, "Выбрать эту папку");
+  await clickInDialog(site, "Выбрать эту папку");
 });
 
 /** Выбор папки начинается с домашней папки, поэтому входим по очереди в каждую папку пути. */
 When("в выборе папки человек доходит до {value}", async ({ site }, path: string) => {
   await openDialog(site);
-  for (const name of path.replace("/Users/anna/", "").split("/")) await enter(site, name);
+  for (const name of path.replace("/Users/anna/", "").split("/")) await clickInDialog(site, name);
 });
 
 Then("в выборе папки открыта {value}", async ({ computer, site }, path: string) => {
@@ -63,7 +63,7 @@ const secret = "secret-key.pem";
 When(
   "приложение получает просьбу показать папку {value}",
   async ({ application, computer }, path: string) => {
-    computer.change(path, secret);
+    computer.addPath(path, secret);
     await application.start();
     await application.ask("GET", `/api/folders?path=${encodeURIComponent(computer.real(path))}`);
   },

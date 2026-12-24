@@ -35,9 +35,10 @@ Given("в том же браузере открыта страница {value}",
 When(
   "эта страница просит приложение добавить место поиска",
   async ({ application, computer, page }) => {
-    computer.change("/Volumes/work/gnomish", "projects/");
+    const home = "/Volumes/work/gnomish";
+    computer.addPath(home, "projects/");
     const url = application.address() + placesAddress;
-    const body = JSON.stringify({ path: computer.real("/Volumes/work/gnomish") });
+    const body = JSON.stringify({ path: computer.real(home) });
     const answered = page.waitForResponse(url);
     // Обычная форма чужого сайта может отправить запрос без разрешения, но ответа не прочитает.
     await page.evaluate(

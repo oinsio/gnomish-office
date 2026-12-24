@@ -6,9 +6,7 @@ Given("открыт список фабрик", async ({ site }) => {
 });
 
 Given("открыт список языков", async ({ site }) => {
-  if (!site.isOpen()) await site.visit("/settings");
-  await site.languageRow.click();
-  await expect(site.list).toBeVisible();
+  await site.openLanguages();
 });
 
 Given("список закрыт", async ({ site }) => {
@@ -115,12 +113,12 @@ Then("в списке отмечено только {value}", async ({ page, sit
   await expect(page.getByRole("option", { selected: true })).toHaveText([name]);
 });
 
-const optionNumbers: Record<string, number> = { первый: 0, второй: 1 };
+const optionNumbers = { первый: 0, второй: 1 };
 
 Then(
   /^(первый|второй) вариант называет (.+)$/,
-  async ({ application, site }, which: string, values: string) => {
-    const option = site.options.nth(optionNumbers[which] ?? Number.NaN);
+  async ({ application, site }, which: keyof typeof optionNumbers, values: string) => {
+    const option = site.options.nth(optionNumbers[which]);
     for (const name of valuesIn(values)) {
       await expect(option).toContainText(application.real(name));
     }

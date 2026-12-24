@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { expect } from "@playwright/test";
-import { annaHome } from "../human-computer.ts";
+import { annaHome, type HumanComputer } from "../human-computer.ts";
 import { Given, Step, Then, When } from "../scenario-test.ts";
 
 Given("найдены фабрики {values}", ({ computer }, projects: string[]) => {
@@ -35,17 +35,22 @@ Given("найдено {int} фабрик", ({ computer }, count: number) => {
   for (let index = 0; index < count; index++) computer.addFactory(`shop-${100 + index}`);
 });
 
-/** Меняет одну из безымянных фабрик на нужную, чтобы число фабрик осталось прежним. */
+/** Ставит названную фабрику на место одной из безымянных, чтобы число фабрик осталось прежним. */
+function replaceNameless(computer: HumanComputer, project: string, instance?: string) {
+  const [nameless] = computer.projects();
+  if (!nameless) throw new Error("Сценарий ещё не назвал фабрики, одну из которых можно заменить");
+  computer.removeFactory(nameless);
+  computer.addFactory(project, { instance });
+}
+
 Given("только одна из них называется {value}", ({ computer }, instance: string) => {
-  computer.removeFactory(computer.projects()[0] ?? "");
-  computer.addFactory("bakery", { instance });
+  replaceNameless(computer, "bakery", instance);
 });
 
 Given(
   "буквы {value} есть только в имени {value}",
   ({ computer }, letters: string, name: string) => {
-    computer.removeFactory(computer.projects()[0] ?? "");
-    computer.addFactory(name);
+    replaceNameless(computer, name);
     expect(computer.projects().filter((project) => project.includes(letters))).toEqual([name]);
   },
 );
