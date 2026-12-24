@@ -1,11 +1,12 @@
 import { expect } from "@playwright/test";
-import { changeFile, type LinkedProject, readySpec } from "../linked-project.ts";
+import { changeFile, changeSpec, type LinkedProject, readySpec } from "../linked-project.ts";
 import { Given } from "../scenario-test.ts";
 
 const proposal = changeFile("add-bell", "proposal.md");
-const bellSpec = changeFile("add-bell", "specs/app/bell/spec.md");
+const bellSpec = changeSpec("add-bell", "app/bell");
 const launchSpec = readySpec("app/launch");
-const archived = "openspec/changes/archive/2026/12/2026-12-24-launch-app";
+const archivedProposal = (change: string) =>
+  `openspec/changes/archive/2026/12/2026-12-24-${change}/proposal.md`;
 
 const requirementsHeading = "## Требования\n\n";
 
@@ -71,13 +72,19 @@ Given("в предложении внутри блока кода стоит {va
   addToProposal(linkedProject, `\`\`\`markdown\n${line}\n\`\`\`\n`);
 });
 
-/** Убирает номер из всех строк об источнике в спецификациях изменения. */
+/** Например: `**Implements**: FR1, BR1 of add-bell` */
+const bellSource = /^\*\*Implements\*\*: (.+) of add-bell$/gm;
+
+/**
+ * Убирает номер из строк об источнике в спецификации изменения. Если он был там один, его заменяет
+ * FR1, иначе пустая строка стала бы вторым нарушением.
+ */
 function dropSource(project: LinkedProject, id: string) {
   project.edit(bellSpec, (text) =>
-    text
-      .replace(`${id}, `, "")
-      .replace(`, ${id} of`, " of")
-      .replace(`**: ${id} of add-bell`, "**: FR1 of add-bell"),
+    text.replace(bellSource, (_line, ids: string) => {
+      const others = ids.split(", ").filter((other) => other !== id);
+      return `**Implements**: ${others.join(", ") || "FR1"} of add-bell`;
+    }),
   );
 }
 
@@ -113,7 +120,7 @@ const removedPart = (name: string) => `# Запуск
 **Migration**: Убери ключ из команды.
 `;
 
-const launchDelta = (change: string) => changeFile(change, "specs/app/launch/spec.md");
+const launchDelta = (change: string) => changeSpec(change, "app/launch");
 
 Given(
   "изменение {value} удаляет требование {text}",
@@ -139,15 +146,13 @@ Given(
 );
 
 Given("изменение {value} лежит в архиве", ({ linkedProject }, change: string) => {
-  expect(archived).toMatch(new RegExp(`-${change}$`));
-  expect(linkedProject.files.has(`${archived}/proposal.md`)).toBe(true);
+  expect(linkedProject.files.has(archivedProposal(change))).toBe(true);
 });
 
 Given(
   "в предложении изменения {value} требование {value} не называет цель",
   ({ linkedProject }, change: string, id: string) => {
-    expect(archived).toMatch(new RegExp(`-${change}$`));
-    linkedProject.edit(`${archived}/proposal.md`, (text) => `${text}- **${id}** Без цели.\n`);
+    linkedProject.edit(archivedProposal(change), (text) => `${text}- **${id}** Без цели.\n`);
   },
 );
 

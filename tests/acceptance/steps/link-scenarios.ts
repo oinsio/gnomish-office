@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { changeFile, type LinkedProject, readySpec } from "../linked-project.ts";
+import { changeFile, changeSpec, type LinkedProject, readySpec } from "../linked-project.ts";
 import { Given, Then } from "../scenario-test.ts";
 
 const scenarioHeading = (name: string) => `#### Scenario: ${name}\n`;
@@ -58,7 +58,7 @@ Given(
   "изменение {value} правит требование со сценарием {text}",
   ({ linkedProject }, change: string, name: string) => {
     linkedProject.files.set(
-      changeFile(change, "specs/app/launch/spec.md"),
+      changeSpec(change, "app/launch"),
       `# Запуск
 
 ## MODIFIED Requirements
@@ -74,7 +74,7 @@ ${scenarioHeading(name)}${steps}`,
 );
 
 Given("в изменении {value} {int} сценариев", ({ linkedProject }, change: string, count: number) => {
-  const spec = changeFile(change, "specs/app/bell/spec.md");
+  const spec = changeSpec(change, "app/bell");
   fillScenarios(linkedProject, { folder: changeFile(change, ""), spec }, count);
 });
 
@@ -103,13 +103,16 @@ Given(
   "в `.openspec.yaml` изменения {value} стоит {value}",
   ({ linkedProject }, change: string, setting: string) => {
     linkedProject.edit(changeFile(change, ".openspec.yaml"), (text) => `${text}${setting}\n`);
-    linkedProject.files.delete(changeFile(change, "specs/app/bell/spec.md"));
+    linkedProject.files.delete(changeSpec(change, "app/bell"));
     // Без спецификаций задачи не называют сценариев.
     linkedProject.edit(changeFile(change, "tasks.md"), (text) =>
       text.replace(/ Сценарии: .*$/gm, ""),
     );
   },
 );
+
+const taskNaming = (mark: string, scenario: string) =>
+  `${mark}1.0 Повесить колокольчик. Сценарии: «${scenario}».`;
 
 /** Вставляет строку так, чтобы она получила нужный номер. */
 const insertAt = (text: string, line: number, added: string) =>
@@ -121,16 +124,14 @@ const insertAt = (text: string, line: number, added: string) =>
 Given(
   "в {document} на строке {int} отмеченная задача называет сценарий {text}",
   ({ linkedProject }, path: string, line: number, name: string) => {
-    const task = `${marked}1.0 Повесить колокольчик. Сценарии: «${name}».`;
-    linkedProject.edit(path, (text) => insertAt(text, line, task));
+    linkedProject.edit(path, (text) => insertAt(text, line, taskNaming(marked, name)));
   },
 );
 
 Given(
   "в {document} на строке {int} неотмеченная задача называет сценарий {text}",
   ({ linkedProject }, path: string, line: number, name: string) => {
-    const task = `${unmarked}1.0 Повесить колокольчик. Сценарии: «${name}».`;
-    linkedProject.edit(path, (text) => insertAt(text, line, task));
+    linkedProject.edit(path, (text) => insertAt(text, line, taskNaming(unmarked, name)));
   },
 );
 

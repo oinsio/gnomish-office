@@ -8,19 +8,13 @@ const example = "`**Implements**: FR1 of launch-app`";
 /** У удаляемого требования строки об источнике может не быть. */
 function checkSourceCount({ name, file, line, isRemoved, sourceLines }: Requirement): Problem[] {
   if (isRemoved || sourceLines.length === 1) return [];
-  const isMissing = sourceLines.length === 0;
-  return [
-    {
-      file,
-      line,
-      message: isMissing
-        ? `У требования «${name}» нет строки об источнике.`
-        : `У требования «${name}» несколько строк об источнике.`,
-      advice: isMissing
-        ? `Добавь после описания строку ${example}`
-        : "Оставь одну строку, а источники раздели точкой с запятой.",
-    },
-  ];
+  if (sourceLines.length === 0) {
+    const message = `У требования «${name}» нет строки об источнике.`;
+    return [{ file, line, message, advice: `Добавь после описания строку ${example}` }];
+  }
+  const message = `У требования «${name}» несколько строк об источнике.`;
+  const advice = "Оставь одну строку, а источники раздели точкой с запятой.";
+  return [{ file, line, message, advice }];
 }
 
 function checkSources(requirement: Requirement, numbers: Project["numbers"]): Problem[] {

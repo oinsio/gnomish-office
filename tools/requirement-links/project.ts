@@ -1,6 +1,7 @@
 import {
   chooseWaiting,
   type ExceptionEntry,
+  exceptionsFile,
   fullName,
   readExceptions,
   readTasks,
@@ -37,14 +38,14 @@ export type Project = {
   problems: Problem[];
 };
 
-const archiveFolder = "openspec/changes/archive/";
 const specsFolder = "openspec/specs/";
-export const exceptionsFile = "openspec/test-exceptions.md";
 /** Папки с кодом и тестами. */
-const codePath = /^(src|tests|tools|bin)\//;
+export const codeFolders = ["src", "tests", "tools", "bin"];
+const isCode = (path: string) => codeFolders.some((folder) => path.startsWith(`${folder}/`));
 /** Например: `openspec/changes/archive/2026/12/2026-12-24-launch-app/`. Год и месяц появляются позже. */
 const archivedChange = /^openspec\/changes\/archive\/(?:.+\/)?\d{4}-\d{2}-\d{2}-([^/]+)\//;
-const currentChange = /^openspec\/changes\/([^/]+)\//;
+/** Например: `openspec/changes/add-bell/`. Папка архива изменением не считается. */
+const currentChange = /^openspec\/changes\/(?!archive\/)([^/]+)\//;
 
 /** Папки изменений и их имена. */
 function findFolders(files: ProjectFiles, place: RegExp): Map<string, string> {
@@ -101,15 +102,14 @@ export function readProject(files: ProjectFiles): Project {
   // Ошибки архивных документов не ищем, из них нужны только номера.
   const ignore: Report = () => undefined;
 
-  const current = new Map(
-    [...findFolders(files, currentChange)].filter(([folder]) => folder !== archiveFolder),
+  const changes = [...findFolders(files, currentChange)].map(([folder, name]) =>
+    readChange(files, folder, name, report),
   );
-  const changes = [...current].map(([folder, name]) => readChange(files, folder, name, report));
   const archived = [...findFolders(files, archivedChange)].map(([folder, name]) => ({
     name,
     items: readNumbers(files, folder, ignore),
   }));
-  const code = [...files].filter(([path]) => codePath.test(path));
+  const code = [...files].filter(([path]) => isCode(path));
   return {
     specs: readSpecs(files, specsFolder, report),
     changes,

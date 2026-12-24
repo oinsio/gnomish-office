@@ -21,6 +21,8 @@ const gitEnvironment: NodeJS.ProcessEnv = {
 };
 
 export const changeFile = (change: string, file: string) => `openspec/changes/${change}/${file}`;
+export const changeSpec = (change: string, capability: string) =>
+  changeFile(change, `specs/${capability}/spec.md`);
 export const readySpec = (capability: string) => `openspec/specs/${capability}/spec.md`;
 
 /** Ошибки из вывода программы. */
@@ -47,13 +49,12 @@ export function createLinkedProject() {
     for (const path of forbidden) chmodSync(join(folder.path, path), 0o000);
   }
 
+  const execute = (command: string, words: string[]) =>
+    spawnSync(command, words, { cwd: folder.path, encoding: "utf8", env: gitEnvironment });
+
   function run(command: string, words: string[]) {
     const startedAt = performance.now();
-    const result = spawnSync(command, words, {
-      cwd: folder.path,
-      encoding: "utf8",
-      env: gitEnvironment,
-    });
+    const result = execute(command, words);
     const lastedMs = performance.now() - startedAt;
     last = { exitCode: result.status, output: result.stdout + result.stderr, lastedMs };
   }
@@ -78,11 +79,7 @@ export function createLinkedProject() {
     },
     /** Сколько коммитов в репозитории. Без первого коммита Git отвечает пустой строкой. */
     countCommits() {
-      const log = spawnSync("git", ["rev-list", "--all"], {
-        cwd: folder.path,
-        encoding: "utf8",
-        env: gitEnvironment,
-      });
+      const log = execute("git", ["rev-list", "--all"]);
       if (log.status !== 0) throw new Error(log.stderr);
       return log.stdout.split("\n").filter(Boolean).length;
     },

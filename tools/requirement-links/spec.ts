@@ -20,6 +20,7 @@ export type Spec = {
   file: string;
   capability: string;
   requirements: Requirement[];
+  /** Названия, которые требования получат, когда изменение уйдёт в архив. */
   newNames: string[];
 };
 

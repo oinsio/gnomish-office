@@ -48,16 +48,20 @@ function findUnusedGoals(goals: NumberedItem[], requirements: NumberedItem[]): P
     }));
 }
 
-function findRequirementsWithoutGoal(goals: NumberedItem[], requirements: NumberedItem[]) {
+/** Что не так с целями требования. Если всё верно, ответа нет. */
+function describeWrongGoals(item: NumberedItem, known: ReadonlySet<string>): string | undefined {
+  const named = goalsOf(item);
+  if (named.length === 0) return `Требование ${item.id} не называет цель.`;
+  const unknown = named.filter((goal) => !known.has(goal));
+  if (unknown.length === 0) return;
+  return `Требование ${item.id} называет цель ${unknown.join(", ")}, которой нет.`;
+}
+
+function findWrongGoals(goals: NumberedItem[], requirements: NumberedItem[]): Problem[] {
   const known = new Set(goals.map(({ id }) => id));
-  return requirements.flatMap((item): Problem[] => {
-    const named = goalsOf(item);
-    const unknown = named.filter((goal) => !known.has(goal));
-    if (named.length > 0 && unknown.length === 0) return [];
-    const message =
-      named.length === 0
-        ? `Требование ${item.id} не называет цель.`
-        : `Требование ${item.id} называет цель ${unknown.join(", ")}, которой нет.`;
+  return requirements.flatMap((item) => {
+    const message = describeWrongGoals(item, known);
+    if (!message) return [];
     const advice = `Назови цель сразу после номера: \`- **${item.id}** (G1) …\``;
     return [{ ...placeOf(item), message, advice }];
   });
@@ -72,7 +76,7 @@ export function checkNumbers({ items }: Change): Problem[] {
     ...findRepeated(items),
     ...findUnknownPrefixes(items),
     ...findUnusedGoals(goals, requirements),
-    ...findRequirementsWithoutGoal(goals, requirements),
+    ...findWrongGoals(goals, requirements),
   ];
 }
 

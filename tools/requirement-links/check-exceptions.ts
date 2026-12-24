@@ -1,8 +1,13 @@
-import { type ExceptionEntry, fullName } from "../scenarios/scenario-selection.ts";
+import {
+  type ExceptionEntry,
+  exceptionsFile,
+  fullName,
+  shortName,
+} from "../scenarios/scenario-selection.ts";
 import type { Catalog } from "./catalog.ts";
 import { Below, type LinkComment } from "./link-comments.ts";
 import type { Problem } from "./problem.ts";
-import { exceptionsFile, type Project } from "./project.ts";
+import type { Project } from "./project.ts";
 
 const isActiveTestOf = (comment: LinkComment, scenario: string, testFile: string) =>
   comment.kind === "Scenario" &&
@@ -33,9 +38,8 @@ function checkEntry(entry: ExceptionEntry, project: Project, catalog: Catalog) {
     };
   }
   if (project.comments.some((comment) => isActiveTestOf(comment, scenario, testFile))) return;
-  const name = scenario.slice(scenario.indexOf(" / ") + " / ".length);
   return {
-    message: `Сценарий «${name}» записан в исключения, а в ${testFile} у него нет действующего теста.`,
+    message: `Сценарий «${shortName(scenario)}» записан в исключения, а в ${testFile} у него нет действующего теста.`,
     advice: `Напиши тест и поставь прямо над ним \`// Scenario: ${scenario}\``,
   };
 }

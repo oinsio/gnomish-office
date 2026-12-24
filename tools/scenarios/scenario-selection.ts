@@ -1,5 +1,7 @@
 import { isListItem, visibleText } from "./visible-text.ts";
 
+export const exceptionsFile = "openspec/test-exceptions.md";
+
 /** Например: `- [x] 1.1 Показать причину (FR1). Сценарии: «Гном просит помощи».` */
 const taskLine = /^- \[([ x])\] (.*)$/;
 /** Номер в начале задачи, например `1.1`. */
@@ -21,8 +23,13 @@ export type Task = {
 /** Запись списка исключений. Если её не понять, сценария и файла в ней нет. */
 export type ExceptionEntry = { line: number; text: string; scenario?: string; testFile?: string };
 
+const nameSeparator = " / ";
 /** Так сценарий назван в списке исключений и в комментариях тестов. */
-export const fullName = (capability: string, scenario: string) => `${capability} / ${scenario}`;
+export const fullName = (capability: string, scenario: string) =>
+  `${capability}${nameSeparator}${scenario}`;
+/** Название сценария без пути возможности. */
+export const shortName = (full: string) =>
+  full.slice(full.indexOf(nameSeparator) + nameSeparator.length);
 
 function namesIn(task: string): string[] {
   const start = task.indexOf(scenariosWord);

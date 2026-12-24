@@ -1,13 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { Problem } from "./problem.ts";
+import { codeFolders } from "./project.ts";
 
 const documents = { folder: "openspec", form: /\.(md|yaml)$/ };
 /** Папки проекта и файлы в них, в которых записаны связи. */
-const places = [
-  documents,
-  ...["src", "tests", "tools", "bin"].map((folder) => ({ folder, form: /\.[cm]?[jt]sx?$/ })),
-];
+const places = [documents, ...codeFolders.map((folder) => ({ folder, form: /\.[cm]?[jt]sx?$/ }))];
 /** Здесь лежат образцы, в которых связи нарушены нарочно. */
 const samples = "tests/fixtures/";
 

@@ -25,8 +25,8 @@ const requestsAboutFolders = /\/api\/(folders|search-places)/;
 const askedFolder = (request: Request) =>
   request.postDataJSON()?.path ?? new URL(request.url()).searchParams.get("path");
 
-/** Задерживает ответы приложения про названные папки, пока сценарий их не отпустит. */
-function createHeldAnswers(page: Page) {
+/** Ответы приложения про папки. Сценарий может их дождаться, задержать и отпустить. */
+function createFolderAnswers(page: Page) {
   const held = new Map<string, () => void>();
 
   /** Второй кадр начинается, когда страница уже показала ответ. Иначе следующий шаг опередил бы её. */
@@ -120,7 +120,7 @@ export function createSite(page: Page, application: Application) {
     places,
     patience,
     ...createRefreshCounter(page),
-    ...createHeldAnswers(page),
+    ...createFolderAnswers(page),
     visit,
     isOpen,
     openMainPage,

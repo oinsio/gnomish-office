@@ -1,25 +1,24 @@
 import { expect } from "@playwright/test";
-import { changeFile, type LinkedProject, readySpec } from "../linked-project.ts";
+import { changeSpec, type LinkedProject, readySpec } from "../linked-project.ts";
 import { Given, Then } from "../scenario-test.ts";
 
 const exceptionsList = "openspec/test-exceptions.md";
 const launchSpec = readySpec("app/launch");
+const bellSpec = changeSpec("add-bell", "app/bell");
 /** Файл, который называют записи исключений в этих сценариях. */
 const exceptionTests = "tests/package/launch.test.ts";
 const otherTest = 'test("Команда собрана", () => {});\n';
 
-/** В какой возможности образца лежит сценарий. */
-function capabilityOf(project: LinkedProject, scenario: string) {
-  const bell = project.files.get(changeFile("add-bell", "specs/app/bell/spec.md"));
-  const capability = bell?.includes(`Scenario: ${scenario}\n`) ? "app/bell" : "app/launch";
-  if (capability === "app/launch") {
-    expect(project.files.get(launchSpec)).toContain(`Scenario: ${scenario}\n`);
-  }
-  return capability;
+/** Сценарий образца вместе с путём его возможности. */
+function fullNameOf(project: LinkedProject, scenario: string) {
+  const heading = `Scenario: ${scenario}\n`;
+  if (project.files.get(bellSpec)?.includes(heading)) return `app/bell / ${scenario}`;
+  expect(project.files.get(launchSpec)).toContain(heading);
+  return `app/launch / ${scenario}`;
 }
 
 const commentFor = (project: LinkedProject, scenario: string) =>
-  `// Scenario: ${capabilityOf(project, scenario)} / ${scenario}\n`;
+  `// Scenario: ${fullNameOf(project, scenario)}\n`;
 
 function addToTests(project: LinkedProject, code: string) {
   project.files.set(exceptionTests, `${project.files.get(exceptionTests) ?? otherTest}\n${code}`);
@@ -30,14 +29,13 @@ function addException(project: LinkedProject, entry: string) {
   project.edit(exceptionsList, (text) => `${text}${entry}\n`);
 }
 
+const recordException = (project: LinkedProject, scenario: string) =>
+  addException(project, `- ${fullNameOf(project, scenario)} => ${exceptionTests}`);
+
 export function addTestedException(project: LinkedProject, scenario: string) {
-  const name = `${capabilityOf(project, scenario)} / ${scenario}`;
-  addException(project, `- ${name} => ${exceptionTests}`);
+  recordException(project, scenario);
   addToTests(project, `${commentFor(project, scenario)}test("${scenario}", () => {});\n`);
 }
-
-const recordException = (project: LinkedProject, scenario: string) =>
-  addException(project, `- ${capabilityOf(project, scenario)} / ${scenario} => ${exceptionTests}`);
 
 Given("сценарий {text} записан в исключения", ({ linkedProject }, scenario: string) => {
   recordException(linkedProject, scenario);
@@ -46,9 +44,7 @@ Given("сценарий {text} записан в исключения", ({ linke
 Given(
   "сценарий {text} изменения {value} записан в исключения",
   ({ linkedProject }, scenario: string, change: string) => {
-    expect(linkedProject.files.get(changeFile(change, "specs/app/bell/spec.md"))).toContain(
-      scenario,
-    );
+    expect(linkedProject.files.get(changeSpec(change, "app/bell"))).toContain(scenario);
     recordException(linkedProject, scenario);
   },
 );
@@ -136,7 +132,7 @@ Given(
   ({ linkedProject }, change: string, from: string, to: string) => {
     expect(linkedProject.files.get(launchSpec)).toContain(`### Requirement: ${from}\n`);
     linkedProject.files.set(
-      changeFile(change, "specs/app/launch/spec.md"),
+      changeSpec(change, "app/launch"),
       `# Запуск
 
 ## RENAMED Requirements
