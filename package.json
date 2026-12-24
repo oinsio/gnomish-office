@@ -27,6 +27,7 @@
     "format": "biome check --write",
     "check": "node tools/check.ts",
     "check:commit": "node tools/check-commit.ts",
+    "check:browser": "node tools/scenarios/write-features.ts && bddgen && playwright test",
     "check:package": "vitest run --project package",
     "check:boundaries": "depcruise src --config .dependency-cruiser.js"
   },
@@ -45,6 +46,7 @@
     "fast-check": "4.11.0",
     "i18next": "27.2.13",
     "jsdom": "31.3.0",
+    "playwright-bdd": "9.2.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-i18next": "18.0.3",

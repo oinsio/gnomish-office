@@ -10,6 +10,6 @@ await runInOrder([
   ],
   [
     { name: "Тщательные тесты", command: "vitest run --project thorough" },
-    { name: "Тесты в браузере", command: "playwright test" },
+    { name: "Тесты в браузере", command: "npm run check:browser" },
   ],
 ]);
