@@ -11,12 +11,10 @@ export const ConnectionStatus = {
 } as const;
 export type ConnectionStatus = ValueOf<typeof ConnectionStatus>;
 
-/** Попытка подключиться: подключение открыто, или страница ждёт перед следующим. */
-export const Attempt = { open: "open", paused: "paused" } as const;
-
 export type Link = {
   status: ConnectionStatus;
-  attempt: ValueOf<typeof Attempt>;
+  /** Подключение закрыто, и страница ждёт, прежде чем открыть новое. */
+  isWaiting: boolean;
   /** Сколько ждать перед следующей попыткой. */
   pauseMs: number;
 };
@@ -35,20 +33,20 @@ export type LinkEvent = ValueOf<typeof LinkEvent>;
 
 export const firstLink: Link = {
   status: ConnectionStatus.connecting,
-  attempt: Attempt.open,
+  isWaiting: false,
   pauseMs: firstPauseMs,
 };
 
-const pause = (link: Link): Link => ({ ...link, attempt: Attempt.paused });
+const startWaiting = (link: Link): Link => ({ ...link, isWaiting: true });
 
 /** Все переходы связи. Потеряна ли она, решает только тишина, а обрыв лишь начинает паузу. */
 const transitions: Record<LinkEvent, (link: Link) => Link> = {
   [LinkEvent.heard]: () => ({ ...firstLink, status: ConnectionStatus.connected }),
-  [LinkEvent.broken]: pause,
-  [LinkEvent.silent]: (link) => ({ ...pause(link), status: ConnectionStatus.lost }),
+  [LinkEvent.broken]: startWaiting,
+  [LinkEvent.silent]: (link) => ({ ...startWaiting(link), status: ConnectionStatus.lost }),
   [LinkEvent.pauseEnded]: (link) => ({
     ...link,
-    attempt: Attempt.open,
+    isWaiting: false,
     pauseMs: Math.min(link.pauseMs * 2, longestPauseMs),
   }),
 };

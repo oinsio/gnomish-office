@@ -24,7 +24,10 @@ async function ask<Answer>(
   }
 }
 
-const folderQuery = (path: string) => new URLSearchParams({ [folderPathParameter]: path });
+function folderAddress(path?: string) {
+  if (!path) return ApiAddress.folders;
+  return `${ApiAddress.folders}?${new URLSearchParams({ [folderPathParameter]: path })}`;
+}
 
 const changePlaces = (method: ValueOf<typeof HttpMethod>) => (path: string) =>
   ask(placeChangeSchema, ApiAddress.searchPlaces, {
@@ -37,6 +40,5 @@ const changePlaces = (method: ValueOf<typeof HttpMethod>) => (path: string) =>
 export const requests: OfficeRequests = {
   addPlace: changePlaces(HttpMethod.post),
   removePlace: changePlaces(HttpMethod.delete),
-  openFolder: (path) =>
-    ask(folderViewSchema, `${ApiAddress.folders}?${path ? folderQuery(path) : ""}`),
+  openFolder: (path) => ask(folderViewSchema, folderAddress(path)),
 };

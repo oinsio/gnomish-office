@@ -21,13 +21,15 @@ export function useConnectionStatus({
   isListUnclear,
 }: Pick<LinkState, "status" | "isListUnclear">): ConnectionStatusModel {
   const { t } = useTranslation();
-  const isLost = status === ConnectionStatus.lost;
-  const isUnclear = isListUnclear && !isLost;
-  const adviceText = isUnclear ? t("connection.restartAdvice") : t("connection.advice");
-  return {
-    status,
-    text: t(`connection.${status}`),
-    troubleText: isUnclear ? t("connection.unclearList") : undefined,
-    advice: isLost || isUnclear ? { text: adviceText, command: launchCommand } : undefined,
-  };
+  const shown = { status, text: t(`connection.${status}`) };
+
+  if (status === ConnectionStatus.lost) {
+    const advice = { text: t("connection.advice"), command: launchCommand };
+    return { ...shown, troubleText: undefined, advice };
+  }
+  if (isListUnclear) {
+    const advice = { text: t("connection.restartAdvice"), command: launchCommand };
+    return { ...shown, troubleText: t("connection.unclearList"), advice };
+  }
+  return { ...shown, troubleText: undefined, advice: undefined };
 }

@@ -2,7 +2,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { type FactoryList, factoryListSchema } from "../../observation/contract.ts";
 import { type Clock, systemClock, type Temporal } from "../../shared/clock.ts";
 import { ApiAddress, StreamEvent } from "../office-address.ts";
-import { Attempt, ConnectionStatus, firstLink, LinkEvent, nextLink } from "./link-transitions.ts";
+import { ConnectionStatus, firstLink, LinkEvent, nextLink } from "./link-transitions.ts";
 import { createPageRefresh, type PageRefresh } from "./page-refresh.ts";
 
 const silenceLimitMs = 5000;
@@ -74,8 +74,8 @@ export function openServerLink({
     const previous = link;
     link = nextLink(previous, event);
     store.setState({ status: link.status });
-    if (link.attempt === previous.attempt) return;
-    if (link.attempt === Attempt.paused) waitBeforeNextAttempt();
+    if (link.isWaiting === previous.isWaiting) return;
+    if (link.isWaiting) waitBeforeNextAttempt();
     else connect();
   }
 
