@@ -5,19 +5,21 @@ import { defineConfig } from "vitest/config";
 // а тест пакета идёт только на GitHub, потому что скачивает и собирает приложение целиком.
 const thoroughTests = ["src/**/*.server.test.ts", "tools/**/*.test.ts"];
 
+export const fastTests = {
+  plugins: [react()],
+  test: {
+    name: "fast",
+    include: ["src/**/*.test.{ts,tsx}"],
+    exclude: thoroughTests,
+    // Без этого упавший тест печатает всю страницу, и причина теряется в сотнях строк.
+    env: { DEBUG_PRINT_LIMIT: "0" },
+  },
+};
+
 export default defineConfig({
   test: {
     projects: [
-      {
-        plugins: [react()],
-        test: {
-          name: "fast",
-          include: ["src/**/*.test.{ts,tsx}"],
-          exclude: thoroughTests,
-          // Без этого упавший тест печатает всю страницу, и причина теряется в сотнях строк.
-          env: { DEBUG_PRINT_LIMIT: "0" },
-        },
-      },
+      fastTests,
       { test: { name: "thorough", include: thoroughTests, testTimeout: 20_000 } },
       {
         test: {

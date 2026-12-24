@@ -141,6 +141,15 @@ test("Вкладка снова видна после долгой тишины:
   expect(sources).toHaveLength(2);
 });
 
+test("Вкладка снова видна, а связь в порядке: страница не подключается заново", () => {
+  const { sources, current, state } = openTestConnection();
+  current().say("alive");
+  vi.setSystemTime(Date.parse("2026-01-15T14:05:04.999Z"));
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(state().status).toBe("connected");
+  expect(sources).toHaveLength(1);
+});
+
 const unclearList = { kind: "новый вид" };
 
 test("Непонятный список: страница обновляется и ничего не говорит", () => {

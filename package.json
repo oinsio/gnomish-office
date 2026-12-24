@@ -29,12 +29,15 @@
     "check:commit": "node tools/check-commit.ts",
     "check:browser": "node tools/scenarios/write-features.ts && bddgen && playwright test",
     "check:package": "vitest run --project package",
+    "check:mutations": "node tools/mutations/check-mutations.ts",
     "check:boundaries": "depcruise src --config .dependency-cruiser.js"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@fission-ai/openspec": "2.4.1",
     "@playwright/test": "1.66.0",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.15",
@@ -59,6 +62,10 @@
     "zustand": "5.1.0"
   },
   "overrides": {
+    "@stryker-mutator/core": {
+      "minimatch": "^11.0.8",
+      "qs": "^6.16.1"
+    },
     "skills": {
       "tar": "^8.1.5"
     },

@@ -3,7 +3,11 @@ import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest"
 import { createTemporaryFolder } from "../../tests/fixtures/temporary-folder.ts";
 import type { FactoryList } from "./contract.ts";
 import { createDiscovery } from "./discovery.ts";
-import { type FactoryHomeContents, readFactoryHome } from "./factory-discovery/factory-home.ts";
+import {
+  emptyFactoryHome,
+  type FactoryHomeContents,
+  readFactoryHome,
+} from "./factory-discovery/factory-home.ts";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -87,6 +91,19 @@ test("Когда никто не смотрит, папки не читаютс�
   const callsBefore = readHome.mock.calls.length;
   await vi.advanceTimersByTimeAsync(5000);
   expect(readHome).toHaveBeenCalledTimes(callsBefore);
+});
+
+test("Страницу закрыли, пока папка читалась: больше папка не читается", async () => {
+  const computer = createComputer([".gnomish/"]);
+  const reading = Promise.withResolvers<FactoryHomeContents>();
+  const readHome = vi.fn(() => reading.promise);
+  const { lists, stop } = watch(computer.settings, readHome);
+  await vi.waitFor(() => expect(readHome).toHaveBeenCalled());
+  stop();
+  reading.resolve(emptyFactoryHome("available"));
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(readHome).toHaveBeenCalledTimes(1);
+  expect(lists).toEqual([]);
 });
 
 test("Вторая страница сразу получает готовый список", async () => {

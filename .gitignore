@@ -26,6 +26,7 @@ blob-report/
 playwright/.cache/
 playwright/.auth/
 .features-gen/
+.stryker-tmp/
 *.gen.d.ts
 .vitest-attachments/
 .playwright-mcp/
