@@ -45,10 +45,4 @@ export const serve = (project: string, home = ".gnomish") =>
 
 export const factoryRow = (page: Page) => page.getByRole("button", { name: /^Фабрика: / });
 export const options = (page: Page) => page.getByRole("option");
-export const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 export const pathField = (page: Page) => page.getByLabel("Путь к папке фабрик");
-
-export async function chooseFactory(page: Page, name: string) {
-  await factoryRow(page).click();
-  await page.getByRole("option", { name, exact: true }).click();
-}

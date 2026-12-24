@@ -37,18 +37,36 @@ export function createComputer(paths: readonly string[] = [], browserExitCode = 
 
 export type Computer = ReturnType<typeof createComputer>;
 
+type LaunchSettings = {
+  port: number | string;
+  keys?: string[];
+  environment?: NodeJS.ProcessEnv;
+  /** Папка с приложением. */
+  root?: string;
+};
+
 /** Команда запуска, набранная на временном компьютере. */
 export function runOffice(
   computer: Computer,
-  { port, keys = [] }: { port: number | string; keys?: string[] },
+  { port, keys = [], environment = {}, root = "." }: LaunchSettings,
 ) {
-  const child: ChildProcess = spawn(process.execPath, [resolve("bin/gnomish-office.js"), ...keys], {
-    cwd: computer.home,
-    env: { ...computer.environment, GNOMISH_OFFICE_PORT: String(port) },
-  });
+  const child: ChildProcess = spawn(
+    process.execPath,
+    [resolve(root, "bin/gnomish-office.js"), ...keys],
+    {
+      cwd: computer.home,
+      env: { ...computer.environment, GNOMISH_OFFICE_PORT: String(port), ...environment },
+    },
+  );
+  const startedAt = performance.now();
+  let signalledAt = startedAt;
+  let finishedAt = Number.NaN;
   let output = "";
   const { promise: finished, resolve: finish } = Promise.withResolvers<number | null>();
-  child.on("exit", (code) => finish(code));
+  child.on("exit", (code) => {
+    finishedAt = performance.now();
+    finish(code);
+  });
   child.stdout?.on("data", (chunk) => {
     output += chunk;
   });
@@ -71,7 +89,14 @@ export function runOffice(
     waitForOutput,
     /** Код завершения. */
     finished,
-    signal: (name: NodeJS.Signals) => child.kill(name),
+    signal: (name: NodeJS.Signals) => {
+      signalledAt = performance.now();
+      child.kill(name);
+    },
+    /** Сколько работала завершившаяся программа. */
+    lifetimeMs: () => finishedAt - startedAt,
+    /** Сколько прошло от последнего сигнала до завершения. */
+    stoppedInMs: () => finishedAt - signalledAt,
     close: async () => {
       child.kill("SIGKILL");
       await finished;

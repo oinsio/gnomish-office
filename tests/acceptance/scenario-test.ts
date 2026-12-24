@@ -1,0 +1,55 @@
+import { test as base, createBdd, defineParameterType } from "playwright-bdd";
+import { type Application, createApplication } from "./application.ts";
+import { createHumanComputer, type HumanComputer } from "./human-computer.ts";
+import { createSite, type Site } from "./site.ts";
+
+type World = {
+  computer: HumanComputer;
+  application: Application;
+  site: Site;
+  /** Фабрики, которые сценарий уже назвал найденными. */
+  named: Set<string>;
+};
+
+export const test = base.extend<World>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
+  computer: async ({}, use) => {
+    const computer = createHumanComputer();
+    await use(computer);
+    computer.remove();
+  },
+  application: async ({ computer }, use) => {
+    const application = await createApplication(computer);
+    await use(application);
+    await application.leave();
+  },
+  site: async ({ page, application }, use) => use(createSite(page, application)),
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
+  named: async ({}, use) => use(new Set()),
+});
+
+/** Значение в обратных кавычках: имя фабрики, введённый текст, путь, клавиша. */
+defineParameterType({
+  name: "value",
+  regexp: /`[^`]*`/,
+  transformer: (text: string) => text.slice(1, -1),
+});
+
+/** Одно или несколько значений: `bakery`, `gnomish-factory` и `weather`. */
+defineParameterType({
+  name: "values",
+  regexp: /`[^`]*`(?:, `[^`]*`)*(?: и `[^`]*`)?/,
+  transformer: (text: string) => [...text.matchAll(/`([^`]*)`/g)].map(([, one = ""]) => one),
+});
+
+/** Текст, который видит человек. */
+defineParameterType({ name: "text", regexp: /«([^»]*)»/, transformer: (text: string) => text });
+
+/** Срок в секундах. */
+defineParameterType({
+  name: "seconds",
+  regexp: /(\d+) секунд[ыу]?/,
+  transformer: (count: string) => Number(count) * 1000,
+});
+
+export const { Given, When, Then, Step } = createBdd(test);

@@ -49,6 +49,13 @@ test("Строки сценариев остаются на своих мест�
   ]);
 });
 
+test("Сценарий, который сейчас не выполняется, отмечен меткой", () => {
+  const skipped = (scenario: string) => scenario === "Esc при открытом списке";
+  const lines = toFeatureText("ui/settings-page", spec, skipped).split("\n");
+  expect(lines.slice(16, 18)).toEqual(["@skipped", "Scenario: Esc при открытом списке"]);
+  expect(lines.filter((line) => line === "@skipped")).toHaveLength(1);
+});
+
 test.each([
   ["шаг без ключевого слова", "- человек нажимает Esc"],
   ["продолжение шага на новой строке", "и ждёт"],

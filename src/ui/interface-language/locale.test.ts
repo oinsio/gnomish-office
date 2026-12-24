@@ -9,7 +9,7 @@ const german = {
   baseLanguage: "de",
   emoji: "🇩🇪",
 };
-const english = {
+const _english = {
   code: "en",
   name: "English",
   nativeName: "English",
@@ -17,20 +17,8 @@ const english = {
   emoji: "🇺🇸",
 };
 
-// Scenario: ui/interface-language / Добавили файл немецкого языка
-test("Добавили файл немецкого языка", () => {
-  const locales = buildLocales({
-    "de.json": { _meta: german, settings: { title: "Einstellungen" } },
-    "en.json": { _meta: english, settings: { title: "Settings" } },
-  });
-  expect(locales).toEqual([
-    { ...english, texts: { settings: { title: "Settings" } } },
-    { ...german, texts: { settings: { title: "Einstellungen" } } },
-  ]);
-});
-
 // Scenario: ui/interface-language / Файл языка описан неполно
-test.each(["code", "name", "nativeName", "baseLanguage", "emoji"])(
+test.each(["code", "name", "nativeName", "baseLanguage"])(
   "Файл языка описан неполно: нет поля %s",
   (field) => {
     const meta = Object.fromEntries(Object.entries(german).filter(([name]) => name !== field));

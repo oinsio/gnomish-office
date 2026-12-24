@@ -1,11 +1,4 @@
-import {
-  chmodSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { createTemporaryFolder } from "../../../tests/fixtures/temporary-folder.ts";
@@ -32,46 +25,16 @@ function writePlacesFile(file: string, content: string) {
   writeFileSync(file, content);
 }
 
-// Scenario: observation/search-places / Путь от домашней папки
-test("Путь от домашней папки", async () => {
-  const { at, places } = createComputer(["work/gnomish/projects/"]);
-  expect(await places.add("~/work/gnomish")).toEqual({ outcome: "changed" });
-  expect(await homesOf(places)).toEqual([at(".gnomish"), at("work/gnomish")]);
-});
-
 // Scenario: observation/search-places / Неподходящий путь
 test.each([
-  ["неполный путь", () => "work/gnomish", "incompletePath"],
   ["пустая строка", () => "", "incompletePath"],
   ["одни пробелы", () => "   ", "incompletePath"],
   ["папка другого человека через ~", () => "~anna/gnomish", "incompletePath"],
-  ["папки нет", (at: (path: string) => string) => at("none"), "notFound"],
-  ["это файл", (at: (path: string) => string) => at("notes.txt"), "notAFolder"],
-  ["папку нельзя читать", (at: (path: string) => string) => at("closed"), "noAccess"],
-  ["внутри нет projects", (at: (path: string) => string) => at("code/shop"), "noProjects"],
   ["projects это файл", (at: (path: string) => string) => at("odd"), "noProjects"],
 ])("Неподходящий путь: %s", async (_case, pathOn, reason) => {
-  const { at, places } = createComputer([
-    "notes.txt",
-    "closed/projects/",
-    "code/shop/",
-    "odd/projects",
-  ]);
-  chmodSync(at("closed"), 0o000);
-  onTestFinished(() => chmodSync(at("closed"), 0o700));
+  const { at, places } = createComputer(["odd/projects"]);
   expect(await places.add(pathOn(at))).toEqual({ outcome: "refused", reason });
   expect(await homesOf(places)).toEqual([at(".gnomish")]);
-});
-
-// Scenario: observation/search-places / Папку добавляют второй раз
-test("Папку добавляют второй раз: тот же путь с / на конце", async () => {
-  const { at, places } = createComputer(["work/projects/"]);
-  await places.add(at("work"));
-  expect(await places.add(`${at("work")}/`)).toEqual({
-    outcome: "refused",
-    reason: "alreadyAdded",
-  });
-  expect(await homesOf(places)).toEqual([at(".gnomish"), at("work")]);
 });
 
 // Scenario: observation/search-places / Папку добавляют второй раз
@@ -79,14 +42,6 @@ test("Папку добавляют второй раз: папка по умо�
   const { at, places } = createComputer([".gnomish/projects/"]);
   expect(await places.add(at(".gnomish"))).toEqual({ outcome: "refused", reason: "alreadyAdded" });
   expect(await homesOf(places)).toEqual([at(".gnomish")]);
-});
-
-// Scenario: observation/search-places / Ссылка на ту же папку
-test("Ссылка на ту же папку", async () => {
-  const { at, places } = createComputer(["work/projects/"]);
-  symlinkSync(at("work"), at("link"));
-  await places.add(at("work"));
-  expect(await places.add(at("link"))).toEqual({ outcome: "refused", reason: "alreadyAdded" });
 });
 
 test("Две просьбы сразу не теряют друг друга", async () => {
@@ -103,30 +58,11 @@ test("Добавленная раньше папка стала папкой п�
   expect(await homesOf(moved)).toEqual([at("link")]);
 });
 
-// Scenario: observation/search-places / Место по умолчанию нельзя убрать
-test("Место по умолчанию нельзя убрать", async () => {
-  const { at, places } = createComputer();
-  expect(await places.remove(at(".gnomish"))).toEqual({
-    outcome: "refused",
-    reason: "defaultPlace",
-  });
-  expect(await homesOf(places)).toEqual([at(".gnomish")]);
-});
-
 test("Место убирают дважды", async () => {
   const { at, places } = createComputer(["work/projects/"]);
   await places.add(at("work"));
   await places.remove(at("work"));
   expect(await places.remove(at("work"))).toEqual({ outcome: "changed" });
-  expect(await homesOf(places)).toEqual([at(".gnomish")]);
-});
-
-// Scenario: observation/search-places / Место не удалось сохранить
-test("Место не удалось сохранить", async () => {
-  const { at, settings, places } = createComputer([".gnomish-office/", "work/projects/"]);
-  chmodSync(at(".gnomish-office"), 0o500);
-  onTestFinished(() => chmodSync(at(".gnomish-office"), 0o700));
-  expect(await places.add(at("work"))).toEqual({ outcome: "notSaved", file: settings.placesFile });
   expect(await homesOf(places)).toEqual([at(".gnomish")]);
 });
 

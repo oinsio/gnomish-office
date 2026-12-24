@@ -18,12 +18,6 @@ function openPage(factories = [bakery, weather]) {
   };
 }
 
-// Scenario: ui/factory-choice / Прошлый выбор
-test("Прошлый выбор", () => {
-  openPage().choose(weather);
-  expect(openPage().opening()).toEqual({ state: "open", factory: weather });
-});
-
 test("Прошлый выбор отличает одинаковые фабрики в разных папках", () => {
   const other = factory("bakery", "default", workHome);
   openPage().choose(other);
@@ -39,11 +33,6 @@ test.each(["{", '{"project":"weather"}', "null"])(
   },
 );
 
-// Scenario: ui/factory-choice / Единственная фабрика
-test("Единственная фабрика", () => {
-  expect(openPage([bakery]).opening()).toEqual({ state: "open", factory: bakery });
-});
-
 test("Рядом с единственной фабрикой появилась вторая: прежняя остаётся открытой", () => {
   const page = openPage([bakery]);
   page.find([bakery, weather]);
@@ -53,23 +42,4 @@ test("Рядом с единственной фабрикой появилась
 test("Фабрика, которая открылась сама, не считается выбором человека", () => {
   openPage([bakery]);
   expect(openPage([bakery, weather]).opening()).toEqual({ state: "none" });
-});
-
-// Scenario: ui/factory-choice / Несколько фабрик без прошлого выбора
-test("Несколько фабрик без прошлого выбора", () => {
-  expect(openPage().opening()).toEqual({ state: "none" });
-});
-
-// Scenario: ui/factory-choice / Прошлой фабрики больше нет
-test("Прошлой фабрики больше нет", () => {
-  openPage().choose(weather);
-  expect(openPage([bakery]).opening()).toEqual({ state: "missing", factory: weather });
-});
-
-// Scenario: ui/factory-choice / Фабрика вернулась
-test("Фабрика вернулась", () => {
-  openPage().choose(weather);
-  const page = openPage([bakery]);
-  page.find([bakery, weather]);
-  expect(page.opening([bakery, weather])).toEqual({ state: "open", factory: weather });
 });

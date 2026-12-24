@@ -1,117 +1,149 @@
 import { expect } from "@playwright/test";
-import { Given, Then, When } from "../human.ts";
+import { Given, Then, When } from "../scenario-test.ts";
 
-Given("открыт список фабрик", async ({ human }) => {
-  await human.openMainPage();
-  await human.factoryRow.click();
-  await expect(human.list).toBeVisible();
+Given("открыт список фабрик", async ({ site }) => {
+  await site.openFactories();
 });
 
-Given("открыт список языков", async ({ human }) => {
-  await human.languageRow.click();
-  await expect(human.list).toBeVisible();
+Given("открыт список языков", async ({ site }) => {
+  if (!site.isOpen()) await site.visit("/settings");
+  await site.languageRow.click();
+  await expect(site.list).toBeVisible();
 });
 
-Given("список закрыт", async ({ human }) => {
-  await expect(human.list).toHaveCount(0);
+Given("список закрыт", async ({ site }) => {
+  await expect(site.list).toHaveCount(0);
 });
 
-Given("фокус стоит в поле поиска", async ({ human }) => {
-  await expect(human.search).toBeFocused();
+Given("фокус стоит в поле поиска", async ({ site }) => {
+  await expect(site.search).toBeFocused();
 });
 
-Given("фокус стоит на варианте {value}", async ({ human }, name: string) => {
-  await human.option(name).focus();
+Given("фокус стоит на варианте {value}", async ({ site }, name: string) => {
+  await site.option(name).focus();
 });
 
-Given("в поле поиска написано {value}", async ({ human }, text: string) => {
-  await human.search.pressSequentially(text);
+Given("в поле поиска написано {value}", async ({ site }, text: string) => {
+  await site.search.pressSequentially(text);
 });
 
-When("человек открывает список фабрик", async ({ human }) => {
-  await human.openMainPage();
-  await human.factoryRow.click();
+When("человек открывает список фабрик", async ({ site }) => {
+  await site.openFactories();
 });
 
-When("человек выбирает в списке {value}", async ({ human }, name: string) => {
-  await human.chooseInList(name);
+When("человек выбирает в списке {value}", async ({ site }, name: string) => {
+  await site.option(name).click();
 });
 
-When("человек вводит в поиск {value}", async ({ human }, text: string) => {
-  await human.search.pressSequentially(text);
+When("человек вводит в поиск {value}", async ({ site }, text: string) => {
+  await site.search.pressSequentially(text);
 });
 
-When("человек прокручивает список до конца", async ({ human, page }) => {
-  await human.list.hover();
+When("человек прокручивает список до конца", async ({ page, site }) => {
+  await site.list.hover();
   await page.mouse.wheel(0, 5000);
-  await expect(human.options.last()).toBeInViewport({ ratio: 1 });
+  await expect(site.options.last()).toBeInViewport({ ratio: 1 });
   // Список уже прокручен до конца. Лишняя прокрутка не должна сдвинуть страницу.
   await page.mouse.wheel(0, 5000);
 });
 
-When("человек нажимает на строку списка ещё раз", async ({ human }) => {
-  await human.factoryRow.click();
+When("человек нажимает на строку списка ещё раз", async ({ site }) => {
+  await site.factoryRow.click();
 });
 
-When("фокус переходит на строку списка", async ({ human }) => {
-  await human.factoryRow.focus();
+When("фокус переходит на строку списка", async ({ site }) => {
+  await site.factoryRow.focus();
 });
 
-Then("список открыт", async ({ human }) => {
-  await expect(human.list).toBeVisible();
+/** Новая страница открывается, и фокус на ней ещё нигде не стоит. */
+When("человек клавишей Tab доходит до списка фабрик", async ({ page, site }) => {
+  await page.reload();
+  await expect(site.factoryRow).toBeVisible();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(site.factoryRow).toBeFocused();
 });
 
-Then("список закрыт", async ({ human }) => {
-  await expect(human.list).toHaveCount(0);
+Then("список открыт", async ({ site }) => {
+  await expect(site.list).toBeVisible();
 });
 
-Then("поле поиска показано", async ({ human }) => {
-  await expect(human.search).toBeInViewport({ ratio: 1 });
+Then("список закрыт", async ({ site }) => {
+  await expect(site.list).toHaveCount(0);
 });
 
-Then("поле поиска не показано", async ({ human }) => {
-  await expect(human.list).toBeVisible();
-  await expect(human.search).toHaveCount(0);
+Then("поле поиска показано", async ({ site }) => {
+  await expect(site.search).toBeInViewport({ ratio: 1 });
 });
 
-Then("в поле поиска написано {value}", async ({ human }, text: string) => {
-  await expect(human.search).toHaveValue(text);
+Then("поле поиска не показано", async ({ site }) => {
+  await expect(site.list).toBeVisible();
+  await expect(site.search).toHaveCount(0);
 });
 
-Then("в списке осталось только {value}", async ({ human }, name: string) => {
-  await expect(human.options).toHaveText([name]);
+Then("в поле поиска написано {value}", async ({ site }, text: string) => {
+  await expect(site.search).toHaveValue(text);
 });
 
-Then("в списке нет вариантов", async ({ human }) => {
-  await expect(human.list).toBeAttached();
-  await expect(human.options).toHaveCount(0);
+Then("в списке осталось только {value}", async ({ site }, name: string) => {
+  await expect(site.options).toHaveText([name]);
 });
 
-Then("в списке есть {value}", async ({ human }, name: string) => {
-  await expect(human.option(name)).toBeVisible();
+Then("в списке нет вариантов", async ({ site }) => {
+  await expect(site.list).toBeAttached();
+  await expect(site.options).toHaveCount(0);
 });
 
-Then("в списке нет {value}", async ({ human }, name: string) => {
-  await expect(human.option(name)).toHaveCount(0);
+Then("в списке есть {value}", async ({ site }, name: string) => {
+  await expect(site.option(name)).toBeVisible();
 });
 
-Then("видна последняя фабрика", async ({ human }) => {
-  await expect(human.options.last()).toBeInViewport({ ratio: 1 });
+Then("в списке нет {value}", async ({ site }, name: string) => {
+  await expect(site.option(name)).toHaveCount(0);
 });
 
-Then("в строке списка написано {text}", async ({ human }, text: string) => {
-  await expect(human.factoryRow).toContainText(text);
+Then("в списке остался один вариант", async ({ site }) => {
+  await expect(site.options).toHaveCount(1);
 });
 
-Then("фокус стоит на строке списка", async ({ human }) => {
-  await expect(human.factoryRow).toBeFocused();
+Then("в списке по порядку стоят {values}", async ({ site }, names: string[]) => {
+  await expect(site.options).toHaveText(names);
 });
 
-Then("программа чтения с экрана называет строку {text}", async ({ human }, name: string) => {
-  await expect(human.factoryRow).toBeFocused();
-  await expect(human.factoryRow).toHaveAccessibleName(name);
+Then("в списке отмечено только {value}", async ({ page, site }, name: string) => {
+  if (await site.list.isHidden()) await site.openFactories();
+  await expect(page.getByRole("option", { selected: true })).toHaveText([name]);
 });
 
-Then("программа чтения с экрана сообщает, что список свёрнут", async ({ human }) => {
-  await expect(human.factoryRow).toHaveAttribute("aria-expanded", "false");
+const optionNumbers: Record<string, number> = { первый: 0, второй: 1 };
+
+Then(
+  /^(первый|второй) вариант называет (.+)$/,
+  async ({ application, site }, which: string, values: string) => {
+    const option = site.options.nth(optionNumbers[which] ?? Number.NaN);
+    for (const [, name = ""] of values.matchAll(/`([^`]*)`/g)) {
+      await expect(option).toContainText(application.real(name));
+    }
+  },
+);
+
+Then("видна последняя фабрика", async ({ site }) => {
+  await expect(site.options.last()).toBeInViewport({ ratio: 1 });
+});
+
+Then("в строке списка написано {text}", async ({ site }, text: string) => {
+  await expect(site.factoryRow).toContainText(text);
+});
+
+Then("фокус стоит на строке списка", async ({ site }) => {
+  await expect(site.factoryRow).toBeFocused();
+});
+
+Then("программа чтения с экрана называет строку {text}", async ({ site }, name: string) => {
+  await expect(site.factoryRow).toBeFocused();
+  await expect(site.factoryRow).toHaveAccessibleName(name);
+});
+
+Then("программа чтения с экрана сообщает, что список свёрнут", async ({ site }) => {
+  await expect(site.factoryRow).toHaveAttribute("aria-expanded", "false");
 });

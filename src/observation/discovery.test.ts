@@ -38,39 +38,6 @@ function watch(settings: Settings, readHome = readFactoryHome) {
 
 const factoryNames = (list: FactoryList | undefined) => list?.factories.map((f) => f.project);
 
-// Scenario: observation/factory-discovery / Одинаковые имена в разных папках
-test("Одинаковые имена в разных папках", async () => {
-  const computer = createComputer([
-    ".gnomish/projects/bakery/serve/default/",
-    "work/projects/bakery/serve/default/",
-  ]);
-  const { discovery, lists } = watch(computer.settings);
-  await discovery.addPlace(computer.at("work"));
-  await vi.waitFor(() =>
-    expect(lists.at(-1)?.factories).toEqual([
-      { home: computer.at(".gnomish"), project: "bakery", instanceName: "default" },
-      { home: computer.at("work"), project: "bakery", instanceName: "default" },
-    ]),
-  );
-});
-
-// Scenario: observation/factory-discovery / Внешний диск отключён
-test("Внешний диск отключён: остальные места видны", async () => {
-  const computer = createComputer([".gnomish/projects/bakery/serve/default/", "work/projects/"]);
-  const { discovery, lists } = watch(computer.settings, async (home) =>
-    home === computer.at("work")
-      ? { ...(await readFactoryHome(computer.at("missing"))) }
-      : readFactoryHome(home),
-  );
-  await discovery.addPlace(computer.at("work"));
-  await vi.waitFor(() => expect(lists.at(-1)?.searchPlaces).toHaveLength(2));
-  expect(factoryNames(lists.at(-1))).toEqual(["bakery"]);
-  expect(lists.at(-1)?.searchPlaces.map((place) => place.availability)).toEqual([
-    "available",
-    "notFound",
-  ]);
-});
-
 const silence = new Promise<FactoryHomeContents>(() => undefined);
 
 // Scenario: observation/factory-discovery / Диск не отвечает

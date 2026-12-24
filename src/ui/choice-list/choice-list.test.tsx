@@ -83,20 +83,6 @@ test.each([
   expect(document.activeElement).toBe(row());
 });
 
-// Scenario: ui/choice-list / Человек передумал выбирать
-test.each<[string, (user: ReturnType<typeof userEvent.setup>) => Promise<void>]>([
-  ["нажимает Esc", (user) => user.keyboard("{Escape}")],
-  ["нажимает на строку списка ещё раз", (user) => user.click(row())],
-  ["нажимает на пустое место страницы", (user) => user.click(screen.getByText("Пустое место"))],
-])("Человек передумал выбирать: %s", async (_action, act) => {
-  const { user, onChoose } = show(["bakery", "weather"], "bakery");
-  await user.click(row());
-  await act(user);
-  expect(list()).toBeNull();
-  expect(row().textContent).toContain("bakery");
-  expect(onChoose).not.toHaveBeenCalled();
-});
-
 test("Фокус ушёл из списка клавишей Tab", async () => {
   const { user } = show(["bakery", "weather"], "bakery");
   render(<button type="button">Дальше</button>);
@@ -104,16 +90,6 @@ test("Фокус ушёл из списка клавишей Tab", async () => {
   await user.tab();
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Дальше" }));
   expect(list()).toBeNull();
-});
-
-// Scenario: ui/choice-list / Когда появляется поиск
-test.each([
-  [9, false],
-  [10, true],
-])("Когда появляется поиск: %i вариантов", async (count, isShown) => {
-  const { user } = show(manyNames(count));
-  await user.click(row());
-  expect(search() !== null).toBe(isShown);
 });
 
 // Scenario: ui/choice-list / Когда появляется поиск
@@ -147,16 +123,6 @@ test("Поиск сужает список: после закрытия введ
   expect(shown()).toEqual(twelve);
 });
 
-// Scenario: ui/choice-list / Поиск ничего не нашёл
-test("Поиск ничего не нашёл", async () => {
-  const { user } = show(twelve);
-  await user.click(row());
-  await user.keyboard("zzz");
-  expect(shown()).toEqual([]);
-  expect(screen.getByText("Ничего не найдено")).toBeTruthy();
-  expect(search()).not.toBeNull();
-});
-
 const focused = () => document.activeElement?.textContent;
 
 // Scenario: ui/choice-list / Поиск и выбор с клавиатуры
@@ -181,7 +147,7 @@ test("Стрелки переходят между полем поиска и в
 });
 
 // Scenario: ui/choice-list / Программа чтения с экрана называет выбор
-test("Программа чтения с экрана называет выбор", async () => {
+test("Программа чтения с экрана называет выбор: список открыт", async () => {
   const { user } = show(["bakery", "weather"], "bakery");
   expect(screen.getByRole("button", { name: "Фабрика: bakery", expanded: false })).toBe(row());
   expect(row().getAttribute("aria-haspopup")).toBe("listbox");
@@ -191,24 +157,4 @@ test("Программа чтения с экрана называет выбо�
   expect(opened.getAllByRole("option", { selected: true })).toEqual([
     opened.getByRole("option", { name: "bakery" }),
   ]);
-});
-
-// Scenario: ui/choice-list / Фабрика появилась при открытом списке
-test("Фабрика появилась при открытом списке", async () => {
-  const { user, change } = show(twelve);
-  await user.click(row());
-  await user.keyboard("wea");
-  change([...twelve, "weaver"]);
-  expect(search()).toHaveProperty("value", "wea");
-  expect(shown()).toEqual(["weather", "weaver"]);
-});
-
-// Scenario: ui/choice-list / Фабрика под фокусом исчезла
-test("Фабрика под фокусом исчезла", async () => {
-  const { user, change } = show(["bakery", "weather"], "bakery");
-  await user.click(row());
-  await user.keyboard("{ArrowDown}");
-  change(["bakery"]);
-  expect(shown()).toEqual(["bakery"]);
-  expect(document.activeElement).toBe(row());
 });

@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { Given, Then, When } from "../human.ts";
+import { Given, Then, When } from "../scenario-test.ts";
 
 const keys: Record<string, string> = {
   Enter: "Enter",
@@ -7,31 +7,27 @@ const keys: Record<string, string> = {
   "стрелку вниз": "ArrowDown",
 };
 
-Given("приложение работает", async ({ human }) => {
-  await human.startApplication();
+Given("открыта главная страница", async ({ site }) => {
+  await site.openMainPage();
 });
 
-Given("открыта главная страница", async ({ human }) => {
-  await human.openMainPage();
-});
-
-Given("открыта страница настроек", async ({ human, page }) => {
+Given("открыта страница настроек", async ({ page, site }) => {
   // Если страница уже открыта, человек переходит с неё, и браузер запоминает этот переход.
-  if (human.isPageOpen()) await human.openSettings();
-  else await human.visit("/settings");
+  if (site.isOpen()) await site.openSettings();
+  else await site.visit("/settings");
   await expect(page).toHaveURL(/\/settings$/);
 });
 
-When("человек открывает адрес {value}", async ({ human }, path: string) => {
-  await human.visit(path);
+When("человек открывает адрес {value}", async ({ site }, path: string) => {
+  await site.visit(path);
 });
 
 When("человек обновляет страницу", async ({ page }) => {
   await page.reload();
 });
 
-When("человек переходит в настройки", async ({ human }) => {
-  await human.openSettings();
+When("человек переходит в настройки", async ({ site }) => {
+  await site.openSettings();
 });
 
 When("человек нажимает {value}", async ({ page }, name: string) => {
@@ -52,30 +48,26 @@ When("человек нажимает на пустое место страни�
   await page.mouse.click(5, 5);
 });
 
-Then("открыта главная страница", async ({ human, page }) => {
+Then("открыта главная страница", async ({ page, site }) => {
   await expect(page).toHaveURL(/:\d+\/$/);
-  await expect(human.factoryRow).toBeVisible();
+  await expect(site.factoryRow).toBeVisible();
 });
 
-Then("открыта страница настроек", async ({ human, page }) => {
+Then("открыта страница настроек", async ({ page, site }) => {
   await expect(page).toHaveURL(/\/settings$/);
-  await expect(human.heading).toHaveText("Настройки");
+  await expect(site.heading).toHaveText("Настройки");
 });
 
-Then("страница показывает {text}", async ({ page }, text: string) => {
-  await expect(page.getByText(text, { exact: true })).toBeVisible();
-});
-
-Then("на странице есть список языков", async ({ human }) => {
-  await expect(human.languageRow).toBeVisible();
+Then("на странице есть список языков", async ({ site }) => {
+  await expect(site.languageRow).toBeVisible();
 });
 
 Then("на странице есть состояние связи", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText("Связь есть");
 });
 
-Then("на странице нет списка фабрик", async ({ human }) => {
-  await expect(human.factoryRow).toHaveCount(0);
+Then("на странице нет списка фабрик", async ({ site }) => {
+  await expect(site.factoryRow).toHaveCount(0);
 });
 
 Then("страница не сдвинулась", async ({ page }) => {

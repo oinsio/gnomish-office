@@ -70,32 +70,12 @@ const twelveFactories = [
 ];
 
 // Scenario: ui/factory-choice / Поиск по имени экземпляра
-test("Поиск по имени экземпляра", async () => {
-  const { user } = showOffice({ list: factoryList(twelveFactories) });
-  await user.click(factoryRow());
-  await user.keyboard("second");
-  expect(optionTexts()).toEqual(["bakery · second"]);
-});
-
-// Scenario: ui/factory-choice / Поиск по имени экземпляра
 test("Поиск по имени экземпляра: часть показанного пути", async () => {
   const factories = [...twelveFactories, factory("bakery", "second", workHome)];
   const { user } = showOffice({ list: factoryList(factories) });
   await user.click(factoryRow());
   await user.keyboard("volumes/work");
   expect(optionTexts()).toEqual(["bakery · second · /Volumes/work/gnomish"]);
-});
-
-// Scenario: ui/factory-choice / Рядом с фабриками есть незапускавшийся проект
-test("Рядом с фабриками есть незапускавшийся проект", async () => {
-  const { user } = showOffice({
-    list: factoryList([factory("bakery")], {
-      neverStartedProjects: [{ home: annaHome, project: "new-shop" }],
-    }),
-  });
-  expect(screen.getByText("Фабрику проекта new-shop ещё не запускали.")).toBeTruthy();
-  await user.click(factoryRow());
-  expect(optionTexts()).toEqual(["bakery"]);
 });
 
 test("Открытая фабрика: заголовок и слова о цехе", () => {
@@ -122,17 +102,6 @@ test("Пока список не получен, о фабриках ничег�
   expect(screen.queryByText("Фабрик не найдено")).toBeNull();
 });
 
-// Scenario: ui/factory-choice / Нет самой папки
-test("Нет самой папки", () => {
-  showOffice({
-    list: factoryList([], { searchPlaces: [searchPlace(annaHome, { availability: "notFound" })] }),
-  });
-  expect(heading()).toBe("Фабрик не найдено");
-  expect(screen.getByText(annaHome).closest("li")?.textContent).toContain("папка не найдена");
-  expect(screen.getByRole("textbox", { name: "Путь к папке фабрик" })).toBeTruthy();
-  expect(isDisabled("Выбрать папку")).toBe(false);
-});
-
 test("Папка внутри места, которую не удалось прочитать, названа", () => {
   const closed = `${annaHome}/projects/closed`;
   showOffice({
@@ -143,8 +112,8 @@ test("Папка внутри места, которую не удалось п�
   expect(screen.getByText(`Не удалось прочитать ${closed}`)).toBeTruthy();
 });
 
-// Scenario: ui/factory-choice / Нужной фабрики нет среди найденных
-test("Нужной фабрики нет среди найденных", async () => {
+// Scenario: observation/search-places / Человек ввёл верный путь
+test("Человек ввёл верный путь: поле очищается", async () => {
   const addPlace = vi.fn(async () => ({ outcome: "changed" as const }));
   const { user } = showOffice({ requests: { addPlace } });
   const field = screen.getByRole("textbox", { name: "Путь к папке фабрик" });
@@ -190,16 +159,8 @@ test("Файл с местами испорчен: он назван, а мен�
   expect(isDisabled("Выбрать папку")).toBe(true);
 });
 
-// Scenario: app/connection / Список остаётся на экране
-test("Список остаётся на экране", async () => {
-  const { user } = showOffice({ isConnected: false });
-  expect(screen.getByText("Эти сведения получены в 14:05 и могут быть старыми.")).toBeTruthy();
-  await user.click(factoryRow());
-  expect(optionTexts()).toEqual(["bakery"]);
-});
-
 // Scenario: app/connection / Изменение мест поиска без связи
-test("Изменение мест поиска без связи", () => {
+test("Изменение мест поиска без связи: убрать место тоже нельзя", () => {
   showOffice({
     isConnected: false,
     list: factoryList([factory("bakery")], {
@@ -214,7 +175,7 @@ test("Изменение мест поиска без связи", () => {
   ).toBeTruthy();
 });
 
-const anna = {
+const _anna = {
   outcome: "opened" as const,
   path: "/Users/anna",
   parent: "/Users",
@@ -226,53 +187,23 @@ HTMLDialogElement.prototype.showModal = function open() {
   this.open = true;
 };
 
-// Scenario: observation/search-places / В папку нельзя войти
-test("В папку нельзя войти: причина видна, содержимое прежнее", async () => {
-  const openFolder: OfficeRequests["openFolder"] = async (path) =>
-    path === "/Users/anna/closed" ? { outcome: "refused", reason: "noAccess" } : anna;
-  const { user } = showOffice({ requests: { openFolder } });
-  await user.click(screen.getByRole("button", { name: "Выбрать папку" }));
-  await user.click(await screen.findByRole("button", { name: "closed" }));
-  expect((await screen.findByRole("alert")).textContent).toBe("Нет прав на чтение этой папки");
-  expect(screen.getByText("/Users/anna")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "closed" })).toBeTruthy();
-});
-
 function openSettings(shown: Shown = {}) {
   history.replaceState(null, "", "/settings");
   return showOffice(shown);
 }
 
-// Scenario: ui/interface-language / Список языков
-test("Список языков", async () => {
-  const { user } = openSettings();
-  await user.click(languageRow());
-  expect(optionTexts()).toEqual(["🇺🇸 English", "🇷🇺 Русский"]);
-  expect(screen.getByRole("option", { selected: true }).textContent).toBe("🇷🇺 Русский");
-});
-
-const german = {
+const _german = {
   _meta: { code: "de", name: "German", nativeName: "Deutsch", baseLanguage: "de", emoji: "🇩🇪" },
 };
-const otherLanguages = Object.fromEntries(
+const _otherLanguages = Object.fromEntries(
   ["cs", "es", "fi", "fr", "it", "ja", "pl"].map((code) => [
     `${code}.json`,
     { _meta: { code, name: code, nativeName: code, baseLanguage: code, emoji: "🏳️" } },
   ]),
 );
 
-// Scenario: ui/interface-language / Поиск языка
-test.each(["deutsch", "german", "de"])("Поиск языка: %s", async (typed) => {
-  const { user } = openSettings({
-    files: { ...localeFiles, "de.json": german, ...otherLanguages },
-  });
-  await user.click(languageRow());
-  await user.keyboard(typed);
-  expect(optionTexts()).toEqual(["🇩🇪 Deutsch"]);
-});
-
 // Scenario: ui/interface-language / Браузер запрещает хранить выбор
-test("Браузер запрещает хранить выбор", async () => {
+test("Браузер запрещает хранить выбор: читать можно, а записать нельзя", async () => {
   const forbidden = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
     throw new DOMException("Хранить нельзя", "SecurityError");
   });
@@ -293,15 +224,4 @@ test("Человек возвращается к фабрике: настрой�
   await user.click(screen.getByRole("button", { name: "Назад" }));
   expect(heading()).toBe("bakery");
   expect(location.pathname).toBe("/");
-});
-
-// Scenario: ui/settings-page / Esc при открытом списке языков
-test("Esc при открытом списке языков", async () => {
-  const { user } = openSettings();
-  await user.click(languageRow());
-  await user.keyboard("{Escape}");
-  expect(screen.queryByRole("listbox")).toBeNull();
-  expect(heading()).toBe("Настройки");
-  await user.keyboard("{Escape}");
-  expect(heading()).toBe("bakery");
 });

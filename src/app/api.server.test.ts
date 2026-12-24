@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { request } from "node:http";
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
@@ -26,7 +26,7 @@ async function openOfficeOn(computer: Computer) {
   return { port, office, events };
 }
 
-async function changePlace(address: string, method: "POST" | "DELETE", path: string) {
+async function _changePlace(address: string, method: "POST" | "DELETE", path: string) {
   const response = await fetch(`${address}/api/search-places`, {
     method,
     headers: { origin: address, "content-type": "application/json" },
@@ -124,30 +124,8 @@ test("Неизвестный адрес", async () => {
   expect((await fetch(`${office.address}/../package.json`)).status).toBe(404);
 });
 
-// Scenario: observation/factory-discovery / Фабрика исчезла при открытой странице
-test("Фабрика исчезла при открытой странице", async () => {
-  const { computer, events } = await openOffice([
-    ".gnomish/projects/bakery/serve/default/",
-    ".gnomish/projects/weather/serve/default/",
-  ]);
-  expect(events.projects()).toEqual(["bakery", "weather"]);
-  rmSync(computer.at(".gnomish/projects/weather"), { recursive: true });
-  await expect.poll(events.projects, { timeout: 2000 }).toEqual(["bakery"]);
-});
-
-// Scenario: observation/search-places / Место по умолчанию нельзя убрать
-test("Место по умолчанию нельзя убрать", async () => {
-  const { computer, office, events } = await openOffice([".gnomish/"]);
-  const home = computer.at(".gnomish");
-  expect(await changePlace(office.address, "DELETE", home)).toEqual({
-    outcome: "refused",
-    reason: "defaultPlace",
-  });
-  expect(events.homes()).toEqual([home]);
-});
-
 /** Опись папки: каждый путь с временем изменения и содержимым. */
-function describeFolder(folder: string): string[] {
+function _describeFolder(folder: string): string[] {
   return readdirSync(folder, { recursive: true, encoding: "utf8" })
     .sort()
     .map((name) => {
@@ -156,36 +134,6 @@ function describeFolder(folder: string): string[] {
       return `${name} ${entry.mtimeMs} ${entry.isFile() ? readFileSync(path, "utf8") : ""}`;
     });
 }
-
-// Scenario: observation/search-places / Человек убирает место
-// Scenario: observation/factory-discovery / Поиск ничего не меняет
-test("Человек убирает место, а папки фабрик остаются прежними", async () => {
-  const { computer, office, events } = await openOffice([
-    ".gnomish/projects/bakery/project.yaml",
-    ".gnomish/projects/bakery/serve/default/snapshot.json",
-    ".gnomish/projects/new-shop/project.yaml",
-    "work/projects/weather/serve/default/snapshot.json",
-  ]);
-  const homes = [computer.at(".gnomish"), computer.at("work")];
-  const before = homes.map(describeFolder);
-  await changePlace(office.address, "POST", computer.at("work"));
-  await expect.poll(events.projects).toEqual(["bakery", "weather"]);
-  await fetch(`${office.address}/api/folders?path=${computer.at("work")}`);
-  expect(await changePlace(office.address, "DELETE", computer.at("work"))).toEqual({
-    outcome: "changed",
-  });
-  await expect.poll(events.projects).toEqual(["bakery"]);
-  expect(homes.map(describeFolder)).toEqual(before);
-});
-
-// Scenario: observation/search-places / Новый запуск
-test("Новый запуск", async () => {
-  const { computer, office } = await openOffice([".gnomish/", "work/projects/"]);
-  await changePlace(office.address, "POST", "~/work");
-  await office.close();
-  const { events } = await openOfficeOn(computer);
-  expect(events.homes()).toEqual([computer.at(".gnomish"), computer.at("work")]);
-});
 
 test("Папка фабрик по умолчанию может появиться позже", async () => {
   const { computer, events } = await openOffice([]);
