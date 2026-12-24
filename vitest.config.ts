@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 
 // Быстрые тесты запускает `npm run check`, тщательные добавляет `npm run check:commit`,
 // а тест пакета идёт только на GitHub, потому что скачивает и собирает приложение целиком.
-const thoroughTests = ["src/**/*.server.test.ts", "tools/**/*.test.ts"];
+const thoroughTests = ["src/**/*.server.test.ts", "tools/**/*.test.ts", "tests/fixtures/*.test.ts"];
 
 export const fastTests = {
   plugins: [react()],
