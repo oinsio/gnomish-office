@@ -1,7 +1,9 @@
 import { realpath } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import { FolderOutcome, FolderRefusal, type FolderView } from "../contract.ts";
+import { late } from "../folder-reading/deadline.ts";
 import { folderProblemOf, readFolderNames } from "../folder-reading/folder-names.ts";
+import { limitReading } from "../folder-reading/limited-reading.ts";
 
 const secretsFolderName = "secrets";
 
@@ -31,4 +33,14 @@ export async function openFolder(path: string): Promise<FolderView> {
     if (problem) return refuse(problem);
     throw error;
   }
+}
+
+// Requirement: observation/search-places / Папка не отвечает
+/** Открывает папки для выбора и не ждёт зависший диск. */
+export function createFolderOpening() {
+  const open = limitReading(openFolder);
+  return async (path: string): Promise<FolderView> => {
+    const view = await open(path);
+    return view === late ? refuse(FolderRefusal.notResponding) : view;
+  };
 }

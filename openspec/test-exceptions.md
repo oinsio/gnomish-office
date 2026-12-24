@@ -12,3 +12,6 @@
 Настоящий диск нельзя заставить молчать по команде. Поэтому тест подменяет чтение папки.
 
 - observation/factory-discovery / Диск не отвечает => src/observation/discovery.test.ts
+- observation/search-places / Добавляют папку на зависшем диске => src/observation/silent-disk.test.ts
+- observation/search-places / Другое место добавляют после отказа => src/observation/silent-disk.test.ts
+- observation/search-places / Папку на зависшем диске открывают в выборе папки => src/observation/silent-disk.test.ts

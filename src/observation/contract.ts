@@ -53,6 +53,7 @@ export const PlaceRefusal = {
   notFound: "notFound",
   notAFolder: "notAFolder",
   noAccess: "noAccess",
+  notResponding: "notResponding",
   noProjects: "noProjects",
   alreadyAdded: "alreadyAdded",
   defaultPlace: "defaultPlace",
@@ -80,6 +81,7 @@ export const FolderRefusal = {
   notFound: "notFound",
   notAFolder: "notAFolder",
   noAccess: "noAccess",
+  notResponding: "notResponding",
   secrets: "secrets",
 } as const;
 export type FolderRefusal = ValueOf<typeof FolderRefusal>;

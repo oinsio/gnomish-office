@@ -126,6 +126,10 @@ test("Человек ввёл верный путь: поле очищается
 test.each([
   [{ outcome: "refused" as const, reason: "notFound" as const }, "Такой папки нет"],
   [
+    { outcome: "refused" as const, reason: "notResponding" as const },
+    "Папка не отвечает. Проверьте, доступен ли диск",
+  ],
+  [
     { outcome: "notSaved" as const, file: "/Users/anna/places.json" },
     "Не удалось сохранить место в файл /Users/anna/places.json. Список мест прежний.",
   ],

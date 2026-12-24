@@ -63,6 +63,7 @@
       "notFound": "There is no such folder",
       "notAFolder": "This is a file, but a folder is needed",
       "noAccess": "No permission to read this folder",
+      "notResponding": "The folder is not responding. Check that the disk is available",
       "noProjects": "There is no projects folder inside. Choose the folder where Gnomish Factory keeps all its projects, usually named .gnomish",
       "alreadyAdded": "This place is already in the list",
       "defaultPlace": "The default factory home folder cannot be removed",
@@ -80,6 +81,7 @@
       "notFound": "There is no such folder",
       "notAFolder": "This is a file, but a folder is needed",
       "noAccess": "No permission to read this folder",
+      "notResponding": "The folder is not responding. Check that the disk is available",
       "secrets": "The application does not show folders with access keys",
       "noAnswer": "The application did not answer. Try again."
     }

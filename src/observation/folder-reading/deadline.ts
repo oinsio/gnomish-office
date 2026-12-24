@@ -1,5 +1,8 @@
 export const late = Symbol("late");
 
+/** Сколько ждать диск. Если он молчит дольше, папка считается не отвечающей. */
+export const silenceLimitMs = 1000;
+
 /** Ждёт ответа не дольше `milliseconds`. Диск может не ответить никогда, а отменить чтение нельзя. */
 export async function within<Answer>(
   milliseconds: number,

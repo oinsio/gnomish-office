@@ -1,0 +1,27 @@
+import { late, silenceLimitMs, within } from "./deadline.ts";
+
+type Reading<Answer> = { answer: Promise<Answer>; isSilent: boolean };
+
+/**
+ * Читает папку, но не ждёт дольше предела. Начатое чтение отменить нельзя, а одновременно система
+ * ведёт их всего несколько. Поэтому папку, которая ещё не ответила, второй раз не читает.
+ */
+export function limitReading<Answer>(read: (path: string) => Promise<Answer>) {
+  const unfinished = new Map<string, Reading<Answer>>();
+
+  function start(path: string): Reading<Answer> {
+    const reading = { answer: read(path), isSilent: false };
+    const forget = () => unfinished.delete(path);
+    unfinished.set(path, reading);
+    reading.answer.then(forget, forget);
+    return reading;
+  }
+
+  return async (path: string): Promise<Answer | typeof late> => {
+    const reading = unfinished.get(path) ?? start(path);
+    if (reading.isSilent) return late;
+    const answer = await within(silenceLimitMs, reading.answer);
+    reading.isSilent = answer === late;
+    return answer;
+  };
+}

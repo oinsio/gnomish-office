@@ -1,7 +1,7 @@
 import { type FactoryList, type FolderView, type PlaceChange, PlaceOutcome } from "./contract.ts";
 import { type FactoryHomeContents, readFactoryHome } from "./factory-discovery/factory-home.ts";
 import { type FactorySearch, startFactorySearch } from "./factory-discovery/factory-search.ts";
-import { openFolder } from "./search-places/folder-view.ts";
+import { createFolderOpening } from "./search-places/folder-view.ts";
 import { createSearchPlaces, type SearchPlacesSettings } from "./search-places/search-places.ts";
 
 export { defaultFactoryHome } from "./search-places/default-home.ts";
@@ -23,6 +23,7 @@ export function createDiscovery(
   readHome: (home: string) => Promise<FactoryHomeContents> = readFactoryHome,
 ): FactoryDiscovery {
   const places = createSearchPlaces(settings);
+  const openFolder = createFolderOpening();
   const listeners = new Set<Listener>();
   let search: FactorySearch | undefined;
 

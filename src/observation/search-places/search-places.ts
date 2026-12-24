@@ -1,6 +1,7 @@
 import { realpath } from "node:fs/promises";
 import { type PlaceChange, PlaceOutcome, PlaceRefusal } from "../contract.ts";
-import { late, within } from "../folder-reading/deadline.ts";
+import { late, silenceLimitMs, within } from "../folder-reading/deadline.ts";
+import { limitReading } from "../folder-reading/limited-reading.ts";
 import {
   addPlace,
   createKnownPlaces,
@@ -23,12 +24,10 @@ const changed: PlaceChange = { outcome: PlaceOutcome.changed };
 const refuse = (reason: PlaceRefusal): PlaceChange => ({ outcome: PlaceOutcome.refused, reason });
 const isRefusal = (result: KnownPlaces | PlaceRefusal) => typeof result === "string";
 
-const linkReadingLimitMs = 1000;
-
 /** Раскрывает ссылки. Если диск недоступен, путь остаётся прежним. */
 async function followLinks(path: string): Promise<FactoryHome> {
   const real = await within(
-    linkReadingLimitMs,
+    silenceLimitMs,
     realpath(path).catch(() => path),
   );
   return { path, realPath: real === late ? path : real };
@@ -36,6 +35,7 @@ async function followLinks(path: string): Promise<FactoryHome> {
 
 /** Читает и меняет места поиска. Единственный источник правды о них это файл приложения. */
 export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: SearchPlacesSettings) {
+  const checkFolder = limitReading(findPlaceRefusal);
   let lastChange: Promise<unknown> = Promise.resolve();
   let lastRead: { pathsKey: string; places: KnownPlaces } | undefined;
 
@@ -91,7 +91,9 @@ export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: Sear
       afterLastChange(async (places) => {
         const path = expandTypedPath(typed, homeFolder);
         if (!path) return PlaceRefusal.incompletePath;
-        return (await findPlaceRefusal(path)) ?? addPlace(places, await followLinks(path));
+        const refusal = await checkFolder(path);
+        if (refusal === late) return PlaceRefusal.notResponding;
+        return refusal ?? addPlace(places, await followLinks(path));
       }),
     remove: (path: string) => afterLastChange(async (places) => removePlace(places, path)),
   };
