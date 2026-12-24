@@ -94,7 +94,9 @@ function usePlaceChanges({ addPlace, removePlace }: OfficeRequests) {
     setPath(added);
     const change = await addPlace(added);
     setLastChange(change);
-    if (change.outcome === PlaceOutcome.changed) setPath("");
+    if (change.outcome !== PlaceOutcome.changed) return;
+    // Пока приложение отвечало, человек мог начать вводить другой путь. Его не стираем.
+    setPath((current) => (current === added ? "" : current));
   };
   const remove = async (home: string) => setLastChange(await removePlace(home));
   return { path, setPath, lastChange, add, remove };

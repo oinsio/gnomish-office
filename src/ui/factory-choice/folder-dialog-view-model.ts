@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   FolderOutcome,
@@ -37,9 +37,14 @@ export type FolderDialogModel = {
 function useOpenedFolder(openFolder: OfficeRequests["openFolder"]) {
   const [folder, setFolder] = useState<OpenedFolder>();
   const [refusal, setRefusal] = useState<FolderRefusal | typeof noAnswer>();
+  const lastRequest = useRef<ReturnType<typeof openFolder>>(undefined);
 
   const enter = async (path?: string) => {
-    const view = await openFolder(path);
+    const request = openFolder(path);
+    lastRequest.current = request;
+    const view = await request;
+    // Человек мог войти в другую папку, не дождавшись этой. Тогда этот ответ уже не нужен.
+    if (request !== lastRequest.current) return;
     if (view.outcome === FolderOutcome.opened) {
       setFolder(view);
       setRefusal(undefined);

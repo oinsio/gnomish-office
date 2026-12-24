@@ -90,6 +90,21 @@ Given("файл с местами поиска содержит неверные
   writeFileSync(computer.real(placesFile), brokenContent);
 });
 
+Given(
+  "приложение долго не отвечает про папку {value}",
+  async ({ computer, site }, path: string) => {
+    await site.holdAnswer(computer.real(path));
+  },
+);
+
+When("приложение отвечает про папку {value}", async ({ computer, site }, path: string) => {
+  await site.releaseAnswer(computer.real(path));
+});
+
+When("человек набирает в поле для пути {value}", async ({ computer, site }, path: string) => {
+  await site.pathField.fill(computer.real(path));
+});
+
 When("человек вводит путь {value}", async ({ computer, site }, path: string) => {
   await site.openMainPage();
   await site.pathField.fill(computer.real(path));

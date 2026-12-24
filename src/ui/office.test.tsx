@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import {
@@ -183,6 +183,31 @@ test("Изменение мест поиска без связи: убрать �
 HTMLDialogElement.prototype.showModal = function open() {
   this.open = true;
 };
+
+const openedFolder = (path: string, inner: string[] = []) => ({
+  outcome: "opened" as const,
+  path,
+  parent: "/Users",
+  folders: inner.map((name) => ({ name, path: `${path}/${name}` })),
+});
+
+// Scenario: observation/search-places / Человек вошёл в другую папку, не дождавшись первой
+test("Человек вошёл в другую папку, не дождавшись первой: о первой пришёл отказ", async () => {
+  const late = Promise.withResolvers<{ outcome: "refused"; reason: "notResponding" }>();
+  const answers: Record<string, ReturnType<OfficeRequests["openFolder"]>> = {
+    "/Users/anna/work": late.promise,
+    "/Users/anna/notes": Promise.resolve(openedFolder("/Users/anna/notes")),
+  };
+  const home = openedFolder("/Users/anna", ["notes", "work"]);
+  const openFolder = async (path?: string) => (path && answers[path]) || home;
+  const { user } = showOffice({ requests: { openFolder } });
+  await user.click(screen.getByRole("button", { name: "Выбрать папку" }));
+  await user.click(await screen.findByRole("button", { name: "work" }));
+  await user.click(screen.getByRole("button", { name: "notes" }));
+  await act(async () => late.resolve({ outcome: "refused", reason: "notResponding" }));
+  expect(screen.getByText("/Users/anna/notes")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
 
 function openSettings(shown: Shown = {}) {
   history.replaceState(null, "", "/settings");

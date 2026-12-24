@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Request } from "@playwright/test";
 import type { Application } from "./application.ts";
 import { annaHome } from "./human-computer.ts";
 
@@ -16,6 +16,38 @@ function createRefreshCounter(page: Page) {
       });
     },
     refreshes: () => Math.max(loads - 1, 0),
+  };
+}
+
+const requestsAboutFolders = /\/api\/(folders|search-places)/;
+
+/** Про какую папку страница спрашивает приложение. */
+const askedFolder = (request: Request) =>
+  request.postDataJSON()?.path ?? new URL(request.url()).searchParams.get("path");
+
+/** Задерживает ответы приложения про названные папки, пока сценарий их не отпустит. */
+function createHeldAnswers(page: Page) {
+  const held = new Map<string, () => void>();
+  return {
+    async holdAnswer(folder: string) {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      held.set(folder, resolve);
+      await page.route(requestsAboutFolders, async (route) => {
+        if (askedFolder(route.request()) === folder) await promise;
+        await route.fallback();
+      });
+    },
+    async releaseAnswer(folder: string) {
+      const answered = page.waitForResponse(
+        (response) => askedFolder(response.request()) === folder,
+      );
+      held.get(folder)?.();
+      await (await answered).finished();
+      // Второй кадр начинается, когда страница уже показала ответ. Иначе проверка опередила бы её.
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+    },
   };
 }
 
@@ -48,6 +80,7 @@ export function createSite(page: Page, application: Application) {
     places,
     patience,
     ...createRefreshCounter(page),
+    ...createHeldAnswers(page),
     visit,
     isOpen,
     openMainPage,
