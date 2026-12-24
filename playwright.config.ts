@@ -15,6 +15,8 @@ export default defineConfig({
       featuresRoot: ".features-gen/features",
       features: ".features-gen/features/**/*.feature",
       steps: "tests/acceptance/**/*.ts",
+      // Одна фраза в GIVEN создаёт положение дел, а в THEN проверяет его. Код у них разный.
+      matchKeywords: true,
       outputDir: ".features-gen/tests",
     }),
   ],

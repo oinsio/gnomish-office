@@ -9,37 +9,52 @@ import {
 } from "../fixtures/office-process.ts";
 
 const projects = ".gnomish/projects";
+const nothingOpened = "about:blank";
 
-/** Человек за временным компьютером. Приложение запускается, когда он впервые открывает страницу. */
+/** Человек за временным компьютером. Приложение запускается, когда он впервые обращается к нему. */
 function createHuman(page: Page) {
   const computer = createComputer([".gnomish/"]);
+  const factories = new Set<string>();
   let office: Office | undefined;
 
-  async function visit(path = "/") {
+  async function startApplication() {
     office ??= await startOffice(computer, await findFreePort());
-    await page.goto(`${office.address}${path}`);
+    return office;
   }
 
+  async function visit(path = "/") {
+    const { address } = await startApplication();
+    await page.goto(`${address}${path}`);
+  }
+
+  const isPageOpen = () => page.url() !== nothingOpened;
   const row = (caption: string) => page.getByRole("button", { name: new RegExp(`^${caption}: `) });
-  const options = page.getByRole("option");
-  const option = (name: string) => page.getByRole("option", { name, exact: true });
-  const factoryRow = row("Фабрика");
+  // У выбранного варианта стиль добавляет к имени галочку, поэтому ищем по тексту.
+  const option = (name: string) =>
+    page.getByRole("option").and(page.getByText(name, { exact: true }));
 
   return {
+    startApplication,
     visit,
-    addFactories: (names: string[]) =>
-      computer.create(names.map((name) => `${projects}/${name}/serve/default/`)),
-    removeFactory: (name: string) =>
-      rmSync(computer.at(`${projects}/${name}`), { recursive: true }),
-    async chooseFactory(name: string) {
-      await factoryRow.click();
-      await option(name).click();
+    isPageOpen,
+    openMainPage: async () => {
+      if (!isPageOpen()) await visit();
     },
+    factoryNames: () => [...factories],
+    addFactory(name: string) {
+      factories.add(name);
+      computer.create([`${projects}/${name}/serve/default/`]);
+    },
+    removeFactory(name: string) {
+      factories.delete(name);
+      rmSync(computer.at(`${projects}/${name}`), { recursive: true });
+    },
+    chooseInList: (name: string) => option(name).click(),
     openSettings: () => page.getByRole("button", { name: "Настройки" }).click(),
     heading: page.getByRole("heading", { level: 1 }),
-    factoryRow,
+    factoryRow: row("Фабрика"),
     languageRow: row("Язык"),
-    options,
+    options: page.getByRole("option"),
     option,
     list: page.getByRole("listbox"),
     search: page.getByRole("textbox", { name: "Поиск" }),
@@ -58,7 +73,10 @@ export const test = base.extend<{ human: ReturnType<typeof createHuman> }>({
   },
 });
 
-/** Значение в обратных кавычках: имя фабрики, введённый текст, адрес. */
+/** Значение в обратных кавычках: имя фабрики, введённый текст, адрес, клавиша. */
 defineParameterType({ name: "value", regexp: /`([^`]*)`/, transformer: (text: string) => text });
+
+/** Текст, который видит человек. */
+defineParameterType({ name: "text", regexp: /«([^»]*)»/, transformer: (text: string) => text });
 
 export const { Given, When, Then } = createBdd(test);

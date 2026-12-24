@@ -12,24 +12,39 @@
 **Implements**: FR6, BR3 of launch-app
 
 #### Scenario: Три проекта с фабриками
-- **GIVEN** в папке фабрик есть папки `projects/bakery/serve/default`, `projects/gnomish-factory/serve/default` и `projects/weather/serve/default`
+- **GIVEN** в папке фабрик есть папка `projects/bakery/serve/default`
+- **AND** в папке фабрик есть папка `projects/gnomish-factory/serve/default`
+- **AND** в папке фабрик есть папка `projects/weather/serve/default`
 - **WHEN** приложение ищет фабрики
-- **THEN** оно находит три фабрики с именем экземпляра `default` в проектах `bakery`, `gnomish-factory` и `weather`
+- **THEN** найдена фабрика `default` проекта `bakery`
+- **AND** найдена фабрика `default` проекта `gnomish-factory`
+- **AND** найдена фабрика `default` проекта `weather`
+- **AND** других фабрик не найдено
 
 #### Scenario: Две фабрики одного проекта
-- **GIVEN** в папке фабрик есть папки `projects/bakery/serve/default` и `projects/bakery/serve/second`
+- **GIVEN** в папке фабрик есть папка `projects/bakery/serve/default`
+- **AND** в папке фабрик есть папка `projects/bakery/serve/second`
 - **WHEN** приложение ищет фабрики
-- **THEN** оно находит две фабрики проекта `bakery`: `default` и `second`
+- **THEN** найдена фабрика `default` проекта `bakery`
+- **AND** найдена фабрика `second` проекта `bakery`
+- **AND** других фабрик не найдено
 
 #### Scenario: Одинаковые имена в разных папках
-- **GIVEN** папка `projects/bakery/serve/default` есть и в `/Users/anna/.gnomish`, и в `/Volumes/work/gnomish`
-- **WHEN** приложение ищет фабрики в обоих местах
-- **THEN** оно находит две разные фабрики
+- **GIVEN** среди мест поиска есть `/Users/anna/.gnomish` и `/Volumes/work/gnomish`
+- **AND** в папке `/Users/anna/.gnomish` есть папка `projects/bakery/serve/default`
+- **AND** в папке `/Volumes/work/gnomish` есть папка `projects/bakery/serve/default`
+- **WHEN** приложение ищет фабрики
+- **THEN** найдена фабрика `default` проекта `bakery` из папки `/Users/anna/.gnomish`
+- **AND** найдена фабрика `default` проекта `bakery` из папки `/Volumes/work/gnomish`
+- **AND** других фабрик не найдено
 
 #### Scenario: Посторонние файлы
-- **GIVEN** в папке `projects/bakery/serve` лежат папка `default`, файл `notes.txt` и папка `.cache`
+- **GIVEN** в папке фабрик есть папка `projects/bakery/serve/default`
+- **AND** в папке фабрик есть файл `projects/bakery/serve/notes.txt`
+- **AND** в папке фабрик есть папка `projects/bakery/serve/.cache`
 - **WHEN** приложение ищет фабрики
-- **THEN** оно находит одну фабрику `default`
+- **THEN** найдена фабрика `default` проекта `bakery`
+- **AND** других фабрик не найдено
 
 ### Requirement: Незапускавшийся проект
 Если в папке проекта есть файл `project.yaml`, но нет ни одной фабрики, приложение должно (MUST) сообщать о проекте как о незапускавшемся.
@@ -37,16 +52,17 @@
 **Implements**: FR10 of launch-app
 
 #### Scenario: Проект настроен, но фабрику не запускали
-- **GIVEN** в папке `projects/new-shop` есть `project.yaml` и нет папки `serve`
+- **GIVEN** в папке фабрик есть файл `projects/new-shop/project.yaml`
+- **AND** в папке фабрик нет папки `projects/new-shop/serve`
 - **WHEN** приложение ищет фабрики
 - **THEN** проект `new-shop` назван незапускавшимся
-- **AND** среди фабрик его нет
+- **AND** фабрика проекта `new-shop` не найдена
 
 #### Scenario: Фабрику проекта запустили впервые
 - **GIVEN** проект `new-shop` назван незапускавшимся
-- **WHEN** его фабрика создаёт папку `projects/new-shop/serve/default`
-- **THEN** приложение находит фабрику `default` проекта `new-shop`
-- **AND** незапускавшимся проект больше не назван
+- **WHEN** в папке фабрик появляется папка `projects/new-shop/serve/default`
+- **THEN** найдена фабрика `default` проекта `new-shop`
+- **AND** проект `new-shop` больше не назван незапускавшимся
 
 ### Requirement: Свежесть списка
 Когда в месте поиска появилась или исчезла фабрика, открытая страница должна (MUST) показать это не позже чем через 2 секунды, без обновления страницы.
@@ -54,14 +70,14 @@
 **Implements**: FR7, NFR-PE2 of launch-app
 
 #### Scenario: Фабрика появилась при открытой странице
-- **GIVEN** страница показывает фабрику `bakery`
+- **GIVEN** в списке фабрик есть `bakery`
 - **WHEN** в папке фабрик появляется папка `projects/weather/serve/default`
-- **THEN** не позже чем через 2 секунды страница показывает и `weather`
+- **THEN** не позже чем через 2 секунды в списке фабрик есть `bakery` и `weather`
 
 #### Scenario: Фабрика исчезла при открытой странице
-- **GIVEN** страница показывает фабрики `bakery` и `weather`
-- **WHEN** папку `projects/weather` удаляют
-- **THEN** не позже чем через 2 секунды страница показывает только `bakery`
+- **GIVEN** в списке фабрик есть `bakery` и `weather`
+- **WHEN** из папки фабрик удаляют папку `projects/weather`
+- **THEN** не позже чем через 2 секунды в списке фабрик есть только `bakery`
 
 ### Requirement: Недоступное место
 Если место поиска нельзя прочитать, приложение должно (MUST) показать фабрики из остальных мест и назвать недоступное место вместе с причиной. Место, которое не ответило за 1 секунду, тоже считается недоступным.
@@ -69,28 +85,33 @@
 **Implements**: NFR-RE1 of launch-app
 
 #### Scenario: Внешний диск отключён
-- **GIVEN** места поиска `/Users/anna/.gnomish` с фабрикой `bakery` и `/Volumes/work/gnomish`
+- **GIVEN** среди мест поиска есть `/Users/anna/.gnomish` и `/Volumes/work/gnomish`
+- **AND** в папке `/Users/anna/.gnomish` есть фабрика `bakery`
 - **WHEN** диск `/Volumes/work` отключают
-- **THEN** фабрика `bakery` остаётся в списке
-- **AND** рядом с `/Volumes/work/gnomish` написано, что папка не найдена
+- **THEN** в списке фабрик есть `bakery`
+- **AND** рядом с местом `/Volumes/work/gnomish` написано, что папка не найдена
 
 #### Scenario: Нет прав на чтение
-- **GIVEN** место поиска `/Volumes/work/gnomish` запрещено читать
+- **GIVEN** среди мест поиска есть `/Users/anna/.gnomish` и `/Volumes/work/gnomish`
+- **AND** в папке `/Users/anna/.gnomish` есть фабрика `bakery`
+- **AND** папку `/Volumes/work/gnomish` запрещено читать
 - **WHEN** приложение ищет фабрики
-- **THEN** рядом с `/Volumes/work/gnomish` написано, что нет прав на чтение
-- **AND** фабрики из остальных мест найдены
+- **THEN** рядом с местом `/Volumes/work/gnomish` написано, что нет прав на чтение
+- **AND** в списке фабрик есть `bakery`
 
 #### Scenario: Диск не отвечает
-- **GIVEN** места поиска `/Users/anna/.gnomish` с фабрикой `bakery` и `/Volumes/net/gnomish` на сетевом диске
-- **WHEN** сетевой диск 1 секунду не отвечает на чтение
-- **THEN** фабрика `bakery` видна
-- **AND** рядом с `/Volumes/net/gnomish` написано, что папка не отвечает
+- **GIVEN** среди мест поиска есть `/Users/anna/.gnomish` и `/Volumes/net/gnomish`
+- **AND** в папке `/Users/anna/.gnomish` есть фабрика `bakery`
+- **WHEN** диск `/Volumes/net` 1 секунду не отвечает на чтение
+- **THEN** в списке фабрик есть `bakery`
+- **AND** рядом с местом `/Volumes/net/gnomish` написано, что папка не отвечает
 
 #### Scenario: Одна папка проекта не читается
-- **GIVEN** в папке фабрик есть `projects/bakery/serve/default`, а папку `projects/closed` запрещено читать
+- **GIVEN** в папке `/Users/anna/.gnomish` есть фабрика `bakery`
+- **AND** папку `/Users/anna/.gnomish/projects/closed` запрещено читать
 - **WHEN** приложение ищет фабрики
-- **THEN** фабрика `bakery` найдена
-- **AND** приложение называет папку `projects/closed`, которую не удалось прочитать
+- **THEN** в списке фабрик есть `bakery`
+- **AND** страница говорит, что папку `/Users/anna/.gnomish/projects/closed` не удалось прочитать
 
 ### Requirement: Папка фабрик остаётся нетронутой
 Приложение не должно (MUST NOT) создавать, менять и удалять что-либо в местах поиска.
@@ -98,6 +119,9 @@
 **Implements**: BR4 of launch-app
 
 #### Scenario: Поиск ничего не меняет
-- **GIVEN** папка фабрик с тремя проектами
-- **WHEN** приложение ищет фабрики, а человек выбирает одну из них, добавляет и убирает место поиска
-- **THEN** состав, содержимое и время изменения всех файлов и папок в папке фабрик прежние
+- **GIVEN** найдены фабрики `bakery`, `gnomish-factory` и `weather`
+- **AND** в папке `/Volumes/work/gnomish` есть папка `projects`
+- **WHEN** человек выбирает фабрику `bakery`
+- **AND** человек вводит путь `/Volumes/work/gnomish`
+- **AND** человек убирает место `/Volumes/work/gnomish`
+- **THEN** состав, содержимое и время изменения файлов и папок в папке фабрик прежние
