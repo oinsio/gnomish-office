@@ -6,6 +6,7 @@ await runInOrder([
     ...quickChecks,
     { name: "Сборка", command: "npm run build" },
     { name: "Границы контекстов", command: "npm run check:boundaries" },
+    { name: "Неиспользуемый код", command: "knip --no-progress --treat-config-hints-as-errors" },
     { name: "Документы OpenSpec", command: "openspec validate --all --strict" },
   ],
   [

@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/knip/schema-jsonc.json",
+  // Файлы, которые запускает не наш код: их загружает playwright-bdd или команда внутри проверки.
+  "entry": [
+    "tests/acceptance/scenario-test.ts",
+    "tests/acceptance/steps/*.ts",
+    "tools/texts/write-text-types.ts"
+  ],
+  "project": ["{src,tests,tools,bin}/**/*.{ts,tsx,js}"],
+  // Настройки Playwright ищут файлы сценариев, которых нет до первого запуска в браузере.
+  "playwright": { "config": [], "entry": ["tests/browser/*.spec.ts"] },
+  "ignoreDependencies": [
+    // Для тестов на случайных данных, как требует `.claude/rules/test-cases.md`.
+    "fast-check",
+    // Программу `openspec` запускают проверки и навыки, а код её не загружает.
+    "@fission-ai/openspec"
+  ]
+}

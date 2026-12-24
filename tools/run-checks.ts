@@ -23,7 +23,7 @@ function runCheck(check: Check): Promise<CheckResult> {
 }
 
 /** Запускает проверки одновременно, показывает вывод упавших и говорит, все ли прошли. */
-export async function runTogether(checks: Check[]): Promise<boolean> {
+async function runTogether(checks: Check[]): Promise<boolean> {
   const results = await Promise.all(checks.map(runCheck));
   for (const { name, passed, output, seconds } of results) {
     process.stdout.write(`${passed ? "✓" : "✗"} ${name}, ${seconds.toFixed(1)} с\n`);
