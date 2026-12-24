@@ -10,7 +10,11 @@ const never = () => false;
 const isStep = (line = "") => step.test(line);
 const isTableRow = (line = "") => line.startsWith("|");
 const isBlank = (line: string) => line.trim() === "";
-const scenarioNameIn = (line = "") => line.match(scenarioHeading)?.[1];
+
+/** Название сценария, если строка является его заголовком. */
+export const scenarioNameIn = (line = "") => line.match(scenarioHeading)?.[1];
+/** Название требования, если строка является его заголовком. */
+export const requirementNameIn = (line = "") => line.match(requirementHeading)?.[1];
 
 /** Есть ли в сценарии таблица примеров. Он кончается там, где начинается следующий заголовок. */
 function hasExamples(linesAfter: string[]): boolean {
@@ -56,7 +60,7 @@ export function toFeatureText(
       const kind = hasExamples(lines.slice(index + 1)) ? "Scenario Outline" : "Scenario";
       return `${kind}: ${scenario}`;
     }
-    const requirement = line.match(requirementHeading)?.[1];
+    const requirement = requirementNameIn(line);
     if (requirement) return `Rule: ${requirement}`;
     return line.startsWith("# ") ? `Feature: ${capability}` : "";
   }

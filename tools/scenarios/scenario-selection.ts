@@ -1,31 +1,66 @@
+import { isListItem, visibleText } from "./visible-text.ts";
+
 /** Например: `- [x] 1.1 Показать причину (FR1). Сценарии: «Гном просит помощи».` */
-const taskLine = /^- \[([ x])\] (.*)$/gm;
+const taskLine = /^- \[([ x])\] (.*)$/;
+/** После этого слова задача называет сценарии. Кавычки до него относятся к другому тексту. */
+const scenariosWord = "Сценарии:";
 /** Название сценария внутри задачи, например «Гном просит помощи». */
 const quotedName = /«([^»]+)»/g;
 /** Например: `- app/launch / Обычный запуск => src/app/launch/launch.server.test.ts` */
-const exceptionLine = /^- (\S+ \/ .+) => \S.*$/;
+const exceptionLine = /^- (\S+ \/ .+) => (\S+\.\w+)$/;
 
-/** Какие сценарии изменения ещё ждут своей задачи. У законченного изменения таких нет. */
-export function chooseWaiting(scenarios: string[], tasks: string): string[] {
-  const all = [...tasks.matchAll(taskLine)].map(([, mark, text = ""]) => ({
-    isDone: mark === "x",
-    names: [...text.matchAll(quotedName)].map(([, name]) => name),
-  }));
+export type Task = { line: number; isDone: boolean; scenarios: string[] };
+
+/** Запись списка исключений. Если её не понять, сценария и файла в ней нет. */
+export type ExceptionEntry = { line: number; text: string; scenario?: string; testFile?: string };
+
+/** Так сценарий назван в списке исключений и в комментариях тестов. */
+export const fullName = (capability: string, scenario: string) => `${capability} / ${scenario}`;
+
+function namesIn(task: string): string[] {
+  const start = task.indexOf(scenariosWord);
+  if (start === -1) return [];
+  const named = task.slice(start + scenariosWord.length);
+  return [...named.matchAll(quotedName)].map(([, name = ""]) => name);
+}
+
+/** Задачи изменения и сценарии, которые они называют. */
+export function readTasks(file: string): Task[] {
+  return visibleText(file)
+    .split("\n")
+    .flatMap((text, index) => {
+      const [, mark, task] = text.match(taskLine) ?? [];
+      if (task === undefined) return [];
+      return { line: index + 1, isDone: mark === "x", scenarios: namesIn(task) };
+    });
+}
+
+// Requirement: tooling/requirement-links / Изменение в работе
+/**
+ * Какие сценарии изменения ещё ждут своей задачи. У законченного изменения таких нет, а без файла
+ * с задачами ждут все.
+ */
+export function chooseWaiting(scenarios: string[], tasks: string | undefined): string[] {
+  if (tasks === undefined) return scenarios;
+  const all = readTasks(tasks);
   if (all.every(({ isDone }) => isDone)) return [];
   return scenarios.filter((scenario) => {
-    const named = all.filter(({ names }) => names.includes(scenario));
+    const named = all.filter((task) => task.scenarios.includes(scenario));
     return named.length === 0 || named.some(({ isDone }) => !isDone);
   });
 }
 
-/** Сценарии, которые Cucumber выполнить не может. Их проверяют обычные тесты. */
-export function readExceptions(file: string): string[] {
-  return file
+/**
+ * Сценарии, которые Cucumber выполнить не может. Их проверяют обычные тесты. Непонятную запись
+ * находит `npm run check:links`.
+ */
+export function readExceptions(file: string): ExceptionEntry[] {
+  return visibleText(file)
     .split("\n")
-    .filter((line) => line.startsWith("- "))
-    .map((line) => {
-      const scenario = line.match(exceptionLine)?.[1];
-      if (!scenario) throw new Error(`test-exceptions.md: не понимаю «${line}»`);
-      return scenario;
+    .flatMap((text, index) => {
+      if (!isListItem(text)) return [];
+      const [, scenario, testFile] = text.match(exceptionLine) ?? [];
+      const entry = { line: index + 1, text };
+      return scenario && testFile ? { ...entry, scenario, testFile } : entry;
     });
 }

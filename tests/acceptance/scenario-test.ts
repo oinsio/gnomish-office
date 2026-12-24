@@ -1,6 +1,7 @@
 import { test as base, createBdd, defineParameterType } from "playwright-bdd";
 import { type Application, createApplication } from "./application.ts";
 import { createHumanComputer, type HumanComputer } from "./human-computer.ts";
+import { changeFile, createLinkedProject, type LinkedProject } from "./linked-project.ts";
 import { createLocaleChecks, type LocaleChecks } from "./locale-checks.ts";
 import { createSite, type Site } from "./site.ts";
 
@@ -11,6 +12,8 @@ type World = {
   localeChecks: LocaleChecks;
   /** Фабрики, которые сценарий уже назвал найденными. */
   namedFactories: Set<string>;
+  /** Проект, в котором агент запускает проверку связей. */
+  linkedProject: LinkedProject;
 };
 
 export const test = base.extend<World>({
@@ -29,6 +32,12 @@ export const test = base.extend<World>({
   localeChecks: async ({ application }, use) => use(createLocaleChecks(application.locales)),
   // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
   namedFactories: async ({}, use) => use(new Set()),
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
+  linkedProject: async ({}, use) => {
+    const project = createLinkedProject();
+    await use(project);
+    project.remove();
+  },
 });
 
 /** Значение в обратных кавычках: имя фабрики, введённый текст, путь, клавиша. */
@@ -53,6 +62,13 @@ defineParameterType({
 
 /** Текст, который видит человек. */
 defineParameterType({ name: "text", regexp: /«([^»]*)»/, transformer: (text: string) => text });
+
+/** Документ изменения: `tasks.md` изменения `add-bell`. Шаг получает путь к нему. */
+defineParameterType({
+  name: "document",
+  regexp: /`([^`]*)` изменения `([^`]*)`/,
+  transformer: (file: string, change: string) => changeFile(change, file),
+});
 
 /** Срок в секундах. */
 defineParameterType({
