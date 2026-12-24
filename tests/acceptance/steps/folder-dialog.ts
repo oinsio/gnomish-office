@@ -11,6 +11,9 @@ const openDialog = async (site: Site) => {
 const clickInDialog = (site: Site, name: string) =>
   site.dialog.getByRole("button", { name, exact: true }).click();
 
+const enterFolder = (site: Site, name: string) =>
+  site.enterFolder(name, () => clickInDialog(site, name));
+
 Given("открыт выбор папки", async ({ site }) => {
   await openDialog(site);
 });
@@ -25,7 +28,7 @@ When("человек открывает выбор папки", async ({ site })
 });
 
 When("человек входит в папку {value}", async ({ site }, name: string) => {
-  await clickInDialog(site, name);
+  await enterFolder(site, name);
 });
 
 When("человек выбирает открытую папку", async ({ site }) => {
@@ -35,7 +38,7 @@ When("человек выбирает открытую папку", async ({ sit
 /** Выбор папки начинается с домашней папки, поэтому входим по очереди в каждую папку пути. */
 When("в выборе папки человек доходит до {value}", async ({ site }, path: string) => {
   await openDialog(site);
-  for (const name of path.replace("/Users/anna/", "").split("/")) await clickInDialog(site, name);
+  for (const name of path.replace("/Users/anna/", "").split("/")) await enterFolder(site, name);
 });
 
 Then("в выборе папки открыта {value}", async ({ computer, site }, path: string) => {
