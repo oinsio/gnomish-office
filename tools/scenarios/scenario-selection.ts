@@ -2,6 +2,8 @@ import { isListItem, visibleText } from "./visible-text.ts";
 
 /** Например: `- [x] 1.1 Показать причину (FR1). Сценарии: «Гном просит помощи».` */
 const taskLine = /^- \[([ x])\] (.*)$/;
+/** Номер в начале задачи, например `1.1`. */
+const taskNumber = /^\d+(?:\.\d+)*(?=\s)/;
 /** После этого слова задача называет сценарии. Кавычки до него относятся к другому тексту. */
 const scenariosWord = "Сценарии:";
 /** Название сценария внутри задачи, например «Гном просит помощи». */
@@ -9,7 +11,12 @@ const quotedName = /«([^»]+)»/g;
 /** Например: `- app/launch / Обычный запуск => src/app/launch/launch.server.test.ts` */
 const exceptionLine = /^- (\S+ \/ .+) => (\S+\.\w+)$/;
 
-export type Task = { line: number; isDone: boolean; scenarios: string[] };
+export type Task = {
+  line: number;
+  number: string | undefined;
+  isDone: boolean;
+  scenarios: string[];
+};
 
 /** Запись списка исключений. Если её не понять, сценария и файла в ней нет. */
 export type ExceptionEntry = { line: number; text: string; scenario?: string; testFile?: string };
@@ -31,7 +38,8 @@ export function readTasks(file: string): Task[] {
     .flatMap((text, index) => {
       const [, mark, task] = text.match(taskLine) ?? [];
       if (task === undefined) return [];
-      return { line: index + 1, isDone: mark === "x", scenarios: namesIn(task) };
+      const number = task.match(taskNumber)?.[0];
+      return { line: index + 1, number, isDone: mark === "x", scenarios: namesIn(task) };
     });
 }
 
@@ -48,6 +56,15 @@ export function chooseWaiting(scenarios: string[], tasks: string | undefined): s
     const named = all.filter((task) => task.scenarios.includes(scenario));
     return named.length === 0 || named.some(({ isDone }) => !isDone);
   });
+}
+
+/** Сценарии одной задачи. Если выполнять нечего, это ошибка, иначе пустой запуск выглядел бы успехом. */
+export function scenariosOfTask(tasks: string, number: string): string[] {
+  const chosen = readTasks(tasks).filter((task) => task.number === number);
+  if (chosen.length === 0) throw new Error(`В tasks.md нет задачи ${number}`);
+  const scenarios = chosen.flatMap((task) => task.scenarios);
+  if (scenarios.length === 0) throw new Error(`Задача ${number} не называет ни одного сценария`);
+  return scenarios;
 }
 
 /**

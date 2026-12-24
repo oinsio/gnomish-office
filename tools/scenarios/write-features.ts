@@ -1,13 +1,15 @@
 import { existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { scenarioNames, toFeatureText } from "./feature-text.ts";
-import { chooseWaiting, fullName, readExceptions } from "./scenario-selection.ts";
+import { chooseWaiting, fullName, readExceptions, scenariosOfTask } from "./scenario-selection.ts";
 
 const featuresFolder = ".features-gen/features";
 const exceptionsFile = "openspec/test-exceptions.md";
 const changesFolder = "openspec/changes";
 /** Изменение, все сценарии которого нужно выполнить, хотя его задачи ещё не отмечены. */
 const chosenChange = process.env.CHANGE;
+/** Номер задачи этого изменения. Тогда выполняются только её сценарии. */
+const chosenTask = process.env.TASK;
 
 type Source = { name: string; folder: string; waitingIn: (scenarios: string[]) => string[] };
 
@@ -29,6 +31,24 @@ function findSources(): Source[] {
       return { name, folder, waitingIn };
     }),
   ];
+}
+
+/** Оставляет сценарии одной задачи, а все остальные сценарии проекта пропускает. */
+function keepOnlyTask(specs: Spec[], number: string): Spec[] {
+  if (!chosenChange) throw new Error("Вместе с TASK назови изменение: CHANGE=<имя> TASK=<номер>");
+  const tasks = readFileSync(join(changesFolder, chosenChange, "tasks.md"), "utf8");
+  const named = new Set(scenariosOfTask(tasks, number));
+  const known = specs.flatMap(({ source, text }) =>
+    source === chosenChange ? scenarioNames(text) : [],
+  );
+  const missing = [...named].filter((scenario) => !known.includes(scenario));
+  if (missing.length > 0) {
+    throw new Error(`Сценариев задачи ${number} нет в изменении: ${missing.join("; ")}`);
+  }
+  return specs.map((spec) => {
+    const isChosen = (scenario: string) => spec.source === chosenChange && named.has(scenario);
+    return { ...spec, waiting: scenarioNames(spec.text).filter((name) => !isChosen(name)) };
+  });
 }
 
 function readSpecs({ name, folder, waitingIn }: Source): Spec[] {
@@ -57,4 +77,5 @@ const sources = findSources();
 if (chosenChange && !sources.some(({ name }) => name === chosenChange)) {
   throw new Error(`Изменения «${chosenChange}» нет в папке ${changesFolder}`);
 }
-for (const spec of sources.flatMap(readSpecs)) writeFeature(spec);
+const specs = sources.flatMap(readSpecs);
+for (const spec of chosenTask ? keepOnlyTask(specs, chosenTask) : specs) writeFeature(spec);

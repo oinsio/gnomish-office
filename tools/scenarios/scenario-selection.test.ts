@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { chooseWaiting, readExceptions, readTasks } from "./scenario-selection.ts";
+import { chooseWaiting, readExceptions, readTasks, scenariosOfTask } from "./scenario-selection.ts";
 
 const tasks = `## 1. Причина остановки
 
@@ -33,8 +33,13 @@ test("Сценарием задачи считается только назва
 
 test("Задачи называют строку, отметку и сценарии", () => {
   expect(readTasks(tasks)).toEqual([
-    { line: 3, isDone: true, scenarios: ["Гном просит помощи", "Причина неизвестна"] },
-    { line: 4, isDone: false, scenarios: ["Прошла минута"] },
+    {
+      line: 3,
+      number: "1.1",
+      isDone: true,
+      scenarios: ["Гном просит помощи", "Причина неизвестна"],
+    },
+    { line: 4, number: "1.2", isDone: false, scenarios: ["Прошла минута"] },
   ]);
 });
 
@@ -61,4 +66,22 @@ test.each([
   ["другой знак списка", "* app/launch / Обычный запуск => tests/launch.test.ts"],
 ])("Непонятное исключение не пропадает молча: %s", (_case, text) => {
   expect(readExceptions(`${text}\n`)).toEqual([{ line: 1, text }]);
+});
+
+test("Сценарии одной задачи берутся по её номеру, а отметка не важна", () => {
+  expect(scenariosOfTask(tasks, "1.1")).toEqual(["Гном просит помощи", "Причина неизвестна"]);
+  expect(scenariosOfTask(tasks, "1.2")).toEqual(["Прошла минута"]);
+});
+
+test("Номер задачи сравнивается целиком", () => {
+  const longer = "- [ ] 1.10 Закончить. Сценарии: «Новый сценарий».\n";
+  expect(scenariosOfTask(longer + tasks, "1.1")).not.toContain("Новый сценарий");
+});
+
+test.each([
+  ["такой задачи нет", "1.3", "В tasks.md нет задачи 1.3"],
+  ["задача не называет сценариев", "2.1", "Задача 2.1 не называет ни одного сценария"],
+])("Выбранную задачу выполнить нельзя: %s", (_case, number, message) => {
+  const withDocuments = `${tasks}- [ ] 2.1 Обновить глоссарий.\n`;
+  expect(() => scenariosOfTask(withDocuments, number)).toThrow(message);
 });
