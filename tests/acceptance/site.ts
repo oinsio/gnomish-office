@@ -25,9 +25,16 @@ const requestsAboutFolders = /\/api\/(folders|search-places)/;
 const askedFolder = (request: Request) =>
   request.postDataJSON()?.path ?? new URL(request.url()).searchParams.get("path");
 
-/** Задерживает ответы приложения про названные папки, пока сценарий их не отпустит. */
-function createHeldAnswers(page: Page) {
+/** Ответы приложения про папки. Сценарий может их дождаться, задержать и отпустить. */
+function createFolderAnswers(page: Page) {
   const held = new Map<string, () => void>();
+
+  /** Второй кадр начинается, когда страница уже показала ответ. Иначе следующий шаг опередил бы её. */
+  const waitUntilShown = () =>
+    page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+
   return {
     async holdAnswer(folder: string) {
       const { promise, resolve } = Promise.withResolvers<void>();
@@ -43,10 +50,16 @@ function createHeldAnswers(page: Page) {
       );
       held.get(folder)?.();
       await (await answered).finished();
-      // Второй кадр начинается, когда страница уже показала ответ. Иначе проверка опередила бы её.
-      await page.evaluate(
-        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-      );
+      await waitUntilShown();
+    },
+    /** Входит в папку и ждёт, пока страница её покажет. Задержанный сценарием ответ не ждёт. */
+    async enterFolder(name: string, click: () => Promise<void>) {
+      const asked = page.waitForRequest((request) => askedFolder(request)?.endsWith(`/${name}`));
+      await click();
+      const request = await asked;
+      if (held.has(askedFolder(request))) return;
+      await (await request.response())?.finished();
+      await waitUntilShown();
     },
   };
 }
@@ -107,7 +120,7 @@ export function createSite(page: Page, application: Application) {
     places,
     patience,
     ...createRefreshCounter(page),
-    ...createHeldAnswers(page),
+    ...createFolderAnswers(page),
     visit,
     isOpen,
     openMainPage,

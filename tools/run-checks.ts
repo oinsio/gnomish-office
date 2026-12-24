@@ -50,3 +50,20 @@ export const quickChecks: Check[] = [
   { name: "Типы", command: "node tools/texts/write-text-types.ts && tsc" },
   { name: "Быстрые тесты", command: "vitest run --project fast" },
 ];
+
+// Requirement: tooling/requirement-links / Коммит с ошибкой не проходит
+/** Тщательным тестам и браузеру нужна готовая сборка, поэтому они идут второй группой. */
+export const commitChecks: Check[][] = [
+  [
+    ...quickChecks,
+    { name: "Сборка", command: "npm run build" },
+    { name: "Границы контекстов", command: "npm run check:boundaries" },
+    { name: "Неиспользуемый код", command: "knip --no-progress --treat-config-hints-as-errors" },
+    { name: "Документы OpenSpec", command: "openspec validate --all --strict" },
+    { name: "Связи требований", command: "npm run check:links" },
+  ],
+  [
+    { name: "Тщательные тесты", command: "vitest run --project thorough" },
+    { name: "Тесты в браузере", command: "npm run check:browser" },
+  ],
+];

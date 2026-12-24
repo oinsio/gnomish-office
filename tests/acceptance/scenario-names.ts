@@ -1,4 +1,5 @@
 import { findFreePort } from "../fixtures/office-process.ts";
+import { replaceNames } from "../fixtures/replace-names.ts";
 
 const usualPort = "4747";
 const otherPort = "4700";
@@ -15,8 +16,10 @@ export async function createScenarioNames(realPath: (text: string) => string) {
     port,
     /** Даёт адресу из сценария настоящее значение на этом компьютере. */
     nameAddress: (named: string, address: string) => actual.set(named, address),
-    /** Текст сценария, в котором пути, порты и адреса заменены настоящими. */
-    real: (text: string) =>
-      [...actual].reduce((changed, [named, now]) => changed.replaceAll(named, now), realPath(text)),
+    /**
+     * Текст сценария, в котором пути, порты и адреса заменены настоящими. Пути идут последними,
+     * потому что в имени временной папки могут встретиться цифры порта.
+     */
+    real: (text: string) => realPath(replaceNames(text, actual)),
   };
 }
