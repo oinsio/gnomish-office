@@ -35,11 +35,17 @@ defineParameterType({
   transformer: (text: string) => text.slice(1, -1),
 });
 
+const quotedValue = /`([^`]*)`/g;
+
+/** Значения в обратных кавычках по порядку, уже без кавычек. */
+export const valuesIn = (text: string) =>
+  [...text.matchAll(quotedValue)].map(([, value = ""]) => value);
+
 /** Одно или несколько значений: `bakery`, `gnomish-factory` и `weather`. */
 defineParameterType({
   name: "values",
   regexp: /`[^`]*`(?:, `[^`]*`)*(?: и `[^`]*`)?/,
-  transformer: (text: string) => [...text.matchAll(/`([^`]*)`/g)].map(([, one = ""]) => one),
+  transformer: valuesIn,
 });
 
 /** Текст, который видит человек. */

@@ -4,6 +4,7 @@ const tableEdge = /^\|[-| :]+\|$/;
 const keywords: Record<string, string> = { GIVEN: "Given", WHEN: "When", THEN: "Then", AND: "And" };
 
 const scenarioHeading = /^#### Scenario: (.+)$/;
+const requirementHeading = /^### Requirement: (.+)$/;
 const never = () => false;
 
 const isStep = (line = "") => step.test(line);
@@ -55,7 +56,7 @@ export function toFeatureText(
       const kind = hasExamples(lines.slice(index + 1)) ? "Scenario Outline" : "Scenario";
       return `${kind}: ${scenario}`;
     }
-    const requirement = line.match(/^### Requirement: (.+)$/)?.[1];
+    const requirement = line.match(requirementHeading)?.[1];
     if (requirement) return `Rule: ${requirement}`;
     return line.startsWith("# ") ? `Feature: ${capability}` : "";
   }

@@ -144,6 +144,13 @@ test.each([
       "src/app/connection/home.ts": `import { homedir } from "node:os"; export const home = homedir;`,
     },
   ],
+  [
+    "код обращается к файлу, которого нет",
+    "only-existing-files",
+    {
+      "src/workshop/task-journey.ts": `import { gone } from "./gone.ts"; export const journey = gone;`,
+    },
+  ],
 ])("Нарушение найдено: %s", (_violation, rule, changed: Record<string, string>) => {
   expect(checkBoundaries(changed)).toContain(rule);
 });

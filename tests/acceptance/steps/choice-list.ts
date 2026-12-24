@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { Given, Then, When } from "../scenario-test.ts";
+import { Given, Then, valuesIn, When } from "../scenario-test.ts";
 
 Given("открыт список фабрик", async ({ site }) => {
   await site.openFactories();
@@ -121,7 +121,7 @@ Then(
   /^(первый|второй) вариант называет (.+)$/,
   async ({ application, site }, which: string, values: string) => {
     const option = site.options.nth(optionNumbers[which] ?? Number.NaN);
-    for (const [, name = ""] of values.matchAll(/`([^`]*)`/g)) {
+    for (const name of valuesIn(values)) {
       await expect(option).toContainText(application.real(name));
     }
   },

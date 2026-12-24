@@ -9,7 +9,7 @@ export default defineConfig({
   use: { ...devices["Desktop Chrome"], locale: "ru-RU", trace: "retain-on-failure" },
   projects: [
     { name: "browser", testDir: "tests/browser" },
-    // Сценарии из спецификаций. Файлы для них готовит `npm run check:scenarios`.
+    // Сценарии из спецификаций. Файлы для них готовит `npm run check:browser`.
     defineBddProject({
       name: "scenarios",
       featuresRoot: ".features-gen/features",
