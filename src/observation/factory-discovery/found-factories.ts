@@ -37,11 +37,13 @@ export function afterEvent(found: FoundFactories, event: DiscoveryEvent): FoundF
 /** Список фабрик для страницы. Пока какое-нибудь место не прочитано ни разу, он был бы неполным. */
 export function listOf(found: FoundFactories): FactoryList | undefined {
   const { reading, contents } = found;
-  const places = homesOf(found).flatMap((home) => {
+  const homes = homesOf(found);
+  const places = homes.flatMap((home) => {
     const read = contents.get(home);
     return read ? [{ home, ...read }] : [];
   });
-  if (!reading || places.length < homesOf(found).length) return undefined;
+  const isEveryHomeRead = places.length === homes.length;
+  if (!reading || !isEveryHomeRead) return undefined;
   return {
     factories: places.flatMap(({ factories }) => factories),
     neverStartedProjects: places.flatMap(({ neverStartedProjects }) => neverStartedProjects),

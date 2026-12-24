@@ -11,14 +11,21 @@ export const allHomes = ({ defaultHome, added }: KnownPlaces) => [defaultHome, .
 const isKnown = (places: KnownPlaces, home: FactoryHome) =>
   allHomes(places).some(({ realPath }) => realPath === home.realPath);
 
+const withPlace = (places: KnownPlaces, home: FactoryHome): KnownPlaces => ({
+  ...places,
+  added: [...places.added, home],
+});
+
 /** Собирает места. Папка, которая встретилась второй раз, пропускается. */
 export function createKnownPlaces(
   defaultHome: FactoryHome,
   added: readonly FactoryHome[],
 ): KnownPlaces {
-  const isRepeated = (home: FactoryHome, index: number) =>
-    isKnown({ defaultHome, added: added.slice(0, index) }, home);
-  return { defaultHome, added: added.filter((home, index) => !isRepeated(home, index)) };
+  let places: KnownPlaces = { defaultHome, added: [] };
+  for (const home of added) {
+    if (!isKnown(places, home)) places = withPlace(places, home);
+  }
+  return places;
 }
 
 // Requirement: observation/search-places / Одно место один раз
@@ -27,7 +34,7 @@ export function addPlace(
   home: FactoryHome,
 ): KnownPlaces | typeof PlaceRefusal.alreadyAdded {
   if (isKnown(places, home)) return PlaceRefusal.alreadyAdded;
-  return { ...places, added: [...places.added, home] };
+  return withPlace(places, home);
 }
 
 // Requirement: observation/search-places / Удаление места

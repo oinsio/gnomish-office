@@ -41,7 +41,8 @@ export function createDiscovery(
     };
   }
 
-  async function changePlaces(change: Promise<PlaceChange>): Promise<PlaceChange> {
+  /** Ждёт, чем кончится просьба. Если места изменились, сразу перечитывает их. */
+  async function refreshAfter(change: Promise<PlaceChange>): Promise<PlaceChange> {
     const result = await change;
     if (result.outcome === PlaceOutcome.changed) await search?.refreshPlaces();
     return result;
@@ -49,8 +50,8 @@ export function createDiscovery(
 
   return {
     subscribe,
-    addPlace: (typedPath) => changePlaces(places.add(typedPath)),
-    removePlace: (home) => changePlaces(places.remove(home)),
+    addPlace: (typedPath) => refreshAfter(places.add(typedPath)),
+    removePlace: (home) => refreshAfter(places.remove(home)),
     openFolder: (path = settings.homeFolder) => openFolder(path),
   };
 }

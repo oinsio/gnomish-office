@@ -22,8 +22,8 @@ export function emptyFactoryHome(availability: Availability): FactoryHomeContent
   return { availability, factories: [], neverStartedProjects: [], unreadableFolders: [] };
 }
 
-/** Имена папок, а если самой папки нет, пустой список. */
-async function readNamesIfPresent(path: string): Promise<string[]> {
+/** Имена папок, кроме скрытых. Если самой папки нет, список пуст. */
+async function readVisibleNames(path: string): Promise<string[]> {
   try {
     return (await readFolderNames(path)).filter((name) => !isHidden(name));
   } catch (error) {
@@ -43,7 +43,7 @@ async function isConfigured(home: string, project: string): Promise<boolean> {
 }
 
 async function addProject(contents: FactoryHomeContents, home: string, project: string) {
-  const instanceNames = await readNamesIfPresent(instancesFolder(home, project));
+  const instanceNames = await readVisibleNames(instancesFolder(home, project));
   for (const instanceName of instanceNames) {
     contents.factories.push({ home, project, instanceName });
   }
@@ -55,7 +55,7 @@ async function addProject(contents: FactoryHomeContents, home: string, project: 
 async function readProjects(home: string): Promise<FactoryHomeContents> {
   const contents = emptyFactoryHome(Availability.available);
   // Папки читаются по одной. Зависший диск тогда занимает одно системное чтение, а не все сразу.
-  for (const project of await readNamesIfPresent(projectsFolder(home))) {
+  for (const project of await readVisibleNames(projectsFolder(home))) {
     try {
       await addProject(contents, home, project);
     } catch (error) {
@@ -78,6 +78,7 @@ const availabilityByProblem = {
 /** Находит фабрики и незапускавшиеся проекты в одной папке фабрик. */
 export async function readFactoryHome(home: string): Promise<FactoryHomeContents> {
   try {
+    // Без этой проверки отсутствующая папка фабрик выглядела бы доступной и пустой.
     await readFolderNames(home);
     return await readProjects(home);
   } catch (error) {

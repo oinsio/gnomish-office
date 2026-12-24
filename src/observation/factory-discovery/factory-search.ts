@@ -18,6 +18,7 @@ const watchHome = (home: string, readHome: ReadHome, tell: Tell) =>
     const answer = await within(silenceLimitMs, reading);
     const contents = answer === late ? emptyFactoryHome(Availability.notResponding) : answer;
     if (!isStopped()) tell({ type: DiscoveryEvent.homeRead, home, contents });
+    // Молчащую папку не читаем второй раз, пока не кончилось это чтение.
     await reading;
   });
 

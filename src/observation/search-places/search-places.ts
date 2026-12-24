@@ -16,6 +16,9 @@ export type SearchPlacesSettings = { homeFolder: string; defaultHome: string; pl
 /** Места поиска и путь к файлу с ними, если этот файл испорчен. */
 export type PlacesReading = { places: KnownPlaces; brokenFile: string | null };
 
+/** Решает, какими станут места, или называет причину отказа. */
+type Decide = (places: KnownPlaces) => Promise<KnownPlaces | PlaceRefusal>;
+
 const changed: PlaceChange = { outcome: PlaceOutcome.changed };
 const refuse = (reason: PlaceRefusal): PlaceChange => ({ outcome: PlaceOutcome.refused, reason });
 const isRefusal = (result: KnownPlaces | PlaceRefusal) => typeof result === "string";
@@ -34,7 +37,7 @@ async function followLinks(path: string): Promise<FactoryHome> {
 /** Читает и меняет места поиска. Единственный источник правды о них это файл приложения. */
 export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: SearchPlacesSettings) {
   let lastChange: Promise<unknown> = Promise.resolve();
-  let lastRead: { paths: string; places: KnownPlaces } | undefined;
+  let lastRead: { pathsKey: string; places: KnownPlaces } | undefined;
 
   async function resolvePlaces(paths: readonly string[]): Promise<KnownPlaces> {
     return createKnownPlaces(
@@ -47,8 +50,10 @@ export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: Sear
     const saved = await readPlacesFile(placesFile);
     const paths = saved ?? [];
     // Файл читают раз в секунду, а ссылки раскрываем заново, только когда он изменился.
-    const key = JSON.stringify(paths);
-    if (lastRead?.paths !== key) lastRead = { paths: key, places: await resolvePlaces(paths) };
+    const pathsKey = JSON.stringify(paths);
+    if (lastRead?.pathsKey !== pathsKey) {
+      lastRead = { pathsKey, places: await resolvePlaces(paths) };
+    }
     return { places: lastRead.places, brokenFile: saved ? null : placesFile };
   }
 
@@ -65,9 +70,7 @@ export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: Sear
   }
 
   /** Меняет места по правилам агрегата и сохраняет итог. Испорченный файл не затирает. */
-  async function change(
-    decide: (places: KnownPlaces) => Promise<KnownPlaces | PlaceRefusal>,
-  ): Promise<PlaceChange> {
+  async function change(decide: Decide): Promise<PlaceChange> {
     const { places, brokenFile } = await read();
     if (brokenFile) return { outcome: PlaceOutcome.fileBroken, file: brokenFile };
     const result = await decide(places);
@@ -75,9 +78,7 @@ export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: Sear
   }
 
   /** Изменения идут по очереди, иначе второе затёрло бы первое. */
-  function afterLastChange(
-    decide: (places: KnownPlaces) => Promise<KnownPlaces | PlaceRefusal>,
-  ): Promise<PlaceChange> {
+  function afterLastChange(decide: Decide): Promise<PlaceChange> {
     const next = lastChange.then(() => change(decide));
     lastChange = next.catch(() => undefined);
     return next;
