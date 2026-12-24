@@ -21,14 +21,22 @@ type PageAnswer = (
   response: ServerResponse,
 ) => void | Promise<void>;
 
-async function preparePage(root: string, server: Server, isDevelopment: boolean) {
-  if (isDevelopment) {
-    const { createDevelopmentPage } = await import("./development-page.ts");
-    return createDevelopmentPage(root, server);
-  }
-  const answerPage = await createBuiltPage(join(root, builtPageFolder));
-  const answer: PageAnswer = (address, _request, response) => answerPage(address, response);
-  return answer;
+async function preparePage(
+  root: string,
+  server: Server,
+  isDevelopment: boolean,
+): Promise<PageAnswer> {
+  if (!isDevelopment) return createBuiltPage(join(root, builtPageFolder));
+  // Vite есть только у разработчика, поэтому в готовом пакете этот файл не загружаем.
+  const { createDevelopmentPage } = await import("./development-page.ts");
+  return createDevelopmentPage(root, server);
+}
+
+/** Сбой одного запроса не должен остановить приложение. */
+function reportFailure(error: unknown, request: IncomingMessage, response: ServerResponse) {
+  process.stderr.write(`${request.method} ${request.url}: ${String(error)}\n`);
+  if (!response.headersSent) response.writeHead(HttpStatus.serverError);
+  response.end();
 }
 
 /** Сервер приложения. Каждый запрос сначала проходит проверку, откуда он пришёл. */
@@ -37,7 +45,7 @@ export async function createOfficeServer(
   { port, root, isDevelopment }: { port: number; root: string; isDevelopment: boolean },
 ): Promise<Server> {
   const server = createServer();
-  const answerPage: PageAnswer = await preparePage(root, server, isDevelopment);
+  const answerPage = await preparePage(root, server, isDevelopment);
 
   async function answer(request: IncomingMessage, response: ServerResponse) {
     if (!isRequestAllowed(request, port)) {
@@ -51,11 +59,7 @@ export async function createOfficeServer(
   }
 
   server.on("request", (request, response) => {
-    answer(request, response).catch((error: unknown) => {
-      process.stderr.write(`${request.method} ${request.url}: ${String(error)}\n`);
-      if (!response.headersSent) response.writeHead(HttpStatus.serverError);
-      response.end();
-    });
+    answer(request, response).catch((error) => reportFailure(error, request, response));
   });
   return server;
 }

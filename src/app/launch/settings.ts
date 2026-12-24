@@ -45,14 +45,16 @@ export type Settings = {
   searchPlaces: { homeFolder: string; defaultHome: string; placesFile: string };
 };
 
+function findWrongSetting(error: z.ZodError, environment: NodeJS.ProcessEnv): WrongSetting {
+  const name = error.issues[0]?.path[0] as WrongSetting["name"];
+  return { name, value: environment[name] ?? "" };
+}
+
 /** Проверенные настройки или первая переменная с неверным значением. */
 export function readSettings(sources: SettingSources): Settings | { wrong: WrongSetting } {
   const { environment, keys, computer } = sources;
   const parsed = environmentSchema.safeParse(environment);
-  if (!parsed.success) {
-    const name = parsed.error.issues[0]?.path[0] as WrongSetting["name"];
-    return { wrong: { name, value: environment[name] ?? "" } };
-  }
+  if (!parsed.success) return { wrong: findWrongSetting(parsed.error, environment) };
   const { homeFolder } = computer;
   return {
     port: parsed.data.GNOMISH_OFFICE_PORT,

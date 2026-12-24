@@ -1,4 +1,5 @@
 import { get } from "node:http";
+import { text } from "node:stream/consumers";
 import type { ValueOf } from "../../shared/named-values.ts";
 import { ApiAddress, ownHost } from "../office-address.ts";
 
@@ -17,28 +18,28 @@ export type Occupant = ValueOf<typeof Occupant>;
 
 // Requirement: app/launch / Занятый адрес
 /** Кто отвечает на этом порту. Молчание дольше двух секунд значит, что там другая программа. */
-export function findOccupant(port: number): Promise<Occupant> {
-  const { promise, resolve } = Promise.withResolvers<Occupant>();
+export async function findOccupant(port: number): Promise<Occupant> {
+  try {
+    const answer = await askHealth(port);
+    return answer === healthAnswer ? Occupant.office : Occupant.otherProgram;
+  } catch (error) {
+    return isPortFree(error) ? Occupant.nobody : Occupant.otherProgram;
+  }
+}
+
+function askHealth(port: number): Promise<string> {
+  const { promise, resolve, reject } = Promise.withResolvers<string>();
   const request = get({
     host: ownHost,
     port,
     path: ApiAddress.health,
     signal: AbortSignal.timeout(answerLimitMs),
   });
-  request.on("error", (error) => {
-    const isPortFree = "code" in error && error.code === connectionRefused;
-    resolve(isPortFree ? Occupant.nobody : Occupant.otherProgram);
-  });
-  request.on("response", (response) => {
-    let answer = "";
-    response.setEncoding("utf8");
-    response.on("data", (chunk) => {
-      answer += chunk;
-    });
-    response.on("end", () =>
-      resolve(answer === healthAnswer ? Occupant.office : Occupant.otherProgram),
-    );
-    response.on("error", () => resolve(Occupant.otherProgram));
-  });
+  request.on("response", (response) => text(response).then(resolve, reject));
+  request.on("error", reject);
   return promise;
 }
+
+/** Система отказывает в подключении, когда порт никто не слушает. */
+const isPortFree = (error: unknown) =>
+  error instanceof Error && "code" in error && error.code === connectionRefused;

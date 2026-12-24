@@ -14,12 +14,12 @@ export function openInBrowser(address: string): Promise<boolean> {
   const { promise, resolve } = Promise.withResolvers<boolean>();
   const [command, ...keys] = commands[process.platform] ?? commandOnOtherSystems;
   const child = spawn(command, [...keys, address], { stdio: "ignore", detached: true });
-  // В некоторых системах команда работает, пока открыт браузер. Тогда ждать её конца незачем.
-  const timer = setTimeout(resolve, openingLimitMs, true);
   const finish = (isOpened: boolean) => {
     clearTimeout(timer);
     resolve(isOpened);
   };
+  // В некоторых системах команда работает, пока открыт браузер. Тогда ждать её конца незачем.
+  const timer = setTimeout(() => finish(true), openingLimitMs);
   child.on("error", () => finish(false));
   child.on("exit", (code) => finish(code === 0));
   child.unref();

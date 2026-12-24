@@ -8,6 +8,9 @@ import { createOfficeServer, listen } from "./office-server.ts";
 import { readSettings, type SettingSources, type Settings } from "./settings.ts";
 import { readTerminalTexts } from "./terminal-texts.ts";
 
+const localesFolder = "src/ui/locales";
+const addressInUse = "EADDRINUSE";
+
 const say = (message: string) => process.stdout.write(`${message}\n`);
 
 function refuse(message: string): void {
@@ -26,31 +29,27 @@ function stopOnSignal(): void {
   process.on("SIGTERM", () => process.exit(0));
 }
 
-const addressInUse = "EADDRINUSE";
-
-/** Запускает сервер и говорит, занял ли он адрес. Причину отказа сообщает сам. */
-async function startOffice(settings: Settings, root: string, { t }: InterfaceTexts) {
-  const discovery = createDiscovery(settings.searchPlaces);
-  const { port, isDevelopment } = settings;
+/** Запускает сервер. Если система не дала занять адрес, возвращает её код ошибки. */
+async function startOffice(settings: Settings, root: string): Promise<string | undefined> {
+  const { port, isDevelopment, searchPlaces } = settings;
+  const discovery = createDiscovery(searchPlaces);
   const server = await createOfficeServer(discovery, { port, root, isDevelopment });
-  const reason = await listen(server, port);
-  if (reason === undefined) {
-    stopOnSignal();
-    return true;
-  }
-  // Другая программа могла занять порт уже после проверки.
-  const isTaken = reason === addressInUse;
-  refuse(isTaken ? t("terminal.portTaken", { port }) : t("terminal.portRefused", { port, reason }));
-  return false;
+  return listen(server, port);
 }
+
+/** Другая программа могла занять порт уже после проверки. */
+const explainRefusal = (reason: string, port: number, { t }: InterfaceTexts) =>
+  reason === addressInUse
+    ? t("terminal.portTaken", { port })
+    : t("terminal.portRefused", { port, reason });
 
 // Requirement: app/launch / Запуск одной командой
 // Requirement: app/launch / Запуск без браузера
 // Requirement: app/launch / Повторный запуск
 /** Запускает приложение или открывает страницу уже работающего. `root` это папка пакета. */
 export async function launch(sources: SettingSources, root: string): Promise<void> {
-  const localesFolder = join(root, "src/ui/locales");
-  const texts = await readTerminalTexts(localesFolder, sources.computer.systemLanguage);
+  const { systemLanguage } = sources.computer;
+  const texts = await readTerminalTexts(join(root, localesFolder), systemLanguage);
   const { t } = texts;
   const settings = readSettings(sources);
   if ("wrong" in settings) {
@@ -66,10 +65,13 @@ export async function launch(sources: SettingSources, root: string): Promise<voi
     case Occupant.office:
       say(t("terminal.alreadyRunning", { address }));
       break;
-    case Occupant.nobody:
-      if (!(await startOffice(settings, root, texts))) return;
+    case Occupant.nobody: {
+      const refusal = await startOffice(settings, root);
+      if (refusal !== undefined) return refuse(explainRefusal(refusal, port, texts));
+      stopOnSignal();
       say(t("terminal.opened", { address }));
       break;
+    }
   }
   if (settings.opensBrowser) await showPage(address, texts);
 }
