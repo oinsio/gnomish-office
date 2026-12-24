@@ -28,3 +28,19 @@ operations:
     guidance:
       - Проверь список «Когда изменение закончено» в .claude/rules/specifications.md и связи из .claude/rules/requirement-ids.md.
       - Проверь, что новые и изменённые понятия попали в docs/glossary.md.
+
+# OpenSpec складывает архив в одну папку. Это действие раскладывает его по годам и месяцам.
+# Его выполняет навык архивации. Команда `openspec archive` в терминале его не выполняет.
+lifecycle:
+  actions:
+    group-archive-by-month:
+      title: Разложить архив по годам и месяцам
+      instructions: |
+        Перенеси папку изменения из `openspec/changes/archive/ГГГГ-ММ-ДД-<имя>` в
+        `openspec/changes/archive/ГГГГ/ММ/ГГГГ-ММ-ДД-<имя>`. Год и месяц возьми из даты в имени папки.
+        Если папка с таким именем там уже есть, ничего не переноси и сообщи об этом.
+        В отчёте назови новый путь.
+  triggers:
+    - on: change.archive.completed
+      action: group-archive-by-month
+      mode: auto
