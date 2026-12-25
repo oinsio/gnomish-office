@@ -40,3 +40,12 @@
 - observation/pipeline-reading / Новый конвейер виден после заданного промежутка => src/observation/pipeline-reading/pipeline-watch.test.ts
 - observation/pipeline-reading / Промежуток сверки уменьшили => src/observation/pipeline-reading/pipeline-watch.test.ts
 - ui/factory-pipeline / Развёрнутый список обновляется сам => src/ui/factory-pipeline/factory-pipeline.test.tsx
+
+Правила плана цеха и времени суток являются расчётом, которому браузер ничего не добавляет. В таблицах этих сценариев 45 строк, и в браузере они не уложились бы в минуту, отведённую проверке перед коммитом. Поэтому их проверяют быстрые тесты, а соединение со страницей проверяют соседние сценарии.
+
+- scene/floor-plan / Верстаки по пределу и числу этапов => src/scene/plan/floor-plan.test.ts
+- scene/floor-plan / Места по пределу => src/scene/plan/floor-plan.test.ts
+- scene/floor-plan / Самый маленький и самый большой цех => src/scene/plan/floor-plan.test.ts
+- scene/daytime / Границы по часам => src/scene/plan/daytime.test.ts
+- scene/daytime / Солнце в средней полосе => src/scene/plan/daytime.test.ts
+- scene/camera / Какие стены скрыты => src/scene/plan/hidden-walls.test.ts
