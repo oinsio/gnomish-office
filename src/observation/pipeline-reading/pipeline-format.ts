@@ -19,10 +19,6 @@ export const configPath = `${factoryFolder}/config.yaml`;
 export const pipelinePath = `${factoryFolder}/pipeline.yaml`;
 export const stagePath = (name: string) => `${factoryFolder}/stages/${name}/stage.yaml`;
 
-/** Вместо ответа пришла причина отказа. */
-export const isTrouble = (result: unknown): result is PipelineTrouble =>
-  typeof result === "object" && result !== null && "reason" in result;
-
 const broken = (file: string): PipelineTrouble => ({ reason: PipelineTrouble.brokenFile, file });
 
 const configSchema = z
@@ -47,10 +43,9 @@ const CheckWord = {
   builtin: "builtin",
   external: "external",
 } as const;
-/** Слова фабрики о видах проверки. */
+/** Слова фабрики о видах проверки. Проверки командой здесь нет, потому что она записана иначе. */
 const checkKindByWord = new Map<string, CheckKind>([
   [CheckWord.judge, CheckKind.judgement],
-  [CheckWord.command, CheckKind.command],
   [CheckWord.builtin, CheckKind.builtIn],
   [CheckWord.external, CheckKind.external],
 ]);
@@ -77,13 +72,14 @@ const stageSchema = z.object({
   decisions: z.unknown().optional(),
 });
 
-const readConfig = (text: string) => configSchema.safeParse(parseYaml(text)).data;
+/** Настройки фабрики. Без файла они пусты, а если он записан с ошибкой, возвращает `undefined`. */
+const readConfig = (text: string | undefined) =>
+  text === undefined ? null : configSchema.safeParse(parseYaml(text)).data;
 
 /** Другая ветка для новых задач, если настройки фабрики её называют. */
 export function readNewTaskBranch(
   config: string | undefined,
 ): string | undefined | PipelineTrouble {
-  if (config === undefined) return undefined;
   const content = readConfig(config);
   if (content === undefined) return broken(configPath);
   return content?.["task-branch"]?.base?.default || undefined;
@@ -92,7 +88,7 @@ export function readNewTaskBranch(
 // Requirement: observation/pipeline-reading / Незнакомый формат конвейера
 /** Почему формат не подходит. Если подходит, возвращает `undefined`. */
 function findFormatTrouble(config: string | undefined): PipelineTrouble | undefined {
-  const content = config === undefined ? null : readConfig(config);
+  const content = readConfig(config);
   if (content === undefined) return broken(configPath);
   const version = content?.schemaVersion ?? undefined;
   if (version === undefined) return { reason: PipelineTrouble.unnamedFormat };
@@ -139,11 +135,13 @@ function translateCheck(written: WrittenCheck, comment: string | null): Check {
     const separate = { kind: CheckKind.separate, kindWord: separateWord };
     return createCheck({ ...shared, ...separate, command: null, givenName: written.executor });
   }
-  const { type } = written;
-  const kind = checkKindByWord.get(type) ?? null;
-  const command = "command" in written ? written.command : null;
-  const givenName = "command" in written ? null : (written.name ?? written.checkId ?? null);
-  return createCheck({ ...shared, kind, kindWord: type, command, givenName });
+  if ("command" in written) {
+    const byCommand = { kind: CheckKind.command, kindWord: written.type };
+    return createCheck({ ...shared, ...byCommand, command: written.command, givenName: null });
+  }
+  const byWord = { kind: checkKindByWord.get(written.type) ?? null, kindWord: written.type };
+  const givenName = written.name ?? written.checkId ?? null;
+  return createCheck({ ...shared, ...byWord, command: null, givenName });
 }
 
 // Requirement: observation/pipeline-reading / Что известно об этапе

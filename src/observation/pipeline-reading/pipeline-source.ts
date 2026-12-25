@@ -6,13 +6,13 @@ import { createGitRepository, type GitRepository } from "./git-repository.ts";
 import { createGitRuns, gitLimitMs, type StartGit } from "./git-run.ts";
 import {
   configPath,
-  isTrouble,
   pipelinePath,
   readNewTaskBranch,
   readStageNames,
   stagePath,
   translateStages,
 } from "./pipeline-format.ts";
+import { isTrouble } from "./pipeline-knowledge.ts";
 
 type GitAccess = {
   startGit: StartGit;

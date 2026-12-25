@@ -8,7 +8,7 @@ import {
   isSameFactory,
 } from "../contract.ts";
 import { late, within } from "../folder-reading/deadline.ts";
-import type { StartedProgram } from "../program-run/program-run.ts";
+import { graceAtExitMs, type StartedProgram } from "../program-run/program-run.ts";
 import { createAskingSchedule } from "./asking-schedule.ts";
 import type { AskingTarget } from "./awaiting-knowledge.ts";
 import { translateBoard } from "./board-format.ts";
@@ -16,8 +16,6 @@ import type { StartBoard } from "./board-run.ts";
 import { createKnownTargets, type FollowedFactory } from "./known-targets.ts";
 
 const answerLimitMs = 30_000;
-/** Приложение должно завершиться за 2 секунды, поэтому ждёт программы меньше обычного. */
-const graceAtExitMs = 1000;
 
 type Surroundings = {
   startBoard: StartBoard;

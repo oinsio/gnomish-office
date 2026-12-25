@@ -27,13 +27,18 @@ Given(
     projectPipelines.setStages(clone, names, branch),
 );
 
+/** Файлы клона, в котором от конвейера есть только список этапов. */
+const onlyStageList = (names: readonly string[]) => {
+  const lines = names.map((name) => `  - ${name}\n`);
+  return new Map([[".gnomish/pipeline.yaml", `stages:\n${lines.join("")}`]]);
+};
+
 Given(
   "в рабочей папке клона {value} в конвейер без коммита добавлен этап {value}",
   ({ computer, projectPipelines }, clone: string, added: string) => {
     const { git, branches } = projectPipelines.open(clone);
     const names = branches.get("main")?.pipeline.order ?? [];
-    const lines = [...names, added].map((name) => `  - ${name}\n`);
-    git.writeFiles(new Map([[".gnomish/pipeline.yaml", `stages:\n${lines.join("")}`]]));
+    git.writeFiles(onlyStageList([...names, added]));
     computer.remember(clone);
   },
 );
@@ -42,8 +47,7 @@ Given(
   "рабочая папка клона {value} стоит на ветке {value} с этапами {values}",
   ({ computer, projectPipelines }, clone: string, branch: string, names: string[]) => {
     const { git } = projectPipelines.open(clone);
-    const lines = names.map((name) => `  - ${name}\n`);
-    git.commitToLocal(branch, new Map([[".gnomish/pipeline.yaml", `stages:\n${lines.join("")}`]]));
+    git.commitToLocal(branch, onlyStageList(names));
     git.standOn(branch);
     computer.remember(clone);
   },

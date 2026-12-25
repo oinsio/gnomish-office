@@ -5,6 +5,8 @@ import { FolderProblem, folderProblemOf } from "../folder-reading/folder-names.t
 const longestOutput = 5_000_000;
 /** Сколько программа может завершаться сама, прежде чем её оборвут. */
 const usualGraceMs = 2000;
+/** Приложение должно завершиться за 2 секунды, поэтому при выходе ждёт программу меньше обычного. */
+export const graceAtExitMs = 1000;
 
 /** Чем кончился запуск программы. */
 export const RunEnd = {

@@ -11,8 +11,7 @@ import type {
   PipelineTrouble,
 } from "../pipeline-contract.ts";
 import { createCheckSchedule } from "./check-schedule.ts";
-import { isTrouble } from "./pipeline-format.ts";
-import { isReadFrom, knowPipelineOf, nothingKnown } from "./pipeline-knowledge.ts";
+import { isReadFrom, isTrouble, knowPipelineOf, nothingKnown } from "./pipeline-knowledge.ts";
 import type { PipelineSource, ReadPipeline } from "./pipeline-source.ts";
 
 type Surroundings = {

@@ -1,7 +1,11 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { expect } from "@playwright/test";
-import type { HiddenRecord } from "../../../src/observation/contract.ts";
+import type {
+  Factory,
+  HiddenRecord,
+  NeverStartedProject,
+} from "../../../src/observation/contract.ts";
 import type { Application } from "../application.ts";
 import { annaHome, type HumanComputer } from "../human-computer.ts";
 import { Given, Then, valuesIn, When } from "../scenario-test.ts";
@@ -14,8 +18,8 @@ const hiddenAddress = "/api/hidden";
 const reason = "Скрывать и возвращать можно, только когда есть связь с приложением.";
 
 type Saved = {
-  factories: { home: string; project: string; instanceName: string }[];
-  projects: { home: string; project: string }[];
+  factories: Factory[];
+  projects: NeverStartedProject[];
 };
 
 /** Человек скрыл это раньше, поэтому запись уже лежит в файле приложения. */
@@ -31,10 +35,14 @@ function rememberHidden(computer: HumanComputer, add: (saved: Saved) => void) {
 
 const rememberFactory = (
   computer: HumanComputer,
-  { project, instanceName = "default", home = annaHome }: Partial<Saved["factories"][number]>,
+  {
+    project,
+    instanceName = "default",
+    home = annaHome,
+  }: Pick<Factory, "project"> & Partial<Factory>,
 ) =>
   rememberHidden(computer, ({ factories }) => {
-    factories.push({ home: computer.real(home), project: String(project), instanceName });
+    factories.push({ home: computer.real(home), project, instanceName });
   });
 
 Given("человек раньше скрыл фабрику {value}", ({ computer }, project: string) =>

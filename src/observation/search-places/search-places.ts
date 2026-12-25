@@ -1,4 +1,5 @@
 import { realpath } from "node:fs/promises";
+import { createChangeQueue } from "../application-file/change-queue.ts";
 import { type PlaceChange, PlaceOutcome, PlaceRefusal } from "../contract.ts";
 import { late, silenceLimitMs, within } from "../folder-reading/deadline.ts";
 import { expandTypedPath } from "../folder-reading/full-path.ts";
@@ -38,7 +39,7 @@ async function followLinks(path: string): Promise<FactoryHome> {
 export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: SearchPlacesSettings) {
   const checkFolder = limitReading(findPlaceRefusal);
   const file = createPlacesFile(placesFile);
-  let lastChange: Promise<unknown> = Promise.resolve();
+  const inTurn = createChangeQueue();
   let lastRead: { pathsKey: string; places: KnownPlaces } | undefined;
 
   async function resolvePlaces(paths: readonly string[]): Promise<KnownPlaces> {
@@ -78,24 +79,19 @@ export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: Sear
     return isRefusal(result) ? refuse(result) : save(result);
   }
 
-  /** Изменения идут по очереди, иначе второе затёрло бы первое. */
-  function afterLastChange(decide: Decide): Promise<PlaceChange> {
-    const next = lastChange.then(() => change(decide));
-    lastChange = next.catch(() => undefined);
-    return next;
-  }
-
   return {
     read,
     // Requirement: observation/search-places / Добавление места по пути
     add: (typed: string) =>
-      afterLastChange(async (places) => {
-        const path = expandTypedPath(typed, homeFolder);
-        if (!path) return PlaceRefusal.incompletePath;
-        const refusal = await checkFolder(path);
-        if (refusal === late) return PlaceRefusal.notResponding;
-        return refusal ?? addPlace(places, await followLinks(path));
-      }),
-    remove: (path: string) => afterLastChange(async (places) => removePlace(places, path)),
+      inTurn(() =>
+        change(async (places) => {
+          const path = expandTypedPath(typed, homeFolder);
+          if (!path) return PlaceRefusal.incompletePath;
+          const refusal = await checkFolder(path);
+          if (refusal === late) return PlaceRefusal.notResponding;
+          return refusal ?? addPlace(places, await followLinks(path));
+        }),
+      ),
+    remove: (path: string) => inTurn(() => change(async (places) => removePlace(places, path))),
   };
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createApplicationFile } from "../application-file/application-file.ts";
+import { createChangeQueue } from "../application-file/change-queue.ts";
 import { type IntervalAnswer, IntervalOutcome } from "../pipeline-contract.ts";
 import { isCheckInterval, usualCheckInterval } from "../pipeline-reading/check-interval.ts";
 
@@ -24,7 +25,7 @@ export function createApplicationSettings(path: string) {
     pipelineCheckIntervalSeconds: usualCheckInterval,
   });
   let current: Promise<SettingsReading> | undefined;
-  let lastChange: Promise<unknown> = Promise.resolve();
+  const inTurn = createChangeQueue();
 
   async function readFile(): Promise<SettingsReading> {
     const saved = await file.read();
@@ -57,11 +58,7 @@ export function createApplicationSettings(path: string) {
   return {
     read,
     /** Изменения идут по очереди, поэтому действует последнее. */
-    setCheckInterval(seconds: unknown): Promise<IntervalAnswer> {
-      const next = lastChange.then(() => change(seconds));
-      lastChange = next.catch(() => undefined);
-      return next;
-    },
+    setCheckInterval: (seconds: unknown) => inTurn(() => change(seconds)),
   };
 }
 export type ApplicationSettings = ReturnType<typeof createApplicationSettings>;

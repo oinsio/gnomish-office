@@ -1,7 +1,7 @@
 import { Temporal } from "../../shared/clock.ts";
 import { PipelineTrouble } from "../pipeline-contract.ts";
 import { describeGitFailure, type GitAnswer, type GitRuns } from "./git-run.ts";
-import { isTrouble } from "./pipeline-format.ts";
+import { isTrouble } from "./pipeline-knowledge.ts";
 
 const branchFolder = "refs/remotes/origin/";
 /** Так Git отвечает, что искомого нет. Остальные коды значат ошибку. */

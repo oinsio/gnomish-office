@@ -1,6 +1,10 @@
 import { type FactoryExecutable, Knowledge } from "../contract.ts";
 import { type PipelineKnowledge, PipelineTrouble } from "../pipeline-contract.ts";
 
+/** Вместо ответа пришла причина отказа. */
+export const isTrouble = (result: unknown): result is PipelineTrouble =>
+  typeof result === "object" && result !== null && "reason" in result;
+
 export const nothingKnown: PipelineKnowledge = { state: Knowledge.notYet };
 
 /** Почему у фабрики не из чего читать конвейер. */

@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { late, within } from "../folder-reading/deadline.ts";
 import { PipelineTrouble } from "../pipeline-contract.ts";
 import {
+  graceAtExitMs,
   type ProgramRun,
   RunEnd,
   type StartedProgram,
@@ -11,8 +12,6 @@ import {
 
 /** Сколько ждать ответа Git. */
 export const gitLimitMs = 30_000;
-/** Приложение должно завершиться за 2 секунды, поэтому ждёт Git меньше обычного. */
-const graceAtExitMs = 1000;
 const longestMessage = 500;
 
 const gitProgram = "git";
@@ -71,7 +70,7 @@ function toAnswer(run: ProgramRun): GitAnswer | PipelineTrouble {
     case RunEnd.notStarted:
       return describeGitFailure(run.message);
     case RunEnd.tooLong:
-      return describeGitFailure("");
+      return { reason: PipelineTrouble.gitFailed, message: "" };
   }
 }
 

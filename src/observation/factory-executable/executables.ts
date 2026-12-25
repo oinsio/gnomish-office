@@ -1,3 +1,4 @@
+import { createChangeQueue } from "../application-file/change-queue.ts";
 import {
   type ExecutableChange,
   ExecutableOutcome,
@@ -32,7 +33,7 @@ export function createExecutables({ homeFolder, executablesFile }: ExecutablesSe
   const file = createExecutablesFile(executablesFile);
   const readClones = rememberReading(readProjectClones, []);
   const readPresence = rememberReading(checkExecutable, ExecutablePresence.missing);
-  let lastChange: Promise<unknown> = Promise.resolve();
+  const inTurn = createChangeQueue();
 
   const clonesOf = ({ home, project }: Factory) => readClones(projectFile(home, project));
 
@@ -64,13 +65,6 @@ export function createExecutables({ homeFolder, executablesFile }: ExecutablesSe
     }
   }
 
-  /** Изменения идут по очереди, иначе второе затёрло бы первое. */
-  function afterLastChange(decide: (choices: Choices) => Choices): Promise<ExecutableChange> {
-    const next = lastChange.then(() => change(decide));
-    lastChange = next.catch(() => undefined);
-    return next;
-  }
-
   return {
     readChoices,
     describe,
@@ -79,10 +73,10 @@ export function createExecutables({ homeFolder, executablesFile }: ExecutablesSe
       if (!(await clonesOf(factory)).includes(clone)) {
         return { outcome: ExecutableOutcome.refused, reason: ExecutableRefusal.foreignClone };
       }
-      return afterLastChange((choices) => chooseClone(choices, factory, clone));
+      return inTurn(() => change((choices) => chooseClone(choices, factory, clone)));
     },
     choosePath: (factory: Factory, typed: string) =>
-      afterLastChange((choices) => choosePath(choices, factory, typed)),
+      inTurn(() => change((choices) => choosePath(choices, factory, typed))),
   };
 }
 

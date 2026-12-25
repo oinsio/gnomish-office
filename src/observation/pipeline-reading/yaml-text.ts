@@ -27,11 +27,12 @@ export function readCommentsAbove(text: string, key: string): (string | null)[] 
   const list = isMap(contents) ? contents.get(key) : undefined;
   if (!isSeq<{ range?: [number, number, number] | null }>(list)) return [];
   const lines = text.split("\n");
-  const textOf = (line: number) => lines[line]?.trim() ?? "";
+  const hasMark = (line: number) => lines[line]?.trim().startsWith(listMark);
   return list.items.map((item) => {
-    const line = lineCounter.linePos(item.range?.[0] ?? 0).line - 1;
-    const markLine = textOf(line).startsWith(listMark) ? line : line - 1;
-    return textOf(markLine).startsWith(listMark) ? readCommentEndingAt(lines, markLine - 1) : null;
+    const itemLine = lineCounter.linePos(item.range?.[0] ?? 0).line - 1;
+    // Черта может стоять строкой выше самого пункта. В списке вида `[а, б]` её нет вовсе.
+    const markLine = [itemLine, itemLine - 1].find(hasMark);
+    return markLine === undefined ? null : readCommentEndingAt(lines, markLine - 1);
   });
 }
 
