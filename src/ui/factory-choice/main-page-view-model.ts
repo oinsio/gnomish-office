@@ -1,60 +1,109 @@
-import { useLayoutEffect } from "react";
-import { useTranslation } from "react-i18next";
+import { useEffect, useLayoutEffect } from "react";
 import { type StoreApi, useStore } from "zustand";
-import type { FactoryList } from "../../observation/contract.ts";
-import type { Temporal } from "../../shared/clock.ts";
+import {
+  type AwaitingTasks,
+  type Factory,
+  type FactoryDetails,
+  type FactoryList,
+  isSameFactory,
+  Knowledge,
+} from "../../observation/contract.ts";
+import type { Clock, Temporal } from "../../shared/clock.ts";
+import { describeFactory } from "../factory-names.ts";
+import { describeShortCount } from "../factory-overview/awaiting-texts.ts";
+import {
+  type FactoryOverviewModel,
+  useFactoryOverview,
+} from "../factory-overview/factory-overview-view-model.ts";
+import { describeStatus } from "../factory-overview/status-texts.ts";
+import { describeTabTitle } from "../factory-overview/tab-title.ts";
 import type { OfficeRequests } from "../office-requests.ts";
+import { describeTime, useWording, type Wording } from "../wording.ts";
 import { type FactoryChoiceModel, useFactoryChoice } from "./factory-choice-view-model.ts";
 import { type SearchPlacesModel, useSearchPlaces } from "./search-places-view-model.ts";
-import { findOpening, type SelectedFactoryState } from "./selected-factory.ts";
+import { findOpening, OpeningState, type SelectedFactoryState } from "./selected-factory.ts";
 
-/** Список фабрик, время его получения и то, есть ли сейчас связь с приложением. */
-export type ReceivedList = {
+/** Последние сведения от приложения и то, есть ли сейчас с ним связь. */
+export type ReceivedNews = {
   list: FactoryList;
+  /** Когда пришёл список. */
   receivedAt: Temporal.Instant;
+  /** Сведений о фабриках нет, пока приложение не прочитало их файлы. */
+  details: FactoryDetails | undefined;
+  awaiting: AwaitingTasks | undefined;
   isConnected: boolean;
 };
 
 type MainPageSettings = {
-  received: ReceivedList;
+  news: ReceivedNews;
   requests: OfficeRequests;
-  /** Часовой пояс, в котором человек видит время. */
-  timeZone: string;
+  clock: Clock;
   selectedFactory: StoreApi<SelectedFactoryState>;
+  openSettings: () => void;
 };
 
 export type MainPageModel = {
+  tabTitle: string;
   staleText: string | undefined;
   factoryChoice: FactoryChoiceModel;
+  /** Сведения о выбранной фабрике. */
+  overview: FactoryOverviewModel | undefined;
   searchPlaces: SearchPlacesModel;
 };
 
 // Requirement: app/connection / Последние сведения без связи
 /** Предупреждает, что сведения могли устареть. Пока связь есть, предупреждать не о чем. */
-function useStaleText({ receivedAt, isConnected }: ReceivedList, timeZone: string) {
-  const { t, i18n } = useTranslation();
+function describeStaleness({ receivedAt, isConnected }: ReceivedNews, wording: Wording) {
   if (isConnected) return undefined;
-  const time = receivedAt.toLocaleString(i18n.language, {
-    timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  return t("connection.stale", { time });
+  return wording.t("connection.stale", { time: describeTime(receivedAt, wording) });
 }
 
-/** Главная страница: какая фабрика открыта и где приложение их ищет. */
+const isAbout = (factory: Factory) => (known: { factory: Factory }) =>
+  isSameFactory(known.factory, factory);
+
+/** Состояние фабрики и число задач в ожидании для строки списка. */
+const describeInList = (
+  { details, awaiting }: ReceivedNews,
+  factory: Factory,
+  wording: Wording,
+): string[] => {
+  const known = details?.factories.find(isAbout(factory));
+  const knowledge = awaiting?.find(isAbout(factory))?.knowledge ?? { state: Knowledge.notYet };
+  const status = known && describeStatus(known.report, describeFactory(factory), wording).text;
+  return [...(status ? [status] : []), describeShortCount(knowledge, wording)];
+};
+
+/** Главная страница: какая фабрика открыта, что о ней известно и где приложение ищет фабрики. */
 export function useMainPage(settings: MainPageSettings): MainPageModel {
-  const { received, requests, timeZone, selectedFactory } = settings;
-  const { list, isConnected } = received;
+  const { news, requests, clock, selectedFactory, openSettings } = settings;
+  const { list, details, awaiting, isConnected } = news;
+  const { showFactory } = requests;
+  const wording = useWording(clock);
   const { selected, choose, acceptFound } = useStore(selectedFactory);
   useLayoutEffect(() => acceptFound(list.factories), [list, acceptFound]);
 
+  const opening = findOpening(selected, list.factories);
+  const factory = opening.state === OpeningState.open ? opening.factory : undefined;
+  useEffect(() => showFactory(factory), [factory, showFactory]);
+
+  const known = factory && awaiting?.find(isAbout(factory));
   return {
-    staleText: useStaleText(received, timeZone),
+    tabTitle: describeTabTitle(known?.knowledge),
+    staleText: describeStaleness(news, wording),
     factoryChoice: useFactoryChoice({
       list,
-      opening: findOpening(selected, list.factories),
+      opening,
       onChoose: choose,
+      describe: (listed) => describeInList(news, listed, wording),
+    }),
+    overview: useFactoryOverview({
+      factory,
+      details: factory && details?.factories.find(isAbout(factory)),
+      awaiting: known,
+      isConnected,
+      requests,
+      openSettings,
+      wording,
     }),
     searchPlaces: useSearchPlaces({ list, isConnected, requests }),
   };

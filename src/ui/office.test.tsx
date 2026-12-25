@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, cleanup, screen } from "@testing-library/react";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import {
   annaHome,
@@ -9,15 +8,13 @@ import {
   searchPlace,
   workHome,
 } from "../../tests/fixtures/factory-lists.ts";
-import type { FactoryList } from "../observation/contract.ts";
-import { Temporal } from "../shared/clock.ts";
-import { prepareTexts } from "./interface-texts.ts";
-import en from "./locales/en.json";
-import ru from "./locales/ru.json";
-import { Office } from "./office.tsx";
+import {
+  factoryRow,
+  heading,
+  openSettings,
+  showOffice,
+} from "../../tests/fixtures/show-office.tsx";
 import type { OfficeRequests } from "./office-requests.ts";
-
-const localeFiles: Record<string, unknown> = { "en.json": en, "ru.json": ru };
 
 afterEach(() => {
   cleanup();
@@ -25,42 +22,9 @@ afterEach(() => {
   history.replaceState(null, "", "/");
 });
 
-type Shown = {
-  list?: FactoryList | undefined;
-  isConnected?: boolean;
-  requests?: Partial<OfficeRequests>;
-  files?: Record<string, unknown>;
-};
-
-const noAnswer = async () => ({ outcome: "noAnswer" as const });
-
-function showOffice(shown: Shown = {}) {
-  const receivedAt = Temporal.Instant.from("2026-01-15T09:05:00Z");
-  const texts = prepareTexts(shown.files ?? localeFiles, { chosen: "ru", preferred: [] });
-  const page = (changed: Shown) => {
-    const { isConnected = true, requests, ...rest } = { ...shown, ...changed };
-    const list = "list" in rest ? rest.list : factoryList([factory("bakery")]);
-    return (
-      <Office
-        texts={texts}
-        connectionStatus={<p>Состояние связи</p>}
-        received={list && { list, isConnected, receivedAt }}
-        timeZone="Asia/Yekaterinburg"
-        requests={{ addPlace: noAnswer, removePlace: noAnswer, openFolder: noAnswer, ...requests }}
-      />
-    );
-  };
-  const { rerender } = render(page({}));
-  return {
-    user: userEvent.setup(),
-    update: (changed: Shown) => rerender(page(changed)),
-  };
-}
-
-const heading = () => screen.queryByRole("heading", { level: 1 })?.textContent;
-const factoryRow = () => screen.getByRole("button", { name: /^Фабрика: / });
 const languageRow = () => screen.getByRole("button", { name: /^(Язык|Language): / });
-const optionTexts = () => screen.getAllByRole("option").map(({ textContent }) => textContent);
+const optionNames = () =>
+  screen.getAllByRole("option").map((option) => option.querySelector(".choice-name")?.textContent);
 const isDisabled = (name: string | RegExp) =>
   (screen.getByRole("button", { name }) as HTMLButtonElement).disabled;
 
@@ -75,13 +39,12 @@ test("Поиск по имени экземпляра: часть показан
   const { user } = showOffice({ list: factoryList(factories) });
   await user.click(factoryRow());
   await user.keyboard("volumes/work");
-  expect(optionTexts()).toEqual(["bakery · second · /Volumes/work/gnomish"]);
+  expect(optionNames()).toEqual(["bakery · second · /Volumes/work/gnomish"]);
 });
 
-test("Открытая фабрика: заголовок и слова о цехе", () => {
+test("Открытая фабрика: её имя в заголовке", () => {
   showOffice();
   expect(heading()).toBe("bakery");
-  expect(screen.getByText("Цех этой фабрики ещё не построен.")).toBeTruthy();
 });
 
 test("Прошлая фабрика не найдена: сообщение есть, другая не открыта", async () => {
@@ -209,11 +172,6 @@ test("Человек вошёл в другую папку, не дождавш�
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-function openSettings(shown: Shown = {}) {
-  history.replaceState(null, "", "/settings");
-  return showOffice(shown);
-}
-
 // Scenario: ui/interface-language / Браузер запрещает хранить выбор
 test("Браузер запрещает хранить выбор: читать можно, а записать нельзя", async () => {
   const forbidden = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
@@ -226,7 +184,7 @@ test("Браузер запрещает хранить выбор: читать 
   expect(heading()).toBe("Settings");
   expect(document.documentElement.lang).toBe("en");
   await user.click(screen.getByRole("button", { name: "Back" }));
-  expect(screen.getByText("The workshop of this factory is not built yet.")).toBeTruthy();
+  expect(screen.getByText("Finding out how many tasks are waiting for you")).toBeTruthy();
 });
 
 // Scenario: ui/settings-page / Человек возвращается к фабрике

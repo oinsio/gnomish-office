@@ -6,12 +6,22 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { createComputer } from "../fixtures/office-process.ts";
 import { createPaths } from "../fixtures/temporary-folder.ts";
 
 export const annaHome = "/Users/anna/.gnomish";
+
+/** Запись фабрики, которую давно остановили и которая не ведёт задач. */
+const stoppedSnapshot = JSON.stringify({
+  version: 1,
+  writtenAt: "2026-01-15T12:00:00Z",
+  intervalSeconds: 30,
+  lifecycle: { state: "stopped", reason: "signal" },
+  slots: { capacity: 1, entries: [] },
+});
 
 /** Опись папки: каждый путь с временем изменения и содержимым. */
 function describeFolder(folder: string): string[] {
@@ -38,20 +48,27 @@ export function createHumanComputer() {
   const real = (text: string) =>
     text.replace("/Users/anna", computer.home).replace("/Volumes", volumes);
 
+  const remember = (home: string) => descriptions.set(home, describeFolder(real(home)));
+
   /** Создаёт папку или файл внутри папки фабрик и запоминает, как она теперь выглядит. */
   function addPath(home: string, path: string) {
     mkdirSync(real(home), { recursive: true });
     createPaths(real(home), [path]);
-    descriptions.set(home, describeFolder(real(home)));
+    remember(home);
   }
 
   return {
     ...computer,
     real,
     addPath,
+    /** Запоминает, как папка выглядит сейчас. Потом с этим сравнивает `isUntouched`. */
+    remember,
     addFactory(project: string, { home = annaHome, instance = "default" } = {}) {
       factories.set(home, (factories.get(home) ?? new Set()).add(project));
-      addPath(home, `projects/${project}/serve/${instance}/snapshot.json`);
+      const snapshot = `projects/${project}/serve/${instance}/snapshot.json`;
+      addPath(home, snapshot);
+      writeFileSync(real(`${home}/${snapshot}`), stoppedSnapshot);
+      remember(home);
     },
     removeFactory(project: string) {
       factories.get(annaHome)?.delete(project);

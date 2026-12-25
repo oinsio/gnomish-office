@@ -42,6 +42,10 @@ const addresses = [
   ["GET", "/api/folders"],
   ["POST", "/api/search-places"],
   ["DELETE", "/api/search-places"],
+  ["POST", "/api/open-factory"],
+  ["POST", "/api/factory-clone"],
+  ["POST", "/api/factory-executable"],
+  ["POST", "/api/awaiting-tasks"],
 ] as const;
 
 const json = { "content-type": "application/json" };
@@ -49,6 +53,8 @@ const refused = { status: 403, body: "" };
 
 // Scenario: app/launch / Чужое имя указывает на этот компьютер
 // Scenario: app/launch / Чужой сайт пытается добавить место поиска
+// Scenario: observation/factory-executable / Чужой сайт пытается поменять исполняемый файл фабрики
+// Scenario: observation/factory-executable / Чужой сайт пытается поменять клон фабрики
 test("Каждый адрес отказывает чужим запросам", async () => {
   const { computer, port, events } = await openOffice([".gnomish/", "work/projects/"]);
   const host = `127.0.0.1:${port}`;

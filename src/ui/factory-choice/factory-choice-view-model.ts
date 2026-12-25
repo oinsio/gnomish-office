@@ -1,20 +1,22 @@
 import { useTranslation } from "react-i18next";
 import { type Factory, type FactoryList, factoryKey } from "../../observation/contract.ts";
 import { type ChoiceListModel, useChoiceList } from "../choice-list/choice-list-view-model.ts";
-import { describeFactory, toFactoryChoices } from "./factory-options.ts";
+import { describeFactory, nameFactories } from "../factory-names.ts";
 import { type Opening, OpeningState } from "./selected-factory.ts";
 
 type FactoryChoiceSettings = {
   list: FactoryList;
   opening: Opening;
   onChoose: (factory: Factory) => void;
+  /** Что рассказать о фабрике рядом с её названием в списке. */
+  describe: (factory: Factory) => string[];
 };
 
 export type FactoryChoiceModel = {
   /** Выбирать не из чего, если фабрик нет. */
   factories: ChoiceListModel | undefined;
   /** Главное на странице: открытая фабрика или слова о том, что фабрик нет. */
-  headline: { title: string; text: string } | undefined;
+  headline: { title: string; text: string | undefined } | undefined;
   missingText: string | undefined;
   neverStarted: { id: string; text: string }[];
 };
@@ -24,10 +26,7 @@ function useOpeningTexts(opening: Opening): Pick<FactoryChoiceModel, "headline" 
   const { t } = useTranslation();
   switch (opening.state) {
     case OpeningState.open: {
-      const headline = {
-        title: describeFactory(opening.factory),
-        text: t("factory.workshopNotBuilt"),
-      };
+      const headline = { title: describeFactory(opening.factory), text: undefined };
       return { headline, missingText: undefined };
     }
     case OpeningState.missing: {
@@ -41,16 +40,21 @@ function useOpeningTexts(opening: Opening): Pick<FactoryChoiceModel, "headline" 
 
 // Requirement: ui/factory-choice / Незапускавшийся проект на странице
 // Requirement: ui/factory-choice / Выбор фабрики
-/** Список найденных фабрик и та из них, цех которой открыт. */
+/** Список найденных фабрик и та из них, которая открыта. */
 export function useFactoryChoice(settings: FactoryChoiceSettings): FactoryChoiceModel {
-  const { list, opening, onChoose } = settings;
+  const { list, opening, onChoose, describe } = settings;
   const { factories, neverStartedProjects } = list;
   const { t } = useTranslation();
   const { headline, missingText } = useOpeningTexts(opening);
   const choiceList = useChoiceList({
     caption: t("factory.caption"),
     placeholder: t("factory.choose"),
-    choices: toFactoryChoices(factories),
+    choices: nameFactories(factories).map(({ id, name, factory }) => ({
+      id,
+      text: name,
+      searchTexts: [name],
+      details: describe(factory),
+    })),
     chosenId: opening.state === OpeningState.open ? factoryKey(opening.factory) : undefined,
     onChoose: (id) => {
       const chosen = factories.find((factory) => factoryKey(factory) === id);

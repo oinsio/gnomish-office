@@ -136,6 +136,15 @@ test("Поиск и выбор с клавиатуры: на последнем 
   expect(focused()).toBe("bakery");
 });
 
+// Scenario: ui/factory-executable-settings / Выбор клона с клавиатуры
+test("Выбора ещё нет: первая стрелка вниз ведёт на первый вариант", async () => {
+  const { user, onChoose } = show(["bakery", "weather"]);
+  await user.click(row());
+  expect(document.activeElement).toBe(row());
+  await user.keyboard("{ArrowDown}{Enter}");
+  expect(onChoose).toHaveBeenCalledWith("bakery");
+});
+
 test("Стрелки переходят между полем поиска и вариантами", async () => {
   const { user } = show(twelve);
   await user.click(row());

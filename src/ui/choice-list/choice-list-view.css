@@ -53,6 +53,9 @@
 }
 
 .choice-list-options [role="option"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
   min-height: var(--option-height);
   padding: 8px 12px;
   line-height: 24px;
@@ -68,11 +71,25 @@
   outline-offset: -3px;
 }
 
+.choice-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.choice-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 400;
+}
+
 .choice-list-options [aria-selected="true"] {
   font-weight: 600;
 }
 
-.choice-list-options [aria-selected="true"]::before {
+.choice-list-options [aria-selected="true"] .choice-name::before {
   content: "✓ ";
   color: var(--good);
 }

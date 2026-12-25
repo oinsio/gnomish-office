@@ -10,7 +10,7 @@ export function FactoryChoiceView({ choice }: { choice: FactoryChoiceModel }) {
       {headline && (
         <>
           <h1>{headline.title}</h1>
-          <p>{headline.text}</p>
+          {headline.text && <p>{headline.text}</p>}
         </>
       )}
       {missingText && <p role="status">{missingText}</p>}

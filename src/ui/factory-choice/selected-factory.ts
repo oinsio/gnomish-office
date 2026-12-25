@@ -1,5 +1,5 @@
 import { createStore } from "zustand/vanilla";
-import { type Factory, factoryKey, factorySchema } from "../../observation/contract.ts";
+import { type Factory, factorySchema, isSameFactory } from "../../observation/contract.ts";
 import { readStoredChoice, storeChoice } from "../stored-choice/stored-choice.ts";
 
 const storedName = "selected-factory";
@@ -37,6 +37,6 @@ export type Opening =
 // Requirement: ui/factory-choice / Выбранная фабрика исчезла
 export function findOpening(selected: Factory | undefined, found: readonly Factory[]): Opening {
   if (!selected) return { state: OpeningState.none };
-  const isFound = found.some((factory) => factoryKey(factory) === factoryKey(selected));
+  const isFound = found.some((factory) => isSameFactory(factory, selected));
   return { state: isFound ? OpeningState.open : OpeningState.missing, factory: selected };
 }

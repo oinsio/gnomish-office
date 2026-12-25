@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "writtenAt": "2026-12-24T18:37:39.450372Z",
+  "intervalSeconds": 30,
+  "instance": {
+    "instanceId": "bakery-default-a1b2c3",
+    "host": "anna-computer",
+    "factoryVersion": "0.1.0"
+  },
+  "lifecycle": {
+    "state": "stopped",
+    "reason": "signal"
+  },
+  "feed": {
+    "state": "idleEmpty",
+    "since": "2026-12-24T18:37:00.448583Z",
+    "lastPollAt": "2026-12-24T18:37:33.752552Z",
+    "openFronts": 0,
+    "wipLimit": 10
+  },
+  "slots": {
+    "capacity": 1,
+    "entries": []
+  },
+  "vitals": {
+    "heartbeat": {
+      "state": "idle",
+      "lastTickAt": "2026-12-24T18:37:00.436687Z",
+      "heldClaims": 0
+    },
+    "reaper": {
+      "lastRunAt": "2026-12-24T18:37:00.437163Z",
+      "restartCount": 0,
+      "intervalSeconds": 300
+    },
+    "janitor": {
+      "lastRunAt": "2026-12-24T18:37:01.321883Z"
+    },
+    "sweep": null
+  },
+  "tracker": {
+    "lastSuccessAt": "2026-12-24T18:37:35.064922Z",
+    "consecutiveFailures": 0
+  },
+  "remote": {
+    "origin": {
+      "state": "closed",
+      "openSince": null,
+      "lastError": null,
+      "nextProbeAt": null,
+      "consecutiveFailures": 0,
+      "lastSuccessAt": null
+    }
+  },
+  "conditions": [
+    {
+      "condition": "remote",
+      "target": "origin",
+      "state": "closed",
+      "openSince": null,
+      "lastError": null,
+      "nextProbeAt": null,
+      "consecutiveFailures": 0,
+      "lastSuccessAt": null
+    },
+    {
+      "condition": "cloneRefFormat",
+      "target": null,
+      "state": "closed",
+      "openSince": null,
+      "lastError": null,
+      "nextProbeAt": null,
+      "consecutiveFailures": 0,
+      "lastSuccessAt": null
+    },
+    {
+      "condition": "containerRuntime",
+      "target": null,
+      "state": "closed",
+      "openSince": null,
+      "lastError": null,
+      "nextProbeAt": null,
+      "consecutiveFailures": 0,
+      "lastSuccessAt": null
+    },
+    {
+      "condition": "imageContract",
+      "target": null,
+      "state": "closed",
+      "openSince": null,
+      "lastError": null,
+      "nextProbeAt": null,
+      "consecutiveFailures": 0,
+      "lastSuccessAt": null
+    },
+    {
+      "condition": "boxGitFloor",
+      "target": null,
+      "state": "closed",
+      "openSince": null,
+      "lastError": null,
+      "nextProbeAt": null,
+      "consecutiveFailures": 0,
+      "lastSuccessAt": null
+    },
+    {
+      "condition": "egress",
+      "target": null,
+      "state": "closed",
+      "openSince": null,
+      "lastError": null,
+      "nextProbeAt": null,
+      "consecutiveFailures": 0,
+      "lastSuccessAt": null
+    },
+    {
+      "condition": "runtimeDisk",
+      "target": null,
+      "state": "closed",
+      "openSince": null,
+      "lastError": null,
+      "nextProbeAt": null,
+      "consecutiveFailures": 0,
+      "lastSuccessAt": null
+    }
+  ]
+}

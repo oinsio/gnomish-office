@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { awaitingOf, factoryDetails, knownTasks } from "../../../tests/fixtures/show-office.tsx";
 import type { FactoryList } from "../../observation/contract.ts";
 import { type Clock, Temporal } from "../../shared/clock.ts";
 import { openConnection } from "./connection.ts";
@@ -30,7 +31,7 @@ class FakeSource extends EventTarget {
   close() {
     this.isClosed = true;
   }
-  say(event: "alive" | "list", data: unknown = {}) {
+  say(event: "alive" | "list" | "details" | "awaiting" | "connected", data: unknown = {}) {
     this.dispatchEvent(new MessageEvent(event, { data: JSON.stringify(data) }));
   }
   breakDown() {
@@ -168,6 +169,34 @@ test("Обновление страницы не помогло: сообщен�
   current().say("list", bakeryList);
   expect(state().isListUnclear).toBe(false);
   expect(refresh.allowAgain).toHaveBeenCalledOnce();
+});
+
+const bakeryDetails = factoryDetails([{}]);
+
+test("Страница помнит сведения о фабриках, задачи в ожидании и номер подключения", () => {
+  const { current, state } = openTestConnection();
+  const awaiting = awaitingOf(knownTasks(1));
+  current().say("details", bakeryDetails);
+  current().say("awaiting", awaiting);
+  current().say("connected", { connection: "first" });
+  expect(state()).toEqual({
+    status: "connected",
+    isListUnclear: false,
+    details: bakeryDetails,
+    awaiting,
+    connectionId: "first",
+  });
+});
+
+// Scenario: app/connection / Обновление страницы не помогло
+test("Обновление страницы не помогло: список понятен, а сведения о фабриках нет", () => {
+  const { current, refresh, state } = openTestConnection();
+  current().say("details", { kind: "новый вид" });
+  current().say("list", bakeryList);
+  expect(refresh.tryOnce).toHaveBeenCalledWith("details");
+  expect(state()).toMatchObject({ isListUnclear: true, received: { list: bakeryList } });
+  current().say("details", bakeryDetails);
+  expect(state().isListUnclear).toBe(false);
 });
 
 test("Подключение оборвалось, пока связь была: до 5 секунд тишины страница ничего не говорит", () => {

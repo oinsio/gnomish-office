@@ -10,8 +10,8 @@ const lost = "Связи нет";
 Given("страница показывает {text}", async ({ application, page, site }, text: string) => {
   await site.openMainPage();
   if (text === lost) {
-    // Поле появляется вместе с первым списком. Без списка на странице нечего было бы проверять.
-    await expect(site.pathField).toBeVisible();
+    // Поле и фабрики появляются вместе с первым списком. Без него на странице нечего было бы проверять.
+    await expect(site.pathField.or(site.factoryGroups).first()).toBeVisible();
     await application.stop("SIGKILL");
   }
   await expect(page.getByText(text, { exact: true })).toBeVisible({ timeout: preparationMs });
@@ -71,13 +71,11 @@ Then(
 );
 
 Then("действие недоступно", async ({ site }) => {
-  await expect(site.addButton).toBeDisabled();
-  await expect(site.pickButton).toBeDisabled();
+  for (const button of site.attempt.buttons) await expect(button).toBeDisabled();
 });
 
-Then("страница говорит, что для него нужна связь с приложением", async ({ page }) => {
-  const reason = "Менять места поиска можно, только когда есть связь с приложением.";
-  await expect(page.getByText(reason)).toBeVisible();
+Then("страница говорит, что для него нужна связь с приложением", async ({ page, site }) => {
+  await expect(page.getByText(site.attempt.reason)).toBeVisible();
 });
 
 Then(

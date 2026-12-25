@@ -84,7 +84,7 @@ Then("в поле поиска написано {value}", async ({ site }, text:
 });
 
 Then("в списке осталось только {value}", async ({ site }, name: string) => {
-  await expect(site.options).toHaveText([name]);
+  await expect(site.optionNames).toHaveText([name]);
 });
 
 Then("в списке нет вариантов", async ({ site }) => {
@@ -105,12 +105,13 @@ Then("в списке остался один вариант", async ({ site }) 
 });
 
 Then("в списке по порядку стоят {values}", async ({ site }, names: string[]) => {
-  await expect(site.options).toHaveText(names);
+  await expect(site.optionNames).toHaveText(names);
 });
 
 Then("в списке отмечено только {value}", async ({ page, site }, name: string) => {
   if (await site.list.isHidden()) await site.openFactories();
-  await expect(page.getByRole("option", { selected: true })).toHaveText([name]);
+  const chosen = page.getByRole("option", { selected: true });
+  await expect(chosen.locator(".choice-name")).toHaveText([name]);
 });
 
 const optionNumbers = { первый: 0, второй: 1 };

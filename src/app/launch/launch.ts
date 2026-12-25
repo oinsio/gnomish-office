@@ -1,5 +1,6 @@
 import { join } from "node:path";
-import { createDiscovery } from "../../observation/discovery.ts";
+import { createObservation, type Observation } from "../../observation/observation.ts";
+import { systemClock } from "../../shared/clock.ts";
 import type { InterfaceTexts } from "../../ui/interface-texts.ts";
 import { officeAddress } from "../office-address.ts";
 import { findOccupant, Occupant } from "./address-occupant.ts";
@@ -23,18 +24,31 @@ async function showPage(address: string, { t }: InterfaceTexts): Promise<void> {
 }
 
 // Requirement: app/launch / Завершение приложения
-/** Открытые страницы держат подключения. Система закроет их вместе с программой и освободит адрес. */
-function stopOnSignal(): void {
-  process.on("SIGINT", () => process.exit(0));
-  process.on("SIGTERM", () => process.exit(0));
+/**
+ * Открытые страницы держат подключения. Система закроет их вместе с программой и освободит адрес.
+ * Исполняемые файлы фабрик система не остановит, поэтому сначала их завершает само приложение.
+ */
+function stopOnSignal({ stopPrograms }: Observation): void {
+  const stop = () => void stopPrograms().finally(() => process.exit(0));
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
 }
 
 /** Запускает сервер. Если система не дала занять адрес, возвращает её код ошибки. */
-async function startOffice(settings: Settings, root: string): Promise<string | undefined> {
-  const { port, isDevelopment, searchPlaces } = settings;
-  const discovery = createDiscovery(searchPlaces);
-  const server = await createOfficeServer(discovery, { port, root, isDevelopment });
-  return listen(server, port);
+async function startOffice(
+  { port, isDevelopment, searchPlaces, executablesFile }: Settings,
+  { environment }: SettingSources,
+  root: string,
+): Promise<string | undefined> {
+  const observation = createObservation(
+    { ...searchPlaces, executablesFile },
+    environment,
+    systemClock,
+  );
+  const server = await createOfficeServer(observation, { port, root, isDevelopment });
+  const refusal = await listen(server, port);
+  if (refusal === undefined) stopOnSignal(observation);
+  return refusal;
 }
 
 /** Другая программа могла занять порт уже после проверки. */
@@ -66,9 +80,8 @@ export async function launch(sources: SettingSources, root: string): Promise<voi
       say(t("terminal.alreadyRunning", { address }));
       break;
     case Occupant.nobody: {
-      const refusal = await startOffice(settings, root);
+      const refusal = await startOffice(settings, sources, root);
       if (refusal !== undefined) return refuse(explainRefusal(refusal, port, texts));
-      stopOnSignal();
       say(t("terminal.opened", { address }));
       break;
     }

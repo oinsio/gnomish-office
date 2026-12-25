@@ -1,0 +1,29 @@
+.factory-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.factory-settings h3 {
+  margin: 0;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.factory-settings form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+}
+
+.factory-settings label {
+  grid-column: 1 / -1;
+}
+
+.factory-settings p {
+  overflow-wrap: anywhere;
+}

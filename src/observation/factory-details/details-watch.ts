@@ -1,0 +1,49 @@
+import type { Factory, FactoryExecutable } from "../contract.ts";
+import type { Executables } from "../factory-executable/executables.ts";
+import type { StatusReading } from "../factory-status/status-reading.ts";
+import { readRepeatedly } from "../folder-reading/repeated-reading.ts";
+
+/** Всё, что прочитано о фабриках за один раз. */
+export type DetailsReading = {
+  factories: (StatusReading & { factory: Factory; executable: FactoryExecutable })[];
+  /** Путь к испорченному файлу с клонами и исполняемыми файлами. */
+  brokenFile: string | null;
+};
+
+// Requirement: observation/factory-status / Свежесть состояния
+// Requirement: observation/factory-status / Повреждённый снимок не мешает остальным
+/** Раз в секунду читает снимок, клоны и исполняемый файл каждой названной фабрики. */
+export function createDetailsWatch(
+  readStatus: (factory: Factory) => Promise<StatusReading>,
+  executables: Executables,
+  accept: (reading: DetailsReading) => void,
+) {
+  let stopReading = () => {};
+
+  async function readDetails(factories: readonly Factory[]): Promise<DetailsReading> {
+    const { choices, brokenFile } = await executables.readChoices();
+    const readings = factories.map(async (factory) => {
+      const [status, executable] = await Promise.all([
+        readStatus(factory),
+        executables.describe(factory, choices),
+      ]);
+      return { factory, ...status, executable };
+    });
+    return { factories: await Promise.all(readings), brokenFile };
+  }
+
+  return {
+    /** Начинает читать о названных фабриках. Обещание выполняется после первого чтения. */
+    follow(factories: readonly Factory[]): Promise<void> {
+      stopReading();
+      const { promise, resolve } = Promise.withResolvers<void>();
+      stopReading = readRepeatedly(async (isStopped) => {
+        const reading = await readDetails(factories);
+        if (!isStopped()) accept(reading);
+        resolve();
+      });
+      return promise;
+    },
+    stop: () => stopReading(),
+  };
+}

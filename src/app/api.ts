@@ -1,14 +1,19 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { text } from "node:stream/consumers";
 import { z } from "zod";
-import type { FactoryDiscovery } from "../observation/discovery.ts";
+import { factorySchema } from "../observation/contract.ts";
+import type { Observation } from "../observation/observation.ts";
 import { streamEvents } from "./connection/event-stream.ts";
+import type { PageConnections } from "./connection/page-connections.ts";
 import { CacheControl, ContentType, HttpHeader, HttpMethod, HttpStatus } from "./http.ts";
 import { healthAnswer } from "./launch/address-occupant.ts";
 import { ApiAddress, folderPathParameter, officeAddress } from "./office-address.ts";
 
+/** К чему обращаются просьбы страницы. */
+export type Office = { observation: Observation; connections: PageConnections };
+
 type RequestHandler = (
-  discovery: FactoryDiscovery,
+  office: Office,
   request: IncomingMessage,
   response: ServerResponse,
 ) => void | Promise<void>;
@@ -16,12 +21,10 @@ type RequestHandler = (
 /** Порт здесь не важен: из адреса нужны только путь и параметры. */
 const readUrl = ({ url = "" }: IncomingMessage) => new URL(url, officeAddress(0));
 
-const placeRequestSchema = z.object({ path: z.string() });
-
-/** Путь из тела запроса. Если тело не похоже на просьбу о месте поиска, возвращает `undefined`. */
-function readRequestedPath(body: string): string | undefined {
+/** Просьба из тела запроса. Если тело не похоже на неё, возвращает `undefined`. */
+function readWish<Wish>(schema: z.ZodType<Wish>, body: string): Wish | undefined {
   try {
-    return placeRequestSchema.parse(JSON.parse(body)).path;
+    return schema.parse(JSON.parse(body));
   } catch {
     return undefined;
   }
@@ -35,41 +38,77 @@ function sendJson(response: ServerResponse, json: string) {
   response.end(json);
 }
 
-async function answerPlaceChange(
-  change: (path: string) => Promise<unknown>,
-  request: IncomingMessage,
-  response: ServerResponse,
-) {
-  const path = readRequestedPath(await text(request));
-  if (path === undefined) response.writeHead(HttpStatus.badRequest).end();
-  else sendJson(response, JSON.stringify(await change(path)));
-}
+/** Отвечает на просьбу, которая описана в теле запроса схемой `schema`. */
+const answerWish =
+  <Wish>(
+    schema: z.ZodType<Wish>,
+    fulfil: (office: Office, wish: Wish) => unknown,
+  ): RequestHandler =>
+  async (office, request, response) => {
+    const wish = readWish(schema, await text(request));
+    if (wish === undefined) response.writeHead(HttpStatus.badRequest).end();
+    else sendJson(response, JSON.stringify(await fulfil(office, wish)));
+  };
 
-const answerFolder: RequestHandler = async (discovery, request, response) => {
+const placeWishSchema = z.object({ path: z.string() });
+const openFactoryWishSchema = z.object({
+  connection: z.string(),
+  /** `null`, если на странице не открыта ни одна фабрика. */
+  factory: factorySchema.nullable(),
+});
+const cloneWishSchema = z.object({ factory: factorySchema, clone: z.string() });
+const executableWishSchema = z.object({ factory: factorySchema, path: z.string() });
+const refreshWishSchema = z.object({ factory: factorySchema });
+
+const answerFolder: RequestHandler = async ({ observation }, request, response) => {
   const path = readUrl(request).searchParams.get(folderPathParameter) ?? undefined;
-  sendJson(response, JSON.stringify(await discovery.openFolder(path)));
+  sendJson(response, JSON.stringify(await observation.openFolder(path)));
 };
 
+/** Страница могла закрыться, пока шла её просьба. Тогда говорить уже не о чем. */
+const showFactory = ({ connections }: Office, wish: z.infer<typeof openFactoryWishSchema>) => {
+  connections.find(wish.connection)?.showFactory(wish.factory ?? undefined);
+  return {};
+};
+
+// Requirement: observation/factory-executable / Менять клон и исполняемый файл можно только с этого компьютера
 /** Всё, о чём страница может просить приложение. Новая просьба добавляется строкой здесь. */
 const answers: Record<string, RequestHandler> = {
-  [`${HttpMethod.get} ${ApiAddress.health}`]: (_discovery, _request, response) =>
+  [`${HttpMethod.get} ${ApiAddress.health}`]: (_office, _request, response) =>
     sendJson(response, healthAnswer),
-  [`${HttpMethod.get} ${ApiAddress.events}`]: (discovery, _request, response) =>
-    streamEvents(discovery, response),
+  [`${HttpMethod.get} ${ApiAddress.events}`]: ({ observation, connections }, _request, response) =>
+    streamEvents(observation, connections, response),
   [`${HttpMethod.get} ${ApiAddress.folders}`]: answerFolder,
-  [`${HttpMethod.post} ${ApiAddress.searchPlaces}`]: ({ addPlace }, request, response) =>
-    answerPlaceChange(addPlace, request, response),
-  [`${HttpMethod.delete} ${ApiAddress.searchPlaces}`]: ({ removePlace }, request, response) =>
-    answerPlaceChange(removePlace, request, response),
+  [`${HttpMethod.post} ${ApiAddress.searchPlaces}`]: answerWish(
+    placeWishSchema,
+    ({ observation }, { path }) => observation.addPlace(path),
+  ),
+  [`${HttpMethod.delete} ${ApiAddress.searchPlaces}`]: answerWish(
+    placeWishSchema,
+    ({ observation }, { path }) => observation.removePlace(path),
+  ),
+  [`${HttpMethod.post} ${ApiAddress.openFactory}`]: answerWish(openFactoryWishSchema, showFactory),
+  [`${HttpMethod.post} ${ApiAddress.factoryClone}`]: answerWish(
+    cloneWishSchema,
+    ({ observation }, { factory, clone }) => observation.chooseClone(factory, clone),
+  ),
+  [`${HttpMethod.post} ${ApiAddress.factoryExecutable}`]: answerWish(
+    executableWishSchema,
+    ({ observation }, { factory, path }) => observation.choosePath(factory, path),
+  ),
+  [`${HttpMethod.post} ${ApiAddress.awaitingTasks}`]: answerWish(
+    refreshWishSchema,
+    ({ observation }, { factory }) => observation.refreshAwaiting(factory),
+  ),
 };
 
 /** Отвечает на просьбу страницы. */
 export async function answerApi(
-  discovery: FactoryDiscovery,
+  office: Office,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
   const answer = answers[`${request.method} ${readUrl(request).pathname}`];
-  if (answer) await answer(discovery, request, response);
+  if (answer) await answer(office, request, response);
   else response.writeHead(HttpStatus.notFound).end();
 }

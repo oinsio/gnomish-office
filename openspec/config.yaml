@@ -13,6 +13,9 @@ context: |
   ADDED/MODIFIED/REMOVED/RENAMED Requirements, Requirement, Scenario, слова GIVEN, WHEN, THEN, AND и строки Implements, Depends on.
   В тексте каждого требования спецификации пиши «должен (MUST)» или «не должен (MUST NOT)». Слово SHALL не используй.
   Проверяй изменение командой `openspec validate <имя> --strict`.
+  Образцом служат шаблон и указание к документу. Прошлые изменения в архиве показывают,
+  как писали раньше, и могут спорить с нынешними правилами. Если архив и указание расходятся,
+  верно указание.
 
 operations:
   apply:

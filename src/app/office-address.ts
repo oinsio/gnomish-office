@@ -16,6 +16,10 @@ export const ApiAddress = {
   events: `${apiRoot}events`,
   folders: `${apiRoot}folders`,
   searchPlaces: `${apiRoot}search-places`,
+  openFactory: `${apiRoot}open-factory`,
+  factoryClone: `${apiRoot}factory-clone`,
+  factoryExecutable: `${apiRoot}factory-executable`,
+  awaitingTasks: `${apiRoot}awaiting-tasks`,
 } as const;
 
 export const isApiAddress = (address: string) => address.startsWith(apiRoot);
@@ -24,4 +28,11 @@ export const isApiAddress = (address: string) => address.startsWith(apiRoot);
 export const folderPathParameter = "path";
 
 /** Виды сообщений в потоке сведений. */
-export const StreamEvent = { list: "list", alive: "alive" } as const;
+export const StreamEvent = {
+  list: "list",
+  details: "details",
+  awaiting: "awaiting",
+  /** Номер подключения. Называя его, страница сообщает, какая фабрика на ней открыта. */
+  connected: "connected",
+  alive: "alive",
+} as const;

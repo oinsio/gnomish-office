@@ -8,10 +8,15 @@ import { type ConnectionState, openConnection } from "./connection/connection.ts
 import { ConnectionStatusView } from "./connection/connection-status-view.tsx";
 import { useConnectionStatus } from "./connection/connection-status-view-model.ts";
 import { ConnectionStatus } from "./connection/connection-transitions.ts";
-import { requests } from "./connection/requests.ts";
+import { createOpenFactoryReport } from "./connection/open-factory-report.ts";
+import { requests, sendOpenFactory } from "./connection/requests.ts";
 
 const texts = preparePageTexts();
 const { store } = openConnection();
+const officeRequests = {
+  ...requests,
+  showFactory: createOpenFactoryReport(store, sendOpenFactory),
+};
 
 /** Тексты даёт `Office`, поэтому модель запускается внутри него. */
 function ConnectionArea({ connection }: { connection: ConnectionState }) {
@@ -20,15 +25,15 @@ function ConnectionArea({ connection }: { connection: ConnectionState }) {
 
 function Page() {
   const connection = useStore(store);
-  const { status, received } = connection;
+  const { status, received, details, awaiting } = connection;
   const isConnected = status === ConnectionStatus.connected;
   return (
     <Office
       texts={texts}
       connectionStatus={<ConnectionArea connection={connection} />}
-      received={received && { ...received, isConnected }}
-      requests={requests}
-      timeZone={systemClock.timeZone()}
+      news={received && { ...received, details, awaiting, isConnected }}
+      requests={officeRequests}
+      clock={systemClock}
     />
   );
 }

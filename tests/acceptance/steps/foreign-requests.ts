@@ -32,22 +32,11 @@ Given("в том же браузере открыта страница {value}",
   await page.goto(address);
 });
 
-When(
-  "эта страница просит приложение добавить место поиска",
-  async ({ application, computer, page }) => {
-    const home = "/Volumes/work/gnomish";
-    computer.addPath(home, "projects/");
-    const url = application.address() + placesAddress;
-    const body = JSON.stringify({ path: computer.real(home) });
-    const answered = page.waitForResponse(url);
-    // Обычная форма чужого сайта может отправить запрос без разрешения, но ответа не прочитает.
-    await page.evaluate(
-      ([to = "", sent = ""]) => fetch(to, { method: "POST", mode: "no-cors", body: sent }),
-      [url, body],
-    );
-    application.remember({ status: (await answered).status(), body: "" });
-  },
-);
+When("эта страница просит приложение добавить место поиска", async ({ computer, site }) => {
+  const home = "/Volumes/work/gnomish";
+  computer.addPath(home, "projects/");
+  await site.askFromForeignPage(placesAddress, { path: computer.real(home) });
+});
 
 Given(
   "имя {value} указывает на адрес {value}",

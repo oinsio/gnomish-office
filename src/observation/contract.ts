@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ValueOf } from "../shared/named-values.ts";
+import { type AwaitingTask, StopReason } from "../workshop/awaiting-task.ts";
 
 export const factorySchema = z.object({
   home: z.string(),
@@ -14,6 +15,9 @@ export const defaultInstanceName = "default";
 /** Фабрику отличают от других папка фабрик, проект и имя экземпляра вместе. */
 export const factoryKey = ({ home, project, instanceName }: Factory) =>
   JSON.stringify([home, project, instanceName]);
+
+export const isSameFactory = (first: Factory, second: Factory) =>
+  factoryKey(first) === factoryKey(second);
 
 const neverStartedProjectSchema = z.object({ home: z.string(), project: z.string() });
 export type NeverStartedProject = z.infer<typeof neverStartedProjectSchema>;
@@ -102,3 +106,181 @@ export const folderViewSchema = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal(FolderOutcome.refused), reason: z.enum(FolderRefusal) }),
 ]);
 export type FolderView = z.infer<typeof folderViewSchema>;
+
+/** Состояние фабрики. Первые четыре сообщает она сама, пятое определяет приложение. */
+export const FactoryStatus = {
+  running: "running",
+  draining: "draining",
+  stopping: "stopping",
+  stopped: "stopped",
+  unresponsive: "unresponsive",
+} as const;
+export type FactoryStatus = ValueOf<typeof FactoryStatus>;
+
+/** Почему состояние фабрики неизвестно. */
+export const SnapshotGap = {
+  noSnapshot: "noSnapshot",
+  unreadable: "unreadable",
+  unfamiliarFormat: "unfamiliarFormat",
+  unfamiliarStatus: "unfamiliarStatus",
+} as const;
+
+export const unknown = "unknown";
+
+const unknownStatusSchema = z.discriminatedUnion("reason", [
+  z.object({ status: z.literal(unknown), reason: z.literal(SnapshotGap.noSnapshot) }),
+  z.object({ status: z.literal(unknown), reason: z.literal(SnapshotGap.unreadable) }),
+  z.object({
+    status: z.literal(unknown),
+    reason: z.literal(SnapshotGap.unfamiliarFormat),
+    /** `null`, если снимок не назвал номер формата. */
+    version: z.string().nullable(),
+  }),
+  z.object({
+    status: z.literal(unknown),
+    reason: z.literal(SnapshotGap.unfamiliarStatus),
+    word: z.string(),
+  }),
+]);
+export type UnknownStatus = z.infer<typeof unknownStatusSchema>;
+
+const activeStatusSchema = z.object({
+  status: z.enum([FactoryStatus.running, FactoryStatus.draining, FactoryStatus.stopping]),
+});
+
+/** Время последнего снимка есть только у фабрики, которая его больше не обновляет. */
+const silentStatusSchema = z.object({
+  status: z.enum([FactoryStatus.stopped, FactoryStatus.unresponsive]),
+  writtenAt: z.iso.datetime(),
+});
+
+const statusReportSchema = z.union([activeStatusSchema, silentStatusSchema, unknownStatusSchema]);
+export type StatusReport = z.infer<typeof statusReportSchema>;
+
+/** Что лежит по пути к исполняемому файлу фабрики. */
+export const ExecutablePresence = {
+  found: "found",
+  missing: "missing",
+  notRunnable: "notRunnable",
+} as const;
+export type ExecutablePresence = ValueOf<typeof ExecutablePresence>;
+
+const factoryExecutableSchema = z.object({
+  /** Клоны, зарегистрированные у проекта. */
+  clones: z.array(z.string()),
+  /** `null`, если клон не выбран. */
+  clone: z.string().nullable(),
+  /** Путь, который действует сейчас, так, как его указал человек. */
+  path: z.string(),
+  /** Где лежит файл на диске. Без клона место неизвестно, если путь указан от клона. */
+  location: z.object({ path: z.string(), presence: z.enum(ExecutablePresence) }).nullable(),
+});
+export type FactoryExecutable = z.infer<typeof factoryExecutableSchema>;
+
+/** Состояние, клон и исполняемый файл каждой фабрики. */
+export const factoryDetailsSchema = z.object({
+  factories: z.array(
+    z.object({
+      factory: factorySchema,
+      report: statusReportSchema,
+      executable: factoryExecutableSchema,
+    }),
+  ),
+  /** Путь к испорченному файлу с клонами и исполняемыми файлами. */
+  brokenExecutablesFile: z.string().nullable(),
+});
+export type FactoryDetails = z.infer<typeof factoryDetailsSchema>;
+
+/** Почему задачи в ожидании узнать не удалось. */
+export const AskingTrouble = {
+  noClones: "noClones",
+  cloneNotChosen: "cloneNotChosen",
+  executableMissing: "executableMissing",
+  executableNotRunnable: "executableNotRunnable",
+  failed: "failed",
+  silent: "silent",
+  unfamiliarFormat: "unfamiliarFormat",
+  unclear: "unclear",
+} as const;
+
+const troubleSchema = z.discriminatedUnion("reason", [
+  z.object({ reason: z.literal(AskingTrouble.noClones) }),
+  z.object({ reason: z.literal(AskingTrouble.cloneNotChosen) }),
+  z.object({ reason: z.literal(AskingTrouble.executableMissing), path: z.string() }),
+  z.object({ reason: z.literal(AskingTrouble.executableNotRunnable), path: z.string() }),
+  z.object({ reason: z.literal(AskingTrouble.failed), message: z.string() }),
+  z.object({ reason: z.literal(AskingTrouble.silent) }),
+  z.object({ reason: z.literal(AskingTrouble.unfamiliarFormat), version: z.string() }),
+  z.object({ reason: z.literal(AskingTrouble.unclear) }),
+]);
+export type AskingTrouble = z.infer<typeof troubleSchema>;
+
+const awaitingTaskSchema = z.object({
+  taskNumber: z.string(),
+  title: z.string(),
+  stopReason: z.enum(StopReason).nullable(),
+}) satisfies z.ZodType<AwaitingTask>;
+
+const awaitingListSchema = z.object({
+  tasks: z.array(awaitingTaskSchema),
+  /** Исполняемый файл называет ограниченное число задач, и список мог в него упереться. */
+  mayBeIncomplete: z.boolean(),
+});
+export type AwaitingList = z.infer<typeof awaitingListSchema>;
+
+/** Что приложение знает о задачах в ожидании. */
+export const Knowledge = {
+  notYet: "notYet",
+  known: "known",
+  outdated: "outdated",
+  unknown,
+} as const;
+
+const receivedListSchema = z.object({ list: awaitingListSchema, receivedAt: z.iso.datetime() });
+
+const awaitingKnowledgeSchema = z.discriminatedUnion("state", [
+  z.object({ state: z.literal(Knowledge.notYet) }),
+  receivedListSchema.extend({ state: z.literal(Knowledge.known) }),
+  receivedListSchema.extend({ state: z.literal(Knowledge.outdated), trouble: troubleSchema }),
+  z.object({ state: z.literal(Knowledge.unknown), trouble: troubleSchema }),
+]);
+export type AwaitingKnowledge = z.infer<typeof awaitingKnowledgeSchema>;
+
+/** Что известно о задачах в ожидании каждой фабрики и спрашивает ли о них приложение сейчас. */
+export const awaitingTasksSchema = z.array(
+  z.object({
+    factory: factorySchema,
+    knowledge: awaitingKnowledgeSchema,
+    isAsking: z.boolean(),
+  }),
+);
+export type AwaitingTasks = z.infer<typeof awaitingTasksSchema>;
+
+/** Почему клон или путь к исполняемому файлу нельзя поменять. */
+export const ExecutableRefusal = {
+  unknownFactory: "unknownFactory",
+  foreignClone: "foreignClone",
+} as const;
+export type ExecutableRefusal = ValueOf<typeof ExecutableRefusal>;
+
+/** Чем кончилась просьба поменять клон или путь к исполняемому файлу. */
+export const ExecutableOutcome = {
+  changed: "changed",
+  refused: "refused",
+  notSaved: "notSaved",
+  fileBroken: "fileBroken",
+} as const;
+
+export const executableChangeSchema = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal(ExecutableOutcome.changed) }),
+  z.object({ outcome: z.literal(ExecutableOutcome.refused), reason: z.enum(ExecutableRefusal) }),
+  z.object({ outcome: z.literal(ExecutableOutcome.notSaved), file: z.string() }),
+  z.object({ outcome: z.literal(ExecutableOutcome.fileBroken), file: z.string() }),
+]);
+export type ExecutableChange = z.infer<typeof executableChangeSchema>;
+
+/** Чем кончилась просьба обновить задачи в ожидании. */
+export const RefreshOutcome = { asked: "asked", refused: "refused" } as const;
+
+export const refreshAnswerSchema = z.object({ outcome: z.enum(RefreshOutcome) });
+export type RefreshAnswer = z.infer<typeof refreshAnswerSchema>;

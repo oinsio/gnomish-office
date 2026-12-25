@@ -1,7 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
-import type { FactoryDiscovery } from "../../observation/discovery.ts";
-import { answerApi } from "../api.ts";
+import type { Observation } from "../../observation/observation.ts";
+import { answerApi, type Office } from "../api.ts";
+import { createPageConnections } from "../connection/page-connections.ts";
 import { HttpHeader, HttpStatus } from "../http.ts";
 import { isApiAddress, officeAddress, ownHost } from "../office-address.ts";
 import { createBuiltPage } from "./built-page.ts";
@@ -41,10 +42,11 @@ function reportFailure(error: unknown, request: IncomingMessage, response: Serve
 
 /** Сервер приложения. Каждый запрос сначала проходит проверку, откуда он пришёл. */
 export async function createOfficeServer(
-  discovery: FactoryDiscovery,
+  observation: Observation,
   { port, root, isDevelopment }: { port: number; root: string; isDevelopment: boolean },
 ): Promise<Server> {
   const server = createServer();
+  const office: Office = { observation, connections: createPageConnections() };
   const answerPage = await preparePage(root, server, isDevelopment);
 
   async function answer(request: IncomingMessage, response: ServerResponse) {
@@ -54,7 +56,7 @@ export async function createOfficeServer(
     }
     response.setHeaders(protectiveHeaders);
     const { pathname } = new URL(request.url ?? "", officeAddress(port));
-    if (isApiAddress(pathname)) await answerApi(discovery, request, response);
+    if (isApiAddress(pathname)) await answerApi(office, request, response);
     else await answerPage(pathname, request, response);
   }
 

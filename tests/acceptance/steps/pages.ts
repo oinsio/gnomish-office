@@ -37,7 +37,7 @@ When("человек нажимает {value}", async ({ page }, name: string) =
 });
 
 When("человек нажимает «Назад» на странице", async ({ page }) => {
-  await page.getByRole("button", { name: "Назад" }).click();
+  await page.getByRole("button", { name: /^(Назад|Back)$/ }).click();
 });
 
 When("человек нажимает «Назад» в браузере", async ({ page }) => {
