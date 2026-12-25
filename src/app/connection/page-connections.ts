@@ -4,13 +4,16 @@ import type { OpenPage } from "../../observation/observation.ts";
 /** Помнит, какому подключению принадлежит открытая страница. */
 export function createPageConnections() {
   const pages = new Map<string, OpenPage>();
+
+  /** Возвращает номер подключения. */
+  function add(page: OpenPage): string {
+    const connection = randomUUID();
+    pages.set(connection, page);
+    return connection;
+  }
+
   return {
-    /** Возвращает номер подключения. */
-    add(page: OpenPage): string {
-      const connection = randomUUID();
-      pages.set(connection, page);
-      return connection;
-    },
+    add,
     find: (connection: string) => pages.get(connection),
     remove: (connection: string) => {
       pages.delete(connection);

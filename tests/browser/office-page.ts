@@ -26,17 +26,14 @@ export const test = base.extend<{ paths: string[]; office: RunningOffice }>({
     const computer = createComputer(paths);
     const port = await findFreePort();
     let office: Office = await startOffice(computer, port);
-    await use({
-      computer,
-      address: office.address,
-      stop: async () => {
-        office.signal("SIGINT");
-        await office.finished;
-      },
-      start: async () => {
-        office = await startOffice(computer, port);
-      },
-    });
+    const stop = async () => {
+      office.signal("SIGINT");
+      await office.finished;
+    };
+    const start = async () => {
+      office = await startOffice(computer, port);
+    };
+    await use({ computer, address: office.address, stop, start });
     await office.close();
     computer.remove();
   },

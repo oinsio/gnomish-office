@@ -61,6 +61,14 @@ export function useChoiceList(settings: ChoiceListSettings): ChoiceListModel {
     setIsOpen(false);
     setQuery("");
   };
+  const toggle = () => {
+    if (isOpen) close();
+    else setIsOpen(true);
+  };
+  const choose = (id: string) => {
+    close();
+    onChoose(id);
+  };
   // Список, который закрылся сам, снова открывает только человек.
   if (isOpen && !isChangeable) close();
 
@@ -79,11 +87,8 @@ export function useChoiceList(settings: ChoiceListSettings): ChoiceListModel {
       isChosen: id === chosenId,
     })),
     nothingFoundText: found.length === 0 ? t("list.nothingFound") : undefined,
-    toggle: isChangeable ? () => (isOpen ? close() : setIsOpen(true)) : undefined,
+    toggle: isChangeable ? toggle : undefined,
     close,
-    choose: (id) => {
-      close();
-      onChoose(id);
-    },
+    choose,
   };
 }

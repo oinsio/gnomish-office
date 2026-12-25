@@ -62,6 +62,10 @@ export function useCheckInterval(settings: CheckIntervalSettings): CheckInterval
 
   const { checkIntervalSeconds, brokenSettingsFile: file } = pipelines;
   const text = draft ?? String(checkIntervalSeconds);
+  const changeText = (typed: string) => {
+    setDraft(typed);
+    setLastAnswer(undefined);
+  };
   const save = async () => {
     const answer = await requests.setCheckInterval(readSeconds(text));
     setLastAnswer(answer);
@@ -72,10 +76,7 @@ export function useCheckInterval(settings: CheckIntervalSettings): CheckInterval
   return {
     caption: { before: t("pipeline.interval.before"), after: t("pipeline.interval.after") },
     text,
-    type(typed) {
-      setDraft(typed);
-      setLastAnswer(undefined);
-    },
+    type: changeText,
     submitText: t("pipeline.interval.save"),
     submit: isConnected && !file ? () => void save() : undefined,
     brokenFileText: file ? t("pipeline.interval.fileBroken", { file }) : undefined,

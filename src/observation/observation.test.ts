@@ -21,17 +21,18 @@ function createComputer() {
   onTestFinished(folder.remove);
   const at = (path: string) => join(folder.path, path);
   const snapshotOf = (name: string) => at(`.gnomish/projects/${name}/snapshot.json`);
+  const write = (name: string, state: string, ageSeconds = 0) => {
+    const writtenAt = new Date(Date.now() - ageSeconds * 1000).toISOString();
+    const lifecycle = { state };
+    writeFileSync(
+      snapshotOf(name),
+      JSON.stringify({ version: 1, writtenAt, intervalSeconds: 30, lifecycle }),
+    );
+  };
   return {
     at,
     snapshotOf,
-    write: (name: string, state: string, ageSeconds = 0) => {
-      const writtenAt = new Date(Date.now() - ageSeconds * 1000).toISOString();
-      const lifecycle = { state };
-      writeFileSync(
-        snapshotOf(name),
-        JSON.stringify({ version: 1, writtenAt, intervalSeconds: 30, lifecycle }),
-      );
-    },
+    write,
     observation: createObservation(
       {
         homeFolder: folder.path,

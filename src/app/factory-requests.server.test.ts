@@ -25,27 +25,21 @@ async function openOffice(prepare: (executable: FakeExecutable) => void = () => 
   const office = await startOffice(computer, await findFreePort());
   onTestFinished(office.close);
   const factory = { home: computer.at(".gnomish"), project: "bakery", instanceName: "default" };
-  return {
-    computer,
-    office,
-    executable,
-    factory,
-    register,
-    async open() {
-      const events = await readEvents(office.address);
-      onTestFinished(events.stop);
-      await expect.poll(events.details).toBeDefined();
-      return events;
-    },
-    async ask(address: string, wish: unknown) {
-      const response = await fetch(`${office.address}/api/${address}`, {
-        method: "POST",
-        headers: { origin: office.address, "content-type": "application/json" },
-        body: JSON.stringify(wish),
-      });
-      return { status: response.status, answer: await response.text().then(parse) };
-    },
+  const open = async () => {
+    const events = await readEvents(office.address);
+    onTestFinished(events.stop);
+    await expect.poll(events.details).toBeDefined();
+    return events;
   };
+  const ask = async (address: string, wish: unknown) => {
+    const response = await fetch(`${office.address}/api/${address}`, {
+      method: "POST",
+      headers: { origin: office.address, "content-type": "application/json" },
+      body: JSON.stringify(wish),
+    });
+    return { status: response.status, answer: await response.text().then(parse) };
+  };
+  return { computer, office, executable, factory, register, open, ask };
 }
 
 const parse = (text: string) => (text ? JSON.parse(text) : undefined);

@@ -20,17 +20,15 @@ vi.mock("node:fs/promises", async (importOriginal) => {
     disk.asked.resolve();
     await disk.answer.promise;
   };
-  return {
-    ...real,
-    stat: async (path: string) => {
-      await waitForDisk(path);
-      return real.stat(path);
-    },
-    realpath: async (path: string) => {
-      await waitForDisk(path);
-      return real.realpath(path);
-    },
+  const stat = async (path: string) => {
+    await waitForDisk(path);
+    return real.stat(path);
   };
+  const realpath = async (path: string) => {
+    await waitForDisk(path);
+    return real.realpath(path);
+  };
+  return { ...real, stat, realpath };
 });
 
 beforeEach(() => {
