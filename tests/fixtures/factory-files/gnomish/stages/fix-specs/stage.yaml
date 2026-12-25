@@ -1,0 +1,122 @@
+# Stage goal, shown to the gnome.
+purpose: triage every finding in the change's review-specs.md, revise the change's artifacts for the ones worth fixing, reject the rest with evidence, and leave the change valid
+# The checkout, plus the change and the review of it.
+inputs:
+  - kind: source
+  - kind: internal
+    producerOutputId: openspec-change
+  - kind: internal
+    producerOutputId: spec-review-report
+# Name of what the stage produces.
+outputs:
+  - id: spec-review-resolution
+# Who does the work: a Claude Code CLI agent. Opus, like specify: it rewrites the contract
+# every later stage builds on, and must weigh an opus reviewer's findings on equal terms.
+executor:
+  type: agent-cli
+  model: opus
+  # Only these four keys are accepted.
+  settings:
+    # Agent turns per round: the required reading (ADRs, rules) comes first.
+    # Doubled (was 60) when tasks outgrew the previous limit.
+    maxTurns: 120
+    # Round is killed after this; counts as infra failure, not an attempt.
+    # Doubled (was 1200s) when tasks outgrew the previous limit.
+    roundTimeout: 2400s
+    # Cannot widen what .claude/settings.json denies.
+    allowedTools:
+      - Read
+      - Glob
+      - Grep
+      - Edit
+      - Write
+      - Bash
+      - Skill
+    # No subagents, no web, no scheduling.
+    disallowedTools:
+      - Agent
+      - ScheduleWakeup
+      - SendMessage
+      - ToolSearch
+      - WebFetch
+      - WebSearch
+# Prompt for the gnome.
+instructions: stages/fix-specs/instructions.md
+# Run in order after each round (sh -c, POSIX); a failure is fed back and burns an attempt.
+verify:
+  # Exactly one active change; every finding carries a final status and a resolution.
+  - type: command
+    command: |
+      . .gnomish/lib/task-change.sh
+      review="$reports/review-specs.md"
+      [ -f "$review" ] || { echo "$review is missing - the review-specs stage left it there; restore it from git"; exit 1; }
+      open=$(grep -nE '^- Status: open' "$review" || true)
+      [ -z "$open" ] || { echo "$open"; echo "these findings are still open - fix or reject each one, see stages/fix-specs/instructions.md"; exit 1; }
+      bad=$(grep -nE '^- Status: ' "$review" | grep -vE '^[0-9]+:- Status: (fixed|rejected \((false-positive|contradicts-spec|harmful|out-of-scope|not-worth-it)\))$' || true)
+      [ -z "$bad" ] || { echo "$bad"; echo "a status reads 'fixed' or 'rejected (false-positive|contradicts-spec|harmful|out-of-scope|not-worth-it)'"; exit 1; }
+      findings=$(grep -cE '^### R[0-9]+ — ' "$review" || true)
+      resolutions=$(grep -cE '^- Resolution: .{20,}' "$review" || true)
+      [ "$resolutions" = "$findings" ] || { echo "$review has $findings findings but $resolutions '- Resolution:' lines of substance - every finding gets one, right after its Status"; exit 1; }
+  # Everything this branch changed so far lives inside the change directory and the task's
+  # reports: specify, review-specs and fix-specs write specifications only.
+  - type: command
+    command: |
+      . .gnomish/lib/task-change.sh
+      # Where the task branch started: the box has no origin, so never origin/main.
+      start=$(git log --format='%H %s' | awk '$2 == "gnomish:" && $3 == "task" && $4 == "started" { print $1; exit }')
+      base=$(git rev-parse "$start^" 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null) || { echo "cannot tell where this task branch started: no 'gnomish: task started' commit and no origin/main"; exit 1; }
+      outside=$({ git diff --name-only "$base"; git ls-files -o --exclude-standard; } | sort -u | grep -v "^$change/" | grep -vxF "$record" | grep -vxF "$reports/review-specs.md" | grep -v '^\.gnomish-task/' || true)
+      [ -z "$outside" ] || { echo "$outside"; echo "the fix-specs stage revises only files under $change/ and the resolutions in $reports/review-specs.md - if you made the edits above, undo each of them yourself with: git checkout $base -- <file>; other active changes are someone else's work and stay exactly as they are"; exit 1; }
+  # OpenSpec's own strict validation of this task's change, as after specify.
+  - type: command
+    command: |
+      . .gnomish/lib/task-change.sh
+      openspec validate "$change_name" --type change --strict --no-interactive
+  # proposal.md still has required sections and FR/M ids.
+  - type: command
+    command: >-
+      . .gnomish/lib/task-change.sh;
+      proposal="$change/proposal.md";
+      for section in '## Why' '## What Changes' '## Goals' '## Non-Goals' '## Requirements' '## Success Metrics'; do
+        grep -q "^$section" "$proposal" || { echo "$proposal has no '$section' section — see .claude/rules/proposal-format.md"; exit 1; };
+      done;
+      grep -qE '(^|[^A-Za-z])FR[0-9]+' "$proposal" || { echo "$proposal declares no FR<n> requirement id — every requirement needs one, see .claude/rules/traceability.md"; exit 1; };
+      grep -qE '(^|[^A-Za-z])M[0-9]+' "$proposal" || { echo "$proposal declares no M<n> success metric id — see .claude/rules/traceability.md"; exit 1; }
+  # review-specs.md is the reviewer's record: only its Status lines and the added Resolution
+  # lines change. The baseline is the last round commit of the review-specs stage.
+  - type: command
+    command: |
+      . .gnomish/lib/task-change.sh
+      since=$(git log --format='%H %s' | awk '$2 == "gnomish:" && $3 == "round" && $4 !~ /^fix-specs#/ { print $1; exit }')
+      start=$(git log --format='%H %s' | awk '$2 == "gnomish:" && $3 == "task" && $4 == "started" { print $1; exit }')
+      [ -n "$since" ] || since=$(git rev-parse "$start^" 2>/dev/null || git merge-base HEAD origin/main)
+      review="$reports/review-specs.md"
+      hunks=$(git diff -U0 "$since" -- "$review" | grep -E '^[-+]' | grep -vE '^(---|\+\+\+) ' || true)
+      removed=$(printf '%s\n' "$hunks" | grep -E '^-' | grep -vxF -- '-- Status: open' || true)
+      added=$(printf '%s\n' "$hunks" | grep -E '^\+' | grep -vE '^\+(- Status: |- Resolution: |  +[^ ])' || true)
+      [ -z "$removed$added" ] || { printf '%s\n' "$removed" "$added" | grep .; echo "only the '- Status:' lines and the new '- Resolution:' lines (continuation lines indented) of $review may change - restore the rest with: git checkout $since -- $review, then re-apply the statuses"; exit 1; }
+  # LLM judge checks each revision and challenges each rejection; read-only. Opus, like the
+  # reviewer: it arbitrates between the reviewer and the fixer.
+  - type: judge
+    criteriaFile: stages/fix-specs/acceptance.md
+    model: opus
+    settings:
+      # Room to check every criterion, not just the first few findings. The judge is read-only
+      # (Read/Grep/Glob only, hard-wired by the factory) and pays a turn per file it opens; the
+      # implement judge ran out at 30 on a 187-file change and escalated without a verdict.
+      # Doubled (was 60) when tasks outgrew the previous limit.
+      maxTurns: 120
+      disallowedTools:
+        - Bash
+        - Agent
+        - ScheduleWakeup
+        - SendMessage
+        - ToolSearch
+        - Edit
+        - Write
+        - WebFetch
+        - WebSearch
+    # Judge runs; must be odd, majority wins.
+    votes: 1
+# auto = go to next stage; manual = wait for a human.
+advancement: auto

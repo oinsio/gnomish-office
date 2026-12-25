@@ -37,6 +37,8 @@ function createComputer() {
         homeFolder: folder.path,
         defaultHome: at(".gnomish"),
         placesFile: at("places.json"),
+        hiddenFile: at("hidden.json"),
+        settingsFile: at("settings.json"),
         executablesFile: at("executables.json"),
       },
       {},
@@ -53,6 +55,7 @@ function openPage({ openPage: open }: ReturnType<typeof createObservation>) {
     acceptList: (message) => lists.push(message),
     acceptDetails: (message) => details.push(message),
     acceptAwaiting: (message) => awaiting.push(message),
+    acceptPipelines: () => undefined,
   };
   const page = open(listener);
   onTestFinished(page.close);

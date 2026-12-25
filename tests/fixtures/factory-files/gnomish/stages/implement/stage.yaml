@@ -1,0 +1,137 @@
+# Stage goal, shown to the gnome.
+purpose: implement the OpenSpec change from the specify stage in packages/client with TDD and keep CI green
+# The checkout, plus the change the specify stage produced, as revised by fix-specs.
+inputs:
+  - kind: source
+  - kind: internal
+    producerOutputId: openspec-change
+  - kind: internal
+    producerOutputId: spec-review-resolution
+# Name of what the stage produces.
+outputs:
+  - id: implementation-diff
+# Who does the work: a Claude Code CLI agent.
+executor:
+  type: agent-cli
+  model: sonnet
+  # Only these four keys are accepted.
+  settings:
+    # Agent turns per round. TDD, hooks and scoped mutation runs are turn-hungry; 80 ran out
+    # twice on an earlier task with tasks still open, so a whole-feature change needed two rounds.
+    # Doubled (was 160) when tasks outgrew the previous limit.
+    maxTurns: 320
+    # Round is killed after this; counts as infra failure, not an attempt.
+    # pnpm install + the test hook after every edit + scoped Stryker runs; doubled with the turns.
+    # Doubled (was 7200s) when tasks outgrew the previous limit.
+    roundTimeout: 14400s
+    # Cannot widen what .claude/settings.json denies.
+    allowedTools:
+      - Read
+      - Glob
+      - Grep
+      - Edit
+      - Write
+      - Bash
+      - Skill
+    # No subagents, no web, no scheduling.
+    disallowedTools:
+      - Agent
+      - ScheduleWakeup
+      - SendMessage
+      - ToolSearch
+      - WebFetch
+      - WebSearch
+# Prompt for the gnome.
+instructions: stages/implement/instructions.md
+# Run in order after each round (sh -c, POSIX), cheap to expensive, one at a time — the same
+# steps as .github/workflows/ci.yml. A failure is fed back and burns an attempt.
+verify:
+  # The worktree starts without node_modules; idempotent and fast once installed.
+  - type: command
+    command: pnpm install --frozen-lockfile --prefer-offline
+  # Every task of the active change is ticked.
+  - type: command
+    command: >-
+      . .gnomish/lib/task-change.sh;
+      if grep -n '^[[:space:]]*- \[ \]' "$change/tasks.md";
+      then echo "the tasks listed above are still open - do them, then tick them in tasks.md"; exit 1; fi
+  # Files this branch added or changed under packages/client/src stay under the 300-line hard cap.
+  - type: command
+    command: >-
+      start=$(git log --format='%H %s' | awk '$2 == "gnomish:" && $3 == "task" && $4 == "started" { print $1; exit }');
+      base=$(git rev-parse "$start^" 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null) || { echo "cannot tell where this task branch started: no 'gnomish: task started' commit and no origin/main"; exit 1; };
+      oversized=$({ git diff --name-only --diff-filter=AM "$base" -- packages/client/src;
+      git ls-files -o --exclude-standard packages/client/src; } | sort -u |
+      while read -r file; do [ -f "$file" ] && lines=$(wc -l < "$file") && [ "$lines" -gt 300 ] && echo "$file: $lines lines"; done);
+      [ -z "$oversized" ] || { echo "$oversized"; echo "these files exceed the 300-line hard cap - split them, see .claude/rules/process-invariants.md"; exit 1; }
+  - type: command
+    command: pnpm lint
+  - type: command
+    command: pnpm typecheck
+  - type: command
+    command: pnpm test
+  - type: command
+    command: pnpm build
+  - type: command
+    command: pnpm --filter @bakery/client check:bundle-size
+  # BDD E2E via playwright-bdd; needs Chromium from `playwright install chromium` on this host.
+  - type: command
+    command: pnpm --filter @bakery/client test:bdd
+  # The contract stays as fix-specs left it: of the change only tasks.md moves, of the reports
+  # only the handoff/ folder, and no process or ADR file changes; docs/ outside docs/adr/ is
+  # open. The baseline is the last round commit of the previous stage.
+  # package.json / the lockfile change only when tasks.md asks for a dependency or names package.json.
+  - type: command
+    command: |
+      . .gnomish/lib/task-change.sh
+      since=$(git log --format='%H %s' | awk '$2 == "gnomish:" && $3 == "round" && $4 !~ /^implement#/ { print $1; exit }')
+      start=$(git log --format='%H %s' | awk '$2 == "gnomish:" && $3 == "task" && $4 == "started" { print $1; exit }')
+      [ -n "$since" ] || since=$(git rev-parse "$start^" 2>/dev/null || git merge-base HEAD origin/main)
+      changed=$({ git diff --name-only "$since"; git ls-files -o --exclude-standard; } | sort -u | grep -v '^\.gnomish-task/' || true)
+      forbidden=$(printf '%s\n' "$changed" | grep -E '^(openspec/|temporary-docs/|\.gnomish/|\.github/|\.claude/|docs/adr/|CLAUDE\.md$)' | grep -vxF "$change/tasks.md" | grep -v "^$reports/handoff/" || true)
+      [ -z "$forbidden" ] || { echo "$forbidden"; echo "the implement stage edits only packages/, docs/ outside docs/adr/, the checkboxes of $change/tasks.md and $reports/handoff/ - put changes to these paths into a handoff patch (see .gnomish/stages/specify/handoff.md) and restore the files above with: git checkout $since -- <file>"; exit 1; }
+      dependencies=$(printf '%s\n' "$changed" | grep -E '(^|/)(package\.json|pnpm-lock\.yaml)$' || true)
+      if [ -n "$dependencies" ] && ! grep -qiE 'pnpm add|dependenc|package\.json' "$change/tasks.md"; then echo "$dependencies"; echo "tasks.md asks for no dependency or package.json change - restore the files above with: git checkout $since -- <file>"; exit 1; fi
+  # Every handoff patch applies to the branch as committed, so the human can `git apply` it.
+  # A follow-up section with H<n> items needs the README that explains them.
+  - type: command
+    command: |
+      . .gnomish/lib/task-change.sh
+      for patch in "$reports"/handoff/*.patch; do
+        [ -e "$patch" ] || continue
+        git apply --check "$patch" || { echo "$patch does not apply to the branch - regenerate it as .gnomish/stages/specify/handoff.md describes"; exit 1; }
+      done
+      if grep -qE '^- H[0-9]+' "$change/tasks.md" && [ ! -f "$reports/handoff/README.md" ]; then
+        echo "tasks.md lists handoff items under Human follow-up but $reports/handoff/README.md is missing"; exit 1
+      fi
+  # LLM judge grades the implementation against acceptance.md; read-only. Opus, like the
+  # other judges: an independent, stronger check than the sonnet that wrote the code.
+  - type: judge
+    criteriaFile: stages/implement/acceptance.md
+    model: opus
+    settings:
+      # Room to check every criterion, not just the first few findings. The judge has only
+      # Read/Grep/Glob (the factory hard-wires it read-only), so a whole-feature change costs a
+      # turn per file read; 30 ran out on a 187-file change before any verdict, and a
+      # whole-feature review wants slack beyond the 80 that then sufficed.
+      # Doubled (was 120) when tasks outgrew the previous limit.
+      maxTurns: 240
+      disallowedTools:
+        - Bash
+        - Agent
+        - ScheduleWakeup
+        - SendMessage
+        - ToolSearch
+        - Edit
+        - Write
+        - WebFetch
+        - WebSearch
+    # Judge runs; must be odd, majority wins.
+    votes: 1
+# auto = go to next stage; manual = wait for a human.
+advancement: auto
+# A whole-feature change takes rounds to finish and more to settle the judge's findings, and a
+# factory-side failure can burn an attempt too: on an earlier task the default of 2 ran out three times.
+autonomy:
+  # Doubled (was 6) when tasks outgrew the previous limit.
+  attemptLimit: 12

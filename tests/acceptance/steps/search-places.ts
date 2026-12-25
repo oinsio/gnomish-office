@@ -59,7 +59,12 @@ Given("{value} ссылается на папку {value}", ({ computer }, link:
   symlinkSync(computer.real(target), computer.real(link));
 });
 
+/** Папка клона: `/Users/anna/code/bakery`. */
+const cloneFolder = /^\/Users\/anna\/code\/[^/]+$/;
+
 Given("по пути {value} ничего нет", ({ computer }, path: string) => {
+  // Папка клона появляется вместе с проектом, а этот сценарий говорит, что её нет.
+  if (cloneFolder.test(path)) rmSync(computer.real(path), { recursive: true });
   expect(existsSync(computer.real(path))).toBe(false);
 });
 

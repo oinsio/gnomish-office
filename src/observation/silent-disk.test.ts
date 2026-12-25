@@ -54,6 +54,7 @@ function createComputer() {
     homeFolder: folder.path,
     defaultHome: at(".gnomish"),
     placesFile: at(".gnomish-office/search-places.json"),
+    hiddenFile: at(".gnomish-office/hidden.json"),
   });
   return { at, discovery };
 }

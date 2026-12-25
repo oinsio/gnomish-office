@@ -2,9 +2,12 @@ import type {
   ExecutableChange,
   Factory,
   FolderView,
+  HiddenRecord,
   PlaceChange,
   RefreshAnswer,
 } from "../observation/contract.ts";
+import type { HidingAnswer } from "../observation/hiding-contract.ts";
+import type { IntervalAnswer } from "../observation/pipeline-contract.ts";
 
 /** Приложение не ответило или ответило непонятно. */
 export const noAnswer = "noAnswer";
@@ -20,5 +23,10 @@ export type OfficeRequests = {
   showFactory: (factory: Factory | undefined) => void;
   chooseClone: (factory: Factory, clone: string) => Promise<ExecutableChange | NoAnswer>;
   choosePath: (factory: Factory, path: string) => Promise<ExecutableChange | NoAnswer>;
+  hide: (record: HiddenRecord) => Promise<HidingAnswer | NoAnswer>;
+  /** Возвращает скрытое. */
+  reveal: (record: HiddenRecord) => Promise<HidingAnswer | NoAnswer>;
+  /** Задаёт, как часто сверять конвейеры фабрик. Если человек набрал не число, уходит набранное. */
+  setCheckInterval: (seconds: number | string) => Promise<IntervalAnswer | NoAnswer>;
   refreshAwaiting: (factory: Factory) => Promise<RefreshAnswer | NoAnswer>;
 };

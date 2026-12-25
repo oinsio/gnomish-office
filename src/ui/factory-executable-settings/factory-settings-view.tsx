@@ -1,4 +1,4 @@
-import { type SubmitEvent, useId } from "react";
+import { type ReactNode, type SubmitEvent, useId } from "react";
 import { ChoiceListView } from "../choice-list/choice-list-view.tsx";
 import type { FactorySettingsModel } from "./factory-settings-view-model.ts";
 import "./factory-settings-view.css";
@@ -27,12 +27,23 @@ function PathField({ field }: { field: FactorySettingsModel["pathField"] }) {
   );
 }
 
-export function FactorySettingsView({ settings }: { settings: FactorySettingsModel }) {
+type FactorySettingsViewProps = {
+  settings: FactorySettingsModel;
+  /** Кнопка «Скрыть». */
+  hideButton: ReactNode;
+  /** Этапы конвейера фабрики. */
+  pipeline: ReactNode;
+};
+
+export function FactorySettingsView({ settings, hideButton, pipeline }: FactorySettingsViewProps) {
   const { name, clones, pathField, location, foundText, troubleTexts, refusalText } = settings;
   const nameId = useId();
   return (
     <fieldset className="factory-settings" aria-labelledby={nameId}>
-      <h3 id={nameId}>{name}</h3>
+      <div className="factory-title">
+        <h3 id={nameId}>{name}</h3>
+        {hideButton}
+      </div>
       {clones && <ChoiceListView list={clones} />}
       <PathField field={pathField} />
       {location && (
@@ -51,6 +62,7 @@ export function FactorySettingsView({ settings }: { settings: FactorySettingsMod
           {refusalText}
         </p>
       )}
+      {pipeline}
     </fieldset>
   );
 }

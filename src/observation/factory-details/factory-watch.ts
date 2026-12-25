@@ -5,17 +5,20 @@ import type { Factory, FactoryList } from "../contract.ts";
 import type { Executables } from "../factory-executable/executables.ts";
 import { createStatusReading } from "../factory-status/status-reading.ts";
 import type { createPages } from "../open-pages/open-pages.ts";
+import type { PipelineWatch } from "../pipeline-reading/pipeline-watch.ts";
 import { createDetailsWatch, type DetailsReading } from "./details-watch.ts";
 
 type Surroundings = {
   pages: ReturnType<typeof createPages>;
   executables: Executables;
   startBoard: StartBoard;
+  pipelines: PipelineWatch;
   clock: Clock;
 };
 
 /** Читает о фабриках, пока есть открытые страницы, и сообщает страницам, что узнало. */
-export function createFactoryWatch({ pages, executables, startBoard, clock }: Surroundings) {
+export function createFactoryWatch(surroundings: Surroundings) {
+  const { pages, executables, startBoard, pipelines, clock } = surroundings;
   const awaiting = createAwaitingWatch({ startBoard, clock, tell: pages.awaiting.publish });
   const details = createDetailsWatch(createStatusReading(clock), executables, accept);
   let factories: readonly Factory[] = [];
@@ -31,6 +34,7 @@ export function createFactoryWatch({ pages, executables, startBoard, clock }: Su
       })),
       brokenExecutablesFile: reading.brokenFile,
     });
+    pipelines.follow(reading.factories);
     followAwaiting();
   }
 
@@ -49,6 +53,8 @@ export function createFactoryWatch({ pages, executables, startBoard, clock }: Su
     awaiting,
     followAwaiting,
     follow(list: FactoryList) {
+      // Сведений о фабриках не будет, а промежуток сверки человек видит и без фабрик.
+      if (list.factories.length === 0) pipelines.follow([]);
       if (JSON.stringify(list.factories) === JSON.stringify(factories)) return;
       factories = list.factories;
       void details.follow(factories);
@@ -58,6 +64,7 @@ export function createFactoryWatch({ pages, executables, startBoard, clock }: Su
     stop() {
       details.stop();
       awaiting.stop();
+      pipelines.stop();
       factories = [];
       lastReading = undefined;
     },

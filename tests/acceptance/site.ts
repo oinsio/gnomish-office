@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, type Request } from "@playwright/test";
 import type { Application } from "./application.ts";
+import { findInFactoriesSection } from "./factories-section.ts";
 import { annaHome } from "./human-computer.ts";
 
 /** На странице столько остановок не бывает. */
@@ -93,9 +94,17 @@ function findOnPage(page: Page, real: (text: string) => string) {
     overview: page.locator(".factory-overview"),
     settingsHint: page.getByRole("button", { name: "Открыть настройки" }),
     factoryGroups: page.locator(".factories-section").getByRole("group"),
+    /** Выбор клона и сохранение пути к исполняемому файлу. */
+    executableButtons: page
+      .locator(".factories-section")
+      .getByRole("group")
+      .locator(".choice-list-row, form button"),
+    ...findInFactoriesSection(page),
+    hiddenHint: page.locator(".hidden-hint"),
     settingsOf,
     cloneRow: (name: string) => settingsOf(name).getByRole("button", { name: /^Клон: / }),
     executableField: (name: string) => settingsOf(name).getByLabel("Путь к исполняемому файлу"),
+    announcement: page.locator(".factories-section .announcement"),
     saveButton: (name: string) => settingsOf(name).getByRole("button", { name: "Сохранить" }),
     search: page.getByRole("textbox", { name: "Поиск" }),
     pathField: page.getByLabel("Путь к папке фабрик"),
@@ -129,6 +138,8 @@ function createNavigation(page: Page, application: Application, { list }: Visibl
   return {
     visit,
     isOpen,
+    /** Путь открытой страницы, например `/settings`. */
+    address: () => new URL(page.url()).pathname,
     openSettings,
     closeList,
     async openMainPage() {

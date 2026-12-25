@@ -4,12 +4,18 @@ import { factoryDetails } from "../../../tests/fixtures/show-office.tsx";
 import { createPages, type Page } from "./open-pages.ts";
 
 const createPage = (changed: Partial<Page> = {}) => {
-  const listener = { acceptList: vi.fn(), acceptDetails: vi.fn(), acceptAwaiting: vi.fn() };
+  const listener = {
+    acceptList: vi.fn(),
+    acceptDetails: vi.fn(),
+    acceptAwaiting: vi.fn(),
+    acceptPipelines: vi.fn(),
+  };
   return { listener, openFactory: undefined, ...changed };
 };
 
 const bakery = factory("bakery");
 const running = factoryDetails([{ factory: bakery }]);
+const pipelines = { factories: [], checkIntervalSeconds: 60, brokenSettingsFile: null };
 const stopped = factoryDetails([
   { factory: bakery, report: { status: "stopped", writtenAt: "2026-01-15T12:00:00Z" } },
 ]);
@@ -32,16 +38,20 @@ test("Закрыли последнюю страницу: новая не пол
   pages.add(first);
   pages.details.publish(running);
   pages.awaiting.publish([]);
+  pages.pipelines.publish(pipelines);
   pages.remove(first);
   expect(pages.hasNone()).toBe(true);
   pages.add(second);
   expect(second.listener.acceptDetails).not.toHaveBeenCalled();
   expect(second.listener.acceptAwaiting).not.toHaveBeenCalled();
+  expect(second.listener.acceptPipelines).not.toHaveBeenCalled();
   pages.details.publish(running);
+  pages.pipelines.publish(pipelines);
   pages.add(createPage());
   pages.remove(second);
   pages.add(late);
   expect(late.listener.acceptDetails).toHaveBeenCalledWith(running);
+  expect(late.listener.acceptPipelines).toHaveBeenCalledWith(pipelines);
 });
 
 // Scenario: observation/awaiting-tasks / Человек открыл другую фабрику

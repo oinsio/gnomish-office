@@ -6,6 +6,8 @@ import {
   placeChangeSchema,
   refreshAnswerSchema,
 } from "../../observation/contract.ts";
+import { hidingAnswerSchema } from "../../observation/hiding-contract.ts";
+import { intervalAnswerSchema } from "../../observation/pipeline-contract.ts";
 import type { ValueOf } from "../../shared/named-values.ts";
 import { type NoAnswer, noAnswer, type OfficeRequests } from "../../ui/office-requests.ts";
 import { ContentType, HttpHeader, HttpMethod } from "../http.ts";
@@ -62,5 +64,8 @@ export const requests: Omit<OfficeRequests, "showFactory"> = {
     send(executableChangeSchema, ApiAddress.factoryClone, { factory, clone }),
   choosePath: (factory, path) =>
     send(executableChangeSchema, ApiAddress.factoryExecutable, { factory, path }),
+  hide: (record) => send(hidingAnswerSchema, ApiAddress.hidden, record),
+  reveal: (record) => send(hidingAnswerSchema, ApiAddress.hidden, record, HttpMethod.delete),
+  setCheckInterval: (seconds) => send(intervalAnswerSchema, ApiAddress.checkInterval, { seconds }),
   refreshAwaiting: (factory) => send(refreshAnswerSchema, ApiAddress.awaitingTasks, { factory }),
 };

@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { text } from "node:stream/consumers";
 import { z } from "zod";
-import { factorySchema } from "../observation/contract.ts";
+import { factorySchema, hiddenRecordSchema } from "../observation/contract.ts";
 import type { Observation } from "../observation/observation.ts";
 import { streamEvents } from "./connection/event-stream.ts";
 import type { PageConnections } from "./connection/page-connections.ts";
@@ -58,6 +58,8 @@ const openFactoryWishSchema = z.object({
 });
 const cloneWishSchema = z.object({ factory: factorySchema, clone: z.string() });
 const executableWishSchema = z.object({ factory: factorySchema, path: z.string() });
+/** Негодное значение доходит до правила, чтобы отказ был один и тот же. */
+const intervalWishSchema = z.object({ seconds: z.unknown() });
 const refreshWishSchema = z.object({ factory: factorySchema });
 
 const answerFolder: RequestHandler = async ({ observation }, request, response) => {
@@ -95,6 +97,19 @@ const answers: Record<string, RequestHandler> = {
   [`${HttpMethod.post} ${ApiAddress.factoryExecutable}`]: answerWish(
     executableWishSchema,
     ({ observation }, { factory, path }) => observation.choosePath(factory, path),
+  ),
+  // Скрыть и вернуть может любая страница приложения: скрытие ничего не запускает.
+  [`${HttpMethod.post} ${ApiAddress.hidden}`]: answerWish(
+    hiddenRecordSchema,
+    ({ observation }, record) => observation.hide(record),
+  ),
+  [`${HttpMethod.delete} ${ApiAddress.hidden}`]: answerWish(
+    hiddenRecordSchema,
+    ({ observation }, record) => observation.reveal(record),
+  ),
+  [`${HttpMethod.post} ${ApiAddress.checkInterval}`]: answerWish(
+    intervalWishSchema,
+    ({ observation }, { seconds }) => observation.setCheckInterval(seconds),
   ),
   [`${HttpMethod.post} ${ApiAddress.awaitingTasks}`]: answerWish(
     refreshWishSchema,

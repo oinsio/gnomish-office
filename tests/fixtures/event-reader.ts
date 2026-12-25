@@ -1,10 +1,12 @@
 import type { FactoryDetails, FactoryList } from "../../src/observation/contract.ts";
+import type { Pipelines } from "../../src/observation/pipeline-contract.ts";
 
 const betweenMessages = "\n\n";
 
 type LastMessages = {
   list?: FactoryList;
   details?: FactoryDetails;
+  pipelines?: Pipelines;
   connected?: { connection: string };
 };
 
@@ -36,6 +38,7 @@ export async function readEvents(address: string) {
   return {
     last: () => last.list,
     details: () => last.details,
+    pipelines: () => last.pipelines,
     connection: () => last.connected?.connection,
     projects: () => last.list?.factories.map(({ project }) => project),
     homes: () => last.list?.searchPlaces.map(({ home }) => home),

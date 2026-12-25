@@ -35,6 +35,7 @@ export function streamEvents(
     acceptList: send(StreamEvent.list),
     acceptDetails: send(StreamEvent.details),
     acceptAwaiting: send(StreamEvent.awaiting),
+    acceptPipelines: send(StreamEvent.pipelines),
   });
   const connection = connections.add(page);
   send(StreamEvent.connected)({ connection });

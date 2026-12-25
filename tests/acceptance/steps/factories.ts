@@ -182,6 +182,10 @@ Given("в папке {value} нет фабрик", ({ computer }, home: string) 
   rmSync(computer.real(`${home}/projects`), { recursive: true, force: true });
 });
 
+Given("фабрик нет", ({ computer }) => {
+  expect(computer.projects()).toEqual([]);
+});
+
 Given("папки {value} не существует", ({ computer }, home: string) => {
   expect(home).toBe(annaHome);
   rmSync(computer.real(home), { recursive: true });

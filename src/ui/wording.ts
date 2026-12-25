@@ -22,6 +22,10 @@ export const describeMoment = (moment: Temporal.Instant, { language, clock }: Wo
     timeStyle: "short",
   });
 
+/** День в виде, принятом для языка. */
+export const describeDay = (moment: Temporal.Instant, { language, clock }: Wording): string =>
+  moment.toLocaleString(language, { timeZone: clock.timeZone(), dateStyle: "medium" });
+
 /** Время без даты. Годится, только если понятно, какой это день. */
 export const describeTime = (moment: Temporal.Instant, { language, clock }: Wording): string =>
   moment.toLocaleString(language, {

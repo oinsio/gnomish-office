@@ -140,6 +140,28 @@ test("Две фабрики одного проекта: один клон и о
   expect([numbersOf(bakery), numbersOf(second)]).toEqual([["155"], ["155"]]);
 });
 
+// Скрытая фабрика пропадает из найденных, поэтому здесь её просто перестают называть.
+// Scenario: observation/hidden-factories / Исполняемый файл скрытой фабрики не запускается
+test("Фабрику скрыли при открытой странице: 5 минут исполняемый файл ради неё не запускается", async () => {
+  const { follow, programs } = createWatch();
+  follow([followed(bakery, { isOpen: true }), followed(weather)]);
+  await programs.answer(0, board(155));
+  await programs.answer(1, board(156));
+  follow([followed(weather)]);
+  await pass(300);
+  expect(programs.clones()).toEqual(["/bakery", "/weather", "/weather"]);
+});
+
+// Scenario: observation/hidden-factories / Клон общий со скрытой фабрикой
+test("Скрыты обе фабрики одного клона: запусков для него больше нет", async () => {
+  const { follow, programs } = createWatch();
+  follow([followed(bakery), followed(second)]);
+  await programs.answer(0, board(155));
+  follow([]);
+  await pass(300);
+  expect(programs.clones()).toEqual(["/bakery"]);
+});
+
 // Scenario: observation/awaiting-tasks / Две фабрики одного проекта
 test.each([
   ["разные исполняемые файлы", { path: "/opt/gnomish" }],

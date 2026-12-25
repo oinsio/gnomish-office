@@ -1,0 +1,151 @@
+# Stage goal, shown to the gnome.
+purpose: triage every finding in the change's review-code.md, fix the ones worth fixing with TDD, reject the rest with evidence, and keep CI green
+# The checkout, plus the change, the implementation and the review of it.
+inputs:
+  - kind: source
+  - kind: internal
+    producerOutputId: openspec-change
+  - kind: internal
+    producerOutputId: implementation-diff
+  - kind: internal
+    producerOutputId: code-review-report
+# Name of what the stage produces.
+outputs:
+  - id: code-review-resolution
+# Who does the work: a Claude Code CLI agent.
+executor:
+  type: agent-cli
+  model: sonnet
+  # Only these four keys are accepted.
+  settings:
+    # Agent turns per round. TDD, hooks and scoped mutation runs are turn-hungry.
+    # Doubled (was 80) when tasks outgrew the previous limit.
+    maxTurns: 160
+    # Round is killed after this; counts as infra failure, not an attempt.
+    # Doubled (was 3600s) when tasks outgrew the previous limit.
+    roundTimeout: 7200s
+    # Cannot widen what .claude/settings.json denies.
+    allowedTools:
+      - Read
+      - Glob
+      - Grep
+      - Edit
+      - Write
+      - Bash
+      - Skill
+    # No subagents, no web, no scheduling.
+    disallowedTools:
+      - Agent
+      - ScheduleWakeup
+      - SendMessage
+      - ToolSearch
+      - WebFetch
+      - WebSearch
+# Prompt for the gnome.
+instructions: stages/fix-code/instructions.md
+# Run in order after each round (sh -c, POSIX), cheap to expensive, one at a time.
+# A failure is fed back and burns an attempt.
+verify:
+  # Every finding carries a final status, and every status a resolution.
+  - type: command
+    command: |
+      . .gnomish/lib/task-change.sh
+      review="$reports/review-code.md"
+      [ -f "$review" ] || { echo "$review is missing - the review-code stage left it there; restore it from git"; exit 1; }
+      open=$(grep -nE '^- Status: open' "$review" || true)
+      [ -z "$open" ] || { echo "$open"; echo "these findings are still open - fix or reject each one, see stages/fix-code/instructions.md"; exit 1; }
+      bad=$(grep -nE '^- Status: ' "$review" | grep -vE '^[0-9]+:- Status: (fixed|rejected \((false-positive|contradicts-spec|harmful|out-of-scope|not-worth-it)\))$' || true)
+      [ -z "$bad" ] || { echo "$bad"; echo "a status reads 'fixed' or 'rejected (false-positive|contradicts-spec|harmful|out-of-scope|not-worth-it)'"; exit 1; }
+      findings=$(grep -cE '^### R[0-9]+ — ' "$review" || true)
+      resolutions=$(grep -cE '^- Resolution: .{20,}' "$review" || true)
+      [ "$resolutions" = "$findings" ] || { echo "$review has $findings findings but $resolutions '- Resolution:' lines of substance - every finding gets one, right after its Status"; exit 1; }
+  # The worktree starts without node_modules; idempotent and fast once installed.
+  - type: command
+    command: pnpm install --frozen-lockfile --prefer-offline
+  # The fix must not reopen tasks.
+  - type: command
+    command: >-
+      . .gnomish/lib/task-change.sh;
+      if grep -n '^[[:space:]]*- \[ \]' "$change/tasks.md";
+      then echo "the tasks listed above are open again - the fix-code stage must leave tasks.md as implement left it"; exit 1; fi
+  # Files this branch added or changed under packages/client/src stay under the 300-line hard cap.
+  - type: command
+    command: >-
+      start=$(git log --format='%H %s' | awk '$2 == "gnomish:" && $3 == "task" && $4 == "started" { print $1; exit }');
+      base=$(git rev-parse "$start^" 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null) || { echo "cannot tell where this task branch started: no 'gnomish: task started' commit and no origin/main"; exit 1; };
+      oversized=$({ git diff --name-only --diff-filter=AM "$base" -- packages/client/src;
+      git ls-files -o --exclude-standard packages/client/src; } | sort -u |
+      while read -r file; do [ -f "$file" ] && lines=$(wc -l < "$file") && [ "$lines" -gt 300 ] && echo "$file: $lines lines"; done);
+      [ -z "$oversized" ] || { echo "$oversized"; echo "these files exceed the 300-line hard cap - split them, see .claude/rules/process-invariants.md"; exit 1; }
+  - type: command
+    command: pnpm lint
+  - type: command
+    command: pnpm typecheck
+  - type: command
+    command: pnpm test
+  - type: command
+    command: pnpm build
+  - type: command
+    command: pnpm --filter @bakery/client check:bundle-size
+  # BDD E2E via playwright-bdd; needs Chromium from `playwright install chromium` on this host.
+  - type: command
+    command: pnpm --filter @bakery/client test:bdd
+  # The fixer edits only packages/client/, docs/ outside docs/adr/, the handoff/ folder of the
+  # reports and the resolutions in review-code.md; the contract and the process files stay as
+  # they were when the stage started.
+  - type: command
+    command: |
+      . .gnomish/lib/task-change.sh
+      since=$(git log --format='%H %s' | awk '$2 == "gnomish:" && $3 == "round" && $4 !~ /^fix-code#/ { print $1; exit }')
+      start=$(git log --format='%H %s' | awk '$2 == "gnomish:" && $3 == "task" && $4 == "started" { print $1; exit }')
+      [ -n "$since" ] || since=$(git rev-parse "$start^" 2>/dev/null || git merge-base HEAD origin/main)
+      changed=$({ git diff --name-only "$since"; git ls-files -o --exclude-standard; } | sort -u | grep -v '^\.gnomish-task/' || true)
+      outside=$(printf '%s\n' "$changed" | grep . | grep -E -v '^(packages/client/|docs/)' | grep -vxF "$reports/review-code.md" | grep -v "^$reports/handoff/" || true)
+      outside=$(printf '%s\n' "$outside" $(printf '%s\n' "$changed" | grep '^docs/adr/') | grep . || true)
+      [ -z "$outside" ] || { echo "$outside"; echo "the fix-code stage edits only packages/client/, docs/ outside docs/adr/, $reports/handoff/ and the resolutions in $reports/review-code.md - restore the files above with: git checkout $since -- <file>"; exit 1; }
+  # A regenerated handoff patch still applies to the branch as committed.
+  - type: command
+    command: |
+      . .gnomish/lib/task-change.sh
+      for patch in "$reports"/handoff/*.patch; do
+        [ -e "$patch" ] || continue
+        git apply --check "$patch" || { echo "$patch does not apply to the branch - regenerate it as .gnomish/stages/specify/handoff.md describes"; exit 1; }
+      done
+  # review-code.md is the reviewer's record: only its Status lines and the added Resolution
+  # lines change.
+  - type: command
+    command: |
+      . .gnomish/lib/task-change.sh
+      since=$(git log --format='%H %s' | awk '$2 == "gnomish:" && $3 == "round" && $4 !~ /^fix-code#/ { print $1; exit }')
+      start=$(git log --format='%H %s' | awk '$2 == "gnomish:" && $3 == "task" && $4 == "started" { print $1; exit }')
+      [ -n "$since" ] || since=$(git rev-parse "$start^" 2>/dev/null || git merge-base HEAD origin/main)
+      review="$reports/review-code.md"
+      hunks=$(git diff -U0 "$since" -- "$review" | grep -E '^[-+]' | grep -vE '^(---|\+\+\+) ' || true)
+      removed=$(printf '%s\n' "$hunks" | grep -E '^-' | grep -vxF -- '-- Status: open' || true)
+      added=$(printf '%s\n' "$hunks" | grep -E '^\+' | grep -vE '^\+(- Status: |- Resolution: |  +[^ ])' || true)
+      [ -z "$removed$added" ] || { printf '%s\n' "$removed" "$added" | grep .; echo "only the '- Status:' lines and the new '- Resolution:' lines (continuation lines indented) of $review may change - restore the rest with: git checkout $since -- $review, then re-apply the statuses"; exit 1; }
+  # LLM judge checks each fix and challenges each rejection; read-only. Opus, like the
+  # reviewer: it arbitrates between the reviewer and the fixer.
+  - type: judge
+    criteriaFile: stages/fix-code/acceptance.md
+    model: opus
+    settings:
+      # Room to check every criterion, not just the first few findings. The judge is read-only
+      # (Read/Grep/Glob only, hard-wired by the factory) and pays a turn per file it opens; the
+      # implement judge ran out at 30 on a 187-file change and escalated without a verdict.
+      # Doubled (was 60) when tasks outgrew the previous limit.
+      maxTurns: 120
+      disallowedTools:
+        - Bash
+        - Agent
+        - ScheduleWakeup
+        - SendMessage
+        - ToolSearch
+        - Edit
+        - Write
+        - WebFetch
+        - WebSearch
+    # Judge runs; must be odd, majority wins.
+    votes: 1
+# auto = go to next stage; manual = wait for a human.
+advancement: auto

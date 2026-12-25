@@ -6,6 +6,8 @@ const defaultPort = 4747;
 const highestPort = 65535;
 const applicationFolder = ".gnomish-office";
 const placesFileName = "search-places.json";
+const hiddenFileName = "hidden.json";
+const settingsFileName = "settings.json";
 const executablesFileName = "factory-executables.json";
 
 /** Пустая переменная считается незаданной. */
@@ -44,6 +46,10 @@ export type Settings = {
   opensBrowser: boolean;
   isDevelopment: boolean;
   searchPlaces: { homeFolder: string; defaultHome: string; placesFile: string };
+  /** Файл, в котором приложение помнит скрытые фабрики и проекты. */
+  hiddenFile: string;
+  /** Файл с общими настройками приложения. */
+  settingsFile: string;
   /** Файл с клонами и путями к исполняемым файлам фабрик. */
   executablesFile: string;
 };
@@ -68,6 +74,8 @@ export function readSettings(sources: SettingSources): Settings | { wrong: Wrong
       defaultHome: defaultFactoryHome(parsed.data.GNOMISH_HOME, homeFolder),
       placesFile: join(homeFolder, applicationFolder, placesFileName),
     },
+    hiddenFile: join(homeFolder, applicationFolder, hiddenFileName),
+    settingsFile: join(homeFolder, applicationFolder, settingsFileName),
     executablesFile: join(homeFolder, applicationFolder, executablesFileName),
   };
 }

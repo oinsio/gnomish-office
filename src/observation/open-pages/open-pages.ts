@@ -5,12 +5,14 @@ import {
   type FactoryList,
   isSameFactory,
 } from "../contract.ts";
+import type { Pipelines } from "../pipeline-contract.ts";
 
 /** Что получает открытая страница. Каждое сообщение несёт сведения целиком. */
 export type PageListener = {
   acceptList: (list: FactoryList) => void;
   acceptDetails: (details: FactoryDetails) => void;
   acceptAwaiting: (tasks: AwaitingTasks) => void;
+  acceptPipelines: (pipelines: Pipelines) => void;
 };
 
 /** Рассылает сведения и помнит последние. То же самое второй раз не отправляет. */
@@ -43,16 +45,22 @@ export function createPages() {
   const awaiting = createBroadcast<AwaitingTasks>((message) =>
     toEach(({ acceptAwaiting }) => acceptAwaiting(message)),
   );
+  const pipelines = createBroadcast<Pipelines>((message) =>
+    toEach(({ acceptPipelines }) => acceptPipelines(message)),
+  );
 
   return {
     details,
     awaiting,
+    pipelines,
     hasNone: () => pages.size === 0,
     add(page: Page) {
       const lastDetails = details.last();
       const lastAwaiting = awaiting.last();
       if (lastDetails) page.listener.acceptDetails(lastDetails);
       if (lastAwaiting) page.listener.acceptAwaiting(lastAwaiting);
+      const lastPipelines = pipelines.last();
+      if (lastPipelines) page.listener.acceptPipelines(lastPipelines);
       pages.add(page);
     },
     remove(page: Page) {
@@ -60,6 +68,7 @@ export function createPages() {
       if (pages.size > 0) return;
       details.forget();
       awaiting.forget();
+      pipelines.forget();
     },
     isOpenSomewhere: (factory: Factory) =>
       [...pages].some(({ openFactory }) => openFactory && isSameFactory(openFactory, factory)),

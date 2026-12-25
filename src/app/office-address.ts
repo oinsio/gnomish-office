@@ -19,6 +19,8 @@ export const ApiAddress = {
   openFactory: `${apiRoot}open-factory`,
   factoryClone: `${apiRoot}factory-clone`,
   factoryExecutable: `${apiRoot}factory-executable`,
+  hidden: `${apiRoot}hidden`,
+  checkInterval: `${apiRoot}check-interval`,
   awaitingTasks: `${apiRoot}awaiting-tasks`,
 } as const;
 
@@ -32,6 +34,7 @@ export const StreamEvent = {
   list: "list",
   details: "details",
   awaiting: "awaiting",
+  pipelines: "pipelines",
   /** Номер подключения. Называя его, страница сообщает, какая фабрика на ней открыта. */
   connected: "connected",
   alive: "alive",

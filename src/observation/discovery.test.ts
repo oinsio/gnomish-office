@@ -26,6 +26,7 @@ function createComputer(paths: string[]) {
       homeFolder: folder.path,
       defaultHome: join(folder.path, ".gnomish"),
       placesFile: join(folder.path, ".gnomish-office/search-places.json"),
+      hiddenFile: join(folder.path, ".gnomish-office/hidden.json"),
     },
   };
 }

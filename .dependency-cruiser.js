@@ -8,6 +8,9 @@ const nodeModules = builtinModules.filter((name) => !name.startsWith("_"));
  */
 const observationModels = [
   "factory-status/observed-factory",
+  "hidden-factories/hidden-list",
+  "pipeline-reading/pipeline-knowledge",
+  "pipeline-reading/check-interval",
   "factory-executable/factory-executable",
   "awaiting-tasks/awaiting-knowledge",
   "awaiting-tasks/asking-schedule",
@@ -22,7 +25,7 @@ export default {
       name: "workshop-stands-alone",
       comment: "Правило 1. «Цех» не зависит от других контекстов, библиотек показа, сети и файлов.",
       severity: "error",
-      from: { path: "^src/workshop/" },
+      from: { path: "^src/workshop/", pathNot: "\\.test\\.ts$" },
       to: { pathNot: "^src/(workshop|shared)/" },
     },
     {
@@ -37,7 +40,10 @@ export default {
       comment: "«Интерфейс» видит у «Наблюдения» только вид списка.",
       severity: "error",
       from: { path: "^src/ui/" },
-      to: { path: "^src/observation/", pathNot: "^src/observation/contract\\.ts$" },
+      to: {
+        path: "^src/observation/",
+        pathNot: "^src/observation/(hiding-|pipeline-)?contract\\.ts$",
+      },
     },
     {
       name: "only-open-files",
@@ -55,7 +61,7 @@ export default {
       to: {
         pathNot: [
           observationModel,
-          "^src/observation/contract\\.ts$",
+          "^src/observation/(hiding-|pipeline-)?contract\\.ts$",
           "^src/observation/folder-reading/full-path\\.ts$",
           "^src/(shared|workshop)/",
           // Складывает пути как строки и к диску не обращается.

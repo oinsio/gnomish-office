@@ -1,4 +1,5 @@
 import type { Clock } from "../shared/clock.ts";
+import { createApplicationSettings } from "./application-settings/application-settings.ts";
 import { createBoardStart } from "./awaiting-tasks/board-run.ts";
 import {
   type ExecutableChange,
@@ -6,19 +7,28 @@ import {
   ExecutableRefusal,
   type Factory,
   type FactoryList,
+  type HiddenRecord,
   isSameFactory,
   type RefreshAnswer,
   RefreshOutcome,
 } from "./contract.ts";
-import { createDiscovery, type FactoryDiscovery } from "./discovery.ts";
+import { createDiscovery, type DiscoverySettings, type FactoryDiscovery } from "./discovery.ts";
 import { createFactoryWatch } from "./factory-details/factory-watch.ts";
 import { createExecutables, type ExecutablesSettings } from "./factory-executable/executables.ts";
+import type { HidingAnswer } from "./hiding-contract.ts";
 import { createPages, type Page, type PageListener } from "./open-pages/open-pages.ts";
-import type { SearchPlacesSettings } from "./search-places/search-places.ts";
+import type { IntervalAnswer, Pipelines } from "./pipeline-contract.ts";
+import { createGitStart, hasRepository } from "./pipeline-reading/git-run.ts";
+import { createPipelineSource } from "./pipeline-reading/pipeline-source.ts";
+import { createPipelineWatch } from "./pipeline-reading/pipeline-watch.ts";
 
 export type { PageListener };
 
-export type ObservationSettings = SearchPlacesSettings & ExecutablesSettings;
+export type ObservationSettings = DiscoverySettings &
+  ExecutablesSettings & {
+    /** Файл с общими настройками приложения. */
+    settingsFile: string;
+  };
 
 export type OpenPage = {
   /** Называет фабрику, которая сейчас открыта на странице. */
@@ -26,12 +36,15 @@ export type OpenPage = {
   close: () => void;
 };
 
-export type Observation = Omit<FactoryDiscovery, "subscribe"> & {
+export type Observation = Omit<FactoryDiscovery, "subscribe" | "hide"> & {
   openPage: (listener: PageListener) => OpenPage;
+  hide: (record: HiddenRecord) => Promise<HidingAnswer>;
   chooseClone: (factory: Factory, clone: string) => Promise<ExecutableChange>;
   choosePath: (factory: Factory, typed: string) => Promise<ExecutableChange>;
   refreshAwaiting: (factory: Factory) => Promise<RefreshAnswer>;
-  /** Останавливает исполняемые файлы, которые ещё не ответили. */
+  /** Просьба приходит снаружи, поэтому вместо числа секунд в ней бывает что угодно. */
+  setCheckInterval: (seconds: unknown) => Promise<IntervalAnswer>;
+  /** Останавливает исполняемые файлы и Git, которые ещё не ответили. */
   stopPrograms: () => Promise<void>;
 };
 
@@ -51,6 +64,23 @@ async function readList(discovery: FactoryDiscovery): Promise<FactoryList> {
   }
 }
 
+const includesFactory = ({ factories }: FactoryList, factory: Factory) =>
+  factories.some((found) => isSameFactory(found, factory));
+
+/** Наблюдение за конвейерами в настоящем Git. О том, что узнало, говорит функции `tell`. */
+const createPipelines = (
+  { settingsFile }: ObservationSettings,
+  environment: NodeJS.ProcessEnv,
+  clock: Clock,
+  tell: (pipelines: Pipelines) => void,
+) =>
+  createPipelineWatch({
+    source: createPipelineSource({ startGit: createGitStart(environment), hasRepository }),
+    settings: createApplicationSettings(settingsFile),
+    clock,
+    tell,
+  });
+
 /** Всё, что приложение знает о фабриках компьютера и о чём его могут попросить. */
 export function createObservation(
   settings: ObservationSettings,
@@ -61,7 +91,8 @@ export function createObservation(
   const pages = createPages();
   const executables = createExecutables(settings);
   const startBoard = createBoardStart(environment);
-  const watch = createFactoryWatch({ pages, executables, startBoard, clock });
+  const pipelines = createPipelines(settings, environment, clock, pages.pipelines.publish);
+  const watch = createFactoryWatch({ pages, executables, startBoard, pipelines, clock });
   let stopDiscovery: (() => void) | undefined;
 
   function openPage(listener: PageListener): OpenPage {
@@ -89,8 +120,7 @@ export function createObservation(
     watch.stop();
   }
 
-  const isFound = async (factory: Factory) =>
-    (await readList(discovery)).factories.some((found) => isSameFactory(found, factory));
+  const isFound = async (factory: Factory) => includesFactory(await readList(discovery), factory);
 
   async function changeExecutable(factory: Factory, change: () => Promise<ExecutableChange>) {
     if (!(await isFound(factory))) return unknownFactory;
@@ -104,6 +134,8 @@ export function createObservation(
     addPlace: discovery.addPlace,
     removePlace: discovery.removePlace,
     openFolder: discovery.openFolder,
+    hide: async (record) => discovery.hide(record, await readList(discovery)),
+    reveal: discovery.reveal,
     chooseClone: (factory, clone) =>
       changeExecutable(factory, () => executables.chooseClone(factory, clone)),
     choosePath: (factory, typed) =>
@@ -113,6 +145,9 @@ export function createObservation(
       watch.awaiting.askNow(factory);
       return { outcome: RefreshOutcome.asked };
     },
-    stopPrograms: watch.awaiting.stopPrograms,
+    setCheckInterval: pipelines.setCheckInterval,
+    async stopPrograms() {
+      await Promise.all([watch.awaiting.stopPrograms(), pipelines.stopPrograms()]);
+    },
   };
 }

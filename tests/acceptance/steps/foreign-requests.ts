@@ -24,13 +24,20 @@ Then("подключение не устанавливается", async ({ appl
   await expect(application.connection()).rejects.toThrow();
 });
 
+/** Адрес без сайта называет страницу приложения, и она открывается во втором окне. */
+const isOwnPage = (address: string) => address.startsWith("/");
+
 /** Человек разрешил чужому сайту обращаться к этому компьютеру, и защищает только приложение. */
-Given("в том же браузере открыта страница {value}", async ({ context, page }, address: string) => {
-  await context.grantPermissions(["local-network-access"], { origin: address });
-  const blank = { contentType: "text/html", body: "<h1>Чужой сайт</h1>" };
-  await page.route(`${address}/**`, (route) => route.fulfill(blank));
-  await page.goto(address);
-});
+Given(
+  "в том же браузере открыта страница {value}",
+  async ({ context, page, secondSite }, address: string) => {
+    if (isOwnPage(address)) return secondSite.visit(address);
+    await context.grantPermissions(["local-network-access"], { origin: address });
+    const blank = { contentType: "text/html", body: "<h1>Чужой сайт</h1>" };
+    await page.route(`${address}/**`, (route) => route.fulfill(blank));
+    await page.goto(address);
+  },
+);
 
 When("эта страница просит приложение добавить место поиска", async ({ computer, site }) => {
   const home = "/Volumes/work/gnomish";

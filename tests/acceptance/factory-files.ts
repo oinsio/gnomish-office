@@ -93,6 +93,7 @@ export function createFactoryFiles(computer: HumanComputer) {
 
   return {
     project,
+    allClones: () => [...projects.values()].flatMap(({ clones }) => clones),
     updateTracker,
     registerClones,
     registerUsualClone,

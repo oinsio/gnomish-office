@@ -8,6 +8,7 @@ import {
   isSameFactory,
   Knowledge,
 } from "../../observation/contract.ts";
+import type { Pipelines } from "../../observation/pipeline-contract.ts";
 import type { Clock, Temporal } from "../../shared/clock.ts";
 import { describeFactory } from "../factory-names.ts";
 import { describeShortCount } from "../factory-overview/awaiting-texts.ts";
@@ -31,6 +32,8 @@ export type ReceivedNews = {
   /** Сведений о фабриках нет, пока приложение не прочитало их файлы. */
   details: FactoryDetails | undefined;
   awaiting: AwaitingTasks | undefined;
+  /** Конвейеров нет, пока приложение не прочитало свои настройки. */
+  pipelines: Pipelines | undefined;
   isConnected: boolean;
 };
 
@@ -82,7 +85,7 @@ export function useMainPage(settings: MainPageSettings): MainPageModel {
   const { selected, choose, acceptFound } = useStore(selectedFactory);
   useLayoutEffect(() => acceptFound(list.factories), [list, acceptFound]);
 
-  const opening = findOpening(selected, list.factories);
+  const opening = findOpening(selected, list.factories, list.hidden);
   const factory = opening.state === OpeningState.open ? opening.factory : undefined;
   useEffect(() => showFactory(factory), [factory, showFactory]);
 
@@ -94,6 +97,7 @@ export function useMainPage(settings: MainPageSettings): MainPageModel {
       list,
       opening,
       onChoose: choose,
+      openSettings,
       describe: (listed) => describeInList(news, listed, wording),
     }),
     overview: useFactoryOverview({

@@ -1,0 +1,78 @@
+.factory-pipeline p {
+  overflow-wrap: anywhere;
+}
+
+.stages-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+}
+
+.stages-line::before {
+  content: "▸";
+}
+
+.stages-line[aria-expanded="true"]::before {
+  content: "▾";
+}
+
+.stages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stage-title,
+.checks li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+}
+
+/* Номер стоит в своём столбце, поэтому длинное название от него не отрывается. */
+.stages > li {
+  position: relative;
+  padding-left: 32px;
+}
+
+.stage-number {
+  position: absolute;
+  left: 0;
+  color: var(--soft);
+}
+
+.stage-name {
+  font-weight: 600;
+}
+
+.stage-name,
+.check-name,
+.factory-pipeline .mark {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.factory-pipeline .mark {
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--chip);
+  font-size: 14px;
+}
+
+.stages > li > p,
+.checks {
+  margin: 4px 0 0;
+}
+
+.checks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
