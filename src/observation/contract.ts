@@ -16,6 +16,9 @@ export const defaultInstanceName = "default";
 export const factoryKey = ({ home, project, instanceName }: Factory) =>
   JSON.stringify([home, project, instanceName]);
 
+export const isSameFactory = (first: Factory, second: Factory) =>
+  factoryKey(first) === factoryKey(second);
+
 const neverStartedProjectSchema = z.object({ home: z.string(), project: z.string() });
 export type NeverStartedProject = z.infer<typeof neverStartedProjectSchema>;
 

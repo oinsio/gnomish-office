@@ -3,7 +3,7 @@ import {
   type Factory,
   type FactoryDetails,
   type FactoryList,
-  factoryKey,
+  isSameFactory,
 } from "../contract.ts";
 
 /** Что получает открытая страница. Каждое сообщение несёт сведения целиком. */
@@ -49,7 +49,8 @@ export function createPages() {
     awaiting,
     hasNone: () => pages.size === 0,
     add(page: Page) {
-      const [lastDetails, lastAwaiting] = [details.last(), awaiting.last()];
+      const lastDetails = details.last();
+      const lastAwaiting = awaiting.last();
       if (lastDetails) page.listener.acceptDetails(lastDetails);
       if (lastAwaiting) page.listener.acceptAwaiting(lastAwaiting);
       pages.add(page);
@@ -61,8 +62,6 @@ export function createPages() {
       awaiting.forget();
     },
     isOpenSomewhere: (factory: Factory) =>
-      [...pages].some(
-        ({ openFactory }) => openFactory && factoryKey(openFactory) === factoryKey(factory),
-      ),
+      [...pages].some(({ openFactory }) => openFactory && isSameFactory(openFactory, factory)),
   };
 }

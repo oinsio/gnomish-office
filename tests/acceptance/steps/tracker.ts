@@ -9,7 +9,7 @@ const manyTasks = (count: number) =>
     task(`github:anna/shop#${200 + index}`, `Задача ${200 + index}`, "checkpoint"),
   );
 
-const wait = (files: FactoryFiles, name: string, count: number) =>
+const setAwaitingCount = (files: FactoryFiles, name: string, count: number) =>
   files.updateTracker(name, (known) => {
     known.awaiting = manyTasks(count);
   });
@@ -44,12 +44,13 @@ When(
 );
 
 Given("в трекере проекта {value} нет задач в ожидании", ({ factoryFiles }, name: string) =>
-  wait(factoryFiles, name, 0),
+  setAwaitingCount(factoryFiles, name, 0),
 );
 
 Given(
   /^в трекере проекта `(.+)` ждёт человека (\d+) задач[аи]?$/,
-  ({ factoryFiles }, name: string, count: string) => wait(factoryFiles, name, Number(count)),
+  ({ factoryFiles }, name: string, count: string) =>
+    setAwaitingCount(factoryFiles, name, Number(count)),
 );
 
 Given(
@@ -110,6 +111,6 @@ When(
   /^исполняемый файл фабрики `(.+)` снова отвечает, что человека ждёт (\d+) задачи$/,
   ({ factoryFiles }, name: string, count: string) => {
     factoryFiles.usual(name).failWith(undefined);
-    wait(factoryFiles, name, Number(count));
+    setAwaitingCount(factoryFiles, name, Number(count));
   },
 );

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { type Factory, factoryKey } from "../contract.ts";
+import { type Factory, isSameFactory } from "../contract.ts";
 import { expandTypedPath } from "../folder-reading/full-path.ts";
 
 /** Где Gnomish Factory обычно лежит внутри клона. */
@@ -17,7 +17,7 @@ type Choices = readonly ExecutableChoice[];
 const isAbout =
   (factory: Factory) =>
   (choice: ExecutableChoice): boolean =>
-    factoryKey(choice.factory) === factoryKey(factory);
+    isSameFactory(choice.factory, factory);
 
 // Requirement: observation/factory-executable / Клон по умолчанию
 /** Клон фабрики. Клон, которого у проекта больше нет, выбранным не считается. */
@@ -47,9 +47,9 @@ function change(
   factory: Factory,
   changed: Omit<ExecutableChoice, "factory">,
 ): Choices {
-  const isSame = isAbout(factory);
-  if (!choices.some(isSame)) return [...choices, { factory, ...changed }];
-  return choices.map((choice) => (isSame(choice) ? { ...choice, ...changed } : choice));
+  const isAboutFactory = isAbout(factory);
+  if (!choices.some(isAboutFactory)) return [...choices, { factory, ...changed }];
+  return choices.map((choice) => (isAboutFactory(choice) ? { ...choice, ...changed } : choice));
 }
 
 export const chooseClone = (choices: Choices, factory: Factory, clone: string): Choices =>

@@ -109,6 +109,23 @@ test("Клон не выбран, а путь полный: сказано, на
   expect(screen.getByText("Для фабрики bakery не выбран клон.")).toBeTruthy();
 });
 
+test("Клон и исполняемый файл на месте: исправлять нечего", () => {
+  openSettings(known([bakery]));
+  expect(screen.getByText("Исполняемый файл фабрики bakery найден.")).toBeTruthy();
+  expect(document.querySelectorAll(".factory-settings .trouble")).toHaveLength(0);
+});
+
+test.each([
+  ["missing" as const, "Исполняемого файла фабрики bakery нет по пути /opt/gnomish."],
+  ["notRunnable" as const, "Файл /opt/gnomish нельзя запускать."],
+])("Клон не выбран и файл не годится: названы обе причины, %s", (presence, text) => {
+  const location = { path: "/opt/gnomish", presence };
+  openSettings(known([bakery], { clones: ["/a", "/b"], clone: null, location }));
+  expect(screen.getByText("Для фабрики bakery не выбран клон.")).toBeTruthy();
+  expect(screen.getByText(text)).toBeTruthy();
+  expect(screen.queryByText("Исполняемый файл фабрики bakery найден.")).toBeNull();
+});
+
 const file = "/Users/anna/.gnomish-office/factory-executables.json";
 
 // Scenario: ui/factory-executable-settings / Путь не удалось сохранить

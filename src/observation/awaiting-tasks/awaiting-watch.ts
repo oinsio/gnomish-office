@@ -5,6 +5,7 @@ import {
   type AwaitingTasks,
   type Factory,
   factoryKey,
+  isSameFactory,
 } from "../contract.ts";
 import { late, within } from "../folder-reading/deadline.ts";
 import { createAskingSchedule } from "./asking-schedule.ts";
@@ -103,9 +104,7 @@ export function createAwaitingWatch({ startBoard, clock, tell }: Surroundings) {
       tellAll();
     },
     askNow: (wanted: Factory) =>
-      known
-        .keysOf((factory) => factoryKey(factory) === factoryKey(wanted))
-        .forEach(schedule.askNow),
+      known.keysOf((factory) => isSameFactory(factory, wanted)).forEach(schedule.askNow),
     /** Открытых страниц не осталось. Начатые запросы доходят до конца. */
     stop: schedule.stop,
     /** Приложение завершается, поэтому программы нужно остановить. */

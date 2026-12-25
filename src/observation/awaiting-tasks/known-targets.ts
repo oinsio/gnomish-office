@@ -28,28 +28,41 @@ export type FollowedFactory = {
 
 const targetKey = ({ clone, executable }: AskingTarget) => JSON.stringify([clone, executable]);
 
+/** Фабрика и то, кого о ней спрашивать. Если спросить некого, вместо этого стоит причина. */
+type AskedFactory = { factory: Factory; isOpen: boolean; target: AskingTarget | AskingTrouble };
+
+/** Пары, которые можно спросить. Общая пара открыта, если открыта хотя бы одна её фабрика. */
+function findPairs(factories: readonly AskedFactory[]) {
+  const pairs = new Map<string, { target: AskingTarget; isOpen: boolean }>();
+  for (const { target, isOpen } of factories) {
+    if (isTrouble(target)) continue;
+    const key = targetKey(target);
+    pairs.set(key, { target, isOpen: isOpen || pairs.get(key)?.isOpen === true });
+  }
+  return pairs;
+}
+
 // Requirement: observation/awaiting-tasks / Одни задачи на клон
 /** Помнит, что известно о каждой паре «клон и исполняемый файл» и у каких фабрик она общая. */
 export function createKnownTargets() {
   const known = new Map<string, { target: AskingTarget; knowledge: AwaitingKnowledge }>();
   const asking = new Set<string>();
-  let followed: { factory: Factory; target: AskingTarget | AskingTrouble }[] = [];
+  let followed: AskedFactory[] = [];
 
   return {
     /** Помнит ровно о парах названных фабрик. Для каждой пары говорит, открыта ли её фабрика. */
     follow(factories: readonly FollowedFactory[]): Map<string, boolean> {
-      const openness = new Map<string, boolean>();
-      followed = factories.map(({ factory, executable, isOpen }) => {
-        const target = findTarget(executable);
-        if (!isTrouble(target)) {
-          const key = targetKey(target);
-          openness.set(key, isOpen || openness.get(key) === true);
-          if (!known.has(key)) known.set(key, { target, knowledge: nothingKnown });
-        }
-        return { factory, target };
-      });
-      for (const key of known.keys()) if (!openness.has(key)) known.delete(key);
-      return openness;
+      followed = factories.map(({ factory, executable, isOpen }) => ({
+        factory,
+        isOpen,
+        target: findTarget(executable),
+      }));
+      const pairs = findPairs(followed);
+      for (const key of known.keys()) if (!pairs.has(key)) known.delete(key);
+      for (const [key, { target }] of pairs) {
+        if (!known.has(key)) known.set(key, { target, knowledge: nothingKnown });
+      }
+      return new Map(Array.from(pairs, ([key, { isOpen }]) => [key, isOpen]));
     },
     /** Пары нужных фабрик. Общая для нескольких фабрик пара названа один раз. */
     keysOf: (isWanted: (factory: Factory) => boolean) =>

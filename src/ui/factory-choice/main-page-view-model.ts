@@ -5,7 +5,7 @@ import {
   type Factory,
   type FactoryDetails,
   type FactoryList,
-  factoryKey,
+  isSameFactory,
   Knowledge,
 } from "../../observation/contract.ts";
 import type { Clock, Temporal } from "../../shared/clock.ts";
@@ -59,7 +59,7 @@ function describeStaleness({ receivedAt, isConnected }: ReceivedNews, wording: W
 }
 
 const isAbout = (factory: Factory) => (known: { factory: Factory }) =>
-  factoryKey(known.factory) === factoryKey(factory);
+  isSameFactory(known.factory, factory);
 
 /** Состояние фабрики и число задач в ожидании для строки списка. */
 const describeInList = (

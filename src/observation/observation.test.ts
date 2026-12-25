@@ -22,6 +22,7 @@ function createComputer() {
   const at = (path: string) => join(folder.path, path);
   const snapshotOf = (name: string) => at(`.gnomish/projects/${name}/snapshot.json`);
   return {
+    at,
     snapshotOf,
     write: (name: string, state: string, ageSeconds = 0) => {
       const writtenAt = new Date(Date.now() - ageSeconds * 1000).toISOString();
@@ -146,4 +147,14 @@ test("Вторая страница сразу получает всё, что �
   expect(lists).toEqual(first.lists.slice(-1));
   expect(details).toEqual(first.details.slice(-1));
   expect(awaiting).toEqual(first.awaiting.slice(-1));
+});
+
+test("Просьба без открытых страниц: приложение ищет фабрики один раз и снова ничего не читает", async () => {
+  const { observation, at } = createComputer();
+  const known = { home: at(".gnomish"), project: "bakery", instanceName: "second" };
+  expect(await observation.refreshAwaiting(known)).toEqual({ outcome: "asked" });
+  expect(await observation.refreshAwaiting({ ...known, project: "weather" })).toEqual({
+    outcome: "refused",
+  });
+  expect(vi.getTimerCount()).toBe(0);
 });

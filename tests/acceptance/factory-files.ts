@@ -8,7 +8,8 @@ import {
 } from "../fixtures/fake-executable.ts";
 import { annaHome, type HumanComputer } from "./human-computer.ts";
 
-const usualExecutable = ".gnomish/factory/gnomish";
+/** Обычное место исполняемого файла в клоне. */
+export const usualExecutableIn = (clone: string) => join(clone, ".gnomish/factory/gnomish");
 
 /** Проект глазами сценария: клоны, исполняемые файлы и то, что лежит в трекере. */
 type Project = {
@@ -30,6 +31,9 @@ const emptyProject = (): Project => ({
   ready: [],
 });
 
+const trackerAnswer = ({ awaiting, working, ready }: Project) =>
+  boardAnswer(awaiting, working, ready);
+
 /** Клоны, исполняемые файлы и трекеры проектов на временном компьютере. */
 export function createFactoryFiles(computer: HumanComputer) {
   const projects = new Map<string, Project>();
@@ -45,7 +49,7 @@ export function createFactoryFiles(computer: HumanComputer) {
     const known = project(name);
     change(known);
     for (const executable of known.executables.values()) {
-      executable.answerWith(boardAnswer(known.awaiting, known.working, known.ready));
+      executable.answerWith(trackerAnswer(known));
     }
   }
 
@@ -73,8 +77,9 @@ export function createFactoryFiles(computer: HumanComputer) {
 
   function putExecutable(name: string, path: string): FakeExecutable {
     const executable = placeExecutable(computer.real(path));
-    project(name).executables.set(path, executable);
-    updateTracker(name, () => undefined);
+    const known = project(name);
+    known.executables.set(path, executable);
+    executable.answerWith(trackerAnswer(known));
     return executable;
   }
 
@@ -82,7 +87,7 @@ export function createFactoryFiles(computer: HumanComputer) {
   function usual(name: string): FakeExecutable {
     if (project(name).clones.length === 0) registerUsualClone(name);
     const [clone = ""] = project(name).clones;
-    const path = join(clone, usualExecutable);
+    const path = usualExecutableIn(clone);
     return project(name).executables.get(path) ?? putExecutable(name, path);
   }
 

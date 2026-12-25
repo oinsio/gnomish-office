@@ -56,18 +56,29 @@ function describeRefusal(change: ExecutableChange | NoAnswer, t: TFunction): str
   }
 }
 
-function findTroubles({ clones, clone, location }: FactoryExecutable): AskingTrouble[] {
-  const troubles: AskingTrouble[] = [];
-  if (clones.length === 0) troubles.push({ reason: AskingTrouble.noClones });
-  else if (clone === null) troubles.push({ reason: AskingTrouble.cloneNotChosen });
-  if (location?.presence === ExecutablePresence.missing) {
-    troubles.push({ reason: AskingTrouble.executableMissing, path: location.path });
-  }
-  if (location?.presence === ExecutablePresence.notRunnable) {
-    troubles.push({ reason: AskingTrouble.executableNotRunnable, path: location.path });
-  }
-  return troubles;
+function findCloneTroubles({ clones, clone }: FactoryExecutable): AskingTrouble[] {
+  if (clones.length === 0) return [{ reason: AskingTrouble.noClones }];
+  return clone === null ? [{ reason: AskingTrouble.cloneNotChosen }] : [];
 }
+
+function findFileTroubles({ location }: FactoryExecutable): AskingTrouble[] {
+  if (!location) return [];
+  const { path, presence } = location;
+  switch (presence) {
+    case ExecutablePresence.found:
+      return [];
+    case ExecutablePresence.missing:
+      return [{ reason: AskingTrouble.executableMissing, path }];
+    case ExecutablePresence.notRunnable:
+      return [{ reason: AskingTrouble.executableNotRunnable, path }];
+  }
+}
+
+/** Всё, что человеку нужно исправить. Для запроса о задачах хватает первой причины, а здесь видны все. */
+const findTroubles = (executable: FactoryExecutable): AskingTrouble[] => [
+  ...findCloneTroubles(executable),
+  ...findFileTroubles(executable),
+];
 
 // Requirement: ui/factory-executable-settings / Выбор клона в настройках
 // Requirement: ui/factory-executable-settings / Путь к исполняемому файлу в настройках

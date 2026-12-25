@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import type { FactoryFiles } from "../factory-files.ts";
 import { Given, Step, Then, valuesIn, When } from "../scenario-test.ts";
 import type { Site } from "../site.ts";
-import { textIn } from "../texts.ts";
+import { factoryName, textIn } from "../texts.ts";
 
 const says = textIn("main");
 
@@ -54,7 +54,7 @@ Then(
   "у фабрики {value} проекта {value} задач в ожидании {int}",
   async ({ site }, instance: string, project: string, count: number) => {
     await site.openFactories();
-    await showsCount(site, instance === "default" ? project : `${project} · ${instance}`, count);
+    await showsCount(site, factoryName(project, instance), count);
   },
 );
 
@@ -159,7 +159,7 @@ Step(
 Given(
   /^страница говорит, что задачи в ожидании получены в (\d+:\d+) и устарели$/,
   async ({ application, factoryFiles, page, site }, time: string) => {
-    const [name = ""] = [await site.heading.textContent()].map(String);
+    const name = String(await site.heading.textContent());
     const executable = factoryFiles.usual(name);
     application.setTime(time);
     // Клон только что появился, и приложение узнаёт о нём само.

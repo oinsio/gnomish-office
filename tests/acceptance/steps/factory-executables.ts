@@ -2,10 +2,11 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { dirname } from "node:path";
 import { expect } from "@playwright/test";
 import type { Application } from "../application.ts";
+import { usualExecutableIn } from "../factory-files.ts";
 import { annaHome } from "../human-computer.ts";
 import { Given, Step, Then, When } from "../scenario-test.ts";
 import type { Site } from "../site.ts";
-import { textIn } from "../texts.ts";
+import { factoryName, textIn } from "../texts.ts";
 
 const executablesFile = "/Users/anna/.gnomish-office/factory-executables.json";
 const brokenContent = '{"version":1,"factories":[{';
@@ -79,7 +80,7 @@ Given(
   /^в клоне `(.+)` исполняемый файл отвечает, что человека ждёт (\d+) задачи$/,
   ({ factoryFiles }, clone: string, count: string) => {
     const project = projectIn(clone);
-    factoryFiles.putExecutable(project, `${clone}/.gnomish/factory/gnomish`);
+    factoryFiles.putExecutable(project, usualExecutableIn(clone));
     factoryFiles.updateTracker(project, (known) => {
       known.awaiting = Array.from({ length: Number(count) }, (_, index) => ({
         id: `github:anna/${project}#${300 + index}`,
@@ -91,7 +92,7 @@ Given(
 );
 
 Given("в клоне {value} исполняемого файла нет", ({ computer }, clone: string) => {
-  expect(existsSync(computer.real(`${clone}/.gnomish/factory/gnomish`))).toBe(false);
+  expect(existsSync(computer.real(usualExecutableIn(clone)))).toBe(false);
 });
 
 Given(
@@ -141,7 +142,7 @@ When("человек выбирает для фабрики {value} клон {va
 When(
   "человек выбирает для фабрики {value} проекта {value} клон {value}",
   ({ site }, instance: string, project: string, clone: string) =>
-    chooseClone(site, `${project} · ${instance}`, clone),
+    chooseClone(site, factoryName(project, instance), clone),
 );
 
 When(
@@ -217,7 +218,7 @@ Then("клон фабрики {value} равен {value}", ({ computer, site }, 
 Then(
   "клон фабрики {value} проекта {value} равен {value}",
   ({ computer, site }, instance: string, project: string, clone: string) =>
-    expectClone(site, `${project} · ${instance}`, computer.real(clone)),
+    expectClone(site, factoryName(project, instance), computer.real(clone)),
 );
 
 Then(
@@ -238,7 +239,7 @@ Then("клон фабрики {value} не выбран", async ({ factoryFiles,
 Then(
   "клон фабрики {value} проекта {value} не выбран",
   ({ site }, instance: string, project: string) =>
-    expectClone(site, instance === "default" ? project : `${project} · ${instance}`, noChoice),
+    expectClone(site, factoryName(project, instance), noChoice),
 );
 
 Then(

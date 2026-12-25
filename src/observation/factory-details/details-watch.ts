@@ -20,16 +20,16 @@ export function createDetailsWatch(
 ) {
   let stopReading = () => {};
 
-  async function read(factories: readonly Factory[]): Promise<DetailsReading> {
+  async function readDetails(factories: readonly Factory[]): Promise<DetailsReading> {
     const { choices, brokenFile } = await executables.readChoices();
-    const read = factories.map(async (factory) => {
+    const readings = factories.map(async (factory) => {
       const [status, executable] = await Promise.all([
         readStatus(factory),
         executables.describe(factory, choices),
       ]);
       return { factory, ...status, executable };
     });
-    return { factories: await Promise.all(read), brokenFile };
+    return { factories: await Promise.all(readings), brokenFile };
   }
 
   return {
@@ -38,7 +38,7 @@ export function createDetailsWatch(
       stopReading();
       const { promise, resolve } = Promise.withResolvers<void>();
       stopReading = readRepeatedly(async (isStopped) => {
-        const reading = await read(factories);
+        const reading = await readDetails(factories);
         if (!isStopped()) accept(reading);
         resolve();
       });

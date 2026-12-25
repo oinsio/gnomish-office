@@ -6,7 +6,7 @@ import {
   ExecutableRefusal,
   type Factory,
   type FactoryList,
-  factoryKey,
+  isSameFactory,
   type RefreshAnswer,
   RefreshOutcome,
 } from "./contract.ts";
@@ -41,13 +41,14 @@ const unknownFactory: ExecutableChange = {
 };
 
 /** Ждёт список фабрик. Если страниц нет, ради него ищет фабрики один раз. */
-function readList(discovery: FactoryDiscovery): Promise<FactoryList> {
-  const { promise, resolve } = Promise.withResolvers<FactoryList>();
-  const stop = discovery.subscribe((list) => {
-    resolve(list);
-    queueMicrotask(() => stop());
-  });
-  return promise;
+async function readList(discovery: FactoryDiscovery): Promise<FactoryList> {
+  const { promise: firstList, resolve } = Promise.withResolvers<FactoryList>();
+  const stop = discovery.subscribe(resolve);
+  try {
+    return await firstList;
+  } finally {
+    stop();
+  }
 }
 
 /** Всё, что приложение знает о фабриках компьютера и о чём его могут попросить. */
@@ -89,9 +90,7 @@ export function createObservation(
   }
 
   const isFound = async (factory: Factory) =>
-    (await readList(discovery)).factories.some(
-      (found) => factoryKey(found) === factoryKey(factory),
-    );
+    (await readList(discovery)).factories.some((found) => isSameFactory(found, factory));
 
   async function changeExecutable(factory: Factory, change: () => Promise<ExecutableChange>) {
     if (!(await isFound(factory))) return unknownFactory;
