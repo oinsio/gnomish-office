@@ -25,3 +25,18 @@
 - observation/awaiting-tasks / Пять фабрик открыты на пяти страницах => src/observation/awaiting-tasks/asking-schedule.test.ts
 - observation/awaiting-tasks / Событие фабрики не ждёт очереди => src/observation/awaiting-tasks/asking-schedule.test.ts
 - observation/awaiting-tasks / Исполняемый файл не отвечает => src/observation/awaiting-tasks/awaiting-watch.test.ts
+
+Сверка коммита конвейера идёт раз в промежуток от 10 секунд до часа, а зависший Git считается отказавшим через 30 секунд. Настоящего времени тест ждать не должен, поэтому он подменяет часы.
+
+- observation/pipeline-reading / Git не отвечает => src/observation/pipeline-reading/pipeline-watch.test.ts
+- observation/pipeline-reading / В ветку пришёл новый коммит => src/observation/pipeline-reading/pipeline-watch.test.ts
+- observation/pipeline-reading / Конвейер перестал читаться => src/observation/pipeline-reading/pipeline-watch.test.ts
+- observation/pipeline-reading / Открытых страниц нет, и Git не запускается => src/observation/pipeline-reading/pipeline-watch.test.ts
+- observation/pipeline-reading / Git заработал после отказа => src/observation/pipeline-reading/pipeline-watch.test.ts
+- observation/pipeline-reading / Git отказывает раз за разом => src/observation/pipeline-reading/pipeline-watch.test.ts
+- observation/pipeline-reading / Клон появился по своему пути => src/observation/pipeline-reading/pipeline-watch.test.ts
+- observation/pipeline-reading / Git молчит дольше промежутка сверки => src/observation/pipeline-reading/pipeline-watch.test.ts
+- observation/pipeline-reading / До конца промежутка приложение не сверяет => src/observation/pipeline-reading/pipeline-watch.test.ts
+- observation/pipeline-reading / Новый конвейер виден после заданного промежутка => src/observation/pipeline-reading/pipeline-watch.test.ts
+- observation/pipeline-reading / Промежуток сверки уменьшили => src/observation/pipeline-reading/pipeline-watch.test.ts
+- ui/factory-pipeline / Развёрнутый список обновляется сам => src/ui/factory-pipeline/factory-pipeline.test.tsx
