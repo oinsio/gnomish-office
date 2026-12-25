@@ -1,6 +1,5 @@
-import { writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { dirname, join } from "node:path";
+import { createClockShift } from "../fixtures/clock-shift.ts";
 import { readEvents } from "../fixtures/event-reader.ts";
 import { type Office, runOffice } from "../fixtures/office-process.ts";
 import { buildWithLocales } from "./application-build.ts";
@@ -10,11 +9,8 @@ import { createScenarioNames } from "./scenario-names.ts";
 
 /** Запуск и завершение приложения командой в терминале. */
 function createLauncher(computer: HumanComputer, port: number) {
-  const shiftFile = join(dirname(computer.home), "time-shift.txt");
-  const environment: NodeJS.ProcessEnv = {
-    NODE_OPTIONS: `--import=${pathToFileURL(resolve("tests/fixtures/shifted-time.js")).href}`,
-    TIME_SHIFT_FILE: shiftFile,
-  };
+  const clock = createClockShift(join(dirname(computer.home), "time-shift.txt"));
+  const environment: NodeJS.ProcessEnv = { ...clock.environment };
   const locales = new Map<string, unknown>();
   const launched: Office[] = [];
   let build: ReturnType<typeof buildWithLocales> | undefined;
@@ -52,7 +48,7 @@ function createLauncher(computer: HumanComputer, port: number) {
     const [hour = 0, minute = 0] = time.split(":").map(Number);
     const wanted = new Date();
     wanted.setHours(hour, minute, 1, 0);
-    writeFileSync(shiftFile, String(wanted.getTime() - Date.now()));
+    clock.shiftBy(wanted.getTime() - Date.now());
   }
 
   async function close() {

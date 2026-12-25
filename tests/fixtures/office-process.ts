@@ -128,8 +128,12 @@ export function runOffice(
 export type Office = ReturnType<typeof runOffice>;
 
 /** Запускает приложение без браузера и ждёт, пока оно заработает. */
-export async function startOffice(computer: Computer, port: number): Promise<Office> {
-  const office = runOffice(computer, { port, keys: ["--no-open"] });
+export async function startOffice(
+  computer: Computer,
+  port: number,
+  environment: NodeJS.ProcessEnv = {},
+): Promise<Office> {
+  const office = runOffice(computer, { port, keys: ["--no-open"], environment });
   await office.waitForOutput(office.address);
   return office;
 }

@@ -1,9 +1,11 @@
 import { writeFileSync } from "node:fs";
 import { expect, onTestFinished, test } from "vitest";
+import { createClockShift } from "../../tests/fixtures/clock-shift.ts";
 import { readEvents } from "../../tests/fixtures/event-reader.ts";
 import { type FakeExecutable, placeExecutable } from "../../tests/fixtures/fake-executable.ts";
 import { createComputer, findFreePort, startOffice } from "../../tests/fixtures/office-process.ts";
 
+const oneMinuteMs = 60_000;
 const usualPath = "code/bakery/.gnomish/factory/gnomish";
 
 /** Приложение на компьютере с проектом `bakery`, у которого два клона. Исполняемый файл лежит в первом. */
@@ -22,7 +24,8 @@ async function openOffice(prepare: (executable: FakeExecutable) => void = () => 
   register("bakery");
   const executable = placeExecutable(computer.at(usualPath));
   prepare(executable);
-  const office = await startOffice(computer, await findFreePort());
+  const clock = createClockShift(computer.at("time-shift.txt"));
+  const office = await startOffice(computer, await findFreePort(), clock.environment);
   onTestFinished(office.close);
   const factory = { home: computer.at(".gnomish"), project: "bakery", instanceName: "default" };
   const open = async () => {
@@ -39,7 +42,7 @@ async function openOffice(prepare: (executable: FakeExecutable) => void = () => 
     });
     return { status: response.status, answer: await response.text().then(parse) };
   };
-  return { computer, office, executable, factory, register, open, ask };
+  return { computer, office, clock, executable, factory, register, open, ask };
 }
 
 const parse = (text: string) => (text ? JSON.parse(text) : undefined);
@@ -97,6 +100,16 @@ test("Страница называет открытую фабрику по н�
   expect(connection).toBeTypeOf("string");
   expect((await ask("open-factory", { connection, factory })).status).toBe(200);
   expect((await ask("open-factory", { connection: "none", factory: null })).status).toBe(200);
+});
+
+// Scenario: observation/awaiting-tasks / Человек открыл другую фабрику
+test("Человек открыл другую фабрику: прошла минута, и её исполняемый файл запущен снова", async () => {
+  const { clock, executable, factory, ask, open } = await openOffice();
+  const events = await open();
+  await expect.poll(() => events.awaiting()?.[0]?.knowledge.state).toBe("known");
+  clock.shiftBy(oneMinuteMs);
+  await ask("open-factory", { connection: events.connection(), factory });
+  await expect.poll(executable.runs).toHaveLength(2);
 });
 
 // Scenario: observation/awaiting-tasks / Открытых страниц нет
