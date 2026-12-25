@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type Factory,
@@ -70,22 +70,16 @@ function nameRecord(record: HiddenRecord, defaultHome: string | undefined): stri
   return record.home === defaultHome ? name : `${name} · ${record.home}`;
 }
 
-const languageChange = "languageChanged";
-
 /** Просьбы скрыть и вернуть, их итог и последний отказ. */
 function useHidingRequests() {
   const { t, i18n } = useTranslation();
-  const [announcement, setAnnouncement] = useState<{ text: string }>();
+  const [announcement, setAnnouncement] = useState<{ text: string; language: string }>();
   const [refusal, setRefusal] = useState<{ id: string; answer: Failure }>();
   /** О каких записях приложение ещё не ответило. */
   const unanswered = useRef(new Set<string>());
 
   // Объявление на новом языке программа чтения с экрана прочла бы ещё раз, хотя ничего не случилось.
-  useEffect(() => {
-    const forgetAnnouncement = () => setAnnouncement(undefined);
-    i18n.on(languageChange, forgetAnnouncement);
-    return () => i18n.off(languageChange, forgetAnnouncement);
-  }, [i18n]);
+  if (announcement && announcement.language !== i18n.language) setAnnouncement(undefined);
 
   /** Пока приложение отвечает о записи, новое нажатие у неё ничего не делает. */
   async function ask(
@@ -101,7 +95,7 @@ function useHidingRequests() {
     unanswered.current.delete(id);
     if (answer.outcome === HidingOutcome.accepted) {
       setRefusal(undefined);
-      setAnnouncement({ text: describeDone() });
+      setAnnouncement({ text: describeDone(), language: i18n.language });
     } else {
       setRefusal({ id, answer });
     }

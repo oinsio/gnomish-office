@@ -174,6 +174,18 @@ test("После скрытия человек выбирает английск
 });
 
 // Scenario: ui/interface-language / Человек выбирает английский
+test("После скрытия человек выбирает английский и снова русский: объявление не вернулось, фокус на выборе языка", async () => {
+  const { user } = openSettings({ ...known([bakery]), requests: { hide: accepted } });
+  await user.click(button("Скрыть фабрику bakery"));
+  await chooseEnglish(user);
+  expect(document.activeElement).toBe(button("Language: 🇺🇸 English"));
+  await user.click(button("Language: 🇺🇸 English"));
+  await user.click(screen.getByRole("option", { name: "🇷🇺 Русский" }));
+  expect(document.querySelector("[aria-live]")?.textContent).toBe("");
+  expect(document.activeElement).toBe(button("Язык: 🇷🇺 Русский"));
+});
+
+// Scenario: ui/interface-language / Человек выбирает английский
 test.each([
   ["Скрыть фабрику bakery", "Factory bakery is hidden."],
   ["Вернуть проект new-shop", "Project new-shop is back."],
