@@ -78,19 +78,13 @@ export function createProjectPipelines(computer: HumanComputer, factoryFiles: Fa
     });
   }
 
-  return {
-    open,
-    cloneOf,
-    setStages,
-    change,
-    changeIn,
-    changeStage,
-    /** В основной ветке нет ни одного файла фабрики. */
-    leaveWithoutPipeline(clone: string) {
-      open(clone).git.commitTo(mainBranch, new Map([["README.md", "Пекарня\n"]]));
-      computer.remember(clone);
-    },
-  };
+  /** В основной ветке нет ни одного файла фабрики. */
+  function leaveWithoutPipeline(clone: string) {
+    open(clone).git.commitTo(mainBranch, new Map([["README.md", "Пекарня\n"]]));
+    computer.remember(clone);
+  }
+
+  return { open, cloneOf, setStages, change, changeIn, changeStage, leaveWithoutPipeline };
 }
 
 export type ProjectPipelines = ReturnType<typeof createProjectPipelines>;

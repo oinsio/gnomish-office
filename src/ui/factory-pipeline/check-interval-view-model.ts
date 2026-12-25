@@ -57,14 +57,18 @@ export function useCheckInterval(settings: CheckIntervalSettings): CheckInterval
   const { t } = useTranslation();
   /** Набранный, но ещё не сохранённый промежуток. Новые сведения его не стирают. */
   const [draft, setDraft] = useState<string>();
-  const [refusalText, setRefusalText] = useState<string>();
+  const [lastAnswer, setLastAnswer] = useState<IntervalAnswer | NoAnswer>();
   if (!pipelines) return undefined;
 
   const { checkIntervalSeconds, brokenSettingsFile: file } = pipelines;
   const text = draft ?? String(checkIntervalSeconds);
+  const changeText = (typed: string) => {
+    setDraft(typed);
+    setLastAnswer(undefined);
+  };
   const save = async () => {
     const answer = await requests.setCheckInterval(readSeconds(text));
-    setRefusalText(describeRefusal(answer, t));
+    setLastAnswer(answer);
     if (answer.outcome !== IntervalOutcome.accepted) return;
     // Пока приложение отвечало, человек мог начать вводить другое число. Его не стираем.
     setDraft((current) => (current === text ? undefined : current));
@@ -72,14 +76,11 @@ export function useCheckInterval(settings: CheckIntervalSettings): CheckInterval
   return {
     caption: { before: t("pipeline.interval.before"), after: t("pipeline.interval.after") },
     text,
-    type(typed) {
-      setDraft(typed);
-      setRefusalText(undefined);
-    },
+    type: changeText,
     submitText: t("pipeline.interval.save"),
     submit: isConnected && !file ? () => void save() : undefined,
     brokenFileText: file ? t("pipeline.interval.fileBroken", { file }) : undefined,
     hintText: isConnected ? undefined : t("connection.neededForInterval"),
-    refusalText,
+    refusalText: lastAnswer && describeRefusal(lastAnswer, t),
   };
 }

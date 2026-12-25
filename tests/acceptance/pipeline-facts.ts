@@ -35,23 +35,20 @@ export function createPipelineFacts(application: Application) {
     return found;
   }
 
-  return {
-    readKnowledge,
-    waitUntilRead,
-    known,
-    stage,
-    async check(project: string, stageName: string, label: string): Promise<Check> {
-      const { checks } = await stage(project, stageName);
-      const found = checks.find((check) => check.label === label);
-      if (!found) throw new Error(`На этапе ${stageName} нет проверки «${label}»`);
-      return found;
-    },
-    async firstCheck(project: string, stageName: string): Promise<Check> {
-      const [first] = (await stage(project, stageName)).checks;
-      if (!first) throw new Error(`На этапе ${stageName} нет проверок`);
-      return first;
-    },
-  };
+  async function check(project: string, stageName: string, label: string): Promise<Check> {
+    const { checks } = await stage(project, stageName);
+    const found = checks.find((candidate) => candidate.label === label);
+    if (!found) throw new Error(`На этапе ${stageName} нет проверки «${label}»`);
+    return found;
+  }
+
+  async function firstCheck(project: string, stageName: string): Promise<Check> {
+    const [first] = (await stage(project, stageName)).checks;
+    if (!first) throw new Error(`На этапе ${stageName} нет проверок`);
+    return first;
+  }
+
+  return { readKnowledge, waitUntilRead, known, stage, check, firstCheck };
 }
 
 export type PipelineFacts = ReturnType<typeof createPipelineFacts>;

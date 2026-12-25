@@ -50,7 +50,11 @@ ${scenarioHeading(name)}${steps}`;
 
 Given("сценарий {text} есть в {value}", ({ linkedProject }, name: string, capability: string) => {
   const path = readySpec(capability);
-  if (!linkedProject.files.has(path)) linkedProject.files.set(path, newCapability(name));
+  if (!linkedProject.files.has(path)) {
+    linkedProject.files.set(path, newCapability(name));
+    const mark = `// Requirement: ${capability} / Запуск фабрики\n`;
+    linkedProject.files.set("src/factory-run.ts", mark);
+  }
   expect(linkedProject.files.get(path)).toContain(scenarioHeading(name));
 });
 
@@ -104,6 +108,8 @@ Given(
   ({ linkedProject }, change: string, setting: string) => {
     linkedProject.edit(changeFile(change, ".openspec.yaml"), (text) => `${text}${setting}\n`);
     linkedProject.files.delete(changeSpec(change, "app/bell"));
+    // Требования, которого нет, в коде тоже никто не помечает.
+    linkedProject.files.delete("src/bell.ts");
     // Без спецификаций задачи не называют сценариев.
     linkedProject.edit(changeFile(change, "tasks.md"), (text) =>
       text.replace(/ Сценарии: .*$/gm, ""),
@@ -147,12 +153,12 @@ Given(
 Then(
   "ошибка указывает на {document}, строку {int}",
   ({ linkedProject }, file: string, line: number) => {
-    expect(linkedProject.lastRun().problems).toMatchObject([{ file, line }]);
+    expect(linkedProject.checks.lastRun().problems).toMatchObject([{ file, line }]);
   },
 );
 
 Then("ошибка указывает на строки обоих сценариев", ({ linkedProject }) => {
-  const [problem] = linkedProject.lastRun().problems;
+  const [problem] = linkedProject.checks.lastRun().problems;
   const lines = linkedProject.files.get(problem?.file ?? "")?.split("\n") ?? [];
   const named = lines.flatMap((text, index) =>
     text === "#### Scenario: Обычный запуск" ? index + 1 : [],
@@ -164,7 +170,7 @@ Then("ошибка указывает на строки обоих сценар�
 Then(
   "программа пишет, что в {value} ждут {int} сценариев",
   ({ linkedProject }, change: string, count: number) => {
-    expect(linkedProject.lastRun().output).toContain(
+    expect(linkedProject.checks.lastRun().output).toContain(
       `Ждут своих задач в ${change}: ${count} сценариев`,
     );
   },

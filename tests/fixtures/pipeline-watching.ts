@@ -29,13 +29,15 @@ export const withoutClones = (about: Factory) => ({
 /** Настройки в памяти. Принимают любой промежуток. */
 export function memorySettings(intervalSeconds: number) {
   let seconds = intervalSeconds;
-  return {
-    read: async () => ({ checkIntervalSeconds: seconds, brokenFile: null }),
-    async setCheckInterval(wanted: unknown) {
-      seconds = Number(wanted);
-      return { outcome: "accepted" as const };
-    },
-  };
+
+  const read = async () => ({ checkIntervalSeconds: seconds, brokenFile: null });
+
+  async function setCheckInterval(wanted: unknown) {
+    seconds = Number(wanted);
+    return { outcome: "accepted" as const };
+  }
+
+  return { read, setCheckInterval };
 }
 
 export function createWatch(intervalSeconds = 60) {
@@ -48,23 +50,29 @@ export function createWatch(intervalSeconds = 60) {
     tell: (message) => messages.push(message),
   });
   onTestFinished(watch.stop);
+
   const knowledgeOf = (about: Factory) =>
     messages.at(-1)?.factories.find((known) => known.factory === about)?.knowledge;
+
+  function stagesOf(about: Factory) {
+    const knowledge = knowledgeOf(about);
+    return knowledge?.state === "known"
+      ? knowledge.pipeline.stages.map(({ name }) => name)
+      : knowledge?.state;
+  }
+
+  function troubleOf(about: Factory) {
+    const knowledge = knowledgeOf(about);
+    return knowledge?.state === "unknown" ? knowledge.trouble : knowledge?.state;
+  }
+
   return {
     ...watch,
     git,
     messages,
     knowledgeOf,
-    stagesOf(about: Factory) {
-      const knowledge = knowledgeOf(about);
-      return knowledge?.state === "known"
-        ? knowledge.pipeline.stages.map(({ name }) => name)
-        : knowledge?.state;
-    },
-    troubleOf(about: Factory) {
-      const knowledge = knowledgeOf(about);
-      return knowledge?.state === "unknown" ? knowledge.trouble : knowledge?.state;
-    },
+    stagesOf,
+    troubleOf,
     /** Через сколько секунд после начала теста начиналась каждая сверка клона. */
     checkTimes: (about = bakery) =>
       git.checksIn(cloneOf(about)).map(({ startedAt }) => (startedAt - testStart) / 1000),

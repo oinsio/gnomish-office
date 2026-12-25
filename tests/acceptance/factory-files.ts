@@ -91,6 +91,12 @@ export function createFactoryFiles(computer: HumanComputer) {
     return project(name).executables.get(path) ?? putExecutable(name, path);
   }
 
+  function stopRuns() {
+    for (const { executables } of projects.values()) {
+      for (const executable of executables.values()) executable.stopRuns();
+    }
+  }
+
   return {
     project,
     allClones: () => [...projects.values()].flatMap(({ clones }) => clones),
@@ -100,11 +106,7 @@ export function createFactoryFiles(computer: HumanComputer) {
     namedClones,
     putExecutable,
     usual,
-    stopRuns() {
-      for (const { executables } of projects.values()) {
-        for (const executable of executables.values()) executable.stopRuns();
-      }
-    },
+    stopRuns,
   };
 }
 

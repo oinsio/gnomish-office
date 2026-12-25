@@ -79,19 +79,22 @@ export function createSearchPlaces({ homeFolder, defaultHome, placesFile }: Sear
     return isRefusal(result) ? refuse(result) : save(result);
   }
 
+  // Requirement: observation/search-places / Добавление места по пути
+  /** Какими станут места, если добавить к ним введённый путь, или почему его добавить нельзя. */
+  async function addTypedPath(
+    places: KnownPlaces,
+    typed: string,
+  ): Promise<KnownPlaces | PlaceRefusal> {
+    const path = expandTypedPath(typed, homeFolder);
+    if (!path) return PlaceRefusal.incompletePath;
+    const refusal = await checkFolder(path);
+    if (refusal === late) return PlaceRefusal.notResponding;
+    return refusal ?? addPlace(places, await followLinks(path));
+  }
+
   return {
     read,
-    // Requirement: observation/search-places / Добавление места по пути
-    add: (typed: string) =>
-      inTurn(() =>
-        change(async (places) => {
-          const path = expandTypedPath(typed, homeFolder);
-          if (!path) return PlaceRefusal.incompletePath;
-          const refusal = await checkFolder(path);
-          if (refusal === late) return PlaceRefusal.notResponding;
-          return refusal ?? addPlace(places, await followLinks(path));
-        }),
-      ),
+    add: (typed: string) => inTurn(() => change((places) => addTypedPath(places, typed))),
     remove: (path: string) => inTurn(() => change(async (places) => removePlace(places, path))),
   };
 }

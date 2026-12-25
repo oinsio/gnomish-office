@@ -2,7 +2,11 @@
 import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { annaHome, factory, factoryList, workHome } from "../../../tests/fixtures/factory-lists.ts";
-import { factoryDetails, openSettings } from "../../../tests/fixtures/show-office.tsx";
+import {
+  chooseEnglish,
+  factoryDetails,
+  openSettings,
+} from "../../../tests/fixtures/show-office.tsx";
 import type { Factory, FactoryList, HiddenRecord } from "../../observation/contract.ts";
 
 afterEach(() => {
@@ -145,6 +149,59 @@ test.each([
   expect(screen.getAllByRole("alert")).toHaveLength(1);
   expect(document.activeElement).toBe(button("Скрыть фабрику old-shop"));
 });
+
+// Scenario: ui/interface-language / Человек выбирает английский
+test.each(["Скрыть фабрику bakery", "Вернуть проект new-shop"])(
+  "После отказа человек выбирает английский: отказ переведён, кнопка «%s»",
+  async (name) => {
+    const answer = async () => ({ outcome: "notSaved" as const, file });
+    const shown = known([bakery], { hidden: [hiddenProject(newShop)] });
+    const { user } = openSettings({ ...shown, requests: { hide: answer, reveal: answer } });
+    await user.click(button(name));
+    await chooseEnglish(user);
+    expect(screen.getByRole("alert").textContent).toBe(
+      `Could not save what is hidden to the file ${file}. Nothing has changed.`,
+    );
+  },
+);
+
+// Scenario: ui/interface-language / Человек выбирает английский
+test("После скрытия человек выбирает английский: прежнее объявление убрано", async () => {
+  const { user } = openSettings({ ...known([bakery]), requests: { hide: accepted } });
+  await user.click(button("Скрыть фабрику bakery"));
+  await chooseEnglish(user);
+  expect(document.querySelector("[aria-live]")?.textContent).toBe("");
+});
+
+// Scenario: ui/interface-language / Человек выбирает английский
+test("После скрытия человек выбирает английский и снова русский: объявление не вернулось, фокус на выборе языка", async () => {
+  const { user } = openSettings({ ...known([bakery]), requests: { hide: accepted } });
+  await user.click(button("Скрыть фабрику bakery"));
+  await chooseEnglish(user);
+  expect(document.activeElement).toBe(button("Language: 🇺🇸 English"));
+  await user.click(button("Language: 🇺🇸 English"));
+  await user.click(screen.getByRole("option", { name: "🇷🇺 Русский" }));
+  expect(document.querySelector("[aria-live]")?.textContent).toBe("");
+  expect(document.activeElement).toBe(button("Язык: 🇷🇺 Русский"));
+});
+
+// Scenario: ui/interface-language / Человек выбирает английский
+test.each([
+  ["Скрыть фабрику bakery", "Factory bakery is hidden."],
+  ["Вернуть проект new-shop", "Project new-shop is back."],
+])(
+  "Ответ пришёл после выбора английского: объявление на английском, кнопка «%s»",
+  async (name, text) => {
+    const answer = Promise.withResolvers<{ outcome: "accepted" }>();
+    const request = () => answer.promise;
+    const shown = known([bakery], { hidden: [hiddenProject(newShop)] });
+    const { user } = openSettings({ ...shown, requests: { hide: request, reveal: request } });
+    await user.click(button(name));
+    await chooseEnglish(user);
+    await act(async () => answer.resolve({ outcome: "accepted" }));
+    expect(document.querySelector("[aria-live]")?.textContent).toBe(text);
+  },
+);
 
 test("После удачной просьбы прежнее сообщение об отказе пропадает", async () => {
   const hide = vi

@@ -21,12 +21,22 @@ export function createComputer(paths: readonly string[] = [], browserExitCode = 
   const openedFile = join(folder.path, "opened.txt");
   const git = createFakeGit(join(folder.path, "git"));
   const commands = resolve("tests/fixtures/commands");
+
+  function openedAddresses(): string[] {
+    if (!existsSync(openedFile)) return [];
+    return readFileSync(openedFile, "utf8").trim().split("\n");
+  }
+
+  function remove() {
+    git.stopRuns();
+    folder.remove();
+  }
+
   return {
     home,
     at: (path: string) => join(home, path),
     create: (created: readonly string[]) => createPaths(home, created),
-    openedAddresses: () =>
-      existsSync(openedFile) ? readFileSync(openedFile, "utf8").trim().split("\n") : [],
+    openedAddresses,
     git,
     environment: {
       ...git.environment,
@@ -38,10 +48,7 @@ export function createComputer(paths: readonly string[] = [], browserExitCode = 
     } satisfies NodeJS.ProcessEnv,
     /** Системных папок здесь нет: на Linux `git` лежит и в `/usr/bin`, и в `/bin`. */
     pathWithoutGit: commands,
-    remove() {
-      git.stopRuns();
-      folder.remove();
-    },
+    remove,
   };
 }
 
@@ -86,11 +93,21 @@ export function runOffice(
 
   /** Ждёт, пока в терминале появится `text`. */
   async function waitForOutput(text: string): Promise<void> {
-    const signal = AbortSignal.timeout(10_000);
+    const deadline = AbortSignal.timeout(10_000);
     while (!output.includes(text)) {
-      if (signal.aborted) throw new Error(`В терминале нет «${text}». Там написано:\n${output}`);
+      if (deadline.aborted) throw new Error(`В терминале нет «${text}». Там написано:\n${output}`);
       await new Promise((done) => setTimeout(done, 20));
     }
+  }
+
+  function signal(name: NodeJS.Signals) {
+    signalledAt = performance.now();
+    child.kill(name);
+  }
+
+  async function close() {
+    child.kill("SIGKILL");
+    await finished;
   }
 
   return {
@@ -99,26 +116,24 @@ export function runOffice(
     waitForOutput,
     /** Код завершения. */
     finished,
-    signal: (name: NodeJS.Signals) => {
-      signalledAt = performance.now();
-      child.kill(name);
-    },
+    signal,
     /** Сколько работала завершившаяся программа. */
     lifetimeMs: () => finishedAt - startedAt,
     /** Сколько прошло от последнего сигнала до завершения. */
     stoppedInMs: () => finishedAt - signalledAt,
-    close: async () => {
-      child.kill("SIGKILL");
-      await finished;
-    },
+    close,
   };
 }
 
 export type Office = ReturnType<typeof runOffice>;
 
 /** Запускает приложение без браузера и ждёт, пока оно заработает. */
-export async function startOffice(computer: Computer, port: number): Promise<Office> {
-  const office = runOffice(computer, { port, keys: ["--no-open"] });
+export async function startOffice(
+  computer: Computer,
+  port: number,
+  environment: NodeJS.ProcessEnv = {},
+): Promise<Office> {
+  const office = runOffice(computer, { port, keys: ["--no-open"], environment });
   await office.waitForOutput(office.address);
   return office;
 }

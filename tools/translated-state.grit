@@ -1,0 +1,13 @@
+language js(typescript, jsx)
+
+// Готовый текст в состоянии остаётся на прежнем языке, когда человек выбирает другой.
+JsCallExpression(callee=$set, arguments=$values) where {
+  $set <: r"^set[A-Z]\w*$",
+  $set <: not r"^set(?:Timeout|Interval|Immediate)$",
+  $values <: contains or {
+    `t($...)`,
+    `i18n.t($...)`,
+    `$_($..., t, $...)`
+  },
+  register_diagnostic(span=$values, message="Готовый текст в состоянии. Храни ответ приложения, а текст бери при отрисовке.", severity="error")
+}

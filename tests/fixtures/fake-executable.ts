@@ -8,6 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { isAlive } from "./running-process.ts";
 
 /**
  * Подставной исполняемый файл фабрики. Отвечает содержимым файла, который лежит рядом, и записывает,
@@ -26,15 +27,6 @@ cat "$0.answer"
 
 const allowedToRun = 0o755;
 const longerThanTest = "600";
-
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /** Задача в ответе исполняемого файла. */
 export type BoardRow = { id: string; title: string; parkReason: string };
@@ -61,10 +53,8 @@ export function placeExecutable(path: string) {
   writeFileSync(path, script);
   chmodSync(path, allowedToRun);
 
-  const change = (part: "delay" | "error", content: string | undefined) => {
-    if (content === undefined) rmSync(`${path}.${part}`, { force: true });
-    else writeFileSync(`${path}.${part}`, content);
-  };
+  const setDelay = (seconds: string) => writeFileSync(`${path}.delay`, seconds);
+
   /** Номер процесса записывается последним. Пока его нет, запуск ещё не описан целиком. */
   const runs = () =>
     readdirSync(`${path}.runs`).flatMap((name) => {
@@ -82,17 +72,21 @@ export function placeExecutable(path: string) {
         isAlive: () => isAlive(pid),
       };
     });
+
+  /** Тест обрывает приложение без предупреждения, и молчащий файл остаётся без присмотра. */
+  function stopRuns() {
+    for (const run of runs()) if (run.isAlive()) process.kill(-run.process, "SIGKILL");
+  }
+
   return {
     path,
     runs,
     answerWith: (content: string) => writeFileSync(`${path}.answer`, content),
-    failWith: (message: string | undefined) => change("error", message),
-    answerAfter: (seconds: number) => change("delay", String(seconds)),
-    /** Тест обрывает приложение без предупреждения, и молчащий файл остаётся без присмотра. */
-    stopRuns() {
-      for (const run of runs()) if (run.isAlive()) process.kill(-run.process, "SIGKILL");
-    },
-    beSilent: () => change("delay", longerThanTest),
+    failWith: (message: string) => writeFileSync(`${path}.error`, message),
+    stopFailing: () => rmSync(`${path}.error`, { force: true }),
+    answerAfter: (seconds: number) => setDelay(String(seconds)),
+    beSilent: () => setDelay(longerThanTest),
+    stopRuns,
   };
 }
 

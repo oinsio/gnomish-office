@@ -13,6 +13,7 @@ function lint(code: string, path = "src/probe.ts"): string {
   copyFileSync("biome.json", join(folder, "biome.json"));
   copyFileSync(".gitignore", join(folder, ".gitignore"));
   cpSync("tools/named-strings", join(folder, "tools/named-strings"), { recursive: true });
+  copyFileSync("tools/translated-state.grit", join(folder, "tools/translated-state.grit"));
   mkdirSync(join(folder, "src"));
   writeFileSync(join(folder, path), code);
   const { stdout, stderr } = spawnSync(biome, ["lint"], { cwd: folder, encoding: "utf8" });
@@ -103,4 +104,28 @@ test.each([
   ["адрес в константе", 'export const Address = { health: "/api/health" } as const;\n'],
 ])("Строке не нужно имя: %s", (_place, code) => {
   expect(lint(code)).not.toContain("без имени");
+});
+
+const translatedState = "Готовый текст в состоянии";
+const afterAnswer = (action: string) =>
+  `export async function probe(ask: () => Promise<string>) {\n  const answer = await ask();\n  ${action};\n}\n`;
+
+test.each([
+  ["перевод", 'setText(t("hiding.hide"))'],
+  ["перевод через i18n", 'setText(i18n.t("hiding.hide"))'],
+  ["функция, которой передан переводчик", "setRefusal(describeRefusal(answer, t))"],
+  ["перевод внутри объекта", 'setAnnouncement({ text: t("hiding.hide") })'],
+  ["перевод внутри выбора", 'setText(answer ? t("hiding.hide") : undefined)'],
+])("В состояние записан готовый текст: %s", (_kind, action) => {
+  expect(lint(afterAnswer(action))).toContain(translatedState);
+  expect(lint(afterAnswer(action), "src/probe.test.ts")).not.toContain(translatedState);
+});
+
+test.each([
+  ["в состоянии сам ответ", "setRefusal({ id: 1, answer })"],
+  ["перевод не попадает в состояние", "show(describeRefusal(answer, t))"],
+  ["буквой t назван другой предмет", "setNames(tasks.map((t) => t.name))"],
+  ["таймер", 'setTimeout(() => show(t("hiding.hide")), pauseMs)'],
+])("Готового текста в состоянии нет: %s", (_kind, action) => {
+  expect(lint(afterAnswer(action))).not.toContain(translatedState);
 });

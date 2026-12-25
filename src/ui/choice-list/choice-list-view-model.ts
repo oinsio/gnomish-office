@@ -53,15 +53,25 @@ function findChoices(choices: readonly Choice[], query: string): Choice[] {
 export function useChoiceList(settings: ChoiceListSettings): ChoiceListModel {
   const { caption, placeholder, choices, chosenId, onChoose, isChangeable = true } = settings;
   const { t } = useTranslation();
-  const [isExpanded, setIsExpanded] = useState(false);
-  const isOpen = isExpanded && isChangeable;
+  const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const found = findChoices(choices, query);
 
   const close = () => {
-    setIsExpanded(false);
+    setIsOpen(false);
     setQuery("");
   };
+  const toggle = () => {
+    if (isOpen) close();
+    else setIsOpen(true);
+  };
+  const choose = (id: string) => {
+    close();
+    onChoose(id);
+  };
+  // Список, который закрылся сам, снова открывает только человек.
+  if (isOpen && !isChangeable) close();
+
   return {
     caption,
     current: choices.find(({ id }) => id === chosenId)?.text ?? placeholder,
@@ -77,11 +87,8 @@ export function useChoiceList(settings: ChoiceListSettings): ChoiceListModel {
       isChosen: id === chosenId,
     })),
     nothingFoundText: found.length === 0 ? t("list.nothingFound") : undefined,
-    toggle: isChangeable ? () => (isOpen ? close() : setIsExpanded(true)) : undefined,
+    toggle: isChangeable ? toggle : undefined,
     close,
-    choose: (id) => {
-      close();
-      onChoose(id);
-    },
+    choose,
   };
 }

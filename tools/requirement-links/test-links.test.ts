@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   all,
   append,
+  bellSpec,
   exceptions,
   launchSpec,
   problemsAfter,
@@ -206,4 +207,30 @@ test.each([
 test("Пример комментария внутри документа OpenSpec ссылкой не считается", () => {
   const example = scenario("app/launch / Простой запуск");
   expect(problemsAfter(append(launchSpec, `\n${example}`))).toEqual([]);
+});
+
+const unmarked = (capability: string, file: string) => ({
+  file,
+  line: 1,
+  message: `У возможности ${capability} есть сценарии, а в коде нет ни одной пометки её требований.`,
+});
+const withoutMarks = (files: ProjectFiles) => {
+  files.delete("src/bell.ts");
+  files.delete("src/launch-app.ts");
+};
+
+test("У возможности есть готовые сценарии, а пометок в коде нет: отбор её не выберет", () => {
+  expect(problemsAfter(withoutMarks)).toEqual([unmarked("app/launch", launchSpec)]);
+});
+
+test("Сценарии возможности перестали ждать своих задач: теперь ей нужна пометка", () => {
+  expect(problemsAfter(all(withoutMarks, markTask("1.1")))).toEqual([
+    unmarked("app/bell", bellSpec),
+    unmarked("app/launch", launchSpec),
+  ]);
+});
+
+test("Комментарий со сценарием пометкой требования не считается", () => {
+  const code = put(testFile, `${scenario(usualLaunch)}test("Запуск", () => {});\n`);
+  expect(problemsAfter(all(withoutMarks, code))).toEqual([unmarked("app/launch", launchSpec)]);
 });

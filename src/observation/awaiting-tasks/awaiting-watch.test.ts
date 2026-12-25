@@ -39,14 +39,15 @@ function createPrograms() {
     started.push({ target, answer: resolve, stop });
     return { run: promise, stop };
   };
+  const answer = async (index: number, run: BoardRun) => {
+    started[index]?.answer(run);
+    await pass(0);
+  };
   return {
     startBoard,
     started,
     clones: () => started.map(({ target }) => target.clone),
-    async answer(index: number, run: BoardRun) {
-      started[index]?.answer(run);
-      await pass(0);
-    },
+    answer,
   };
 }
 
@@ -81,16 +82,17 @@ function createWatch() {
   });
   onTestFinished(() => watch.stop());
   const about = (wanted: Factory) => last.find((known) => known.factory === wanted);
+  const numbersOf = (wanted: Factory) => {
+    const knowledge = about(wanted)?.knowledge;
+    return knowledge && "list" in knowledge
+      ? knowledge.list.tasks.map(({ taskNumber }) => taskNumber)
+      : undefined;
+  };
   return {
     ...watch,
     programs,
     stateOf: (wanted: Factory) => about(wanted)?.knowledge.state,
-    numbersOf: (wanted: Factory) => {
-      const knowledge = about(wanted)?.knowledge;
-      return knowledge && "list" in knowledge
-        ? knowledge.list.tasks.map(({ taskNumber }) => taskNumber)
-        : undefined;
-    },
+    numbersOf,
     about,
   };
 }

@@ -9,7 +9,7 @@ const never = () => false;
 
 const isStep = (line = "") => step.test(line);
 const isTableRow = (line = "") => line.startsWith("|");
-const isBlank = (line: string) => line.trim() === "";
+const isBlank = (line: string | undefined) => line?.trim() === "";
 
 /** Название сценария, если строка является его заголовком. */
 export const scenarioNameIn = (line = "") => line.match(scenarioHeading)?.[1];
@@ -39,7 +39,8 @@ export const scenarioNames = (spec: string): string[] =>
 /**
  * Переводит спецификацию OpenSpec на язык Cucumber строка в строку. Номера строк совпадают,
  * поэтому сообщение об ошибке указывает на нужное место спецификации. Сценарий, который сейчас
- * не выполняется, получает метку на пустой строке перед заголовком.
+ * не выполняется, получает метку на пустой строке перед заголовком. Cucumber понимает метку только
+ * на отдельной строке, поэтому без пустой строки перевод останавливается с ошибкой.
  */
 export function toFeatureText(
   capability: string,
@@ -66,23 +67,30 @@ export function toFeatureText(
   }
 
   function translateScenarioLine(line: string, index: number): string {
-    try {
-      if (isTableRow(line)) return translateTableRow(line, lines[index - 1]);
-      if (isBlank(line)) return isTableRow(lines[index + 1]) ? "Examples:" : "";
-      return translateStep(line);
-    } catch (error) {
-      throw new Error(`${capability}, строка ${index + 1}: ${(error as Error).message}`);
+    if (isTableRow(line)) return translateTableRow(line, lines[index - 1]);
+    if (isBlank(line)) return isTableRow(lines[index + 1]) ? "Examples:" : "";
+    return translateStep(line);
+  }
+
+  function translateLine(line: string, index: number): string {
+    if (opensSkipped(line) && !isBlank(lines[index - 1])) {
+      throw new Error("перед сценарием, который не выполняется, нужна пустая строка");
     }
+    if (heading.test(line)) {
+      isInScenario = scenarioNameIn(line) !== undefined;
+      return translateHeading(line, index);
+    }
+    if (isBlank(line) && opensSkipped(lines[index + 1])) return "@skipped";
+    return isInScenario ? translateScenarioLine(line, index) : "";
   }
 
   return lines
     .map((line, index) => {
-      if (heading.test(line)) {
-        isInScenario = scenarioNameIn(line) !== undefined;
-        return translateHeading(line, index);
+      try {
+        return translateLine(line, index);
+      } catch (error) {
+        throw new Error(`${capability}, строка ${index + 1}: ${(error as Error).message}`);
       }
-      if (isBlank(line) && opensSkipped(lines[index + 1])) return "@skipped";
-      return isInScenario ? translateScenarioLine(line, index) : "";
     })
     .join("\n");
 }

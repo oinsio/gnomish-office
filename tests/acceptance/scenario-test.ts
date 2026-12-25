@@ -1,4 +1,5 @@
 import { test as base, createBdd, defineParameterType } from "playwright-bdd";
+import { type CheckedProject, createCheckedProject } from "../fixtures/checked-project.ts";
 import { type Application, createApplication } from "./application.ts";
 import { createFactoryFiles, type FactoryFiles } from "./factory-files.ts";
 import { createHumanComputer, type HumanComputer } from "./human-computer.ts";
@@ -27,6 +28,19 @@ type World = {
   namedFactories: Set<string>;
   /** Проект, в котором агент запускает проверку связей. */
   linkedProject: LinkedProject;
+  /** Проект, в котором агент запускает проверку перед коммитом и полную проверку. */
+  checkedProject: CheckedProject;
+  /** Чем кончилась последняя проверка, какой бы она ни была. */
+  lastCheck: { exitCode: number | null; output: string };
+  githubChecks: GithubChecks;
+};
+
+type GithubChecks = {
+  text: string;
+  settings?: {
+    on: unknown;
+    jobs: Record<string, { if?: string; steps: { run?: string; with?: unknown }[] }>;
+  };
 };
 
 export type NamedStage = { stage: string; project: string };
@@ -69,6 +83,16 @@ export const test = base.extend<World>({
     await use(project);
     project.remove();
   },
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
+  checkedProject: async ({}, use) => {
+    const project = createCheckedProject();
+    await use(project);
+    project.destroy();
+  },
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
+  lastCheck: async ({}, use) => use({ exitCode: null, output: "" }),
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
+  githubChecks: async ({}, use) => use({ text: "" }),
 });
 
 /** Значение в обратных кавычках: имя фабрики, введённый текст, путь, клавиша. */

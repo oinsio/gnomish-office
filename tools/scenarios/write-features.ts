@@ -1,77 +1,59 @@
-import { existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { scenarioNames, toFeatureText } from "./feature-text.ts";
+import { capabilitiesVariable, scenariosOfTask } from "./scenario-selection.ts";
 import {
-  chooseWaiting,
-  exceptionsFile,
-  fullName,
-  readExceptions,
-  scenariosOfTask,
-} from "./scenario-selection.ts";
+  changesFolder,
+  findPossible,
+  findRunnable,
+  findSources,
+  readExcepted,
+  readSpecs,
+  type Source,
+  type Spec,
+} from "./spec-files.ts";
 
 const featuresFolder = ".features-gen/features";
-const changesFolder = "openspec/changes";
 /** Изменение, все сценарии которого нужно выполнить, хотя его задачи ещё не отмечены. */
 const chosenChange = process.env.CHANGE;
 /** Номер задачи этого изменения. Тогда выполняются только её сценарии. */
 const chosenTask = process.env.TASK;
+/** Возможности, которые связаны с правкой. Без этой переменной выполняются все. */
+const chosenCapabilities = process.env[capabilitiesVariable]?.split(" ");
 
-type Source = { name: string; folder: string; tasks?: string | undefined };
-type Spec = { source: Source; capability: string; text: string };
-/** Называет сценарии спецификации, которые сейчас выполнять не нужно. */
-type Postponed = (spec: Spec) => string[];
+const excepted = readExcepted();
 
-const readySpecs: Source = { name: "specs", folder: "openspec/specs" };
 const isChosen = ({ name }: Source) => name === chosenChange;
+const isLinkedWithEdit = (capability: string) => chosenCapabilities?.includes(capability) ?? true;
 
-const readIfExists = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : undefined);
-
-// shortcut: изменённое требование выполняется и по старому тексту, переделать, когда первое
-// изменение поправит готовую спецификацию.
-function findSources(): Source[] {
-  const changes = globSync(`${changesFolder}/*/specs`, { exclude: [`${changesFolder}/archive`] });
-  return [
-    readySpecs,
-    ...changes.map((folder) => {
-      const change = dirname(folder);
-      return { name: basename(change), folder, tasks: readIfExists(join(change, "tasks.md")) };
-    }),
-  ];
-}
-
-const readSpecs = (source: Source): Spec[] =>
-  globSync("**/spec.md", { cwd: source.folder }).map((file) => ({
-    source,
-    capability: dirname(file),
-    text: readFileSync(join(source.folder, file), "utf8"),
-  }));
-
-/** Откладывает сценарии, которые ждут своей задачи. */
-const postponeWaiting: Postponed = ({ source, text }) =>
-  source === readySpecs || isChosen(source) ? [] : chooseWaiting(scenarioNames(text), source.tasks);
-
-/** Откладывает все сценарии проекта, кроме сценариев одной задачи. */
-function postponeAllExceptTask(specs: Spec[], number: string): Postponed {
+/** Сценарии, которые называет задача. Все они должны быть в спецификациях её изменения. */
+function readScenariosOfTask(specs: Spec[], number: string): string[] {
   if (!chosenChange) throw new Error("Вместе с TASK назови изменение: CHANGE=<имя> TASK=<номер>");
   const tasks = readFileSync(join(changesFolder, chosenChange, "tasks.md"), "utf8");
-  const named = new Set(scenariosOfTask(tasks, number));
+  const named = [...new Set(scenariosOfTask(tasks, number))];
   const known = specs
     .filter(({ source }) => isChosen(source))
     .flatMap(({ text }) => scenarioNames(text));
-  const missing = [...named].filter((scenario) => !known.includes(scenario));
+  const missing = named.filter((scenario) => !known.includes(scenario));
   if (missing.length > 0) {
     throw new Error(`Сценариев задачи ${number} нет в изменении: ${missing.join("; ")}`);
   }
-  return ({ source, text }) =>
-    scenarioNames(text).filter((scenario) => !(isChosen(source) && named.has(scenario)));
+  return named;
 }
 
-const entries = readExceptions(readIfExists(exceptionsFile) ?? "");
-const exceptions = new Set(entries.map(({ scenario }) => scenario));
+/** Сценарии, которые нужно выполнить. У выбранного изменения они не ждут своей задачи. */
+const findWanted = (spec: Spec): string[] =>
+  isChosen(spec.source) ? findPossible(spec, excepted) : findRunnable(spec, excepted);
 
-function writeFeature({ source, capability, text }: Spec, postponed: string[]) {
+/** Сценарии выбранной задачи. В других спецификациях их нет, даже если названия совпали. */
+const findOfTask = (spec: Spec, ofTask: string[]): string[] =>
+  isChosen(spec.source)
+    ? findPossible(spec, excepted).filter((scenario) => ofTask.includes(scenario))
+    : [];
+
+function writeFeature({ source, capability, text }: Spec, wanted: string[]) {
   const isSkipped = (scenario: string) =>
-    postponed.includes(scenario) || exceptions.has(fullName(capability, scenario));
+    !isLinkedWithEdit(capability) || !wanted.includes(scenario);
   const target = join(featuresFolder, source.name, `${capability}.feature`);
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, toFeatureText(capability, text, isSkipped));
@@ -83,5 +65,9 @@ if (chosenChange && !sources.some(isChosen)) {
   throw new Error(`Изменения «${chosenChange}» нет в папке ${changesFolder}`);
 }
 const specs = sources.flatMap(readSpecs);
-const postponedIn = chosenTask ? postponeAllExceptTask(specs, chosenTask) : postponeWaiting;
-for (const spec of specs) writeFeature(spec, postponedIn(spec));
+if (chosenTask) {
+  const ofTask = readScenariosOfTask(specs, chosenTask);
+  for (const spec of specs) writeFeature(spec, findOfTask(spec, ofTask));
+} else {
+  for (const spec of specs) writeFeature(spec, findWanted(spec));
+}

@@ -62,16 +62,17 @@ export function createCheckSchedule(check: (clone: string) => Promise<void>, clo
     plan(path, clone);
   }
 
-  return {
-    /** Сверяет ровно эти клоны. Новый сверяется сразу. */
-    follow(paths: ReadonlySet<string>) {
-      for (const [path, clone] of clones) if (!paths.has(path)) forget(clone);
-      for (const path of paths) remember(path);
-    },
-    /** Меняет промежуток. Срок пересчитывается от последней сверки. */
-    setInterval(seconds: number) {
-      intervalMs = seconds * msInSecond;
-      for (const [path, clone] of clones) plan(path, clone);
-    },
-  };
+  /** Сверяет ровно эти клоны. Новый сверяется сразу. */
+  function follow(paths: ReadonlySet<string>) {
+    for (const [path, clone] of clones) if (!paths.has(path)) forget(clone);
+    for (const path of paths) remember(path);
+  }
+
+  /** Меняет промежуток. Срок пересчитывается от последней сверки. */
+  function changeInterval(seconds: number) {
+    intervalMs = seconds * msInSecond;
+    for (const [path, clone] of clones) plan(path, clone);
+  }
+
+  return { follow, changeInterval };
 }

@@ -31,6 +31,10 @@ function whatIsBelow(following: string[]): Below {
   return disabledTest.test(line) ? Below.disabledTest : Below.other;
 }
 
+/** Возможности, требования которых помечены этими комментариями. */
+export const markedCapabilities = (comments: LinkComment[]): string[] =>
+  comments.filter(({ kind }) => kind === "Requirement").map(({ capability }) => capability);
+
 /** Читает комментарии со связями из файла с кодом или тестами. */
 export function readLinkComments(file: string, text: string, report: Report): LinkComment[] {
   const lines = text.split("\n");

@@ -20,27 +20,27 @@ export function createHiddenFile(path: string) {
     factories: [],
     projects: [],
   });
-  return {
-    /** Если файл испорчен или не читается, возвращает `undefined`. */
-    async read(): Promise<HiddenFactories | undefined> {
-      const saved = await file.read();
-      return (
-        saved && [
-          ...saved.factories.map((record) => ({ kind: factory, ...record })),
-          ...saved.projects.map((record) => ({ kind: project, ...record })),
-        ]
-      );
-    },
-    write: (hidden: HiddenFactories) =>
-      file.write({
-        version: formatVersion,
-        // Схема оставляет только поля фабрики и проекта, вид записи виден по списку.
-        factories: hidden
-          .filter((record) => record.kind === factory)
-          .map((record) => factorySchema.parse(record)),
-        projects: hidden
-          .filter((record) => record.kind === project)
-          .map((record) => neverStartedProjectSchema.parse(record)),
-      }),
-  };
+
+  /** Если файл испорчен или не читается, возвращает `undefined`. */
+  async function read(): Promise<HiddenFactories | undefined> {
+    const saved = await file.read();
+    if (!saved) return undefined;
+    return [
+      ...saved.factories.map((record) => ({ kind: factory, ...record })),
+      ...saved.projects.map((record) => ({ kind: project, ...record })),
+    ];
+  }
+
+  /** Схемы оставляют только поля фабрики и проекта, а вид записи виден по списку, где она лежит. */
+  function write(hidden: HiddenFactories): Promise<void> {
+    const factories = hidden
+      .filter((record) => record.kind === factory)
+      .map((record) => factorySchema.parse(record));
+    const projects = hidden
+      .filter((record) => record.kind === project)
+      .map((record) => neverStartedProjectSchema.parse(record));
+    return file.write({ version: formatVersion, factories, projects });
+  }
+
+  return { read, write };
 }
