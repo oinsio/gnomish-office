@@ -1,10 +1,10 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {Sim} from './sim.js';import {FACTORIES} from './factories.js';import {Scene,COLS} from './scene.js';import {Walk} from './walk.js';import {SETS,GNOMES,gaps} from './catalog.js';import {THEMES,ACCENTS,look,save,theme,dress,onSystem} from './themes.js';import {LANGS,lang,ui,tr,translatePage} from './i18n.js';dress();translatePage();
+import {Sim} from './sim.js';import {FACTORIES} from './factories.js';import {Scene,COLS} from './scene.js';import {Walk} from './walk.js';import {SETS,GNOME_FILES,gaps} from './catalog.js';import {THEMES,ACCENTS,look,save,theme,dress,onSystem} from './themes.js';import {LANGS,lang,ui,tr,translatePage} from './i18n.js';dress();translatePage();
 const $=i=>document.getElementById(i),h=(t,a={},...k)=>{const e=document.createElement(t);for(const [n,v] of Object.entries(a))n in e?e[n]=v:e.setAttribute(n,v);e.append(...k.filter(x=>x!=null&&x!==false));return e};
 try{
  await document.fonts.load('700 44px "Yanone Kaffeesatz"','Готово').catch(()=>{});
- const L=new GLTFLoader(),models={},names=[...Object.keys(window.ASSETS),...GNOMES];
- for(const [i,n] of names.entries()){$('lp').textContent=ui('app.loadingStep',{i:i+1,n:names.length});if(GNOMES.includes(n)){models[n]=await L.loadAsync(`gnomes/${n}.glb`);continue}const b=Uint8Array.from(atob(window.ASSETS[n]),c=>c.charCodeAt(0));models[n]=await L.parseAsync(b.buffer,'')}
+ const L=new GLTFLoader(),models={},names=[...Object.keys(window.ASSETS),...GNOME_FILES];
+ for(const [i,n] of names.entries()){$('lp').textContent=ui('app.loadingStep',{i:i+1,n:names.length});if(GNOME_FILES.includes(n)){models[n]=await L.loadAsync(`gnomes/${n}.glb`);continue}const b=Uint8Array.from(atob(window.ASSETS[n]),c=>c.charCodeAt(0));models[n]=await L.parseAsync(b.buffer,'')}
  for(const [k,s] of Object.entries(SETS)){const g=gaps(s,m=>models[m]?.animations.map(a=>a.name));if(g.length)console.warn('Набор '+k+':',g)}
  const sims=FACTORIES.map(f=>new Sim(f)),sc=new Scene($('view'),n=>models[n]),walk=new Walk();let sim=sims[0],cur=0,paused=matchMedia('(prefers-reduced-motion:reduce)').matches,open=null,hover=null;
  const press=c=>[...$('cams').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===c)),pause=v=>{paused=v;$('pause').textContent=ui(v?'bar.resume':'bar.pause');$('pause').setAttribute('aria-pressed',v)};pause(paused);

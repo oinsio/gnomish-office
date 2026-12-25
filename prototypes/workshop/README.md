@@ -23,12 +23,17 @@
 | `performers.js` | адаптеры: переводят команду в анимацию |
 | `scene.js`, `main.js` | сцена, камера, доска, окна |
 | `assets.js` | модели, собранные `tools/prep.mjs` |
-| `gnomes/` | три гнома по рисункам Gnomish Factory: `boy.glb`, `girl.glb` и `elder.glb` |
-| `gnomes.html` | витрина гномов: их видно крупно, а кнопки включают каждое движение цеха |
+| `gnomes/` | три гнома по рисункам Gnomish Factory: `boy.glb`, `girl.glb` и `elder.glb`; их сменные вещи лежат в `wardrobe.glb` |
+| `dress.js` | гардероб: перечисляет вещи и надевает их на гнома |
+| `gnomes.html` | витрина гномов: их видно крупно, а кнопки включают каждое движение цеха и меняют наряд |
 | `tools/gnomes/` | сборка гномов: форма, волосы, раскраска и привязка к скелету описаны кодом |
 
 **Витрина гномов:** запусти тот же сервер и открой `http://localhost:8974/gnomes.html`.
 
-**Пересобрать гномов:** `node prototypes/workshop/tools/gnomes/build.mjs prototypes/workshop/assets.js prototypes/workshop/gnomes` из корня проекта. Чтобы собрать одного, добавь в конец `boy`, `girl` или `elder`. Сборке нужен Chromium, который ставит `npx playwright install chromium`, потому что он сжимает текстуры.
+**Наряд гнома:** его задаёт поле `wear` в `catalog.js`. Очки надевают на глаза, поднимают на лоб или снимают. Ботинок четыре вида, фартуков пять, и фартук тоже можно снять. Все вещи подходят всем трём гномам. Наряд меняется и во время движения, для этого у персонажа есть метод `wear`.
+
+**Добавить вещь:** опиши её форму в `tools/gnomes/boots.mjs`, `aprons.mjs` или `goggles.mjs`, допиши имя в `dress.js` и пересобери `wardrobe`.
+
+**Пересобрать гномов:** `node prototypes/workshop/tools/gnomes/build.mjs prototypes/workshop/assets.js prototypes/workshop/gnomes` из корня проекта. Чтобы собрать один файл, добавь в конец `boy`, `girl`, `elder` или `wardrobe`. С ключом `--draft` сборка идёт быстрее, но картинка мягче. Сборке нужен Chromium, который ставит `npx playwright install chromium`, потому что он сжимает текстуры.
 
 Модели: KayKit (Kay Lousberg) и кот Vuena, лицензия CC0. Гномы вылеплены для этого проекта, а скелет и движения у них от KayKit.

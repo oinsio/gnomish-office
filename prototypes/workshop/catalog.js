@@ -2,7 +2,7 @@
 // Чтобы заменить модель, меняют только паспорт здесь. Логика и сцена не меняются.
 //
 // Паспорт предмета:   { model, tint, scale, yaw, at:[x,y,z] } | { parts:[…] } | { make }  (make — предмет рисуется кодом)
-// Паспорт персонажа:  { model, clips, height, yaw, hide, hat, tool, head, recolor, dye, moves:{ команда: имя анимации в файле } }
+// Паспорт персонажа:  { model, clips, height, yaw, hide, hat, tool, head, recolor, dye, wear, moves:{ команда: имя анимации в файле } }
 import {make} from './shapes.js';import './brass.js';
 
 /** Команды, которые сцена может отдать любому персонажу. */
@@ -33,13 +33,13 @@ const kaykit={actors:{workerA:barbarian('#d8452e'),workerB:rogue('#2f8f6b'),work
   catbed:{top:.22,make:make.catbed},bell:{make:make.bell},signpost:{make:make.signpost},cactus:{model:'cactus_medium_A'}}};
 
 // Набор по рисункам Gnomish Factory: мебель KayKit, а гномы, верстаки и кубы свои.
-/** Гномы лежат отдельными файлами в папке gnomes, их собирает tools/gnomes/build.mjs. */
-export const GNOMES=['boy','girl','elder'];
-// dye перекрашивает волосы. Без него гном остаётся таким, как на рисунке.
-const gnome=(model,height)=>(dye,o={})=>({model,height,dye,tool:'welder',moves:human,...o}),boy=gnome('boy',1.95),girl=gnome('girl',2.02),elder=gnome('elder',1.95);
+/** Гномы и их гардероб лежат отдельными файлами в папке gnomes, их собирает tools/gnomes/build.mjs. */
+export const GNOME_FILES=['boy','girl','elder','wardrobe'];
+// dye перекрашивает волосы, wear меняет вещи (выбор перечислен в dress.js). Без них гном остаётся таким, как на рисунке.
+const gnome=(model,height,own)=>(dye,wear,o)=>({model,height,dye,tool:'welder',moves:human,...o,wear:{...own,...wear}}),boy=gnome('boy',1.95,{goggles:'eyes',boots:'brass',apron:'medal'}),girl=gnome('girl',2.02,{goggles:'head',boots:'brass',apron:'gear'}),elder=gnome('elder',1.95,{goggles:'eyes',boots:'leather',apron:'pocket'});
 const brass={parcel:make.cube,
- actors:{workerA:boy(),workerB:girl(),workerC:boy('#f07a18'),workerD:girl('#8b3ff0'),workerE:boy('#d0321f'),workerF:girl('#eab308'),workerG:boy('#0fa38a'),workerH:girl('#f0583f'),
-  judge:elder('#c9ced8',{tool:null}),arbiter:elder(null,{tool:null,sheet:'sheet'}),...Object.fromEntries(CATS.map(k=>[k,kaykit.actors[k]]))},
+ actors:{workerA:boy(),workerB:girl(),workerC:boy('#f07a18',{goggles:'head',boots:'rubber',apron:'denim'}),workerD:girl('#8b3ff0',{goggles:'eyes',boots:'fur',apron:'pocket'}),workerE:boy('#d0321f',{goggles:'off',boots:'leather',apron:'short'}),workerF:girl('#eab308',{goggles:'off',boots:'rubber',apron:'denim'}),workerG:boy('#0fa38a',{goggles:'head',boots:'fur',apron:'gear'}),workerH:girl('#f0583f',{boots:'leather',apron:'short'}),
+  judge:elder('#c9ced8',{goggles:'head',boots:'fur',apron:'medal'},{tool:null}),arbiter:elder(null,{},{tool:null,sheet:'sheet'}),...Object.fromEntries(CATS.map(k=>[k,kaykit.actors[k]]))},
  props:{...kaykit.props,bench:{make:make.bench},anvil:{make:make.laser},books:{make:make.terminal},papers:{make:make.blueprint},tools:{make:make.toolcup},barrel:{make:make.scrolls},crates:{make:make.chest},treasure:{make:make.vitrine},keg:{make:make.machine,scale:.85},lamp:{make:make.lamp},
   seat:{top:.5,back:-.2,model:'armchair_pillows',tint:'#7d5a48'},couch:{top:.5,back:-.2,model:'couch_pillows',tint:'#7d5a48'},lowtable:{model:'table_low',scale:.55,tint:'#8a6a5a'},rug:{model:'rug_rectangle_A',scale:1.5,paint:'accent'},waitrug:{model:'rug_oval_A',scale:1.8,paint:'accent'},banner:{model:'banner_red',paint:'accent'}}};
 

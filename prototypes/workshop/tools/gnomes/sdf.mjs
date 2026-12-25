@@ -34,3 +34,5 @@ export class Frame{constructor(o,n,up=[0,1,0]){const z=V.unit(n),x=V.unit(V.cros
 export const grad=(f,x,y,z,e=.0015)=>V.unit([f(x+e,y,z)-f(x-e,y,z),f(x,y+e,z)-f(x,y-e,z),f(x,y,z+e)-f(x,y,z-e)]);
 /** Находит точку поверхности, если лететь из o вдоль d. Так заклёпки и пряжки садятся ровно на тело. */
 export const hit=(f,o,d,up)=>{d=V.unit(d);let t=0;for(let i=0;i<200;i++){const s=f(o[0]+d[0]*t,o[1]+d[1]*t,o[2]+d[2]*t);if(s<.0002)break;t+=max(s*.7,.0003);if(t>3)throw Error('луч мимо тела '+o+' '+d)}const p=V.add(o,V.mul(d,t)),n=grad(f,...p,.006);return new Frame(p,n,up)};
+/** Гладкая линия через заданные точки. */
+export const curve=pts=>t=>{const n=pts.length-1,i=min(n-1,floor(t*n)),u=t*n-i,p=k=>pts[clamp(k,0,n)],a=p(i-1),b=p(i),c=p(i+1),d=p(i+2);return [0,1,2].map(e=>.5*(2*b[e]+(c[e]-a[e])*u+(2*a[e]-5*b[e]+4*c[e]-d[e])*u*u+(3*b[e]-a[e]-3*c[e]+d[e])*u*u*u))};

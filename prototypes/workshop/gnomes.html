@@ -4,27 +4,36 @@ body{margin:0;overflow:hidden;background:#0d1526;color:#f3e6d2;font:16px system-
 nav{position:fixed;left:0;right:0;bottom:0;padding:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;background:linear-gradient(transparent,#0d1526e0)}
 button{font:inherit;color:inherit;background:#2a2230;border:1px solid #6b4a30;border-radius:8px;padding:8px 14px;cursor:pointer}button:hover{background:#3a2d38}button[aria-pressed=true]{background:#c98a31;color:#1d120a;border-color:#ffd67a}button:focus-visible{outline:2px solid #ffd67a;outline-offset:2px}
 #all{position:fixed;right:16px;top:12px}#all[hidden]{display:none}p{position:fixed;left:16px;top:8px;margin:8px 0;opacity:.75}
+#wear{position:fixed;left:16px;top:48px;width:190px;display:grid;gap:14px}#wear[hidden]{display:none}fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}legend{padding:0 0 6px;opacity:.75;font-size:14px}#wear button{padding:5px 10px;font-size:14px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script></head>
-<body><p id="note">Загружаю гномов…</p><button id="all" aria-pressed="false" hidden>Вся бригада</button><nav id="moves" aria-label="Движение"></nav>
+<body><p id="note">Загружаю гномов…</p><section id="wear" aria-label="Гардероб" hidden></section><button id="all" aria-pressed="false" hidden>Вся бригада</button><nav id="moves" aria-label="Движение"></nav>
 <script type="module">
-// Витрина: трое гномов крупным планом и кнопки со всеми командами, которые им отдаёт цех.
+// Витрина: трое гномов крупным планом, кнопки со всеми командами, которые им отдаёт цех, и гардероб.
 import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {performer} from './performers.js';import {SETS,GNOMES,COMMANDS} from './catalog.js';
+import {performer} from './performers.js';import {SETS,GNOME_FILES,COMMANDS} from './catalog.js';import {WARDROBE} from './dress.js';
 const NAMES={idle:'Стоит',walk:'Идёт',run:'Бежит',carry:'Несёт',forge:'Работает',read:'Читает',inspect:'Осматривает',judge:'Проверяет',call:'Зовёт',approve:'Одобряет',refuse:'Отказывает',jump:'Прыгает',sit:'Сидит',rest:'Отдыхает',sleep:'Спит'};
+const SLOTS={goggles:'Очки',boots:'Ботинки',apron:'Фартук'},THINGS={goggles:{eyes:'На глазах',head:'На лбу',off:'Без очков'},boots:{brass:'С латунным носком',leather:'Кожаные',fur:'С мехом',rubber:'Резиновые'},apron:{medal:'С медальонами',gear:'С шестерёнкой',pocket:'С карманом',denim:'Джинсовый',short:'Короткий',off:'Без фартука'}},WHO={all:'Всех',boy:'Зелёного',girl:'Розовую',elder:'Синего'};
 const r=new THREE.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.shadowMap.enabled=true;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;document.body.prepend(r.domElement);
 const s=new THREE.Scene();s.background=new THREE.Color('#0d1526');s.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;s.environmentIntensity=.35;s.add(new THREE.HemisphereLight('#fff1de','#6a5a78',1.35));
 const sun=new THREE.DirectionalLight('#ffe2b8',2.7);sun.position.set(3,5,5);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-8,right:8,top:5,bottom:-5});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;const rim=new THREE.DirectionalLight('#5fd0ff',1.6);rim.position.set(-3,3,-4);
 const floor=new THREE.Mesh(new THREE.CircleGeometry(14,96).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:'#1a2438',roughness:.9}));floor.receiveShadow=true;s.add(sun,rim,floor);
 const cam=new THREE.PerspectiveCamera(30,1,.05,60),ctl=new OrbitControls(cam,r.domElement);Object.assign(ctl,{enableDamping:true,minDistance:1.2,maxDistance:30,maxPolarAngle:1.55});
-const size=()=>{r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};size();addEventListener('resize',size);
-try{const L=new GLTFLoader(),models={};await Promise.all(GNOMES.map(async n=>models[n]=await L.loadAsync(`gnomes/${n}.glb`)));
+// Слева стоит панель гардероба, поэтому середина сцены сдвинута вправо на половину её ширины.
+const PANEL=206,size=()=>{r.setSize(innerWidth,innerHeight);cam.setViewOffset(innerWidth,innerHeight,-PANEL/2,0,innerWidth,innerHeight)};size();addEventListener('resize',size);
+try{const L=new GLTFLoader(),models={};await Promise.all(GNOME_FILES.map(async n=>models[n]=await L.loadAsync(`gnomes/${n}.glb`)));
  const A=SETS.brass.actors,TRIO=['workerA','arbiter','workerB'],CREW=['judge','workerC','workerD','workerA','arbiter','workerB','workerE','workerF','workerG','workerH'];let cast=[],cmd='idle';
  // Показывает троих гномов крупно или всю бригаду цеха, где у остальных другие цвета волос.
- const show=names=>{for(const a of cast)s.remove(a.root);const gap=names.length>3?1.3:1.6;cast=names.map((n,i)=>{const a=performer(A[n],n=>models[n]);a.root.position.x=(i-(names.length-1)/2)*gap;a.root.traverse(m=>{if(m.isMesh)m.receiveShadow=true});s.add(a.root);return a});const wide=names.length*gap+1.6;cam.position.set(0,1.6,Math.max(5.8,wide/cam.aspect/2/Math.tan(cam.fov*Math.PI/360)));ctl.target.set(0,.9,0);go(cmd)};
+ const show=names=>{for(const a of cast)s.remove(a.root);const gap=names.length>3?1.3:1.6;cast=names.map((n,i)=>{const a=performer(A[n],n=>models[n]);a.root.position.x=(i-(names.length-1)/2)*gap;a.root.traverse(m=>{if(m.isMesh)m.receiveShadow=true});s.add(a.root);a.outfit={...A[n].wear};return a});pressed();const wide=names.length*gap+1.6;cam.position.set(0,1.6,Math.max(5.8,wide/(Math.max(innerWidth/2,innerWidth-PANEL)/innerHeight)/2/Math.tan(cam.fov*Math.PI/360)));ctl.target.set(0,.9,0);go(cmd)};
+ // Гардероб: кого одеваем и что надеваем. Кнопка нажата, если вещь надета на всех выбранных.
+ let who='all';const picked=()=>cast.filter(a=>who==='all'||a.p.model===who),put=(a,o)=>{Object.assign(a.outfit,o);a.wear(a.outfit)};
+ const button=(text,data,act)=>{const b=document.createElement('button');b.textContent=text;Object.assign(b.dataset,data);b.onclick=()=>{act();pressed()};return b},row=(title,buttons)=>{const f=document.createElement('fieldset'),l=document.createElement('legend');l.textContent=title;f.append(l,...buttons);document.getElementById('wear').append(f)};
+ const pressed=()=>{for(const b of document.querySelectorAll('#wear button')){const {who:w,slot,thing}=b.dataset;if(w||slot)b.setAttribute('aria-pressed',w?w===who:picked().every(a=>a.outfit[slot]===thing))}};
+ row('Кого одеваем',Object.entries(WHO).map(([k,t])=>button(t,{who:k},()=>who=k)));for(const [slot,title] of Object.entries(SLOTS))row(title,WARDROBE[slot].map(thing=>button(THINGS[slot][thing],{slot,thing},()=>picked().forEach(a=>put(a,{[slot]:thing})))));
+ const any=l=>l[Math.random()*l.length|0];row('Весь наряд',[button('Случайный',{},()=>picked().forEach(a=>put(a,Object.fromEntries(Object.entries(WARDROBE).map(([k,l])=>[k,any(l)]))))),button('Как было',{},()=>picked().forEach(a=>put(a,a.p.wear)))]);
  const go=c=>{cmd=c;for(const a of cast){a.do(c);a.root.position.y=['sit','rest','sleep'].includes(c)?-a.fit(c).low:0}for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.dataset.c===c)};
  for(const c of COMMANDS){const b=document.createElement('button');b.dataset.c=c;b.textContent=NAMES[c]||c;b.onclick=()=>go(c);document.getElementById('moves').append(b)}
- const all=document.getElementById('all');all.hidden=false;all.onclick=()=>{const on=all.getAttribute('aria-pressed')!=='true';all.setAttribute('aria-pressed',on);show(on?CREW:TRIO)};show(TRIO);window.go=go;
+ const all=document.getElementById('all');all.hidden=false;all.onclick=()=>{const on=all.getAttribute('aria-pressed')!=='true';all.setAttribute('aria-pressed',on);show(on?CREW:TRIO)};show(TRIO);window.go=go;document.getElementById('wear').hidden=false;
  document.getElementById('note').textContent='Мышью можно вращать и приближать.';const clock=new THREE.Timer();r.setAnimationLoop(t=>{clock.update(t);const dt=Math.min(.05,clock.getDelta());for(const a of cast)a.update(dt);ctl.update();r.render(s,cam)})
 }catch(e){console.error(e);document.getElementById('note').textContent='Гномы не загрузились: '+e.message}
 </script></body></html>

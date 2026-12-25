@@ -1,7 +1,7 @@
 // Адаптеры персонажей. Переводят команду сцены в движение конкретной модели по её паспорту.
 import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {make} from './shapes.js';
+import {make} from './shapes.js';import {dress} from './dress.js';
 
 const once=new Set(['jump','refuse']),top=(root,test)=>{const b=new THREE.Box3();root.traverse(m=>{if(m.isMesh&&m.visible&&test(m))b.expandByObject(m,true)});return b};
 
@@ -28,8 +28,8 @@ const dyes=new Map(),dyed=(m,to)=>{const key=m.uuid+to;if(dyes.has(key))return d
 /** Где у позы низ и спина: по ним персонаж ложится на мебель любой высоты. Меряем один раз на паспорт. */
 const poses=new Map();
 class ModelPerformer{
- constructor(p,gltf,clips){
-  this.p=p;this.root=new THREE.Group();const o=this.body=clone(gltf.scene);this.root.add(o);
+ constructor(p,gltf,clips,wardrobe){
+  this.p=p;this.wardrobe=wardrobe;this.root=new THREE.Group();const o=this.body=clone(gltf.scene);this.root.add(o);if(p.wear)this.wear(p.wear);
   o.traverse(m=>{if(!m.isMesh)return;m.castShadow=true;if(p.hide?.test(m.name))m.visible=false;if(/open/.test(m.name)){this.book=m;m.visible=false}});
   this.mix=new THREE.AnimationMixer(o);this.clips=Object.fromEntries(clips.map(a=>[a.name,a]));
   this.do('idle');this.mix.update(.01);o.updateMatrixWorld(true);
@@ -42,6 +42,8 @@ class ModelPerformer{
   if(p.tool){this.tool=make[p.tool]();this.tool.visible=false;bone('handslotr')?.add(this.tool)}
   if(p.sheet){this.sheet=make[p.sheet]();this.sheet.position.set(0,p.height*.45,p.height*.32);this.sheet.rotation.x=-.35;this.sheet.visible=false;this.root.add(this.sheet)}
  }
+ /** Переодевает гнома. Движение при этом не прерывается. */
+ wear(outfit){dress(this.body,this.wardrobe.scene,this.p.model,outfit)}
  do(cmd){if(this.cmd===cmd)return;this.cmd=cmd;const clip=this.clips[this.p.moves[cmd]]??Object.values(this.clips)[0],a=this.mix.clipAction(clip);
   if(a!==this.now){a.reset().setLoop(once.has(cmd)?THREE.LoopOnce:THREE.LoopRepeat).fadeIn(.2).play();a.clampWhenFinished=true;this.now?.fadeOut(.2);this.now=a}
   if(this.tool)this.tool.visible=cmd==='forge';if(this.sheet)this.sheet.visible=cmd==='read';if(this.book)this.book.visible=cmd==='judge'}
@@ -54,4 +56,4 @@ class ShapePerformer{
  fit(){return {low:0,back:-.3,mid:0}}
  update(dt){this.t+=dt;const b=this.body,s=Math.sin(this.t*9),w=['walk','run','carry'].includes(this.cmd);b.position.y=w||['approve','call'].includes(this.cmd)?Math.abs(s)*.16:0;b.rotation.x=['forge','read','inspect','judge'].includes(this.cmd)?.12+s*.12:0;b.rotation.z=w?s*.07:this.cmd==='sleep'?1.2:0}
 }
-export const performer=(passport,model)=>passport.make?new ShapePerformer(passport):new ModelPerformer(passport,model(passport.model),model(passport.clips||passport.model).animations);
+export const performer=(passport,model)=>passport.make?new ShapePerformer(passport):new ModelPerformer(passport,model(passport.model),model(passport.clips||passport.model).animations,passport.wear&&model('wardrobe'));
