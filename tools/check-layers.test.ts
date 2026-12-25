@@ -12,7 +12,7 @@ const allSixBecause = "Сценарии по правке: все 6, потом�
 function createProject() {
   const project = createCheckedProject();
   onTestFinished(project.destroy);
-  for (const name of ["app/bell", "app/launch", "app/volume"]) project.files.addCapability(name);
+  for (const name of ["app/bell", "app/launch", "app/volume"]) project.capabilities.add(name);
   project.files.mark("app/bell", bell);
   project.files.mark("app/launch", "src/launch/launch.ts");
   return project;
@@ -21,16 +21,19 @@ function createProject() {
 // Scenario: tooling/check-layers / Правка кода одной возможности
 test("Правка кода одной возможности: добавлен новый файл с пометкой требования", () => {
   const project = createProject();
-  project.create("src/bell/volume.ts", "// Requirement: app/volume / Требование\nexport {};\n");
-  const { output } = project.run("check-commit");
+  project.agent.create(
+    "src/bell/volume.ts",
+    "// Requirement: app/volume / Требование\nexport {};\n",
+  );
+  const { output } = project.checks.run("check-commit");
   expect(output).toContain("Сценарии по правке: 2 из 6. Возможности: app/volume\n");
 });
 
 // Scenario: tooling/check-layers / Правка кода одной возможности
 test("Правка кода одной возможности: файл переименован, причиной назван прежний путь", () => {
   const project = createProject();
-  project.rename(bell, "src/bell/ring.ts");
-  expect(project.run("check-commit").output).toContain(`${allSixBecause} удалён ${bell}\n`);
+  project.agent.rename(bell, "src/bell/ring.ts");
+  expect(project.checks.run("check-commit").output).toContain(`${allSixBecause} удалён ${bell}\n`);
 });
 
 // Scenario: tooling/check-layers / Выбрана часть сценариев
@@ -38,17 +41,19 @@ test("Выбрана часть сценариев: в числах нет ис�
   const project = createProject();
   const exception = "- app/bell / Пример 1 => src/bell/bell.test.ts\n";
   project.files.put("openspec/test-exceptions.md", exception);
-  project.files.addChange("add-bell", "app/bell");
-  project.edit(bell);
-  const { output } = project.run("check-commit");
+  project.capabilities.addChange("add-bell", "app/bell");
+  project.agent.edit(bell);
+  const { output } = project.checks.run("check-commit");
   expect(output).toContain("Сценарии по правке: 1 из 5. Возможности: app/bell\n");
-  expect(project.executed()).toEqual([{ capability: "app/bell", scenario: "Пример 2" }]);
+  expect(project.checks.executedScenarios()).toEqual([
+    { capability: "app/bell", scenario: "Пример 2" },
+  ]);
 });
 
 // Scenario: tooling/check-layers / Отбору что-то помешало
 test("Отбору что-то помешало: программа git не найдена", () => {
   const project = createProject();
-  const { output } = project.run("check-commit", {
+  const { output } = project.checks.run("check-commit", {
     PATH: resolve("tests/fixtures/check-programs"),
   });
   expect(output).toContain(`${allSixBecause} отбор не удался: программа git не найдена\n`);
@@ -57,9 +62,9 @@ test("Отбору что-то помешало: программа git не н�
 // Scenario: tooling/check-layers / Сравнить с main нельзя
 test("Сравнить с main нельзя: текущая ветка и есть main", () => {
   const project = createProject();
-  project.edit(bell);
-  project.fail("app/launch", "Обычный запуск");
-  const { exitCode, output } = project.run("check-full");
+  project.agent.edit(bell);
+  project.capabilities.addFailingScenario("app/launch", "Обычный запуск");
+  const { exitCode, output } = project.checks.run("check-full");
   expect(exitCode).toBe(1);
   expect(output).toContain(
     "Пропуски отбора не считались, потому что проверяется сама ветка main\n",
@@ -70,9 +75,9 @@ test("Сравнить с main нельзя: текущая ветка и ест
 test("Упал сценарий, которого отбор не выбрал бы: на GitHub есть только копия ветки main", () => {
   const project = createProject();
   Object.assign(project.history, { isInBranch: true, isDownloaded: true });
-  project.edit(bell);
-  project.fail("app/launch", "Обычный запуск");
-  expect(project.run("check-full").output).toContain(
+  project.agent.edit(bell);
+  project.capabilities.addFailingScenario("app/launch", "Обычный запуск");
+  expect(project.checks.run("check-full").output).toContain(
     "Отбор по правке пропустил бы: app/launch / Обычный запуск\n",
   );
 });
@@ -103,8 +108,8 @@ const executedIn = (project: ReturnType<typeof createProject>) => {
 // Scenario: tooling/check-layers / Правка кода одной возможности
 test("Правка кода одной возможности: настоящему браузеру переданы только её сценарии", () => {
   const project = createProjectWithPlaywright();
-  project.edit(bell);
-  const { exitCode, output } = project.run("check-commit", realNpm);
+  project.agent.edit(bell);
+  const { exitCode, output } = project.checks.run("check-commit", realNpm);
   expect(exitCode, output).toBe(0);
   expect(output).toContain("Сценарии по правке: 2 из 6. Возможности: app/bell\n");
   expect(executedIn(project)).toEqual([".features-gen/tests/specs/app/bell.feature.spec.js"]);
@@ -114,10 +119,10 @@ test("Правка кода одной возможности: настояще�
 test("Упал сценарий, которого отбор не выбрал бы: о падении сообщил настоящий Playwright", () => {
   const project = createProjectWithPlaywright();
   project.history.isInBranch = true;
-  project.edit(bell);
-  project.fail("app/bell", "Звонок");
-  project.fail("app/launch", "Обычный запуск");
-  const { exitCode, output } = project.run("check-full", realNpm);
+  project.agent.edit(bell);
+  project.capabilities.addFailingScenario("app/bell", "Звонок");
+  project.capabilities.addFailingScenario("app/launch", "Обычный запуск");
+  const { exitCode, output } = project.checks.run("check-full", realNpm);
   expect(exitCode).toBe(1);
   const missed = output.split("\n").filter((line) => line.startsWith("Отбор по правке"));
   expect(missed, output).toEqual(["Отбор по правке пропустил бы: app/launch / Обычный запуск"]);

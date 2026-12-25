@@ -1,12 +1,10 @@
 import { fullName } from "../scenarios/scenario-selection.ts";
 import type { Scenario } from "./browser-results.ts";
-import type { FailedChoice } from "./choose-by-change.ts";
-import type { Choice } from "./choose-capabilities.ts";
-import { chosenCapabilities } from "./describe-choice.ts";
+import { type ChoiceByChange, chosenCapabilities } from "./choose-by-change.ts";
 
 // Requirement: tooling/check-layers / Пропуск отбора
 /** Называет упавшие сценарии, которые отбор по правке ветки не выбрал бы. */
-export function describeMissed(failed: Scenario[], choose: () => Choice | FailedChoice): string {
+export function describeMissed(failed: Scenario[], choose: () => ChoiceByChange): string {
   if (failed.length === 0) return "";
   const choice = choose();
   if (choice.kind === "failed") {

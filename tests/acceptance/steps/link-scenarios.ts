@@ -153,12 +153,12 @@ Given(
 Then(
   "ошибка указывает на {document}, строку {int}",
   ({ linkedProject }, file: string, line: number) => {
-    expect(linkedProject.lastRun().problems).toMatchObject([{ file, line }]);
+    expect(linkedProject.checks.lastRun().problems).toMatchObject([{ file, line }]);
   },
 );
 
 Then("ошибка указывает на строки обоих сценариев", ({ linkedProject }) => {
-  const [problem] = linkedProject.lastRun().problems;
+  const [problem] = linkedProject.checks.lastRun().problems;
   const lines = linkedProject.files.get(problem?.file ?? "")?.split("\n") ?? [];
   const named = lines.flatMap((text, index) =>
     text === "#### Scenario: Обычный запуск" ? index + 1 : [],
@@ -170,7 +170,7 @@ Then("ошибка указывает на строки обоих сценар�
 Then(
   "программа пишет, что в {value} ждут {int} сценариев",
   ({ linkedProject }, change: string, count: number) => {
-    expect(linkedProject.lastRun().output).toContain(
+    expect(linkedProject.checks.lastRun().output).toContain(
       `Ждут своих задач в ${change}: ${count} сценариев`,
     );
   },

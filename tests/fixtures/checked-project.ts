@@ -1,30 +1,10 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { delimiter, join, resolve } from "node:path";
-import { createCheckedFiles } from "./checked-files.ts";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createCheckedCapabilities } from "./checked-capabilities.ts";
+import { type CheckedFiles, createCheckedFiles } from "./checked-files.ts";
+import { createProjectChecks } from "./project-checks.ts";
+import { runInProject } from "./run-in-project.ts";
 import { createTemporaryFolder } from "./temporary-folder.ts";
-
-type Executed = { capability: string; scenario: string };
-
-const environment: NodeJS.ProcessEnv = {
-  ...process.env,
-  // Эти переменные относятся к проверке, внутри которой идёт тест.
-  CHANGE: undefined,
-  TASK: undefined,
-  CAPABILITIES: undefined,
-  // Настройки Git этого компьютера не должны влиять на временное хранилище.
-  GIT_CONFIG_GLOBAL: "/dev/null",
-  GIT_CONFIG_NOSYSTEM: "1",
-  GIT_AUTHOR_NAME: "Агент",
-  GIT_AUTHOR_EMAIL: "agent@example.com",
-  GIT_COMMITTER_NAME: "Агент",
-  GIT_COMMITTER_EMAIL: "agent@example.com",
-};
-
-function runIn(root: string, program: string, words: string[], extra: NodeJS.ProcessEnv = {}) {
-  const env = { ...environment, ...extra };
-  return spawnSync(program, words, { cwd: root, env, encoding: "utf8" });
-}
 
 /** Что было в хранилище Git до правки и куда она попала. */
 type History = {
@@ -40,7 +20,7 @@ type History = {
 /** Создаёт хранилище с такой историей и вносит правку. */
 function applyEdit(root: string, history: History, edit: () => void) {
   function git(...words: string[]) {
-    const { status, stderr } = runIn(root, "git", words);
+    const { status, stderr } = runInProject(root, "git", words);
     if (status !== 0) throw new Error(`git ${words.join(" ")}\n${stderr}`);
   }
   function commit() {
@@ -62,17 +42,43 @@ function applyEdit(root: string, history: History, edit: () => void) {
 }
 
 /**
- * Маленький проект с хранилищем Git, в котором агент запускает проверки. Команды проверок настоящие,
- * а программы, которые они вызывают, заменены.
+ * Правки агента. Их вносит только `applyAll`, потому что сценарий может дополнить исходный проект уже
+ * после того, как назвал правку.
+ */
+function createAgentEdits(root: string, files: CheckedFiles) {
+  const edits: (() => void)[] = [];
+  const onDisk = (path: string) => join(root, path);
+
+  function edit(path: string, change = (text: string) => `${text}\n`) {
+    files.add(path);
+    edits.push(() => writeFileSync(onDisk(path), change(readFileSync(onDisk(path), "utf8"))));
+  }
+  function create(path: string, text: string) {
+    edits.push(() => writeFileSync(onDisk(path), text));
+  }
+  function rename(from: string, to: string) {
+    edits.push(() => renameSync(onDisk(from), onDisk(to)));
+  }
+  function remove(path: string) {
+    edits.push(() => rmSync(onDisk(path)));
+  }
+  function applyAll() {
+    for (const apply of edits) apply();
+  }
+
+  return { edit, create, rename, remove, applyAll };
+}
+
+/**
+ * Маленький проект с хранилищем Git, в котором агент запускает проверки. Сначала тест описывает
+ * проект через `files`, `capabilities`, `history` и `agent`, потом запускает проверку через `checks`.
  */
 export function createCheckedProject() {
   const folder = createTemporaryFolder(["project/"]);
   const root = join(folder.path, "project");
-  const runsFile = join(folder.path, "runs.txt");
-  const executedFile = join(folder.path, "executed.json");
   const files = createCheckedFiles();
-  const edits: (() => void)[] = [];
-  const failing: string[] = [];
+  const capabilities = createCheckedCapabilities(files);
+  const agent = createAgentEdits(root, files);
   const history: History = {
     hasRepository: true,
     hasCommit: true,
@@ -81,55 +87,13 @@ export function createCheckedProject() {
     isDownloaded: false,
   };
 
-  return {
-    root,
-    files,
-    history,
-    /** Правка агента. Она случится после первого коммита. */
-    edit(path: string, change = (text: string) => `${text}\n`) {
-      files.add(path);
-      edits.push(() => {
-        const full = join(root, path);
-        writeFileSync(full, change(readFileSync(full, "utf8")));
-      });
-    },
-    remove: (path: string) => edits.push(() => rmSync(join(root, path))),
-    rename: (from: string, to: string) =>
-      edits.push(() => renameSync(join(root, from), join(root, to))),
-    create: (path: string, text: string) => edits.push(() => writeFileSync(join(root, path), text)),
-    fail(capability: string, scenario: string) {
-      files.scenarios.get(capability)?.push(scenario);
-      failing.push(`${capability} / ${scenario}`);
-    },
-    run(command: "check-commit" | "check-full", extra: NodeJS.ProcessEnv = {}) {
-      files.writeTo(root);
-      applyEdit(root, history, () => {
-        for (const edit of edits) edit();
-      });
-      const programs = [resolve("tests/fixtures/check-programs"), resolve("node_modules/.bin")];
-      const result = runIn(root, process.execPath, [resolve(`tools/${command}.ts`)], {
-        PATH: [...programs, process.env.PATH].join(delimiter),
-        CHECK_RUNS_FILE: runsFile,
-        EXECUTED_FILE: executedFile,
-        FAILING_SCENARIOS: failing.join("\n"),
-        ...extra,
-      });
-      return { exitCode: result.status, output: result.stdout + result.stderr };
-    },
-    /** Все сценарии возможностей из готовых спецификаций. */
-    allScenarios: (): Executed[] =>
-      [...files.scenarios].flatMap(([capability, names]) =>
-        names.map((scenario) => ({ capability, scenario })),
-      ),
-    /** Сценарии, которые передали браузеру. */
-    executed(): Executed[] {
-      if (!existsSync(executedFile)) throw new Error("Проверка в браузере не запускалась");
-      return JSON.parse(readFileSync(executedFile, "utf8"));
-    },
-    /** Программы, которые запустили проверки. */
-    runs: () => readFileSync(runsFile, "utf8").trim().split("\n").sort(),
-    destroy: folder.remove,
-  };
+  function writeToDisk() {
+    files.writeTo(root);
+    applyEdit(root, history, agent.applyAll);
+  }
+  const checks = createProjectChecks(folder.path, { root, capabilities, writeToDisk });
+
+  return { root, files, capabilities, history, agent, checks, destroy: folder.remove };
 }
 
 export type CheckedProject = ReturnType<typeof createCheckedProject>;

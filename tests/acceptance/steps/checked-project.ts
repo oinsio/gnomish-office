@@ -2,13 +2,13 @@ import { expect } from "@playwright/test";
 import { Given } from "../scenario-test.ts";
 
 Given("в пробном проекте есть возможности {values}", ({ checkedProject }, names: string[]) => {
-  for (const name of names) checkedProject.files.addCapability(name);
+  for (const name of names) checkedProject.capabilities.add(name);
 });
 
 Given(
   "у возможности {value} {int} сценария/сценариев",
   ({ checkedProject }, capability: string, count: number) => {
-    checkedProject.files.addCapability(capability, count);
+    checkedProject.capabilities.add(capability, count);
   },
 );
 
@@ -26,22 +26,22 @@ Given("{value} берёт {value}", ({ checkedProject }, path: string, imported:
 Given(
   "изменение {value} описывает возможность {value}",
   ({ checkedProject }, change: string, capability: string) => {
-    checkedProject.files.addChange(change, capability);
+    checkedProject.capabilities.addChange(change, capability);
   },
 );
 
 Given("агент изменил {value}", ({ checkedProject }, path: string) => {
-  checkedProject.edit(path);
+  checkedProject.agent.edit(path);
 });
 
 Given("агент удалил {value}", ({ checkedProject }, path: string) => {
   expect(checkedProject.files.has(path)).toBe(true);
-  checkedProject.remove(path);
+  checkedProject.agent.remove(path);
 });
 
 Given("агент отметил задачу в {value}", ({ checkedProject }, path: string) => {
   expect(checkedProject.files.textOf(path)).toContain("- [ ]");
-  checkedProject.edit(path, (text) => text.replace("- [ ]", "- [x]"));
+  checkedProject.agent.edit(path, (text) => text.replace("- [ ]", "- [x]"));
 });
 
 Given("ни один файл не отличается от последнего коммита", ({ checkedProject }) => {
@@ -59,13 +59,13 @@ Given("в хранилище ещё нет ни одного коммита", ({
 Given(
   "файл {value} содержит ошибку, из-за которой импорты не читаются",
   ({ checkedProject }, path: string) => {
-    checkedProject.edit(path, () => 'import { ring from "./sound.ts";\n');
+    checkedProject.agent.edit(path, () => 'import { ring from "./sound.ts";\n');
   },
 );
 
 Given("в ветке относительно `main` изменён только {value}", ({ checkedProject }, path: string) => {
   checkedProject.history.isInBranch = true;
-  checkedProject.edit(path);
+  checkedProject.agent.edit(path);
 });
 
 Given("в хранилище нет ветки `main`", ({ checkedProject }) => {
@@ -75,6 +75,6 @@ Given("в хранилище нет ветки `main`", ({ checkedProject }) => 
 Given(
   "сценарий {text} возможности {value} падает",
   ({ checkedProject }, scenario: string, capability: string) => {
-    checkedProject.fail(capability, scenario);
+    checkedProject.capabilities.addFailingScenario(capability, scenario);
   },
 );

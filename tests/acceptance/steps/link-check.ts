@@ -7,12 +7,12 @@ Given("все связи проекта верны", ({ linkedProject }) => {
 });
 
 When("агент запускает проверку связей", ({ linkedProject, lastCheck }) => {
-  linkedProject.check();
-  Object.assign(lastCheck, linkedProject.lastRun());
+  linkedProject.checks.check();
+  Object.assign(lastCheck, linkedProject.checks.lastRun());
 });
 
 const expectProblems = (project: LinkedProject, count: number) => {
-  const { problems, exitCode, output } = project.lastRun();
+  const { problems, exitCode, output } = project.checks.lastRun();
   expect(problems, output).toHaveLength(count);
   expect(exitCode, output).toBe(count === 0 ? 0 : 1);
 };
@@ -26,7 +26,7 @@ Then("найдена одна ошибка", ({ linkedProject }) => {
 });
 
 const expectNamed = (project: LinkedProject, name: string) => {
-  const messages = project.lastRun().problems.map(({ message }) => message);
+  const messages = project.checks.lastRun().problems.map(({ message }) => message);
   expect(messages.join("\n")).toContain(name);
 };
 
@@ -47,7 +47,7 @@ Then("ошибка называет {text}", ({ linkedProject }, name: string) =
 });
 
 Then("ошибка называет предложение изменения {value}", ({ linkedProject }, change: string) => {
-  const files = linkedProject.lastRun().problems.map(({ file }) => file);
+  const files = linkedProject.checks.lastRun().problems.map(({ file }) => file);
   expect(files).toEqual([changeFile(change, "proposal.md")]);
 });
 
@@ -56,7 +56,7 @@ Then("ошибка называет папку {value}", ({ linkedProject }, fol
 });
 
 Then("у каждой ошибки есть файл, строка и совет", ({ linkedProject }) => {
-  expect(linkedProject.lastRun().problems).toEqual([
+  expect(linkedProject.checks.lastRun().problems).toEqual([
     {
       file: changeFile("add-bell", "proposal.md"),
       line: 19,
@@ -73,31 +73,31 @@ Then("у каждой ошибки есть файл, строка и совет
 });
 
 Then("последней строкой написано число ошибок", ({ linkedProject }) => {
-  const { output, problems } = linkedProject.lastRun();
+  const { output, problems } = linkedProject.checks.lastRun();
   expect(output.trimEnd().split("\n").at(-1)).toBe(`Найдено ошибок: ${problems.length}`);
 });
 
 Then(
   "программа пишет, что проверила {int} изменение, {int} сценариев и {int} исключения",
   ({ linkedProject }, changes: number, scenarios: number, exceptions: number) => {
-    expect(linkedProject.lastRun().output).toContain(
+    expect(linkedProject.checks.lastRun().output).toContain(
       `Проверено: ${changes} изменение, ${scenarios} сценариев и ${exceptions} исключения`,
     );
   },
 );
 
 Then("проверка заняла не больше {seconds}", ({ linkedProject }, limitMs: number) => {
-  expect(linkedProject.lastRun().lastedMs).toBeLessThanOrEqual(limitMs);
+  expect(linkedProject.checks.lastRun().lastedMs).toBeLessThanOrEqual(limitMs);
 });
 
 When("агент делает коммит", ({ linkedProject }) => {
-  linkedProject.commit();
+  linkedProject.checks.commit();
 });
 
 Then("коммит создан", ({ linkedProject }) => {
-  expect(linkedProject.countCommits(), linkedProject.lastRun().output).toBe(1);
+  expect(linkedProject.checks.countCommits(), linkedProject.checks.lastRun().output).toBe(1);
 });
 
 Then("коммит не создан", ({ linkedProject }) => {
-  expect(linkedProject.countCommits()).toBe(0);
+  expect(linkedProject.checks.countCommits()).toBe(0);
 });

@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, delimiter, join, resolve } from "node:path";
+import { withoutComputerSettings } from "./git-settings.ts";
 
 const longerThanTest = "600";
 const runFile = /^\d+\.run$/;
@@ -74,9 +75,7 @@ export function createFakeGit(folder: string) {
       REAL_GIT: findRealGit(),
       GIT_RUNS_FOLDER: runsFolder,
       GIT_ANSWERS_FOLDER: answersFolder,
-      /** Настройки Git этого компьютера не должны влиять на временный. */
-      GIT_CONFIG_GLOBAL: "/dev/null",
-      GIT_CONFIG_NOSYSTEM: "1",
+      ...withoutComputerSettings,
     } satisfies NodeJS.ProcessEnv,
     programFolder: resolve("tests/fixtures/git-program"),
     runsIn: (clone: string) => {

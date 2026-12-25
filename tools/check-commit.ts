@@ -1,6 +1,6 @@
 import { readUncommitted } from "./change-selection/changed-files.ts";
-import { chooseByChange } from "./change-selection/choose-by-change.ts";
-import { chosenCapabilities, describeChoice } from "./change-selection/describe-choice.ts";
+import { chooseByChange, chosenCapabilities } from "./change-selection/choose-by-change.ts";
+import { describeChoice } from "./change-selection/describe-choice.ts";
 import { commitChecks, runInOrder } from "./run-checks.ts";
 import { capabilitiesVariable } from "./scenarios/scenario-selection.ts";
 import { countRunnable } from "./scenarios/spec-files.ts";

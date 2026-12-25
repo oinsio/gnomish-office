@@ -17,50 +17,51 @@ const otherChecks = [
 ];
 
 When("агент запускает проверку перед коммитом", ({ checkedProject, lastCheck }) => {
-  Object.assign(lastCheck, checkedProject.run("check-commit"));
+  Object.assign(lastCheck, checkedProject.checks.run("check-commit"));
 });
 
 When("агент запускает полную проверку", ({ checkedProject, lastCheck }) => {
-  Object.assign(lastCheck, checkedProject.run("check-full"));
+  Object.assign(lastCheck, checkedProject.checks.run("check-full"));
 });
 
-const scenariosOf = (project: CheckedProject, capability: string) => {
-  const all = project.allScenarios().filter((each) => each.capability === capability);
-  expect(all.length).toBeGreaterThan(0);
-  return all;
-};
+const scenariosOf = (project: CheckedProject, capability: string) =>
+  project.capabilities.allScenarios().filter((each) => each.capability === capability);
+
+/** Например: `Сценарии по правке: все 4, потому что изменён package.json` */
+const allBecauseOfFile = /^Сценарии по правке: все \d+, потому что (?:изменён|удалён) (.+)$/m;
 
 Then("выполнены сценарии возможности {value}", ({ checkedProject }, capability: string) => {
   const expected = scenariosOf(checkedProject, capability);
-  expect(checkedProject.executed()).toEqual(expect.arrayContaining(expected));
+  expect(expected).not.toHaveLength(0);
+  expect(checkedProject.checks.executedScenarios()).toEqual(expect.arrayContaining(expected));
 });
 
 Then("сценарии возможности {value} не выполнены", ({ checkedProject }, capability: string) => {
   expect(scenariosOf(checkedProject, capability)).not.toHaveLength(0);
-  const executed = checkedProject.executed().map((each) => each.capability);
+  const executed = checkedProject.checks.executedScenarios().map((each) => each.capability);
   expect(executed).not.toContain(capability);
 });
 
 Then("выполнены все сценарии", ({ checkedProject }) => {
   const byName = (a: { capability: string }, b: { capability: string }) =>
     a.capability.localeCompare(b.capability);
-  expect(checkedProject.executed().sort(byName)).toEqual(
-    checkedProject.allScenarios().sort(byName),
+  expect(checkedProject.checks.executedScenarios().sort(byName)).toEqual(
+    checkedProject.capabilities.allScenarios().sort(byName),
   );
 });
 
 Then("ни один сценарий не выполнен", ({ checkedProject }) => {
-  expect(checkedProject.executed()).toEqual([]);
+  expect(checkedProject.checks.executedScenarios()).toEqual([]);
 });
 
 Then("остальные проверки выполнены", ({ checkedProject, lastCheck }) => {
-  expect(checkedProject.runs()).toEqual(otherChecks);
+  expect(checkedProject.checks.startedPrograms()).toEqual(otherChecks);
   expect(lastCheck.exitCode, lastCheck.output).toBe(0);
 });
 
 Then("программа называет причиной {value}", ({ lastCheck }, path: string) => {
-  expect(lastCheck.output).toMatch(/^Сценарии по правке: все \d+, потому что (изменён|удалён) /m);
-  expect(lastCheck.output).toContain(`н ${path}\n`);
+  const [, reason] = lastCheck.output.match(allBecauseOfFile) ?? [];
+  expect(reason, lastCheck.output).toBe(path);
 });
 
 Then("программа пишет {text}", ({ lastCheck }, line: string) => {

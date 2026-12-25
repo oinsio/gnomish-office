@@ -20,37 +20,36 @@ const chosenTask = process.env.TASK;
 /** Возможности, которые связаны с правкой. Без этой переменной выполняются все. */
 const chosenCapabilities = process.env[capabilitiesVariable]?.split(" ");
 
-/** Называет сценарии спецификации, которые сейчас выполнять не нужно. */
-type Postponed = (spec: Spec) => string[];
+const excepted = readExcepted();
 
 const isChosen = ({ name }: Source) => name === chosenChange;
+const isLinkedWithEdit = (capability: string) => chosenCapabilities?.includes(capability) ?? true;
 
-/** Откладывает сценарии, которые ждут своей задачи. */
-const postponeWaiting: Postponed = (spec) => (isChosen(spec.source) ? [] : findWaiting(spec));
-
-/** Откладывает все сценарии проекта, кроме сценариев одной задачи. */
-function postponeAllExceptTask(specs: Spec[], number: string): Postponed {
+/** Сценарии, которые называет задача. Все они должны быть в спецификациях её изменения. */
+function readScenariosOfTask(specs: Spec[], number: string): string[] {
   if (!chosenChange) throw new Error("Вместе с TASK назови изменение: CHANGE=<имя> TASK=<номер>");
   const tasks = readFileSync(join(changesFolder, chosenChange, "tasks.md"), "utf8");
-  const named = new Set(scenariosOfTask(tasks, number));
+  const named = [...new Set(scenariosOfTask(tasks, number))];
   const known = specs
     .filter(({ source }) => isChosen(source))
     .flatMap(({ text }) => scenarioNames(text));
-  const missing = [...named].filter((scenario) => !known.includes(scenario));
+  const missing = named.filter((scenario) => !known.includes(scenario));
   if (missing.length > 0) {
     throw new Error(`Сценариев задачи ${number} нет в изменении: ${missing.join("; ")}`);
   }
-  return ({ source, text }) =>
-    scenarioNames(text).filter((scenario) => !(isChosen(source) && named.has(scenario)));
+  return named;
 }
 
-const excepted = readExcepted();
-const isOutsideChange = (capability: string) =>
-  chosenCapabilities !== undefined && !chosenCapabilities.includes(capability);
+/** Сценарии, которые сейчас выполнять рано. У выбранного изменения таких нет. */
+const findPostponed = (spec: Spec): string[] => (isChosen(spec.source) ? [] : findWaiting(spec));
+
+/** Все сценарии спецификации, кроме сценариев выбранной задачи. */
+const findOutsideTask = ({ source, text }: Spec, ofTask: string[]): string[] =>
+  scenarioNames(text).filter((scenario) => !(isChosen(source) && ofTask.includes(scenario)));
 
 function writeFeature({ source, capability, text }: Spec, postponed: string[]) {
   const isSkipped = (scenario: string) =>
-    isOutsideChange(capability) ||
+    !isLinkedWithEdit(capability) ||
     postponed.includes(scenario) ||
     excepted.has(fullName(capability, scenario));
   const target = join(featuresFolder, source.name, `${capability}.feature`);
@@ -64,5 +63,9 @@ if (chosenChange && !sources.some(isChosen)) {
   throw new Error(`Изменения «${chosenChange}» нет в папке ${changesFolder}`);
 }
 const specs = sources.flatMap(readSpecs);
-const postponedIn = chosenTask ? postponeAllExceptTask(specs, chosenTask) : postponeWaiting;
-for (const spec of specs) writeFeature(spec, postponedIn(spec));
+if (chosenTask) {
+  const ofTask = readScenariosOfTask(specs, chosenTask);
+  for (const spec of specs) writeFeature(spec, findOutsideTask(spec, ofTask));
+} else {
+  for (const spec of specs) writeFeature(spec, findPostponed(spec));
+}

@@ -1,5 +1,6 @@
 import { fullName } from "../scenarios/scenario-selection.ts";
 import type { Catalog } from "./catalog.ts";
+import { markedCapabilities } from "./link-comments.ts";
 import type { Problem } from "./problem.ts";
 import type { Project } from "./project.ts";
 import { type Spec, scenariosOf } from "./spec.ts";
@@ -9,9 +10,7 @@ import { type Spec, scenariosOf } from "./spec.ts";
  * коммитом выбирает сценарии, поэтому без них правка кода не запустила бы ни одного.
  */
 export function checkMarks(specs: Spec[], { comments }: Project, catalog: Catalog): Problem[] {
-  const marked = new Set(
-    comments.filter(({ kind }) => kind === "Requirement").map(({ capability }) => capability),
-  );
+  const marked = new Set(markedCapabilities(comments));
   const isReady = (spec: Spec) =>
     scenariosOf(spec).some(({ name }) => catalog.ready.has(fullName(spec.capability, name)));
   return specs

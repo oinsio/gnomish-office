@@ -1,5 +1,4 @@
-import type { FailedChoice } from "./choose-by-change.ts";
-import type { Choice } from "./choose-capabilities.ts";
+import type { ChoiceByChange } from "./choose-by-change.ts";
 
 /** Сколько сценариев в каждой возможности. */
 type Counts = ReadonlyMap<string, number>;
@@ -12,7 +11,7 @@ function describeCapabilities(capabilities: string[], counts: Counts): string {
   return `${chosen} из ${sum(counts.values())}${names}`;
 }
 
-function describe(choice: Choice | FailedChoice, counts: Counts): string {
+function describe(choice: ChoiceByChange, counts: Counts): string {
   const all = `все ${sum(counts.values())}, потому что`;
   switch (choice.kind) {
     case "some":
@@ -30,19 +29,5 @@ function describe(choice: Choice | FailedChoice, counts: Counts): string {
 
 // Requirement: tooling/check-layers / Сообщение об отборе
 /** Говорит, какие сценарии выбраны и почему. */
-export const describeChoice = (choice: Choice | FailedChoice, counts: Counts): string =>
+export const describeChoice = (choice: ChoiceByChange, counts: Counts): string =>
   `Сценарии по правке: ${describe(choice, counts)}\n`;
-
-/** Возможности, сценарии которых нужно выполнить. Если нужны все, списка нет. */
-export function chosenCapabilities(choice: Choice | FailedChoice): string[] | undefined {
-  switch (choice.kind) {
-    case "some":
-      return choice.capabilities;
-    case "documentsOnly":
-    case "noChanges":
-      return [];
-    case "all":
-    case "failed":
-      return undefined;
-  }
-}
