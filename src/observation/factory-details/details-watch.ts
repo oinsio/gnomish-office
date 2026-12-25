@@ -32,18 +32,17 @@ export function createDetailsWatch(
     return { factories: await Promise.all(readings), brokenFile };
   }
 
-  return {
-    /** Начинает читать о названных фабриках. Обещание выполняется после первого чтения. */
-    follow(factories: readonly Factory[]): Promise<void> {
-      stopReading();
-      const { promise, resolve } = Promise.withResolvers<void>();
-      stopReading = readRepeatedly(async (isStopped) => {
-        const reading = await readDetails(factories);
-        if (!isStopped()) accept(reading);
-        resolve();
-      });
-      return promise;
-    },
-    stop: () => stopReading(),
-  };
+  /** Начинает читать о названных фабриках. Обещание выполняется после первого чтения. */
+  function follow(factories: readonly Factory[]): Promise<void> {
+    stopReading();
+    const { promise: firstReading, resolve } = Promise.withResolvers<void>();
+    stopReading = readRepeatedly(async (isStopped) => {
+      const reading = await readDetails(factories);
+      if (!isStopped()) accept(reading);
+      resolve();
+    });
+    return firstReading;
+  }
+
+  return { follow, stop: () => stopReading() };
 }

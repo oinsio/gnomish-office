@@ -92,24 +92,31 @@ export function createAwaitingWatch({ startBoard, clock, tell }: Surroundings) {
     });
   }, clock);
 
+  /** Вызывается после каждого чтения файлов фабрик. */
+  function follow(factories: readonly FollowedFactory[]) {
+    const changedProjects = findChangedProjects(factories);
+    schedule.follow(known.follow(factories));
+    known
+      .keysOf((factory) => changedProjects.has(projectKey(factory)))
+      .forEach(schedule.askAfterEvent);
+    tellAll();
+  }
+
+  function askNow(wanted: Factory) {
+    known.keysOf((factory) => isSameFactory(factory, wanted)).forEach(schedule.askNow);
+  }
+
+  /** Приложение завершается, поэтому программы нужно остановить. */
+  function stopPrograms() {
+    schedule.stop();
+    return stopAll();
+  }
+
   return {
-    /** Вызывается после каждого чтения файлов фабрик. */
-    follow(factories: readonly FollowedFactory[]) {
-      const changedProjects = findChangedProjects(factories);
-      schedule.follow(known.follow(factories));
-      known
-        .keysOf((factory) => changedProjects.has(projectKey(factory)))
-        .forEach(schedule.askAfterEvent);
-      tellAll();
-    },
-    askNow: (wanted: Factory) =>
-      known.keysOf((factory) => isSameFactory(factory, wanted)).forEach(schedule.askNow),
+    follow,
+    askNow,
     /** Открытых страниц не осталось. Начатые запросы доходят до конца. */
     stop: schedule.stop,
-    /** Приложение завершается, поэтому программы нужно остановить. */
-    stopPrograms() {
-      schedule.stop();
-      return stopAll();
-    },
+    stopPrograms,
   };
 }

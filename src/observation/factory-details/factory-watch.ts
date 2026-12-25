@@ -49,24 +49,28 @@ export function createFactoryWatch(surroundings: Surroundings) {
     );
   }
 
+  function follow(list: FactoryList) {
+    // Сведений о фабриках не будет, а промежуток сверки человек видит и без фабрик.
+    if (list.factories.length === 0) pipelines.follow([]);
+    if (JSON.stringify(list.factories) === JSON.stringify(factories)) return;
+    factories = list.factories;
+    void details.follow(factories);
+  }
+
+  function stop() {
+    details.stop();
+    awaiting.stop();
+    pipelines.stop();
+    factories = [];
+    lastReading = undefined;
+  }
+
   return {
     awaiting,
     followAwaiting,
-    follow(list: FactoryList) {
-      // Сведений о фабриках не будет, а промежуток сверки человек видит и без фабрик.
-      if (list.factories.length === 0) pipelines.follow([]);
-      if (JSON.stringify(list.factories) === JSON.stringify(factories)) return;
-      factories = list.factories;
-      void details.follow(factories);
-    },
+    follow,
     /** Перечитывает сведения, не дожидаясь очередной секунды. */
     refresh: () => (pages.hasNone() ? Promise.resolve() : details.follow(factories)),
-    stop() {
-      details.stop();
-      awaiting.stop();
-      pipelines.stop();
-      factories = [];
-      lastReading = undefined;
-    },
+    stop,
   };
 }

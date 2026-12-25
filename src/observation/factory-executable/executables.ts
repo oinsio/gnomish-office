@@ -65,16 +65,19 @@ export function createExecutables({ homeFolder, executablesFile }: ExecutablesSe
     }
   }
 
+  // Requirement: observation/factory-executable / Выбор клона
+  /** Чужой клон, то есть клон не из проекта фабрики, выбрать нельзя. */
+  async function chooseOwnClone(factory: Factory, clone: string): Promise<ExecutableChange> {
+    if (!(await clonesOf(factory)).includes(clone)) {
+      return { outcome: ExecutableOutcome.refused, reason: ExecutableRefusal.foreignClone };
+    }
+    return inTurn(() => change((choices) => chooseClone(choices, factory, clone)));
+  }
+
   return {
     readChoices,
     describe,
-    // Requirement: observation/factory-executable / Выбор клона
-    async chooseClone(factory: Factory, clone: string): Promise<ExecutableChange> {
-      if (!(await clonesOf(factory)).includes(clone)) {
-        return { outcome: ExecutableOutcome.refused, reason: ExecutableRefusal.foreignClone };
-      }
-      return inTurn(() => change((choices) => chooseClone(choices, factory, clone)));
-    },
+    chooseClone: chooseOwnClone,
     choosePath: (factory: Factory, typed: string) =>
       inTurn(() => change((choices) => choosePath(choices, factory, typed))),
   };
