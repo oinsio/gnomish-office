@@ -18,6 +18,8 @@ export function factoryList(factories: Factory[], changed: Partial<FactoryList> 
     neverStartedProjects: [],
     searchPlaces: [searchPlace(annaHome)],
     brokenPlacesFile: null,
+    hidden: [],
+    brokenHiddenFile: null,
     ...changed,
   };
 }

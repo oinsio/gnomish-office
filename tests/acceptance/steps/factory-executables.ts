@@ -308,9 +308,8 @@ Then(
   async ({ page, site }) => {
     const reason = "Пока его не исправят, менять клон и исполняемый файл нельзя.";
     await expect(page.getByText(reason)).toBeVisible();
-    for (const row of await site.factoryGroups.getByRole("button").all()) {
-      await expect(row).toBeDisabled();
-    }
+    expect(await site.executableButtons.count()).toBeGreaterThan(0);
+    for (const row of await site.executableButtons.all()) await expect(row).toBeDisabled();
   },
 );
 

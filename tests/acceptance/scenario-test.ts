@@ -4,6 +4,8 @@ import { createFactoryFiles, type FactoryFiles } from "./factory-files.ts";
 import { createHumanComputer, type HumanComputer } from "./human-computer.ts";
 import { changeFile, createLinkedProject, type LinkedProject } from "./linked-project.ts";
 import { createLocaleChecks, type LocaleChecks } from "./locale-checks.ts";
+import { createPipelineFacts, type PipelineFacts } from "./pipeline-facts.ts";
+import { createProjectPipelines, type ProjectPipelines } from "./project-pipelines.ts";
 import { createSite, type Site } from "./site.ts";
 import { createSnapshots, type Snapshots } from "./snapshots.ts";
 
@@ -12,14 +14,22 @@ type World = {
   snapshots: Snapshots;
   /** Клоны, исполняемые файлы и трекеры проектов. */
   factoryFiles: FactoryFiles;
+  /** Хранилища Git в клонах проектов и конвейеры в них. */
+  projectPipelines: ProjectPipelines;
   application: Application;
+  /** Что приложение сообщает о конвейерах фабрик. */
+  pipelineFacts: PipelineFacts;
   site: Site;
+  /** То же приложение во втором окне браузера. */
+  secondSite: Site;
   localeChecks: LocaleChecks;
   /** Фабрики, которые сценарий уже назвал найденными. */
   namedFactories: Set<string>;
   /** Проект, в котором агент запускает проверку связей. */
   linkedProject: LinkedProject;
 };
+
+export type NamedStage = { stage: string; project: string };
 
 export const test = base.extend<World>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
@@ -38,6 +48,8 @@ export const test = base.extend<World>({
     await use(files);
     files.stopRuns();
   },
+  projectPipelines: async ({ computer, factoryFiles }, use) =>
+    use(createProjectPipelines(computer, factoryFiles)),
   // Приложение закрывается раньше, чем убирают файлы фабрик, иначе оно запустило бы их снова.
   application: async ({ computer, factoryFiles: _files }, use) => {
     const application = await createApplication(computer);
@@ -45,6 +57,9 @@ export const test = base.extend<World>({
     await application.leave();
   },
   site: async ({ page, application }, use) => use(createSite(page, application)),
+  pipelineFacts: async ({ application }, use) => use(createPipelineFacts(application)),
+  secondSite: async ({ application, context }, use) =>
+    use(createSite(await context.newPage(), application)),
   localeChecks: async ({ application }, use) => use(createLocaleChecks(application.locales)),
   // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
   namedFactories: async ({}, use) => use(new Set()),
@@ -91,6 +106,20 @@ defineParameterType({
   name: "task",
   regexp: /`([^`]*)` «([^»]*)»/,
   transformer: (id: string, title: string) => ({ id, title }),
+});
+
+/** Этап в файлах проекта: `implement` проекта `bakery`. */
+defineParameterType({
+  name: "projectStage",
+  regexp: /`([^`]*)` проекта `([^`]*)`/,
+  transformer: (stage: string, project: string) => ({ stage, project }),
+});
+
+/** Этап в конвейере фабрики: `implement` фабрики `bakery`. */
+defineParameterType({
+  name: "factoryStage",
+  regexp: /`([^`]*)` фабрики `([^`]*)`/,
+  transformer: (stage: string, project: string) => ({ stage, project }),
 });
 
 /** Состояние в снимке и промежуток между записями: `running` и промежутком 120 секунд. */

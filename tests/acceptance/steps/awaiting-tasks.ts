@@ -16,6 +16,13 @@ Given(
   },
 );
 
+Then(
+  "приложение спросило исполняемый файл фабрики {value} о задачах в ожидании",
+  async ({ factoryFiles }, name: string) => {
+    await expect.poll(() => runsOf(factoryFiles, name).length).toBeGreaterThan(0);
+  },
+);
+
 async function askToRefresh(site: Site) {
   await site.openMainPage();
   await site.closeList();

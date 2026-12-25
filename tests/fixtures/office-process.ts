@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
+import { createFakeGit } from "./fake-git.ts";
 import { createPaths, createTemporaryFolder } from "./temporary-folder.ts";
 
 export async function findFreePort(): Promise<number> {
@@ -18,20 +19,29 @@ export function createComputer(paths: readonly string[] = [], browserExitCode = 
   const folder = createTemporaryFolder(["home/", ...paths.map((path) => `home/${path}`)]);
   const home = join(folder.path, "home");
   const openedFile = join(folder.path, "opened.txt");
+  const git = createFakeGit(join(folder.path, "git"));
+  const commands = resolve("tests/fixtures/commands");
   return {
     home,
     at: (path: string) => join(home, path),
     create: (created: readonly string[]) => createPaths(home, created),
     openedAddresses: () =>
       existsSync(openedFile) ? readFileSync(openedFile, "utf8").trim().split("\n") : [],
+    git,
     environment: {
-      PATH: `${resolve("tests/fixtures/commands")}:${process.env.PATH}`,
+      ...git.environment,
+      PATH: `${git.programFolder}:${commands}:${process.env.PATH}`,
       OPENED_ADDRESSES_FILE: openedFile,
       BROWSER_EXIT_CODE: String(browserExitCode),
       HOME: home,
       LC_ALL: "ru_RU.UTF-8",
     } satisfies NodeJS.ProcessEnv,
-    remove: folder.remove,
+    /** Программы, без которых не обойтись, но среди них нет `git`. */
+    pathWithoutGit: `${commands}:/bin`,
+    remove() {
+      git.stopRuns();
+      folder.remove();
+    },
   };
 }
 

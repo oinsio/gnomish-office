@@ -1,0 +1,14 @@
+#!/bin/sh
+# Записывает, где и с какими словами запустили Git, а потом запускает настоящий. Если для этой папки
+# в GIT_ANSWERS_FOLDER лежит другой ответ, Git молчит или завершается с ошибкой.
+# Файл один на все тесты, потому что каждый новый исполняемый файл macOS проверяет полсекунды.
+folder=$(pwd -P)
+answer="$GIT_ANSWERS_FOLDER/$(echo "$folder" | tr / _)"
+{
+  echo "$folder"
+  printf '%s\n' "$@"
+} > "$GIT_RUNS_FOLDER/$$.part"
+mv "$GIT_RUNS_FOLDER/$$.part" "$GIT_RUNS_FOLDER/$$.run"
+if [ -f "$answer.delay" ]; then sleep "$(cat "$answer.delay")"; fi
+if [ -f "$answer.error" ]; then cat "$answer.error" >&2; exit 128; fi
+exec "$REAL_GIT" "$@"

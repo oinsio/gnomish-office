@@ -5,6 +5,7 @@ const keys: Record<string, string> = {
   Enter: "Enter",
   Esc: "Escape",
   "стрелку вниз": "ArrowDown",
+  пробел: "Space",
 };
 
 Given("открыта главная страница", async ({ site }) => {
@@ -13,8 +14,7 @@ Given("открыта главная страница", async ({ site }) => {
 
 Given("открыта страница настроек", async ({ page, site }) => {
   // Если страница уже открыта, человек переходит с неё, и браузер запоминает этот переход.
-  if (site.isOpen()) await site.openSettings();
-  else await site.visit("/settings");
+  await site.enterSettings();
   await expect(page).toHaveURL(/\/settings$/);
 });
 

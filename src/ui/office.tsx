@@ -1,4 +1,4 @@
-import { type ComponentProps, type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import type { Clock } from "../shared/clock.ts";
 import { MainPageView } from "./factory-choice/main-page-view.tsx";
@@ -8,7 +8,14 @@ import { FactoriesSectionView } from "./factory-executable-settings/factories-se
 import { useFactoriesSection } from "./factory-executable-settings/factories-section-view-model.ts";
 import { FactorySettingsView } from "./factory-executable-settings/factory-settings-view.tsx";
 import { useFactorySettings } from "./factory-executable-settings/factory-settings-view-model.ts";
+import { type HidingButton, useFactoryHiding } from "./factory-hiding/factory-hiding-view-model.ts";
+import { HiddenRecordsView } from "./factory-hiding/hidden-records-view.tsx";
+import { HidingButtonView } from "./factory-hiding/hiding-button-view.tsx";
 import { officeName } from "./factory-overview/tab-title.ts";
+import { CheckIntervalView } from "./factory-pipeline/check-interval-view.tsx";
+import { useCheckInterval } from "./factory-pipeline/check-interval-view-model.ts";
+import { FactoryPipelineView } from "./factory-pipeline/factory-pipeline-view.tsx";
+import { useFactoryPipeline } from "./factory-pipeline/factory-pipeline-view-model.ts";
 import type { InterfaceTexts, Locale } from "./interface-texts.ts";
 import type { OfficeRequests } from "./office-requests.ts";
 import { OfficeView } from "./office-view.tsx";
@@ -55,25 +62,51 @@ function MainPage(settings: Parameters<typeof useMainPage>[0]) {
   return <MainPageView page={page} />;
 }
 
-function FactorySettings(settings: Parameters<typeof useFactorySettings>[0]) {
-  return <FactorySettingsView settings={useFactorySettings(settings)} />;
+type FactorySettingsProps = Parameters<typeof useFactorySettings>[0] & {
+  hideButton: HidingButton;
+  pipelines: ReceivedNews["pipelines"];
+  clock: Clock;
+};
+
+function FactorySettings({ hideButton, pipelines, clock, ...settings }: FactorySettingsProps) {
+  const { factory } = settings.named;
+  return (
+    <FactorySettingsView
+      settings={useFactorySettings(settings)}
+      hideButton={<HidingButtonView button={hideButton} />}
+      pipeline={
+        <FactoryPipelineView pipeline={useFactoryPipeline({ factory, pipelines, clock })} />
+      }
+    />
+  );
 }
 
-function FactoriesSection({ news, requests }: Pick<OfficePagesProps, "news" | "requests">) {
-  const { list, details, isConnected = false } = news ?? {};
-  const section = useFactoriesSection({ list, details, isConnected });
+type FactoriesSectionProps = Pick<OfficePagesProps, "news" | "requests" | "clock">;
+
+function FactoriesSection({ news, requests, clock }: FactoriesSectionProps) {
+  const { list, details, pipelines, isConnected = false } = news ?? {};
+  const hiding = useFactoryHiding({ list, isConnected, requests });
+  const { announcement, hideFactory } = hiding;
+  const section = useFactoriesSection({ list, details, isConnected, announcement });
   const { factories, isChangeable } = section;
+  const interval = useCheckInterval({ pipelines, isConnected, requests });
   return (
     <FactoriesSectionView section={section}>
+      {interval && <CheckIntervalView interval={interval} />}
       {factories.map(({ named, executable }) => (
-        <FactorySettings key={named.id} {...{ named, executable, isChangeable, requests }} />
+        <FactorySettings
+          key={named.id}
+          {...{ named, executable, isChangeable, requests, pipelines, clock }}
+          hideButton={hideFactory(named.factory)}
+        />
       ))}
+      <HiddenRecordsView hiding={hiding} />
     </FactoriesSectionView>
   );
 }
 
 type SettingsPageProps = Pick<OfficePagesProps, "locales"> &
-  ComponentProps<typeof FactoriesSection> & { onBack: () => void };
+  FactoriesSectionProps & { onBack: () => void };
 
 function SettingsPage({ locales, onBack, ...sources }: SettingsPageProps) {
   return (
@@ -102,7 +135,7 @@ function OfficePages(props: OfficePagesProps) {
       {isMainPage ? (
         news && <MainPage {...{ news, requests, clock, selectedFactory, openSettings }} />
       ) : (
-        <SettingsPage {...{ locales, news, requests }} onBack={() => go(PageAddress.main)} />
+        <SettingsPage {...{ locales, news, requests, clock }} onBack={() => go(PageAddress.main)} />
       )}
     </OfficeView>
   );

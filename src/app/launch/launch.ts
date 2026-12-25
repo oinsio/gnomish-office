@@ -26,7 +26,7 @@ async function showPage(address: string, { t }: InterfaceTexts): Promise<void> {
 // Requirement: app/launch / Завершение приложения
 /**
  * Открытые страницы держат подключения. Система закроет их вместе с программой и освободит адрес.
- * Исполняемые файлы фабрик система не остановит, поэтому сначала их завершает само приложение.
+ * Исполняемые файлы фабрик и Git система не остановит, поэтому сначала их завершает само приложение.
  */
 function stopOnSignal({ stopPrograms }: Observation): void {
   const stop = () => void stopPrograms().finally(() => process.exit(0));
@@ -36,15 +36,11 @@ function stopOnSignal({ stopPrograms }: Observation): void {
 
 /** Запускает сервер. Если система не дала занять адрес, возвращает её код ошибки. */
 async function startOffice(
-  { port, isDevelopment, searchPlaces, executablesFile }: Settings,
+  { port, isDevelopment, searchPlaces, ...files }: Settings,
   { environment }: SettingSources,
   root: string,
 ): Promise<string | undefined> {
-  const observation = createObservation(
-    { ...searchPlaces, executablesFile },
-    environment,
-    systemClock,
-  );
+  const observation = createObservation({ ...searchPlaces, ...files }, environment, systemClock);
   const server = await createOfficeServer(observation, { port, root, isDevelopment });
   const refusal = await listen(server, port);
   if (refusal === undefined) stopOnSignal(observation);

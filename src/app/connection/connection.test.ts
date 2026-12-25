@@ -23,6 +23,8 @@ const bakeryList: FactoryList = {
   neverStartedProjects: [],
   searchPlaces: [],
   brokenPlacesFile: null,
+  hidden: [],
+  brokenHiddenFile: null,
 };
 
 /** Подключение, которым управляет тест. */

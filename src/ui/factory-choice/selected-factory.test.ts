@@ -14,7 +14,7 @@ function openPage(factories = [bakery, weather]) {
   return {
     choose: store.getState().choose,
     find: (found: typeof factories) => store.getState().acceptFound(found),
-    opening: (found = factories) => findOpening(store.getState().selected, found),
+    opening: (found = factories) => findOpening(store.getState().selected, found, []),
   };
 }
 

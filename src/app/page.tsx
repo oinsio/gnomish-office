@@ -25,13 +25,13 @@ function ConnectionArea({ connection }: { connection: ConnectionState }) {
 
 function Page() {
   const connection = useStore(store);
-  const { status, received, details, awaiting } = connection;
+  const { status, received, details, awaiting, pipelines } = connection;
   const isConnected = status === ConnectionStatus.connected;
   return (
     <Office
       texts={texts}
       connectionStatus={<ConnectionArea connection={connection} />}
-      news={received && { ...received, details, awaiting, isConnected }}
+      news={received && { ...received, details, awaiting, pipelines, isConnected }}
       requests={officeRequests}
       clock={systemClock}
     />

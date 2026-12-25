@@ -1,0 +1,15 @@
+.check-interval {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.check-interval input {
+  width: 6em;
+}
+
+.check-interval p {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}

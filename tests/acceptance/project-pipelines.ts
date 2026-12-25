@@ -1,0 +1,96 @@
+import { createGitClone, type GitClone } from "../fixtures/git-clone.ts";
+import {
+  pipelineFiles,
+  simplePipeline,
+  type WrittenPipeline,
+  type WrittenStage,
+} from "../fixtures/pipeline-files.ts";
+import type { FactoryFiles } from "./factory-files.ts";
+import type { HumanComputer } from "./human-computer.ts";
+
+const mainBranch = "main";
+
+/** Конвейер одной ветки и файлы, которые сценарий испортил. */
+type Branch = { pipeline: WrittenPipeline; damaged: Map<string, string> };
+
+type KnownClone = { git: GitClone; branches: Map<string, Branch> };
+
+/** Хранилища Git, которые появляются, когда сценарий впервые называет клон. */
+function createClones(computer: HumanComputer) {
+  const clones = new Map<string, KnownClone>();
+  return (clone: string): KnownClone => {
+    const opened = clones.get(clone);
+    if (opened) return opened;
+    const git = createGitClone(computer.real(clone), mainBranch);
+    git.knowMainBranch();
+    const known = { git, branches: new Map<string, Branch>() };
+    clones.set(clone, known);
+    return known;
+  };
+}
+
+/** Хранилища Git в клонах проектов и конвейеры в их ветках. */
+export function createProjectPipelines(computer: HumanComputer, factoryFiles: FactoryFiles) {
+  const open = createClones(computer);
+
+  function commit(clone: string, name: string) {
+    const { git, branches } = open(clone);
+    const branch = branches.get(name);
+    if (!branch) throw new Error(`Сценарий не описал ветку ${name} клона ${clone}`);
+    const files = new Map([...pipelineFiles(branch.pipeline), ...branch.damaged]);
+    git.commitTo(
+      name,
+      new Map(Array.from(files, ([path, text]) => [`.gnomish/${path}`, text] as const)),
+    );
+    computer.remember(clone);
+  }
+
+  /** Заменяет конвейер ветки другим, у этапов которого обычный исполнитель и нет проверок. */
+  function setStages(clone: string, names: readonly string[], branch = mainBranch) {
+    open(clone).branches.set(branch, { pipeline: simplePipeline(names), damaged: new Map() });
+    commit(clone, branch);
+  }
+
+  /** Клон, из которого сценарий читает конвейер проекта. */
+  function cloneOf(project: string): string {
+    if (factoryFiles.project(project).clones.length === 0) factoryFiles.registerUsualClone(project);
+    const [clone = ""] = factoryFiles.project(project).clones;
+    return clone;
+  }
+
+  /** Меняет конвейер в основной ветке. Если сценарий его ещё не описал, в нём один этап `implement`. */
+  function changeIn(clone: string, change: (branch: Branch) => void) {
+    if (!open(clone).branches.has(mainBranch)) setStages(clone, ["implement"]);
+    const branch = open(clone).branches.get(mainBranch);
+    if (!branch) throw new Error(`В клоне ${clone} нет основной ветки`);
+    change(branch);
+    commit(clone, mainBranch);
+  }
+
+  const change = (project: string, act: (branch: Branch) => void) =>
+    changeIn(cloneOf(project), act);
+
+  function changeStage(project: string, name: string, act: (stage: WrittenStage) => void) {
+    change(project, ({ pipeline }) => {
+      const stage = pipeline.stages.get(name);
+      if (!stage) throw new Error(`В конвейере проекта ${project} нет этапа ${name}`);
+      act(stage);
+    });
+  }
+
+  return {
+    open,
+    cloneOf,
+    setStages,
+    change,
+    changeIn,
+    changeStage,
+    /** В основной ветке нет ни одного файла фабрики. */
+    leaveWithoutPipeline(clone: string) {
+      open(clone).git.commitTo(mainBranch, new Map([["README.md", "Пекарня\n"]]));
+      computer.remember(clone);
+    },
+  };
+}
+
+export type ProjectPipelines = ReturnType<typeof createProjectPipelines>;

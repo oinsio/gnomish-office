@@ -1,0 +1,139 @@
+# Stage goal, shown to the gnome.
+purpose: review this task's OpenSpec change for freshness, completeness and consistency before any code is written, and record every finding worth acting on in the change's review-specs.md, changing no artifact
+# The checkout, plus the change the specify stage produced.
+inputs:
+  - kind: source
+  - kind: internal
+    producerOutputId: openspec-change
+# Name of what the stage produces.
+outputs:
+  - id: spec-review-report
+# Who does the work: a Claude Code CLI agent. Opus, in a fresh context: an independent
+# reviewer of the change the specify stage wrote.
+executor:
+  type: agent-cli
+  model: opus
+  # Only these four keys are accepted.
+  settings:
+    # Agent turns per round. Every claim about the codebase is checked by grep/read.
+    # 60 ran out on an earlier task (a change touching four capabilities): all six rounds spent
+    # 60-63 turns on the required reading and ended before review-specs.md was written.
+    # Doubled (was 120) when tasks outgrew the previous limit.
+    maxTurns: 240
+    # Round is killed after this; counts as infra failure, not an attempt.
+    # 60 turns took about 5.5 minutes on an earlier task; doubled along with the turns.
+    # Doubled (was 2400s) when tasks outgrew the previous limit.
+    roundTimeout: 4800s
+    # Cannot widen what .claude/settings.json denies. Bash is for git, grep and the
+    # OpenSpec CLI; the scope check below rejects any edit outside review-specs.md.
+    allowedTools:
+      - Read
+      - Glob
+      - Grep
+      - Edit
+      - Write
+      - Bash
+    # No subagents, no web, no scheduling.
+    disallowedTools:
+      - Agent
+      - ScheduleWakeup
+      - SendMessage
+      - ToolSearch
+      - WebFetch
+      - WebSearch
+# Prompt for the gnome.
+instructions: stages/review-specs/instructions.md
+# Run in order after each round (sh -c, POSIX); a failure is fed back and burns an attempt.
+verify:
+  # Exactly one active change, and it holds a review-specs.md with the required sections and
+  # a well-formed finding list the fix-specs stage can close item by item.
+  - type: command
+    command: |
+      . .gnomish/lib/task-change.sh
+      review="$reports/review-specs.md"
+      [ -f "$review" ] || { echo "$review is missing - write the review report there, see stages/review-specs/instructions.md"; exit 1; }
+      for section in '## Summary' '## Freshness' '## Coverage' '## Consistency' '## Findings' '## Verdict'; do
+        grep -q "^$section" "$review" || { echo "$review has no '$section' section"; exit 1; }
+      done
+      pending=$(grep -n '_pending_' "$review" || true)
+      [ -z "$pending" ] || { echo "$pending"; echo "$review still has unfilled skeleton sections - replace every '_pending_' line"; exit 1; }
+      bad=$(grep -n '^### ' "$review" | grep -vE '^[0-9]+:### R[0-9]+ — (CRITICAL|WARNING|SUGGESTION) — .+' || true)
+      [ -z "$bad" ] || { echo "$bad"; echo "level-3 headings are findings only and read '### R<n> — CRITICAL|WARNING|SUGGESTION — <title>'"; exit 1; }
+      duplicates=$(grep -oE '^### R[0-9]+ ' "$review" | sort | uniq -d)
+      [ -z "$duplicates" ] || { echo "$duplicates"; echo "finding ids must be unique"; exit 1; }
+      findings=$(grep -cE '^### R[0-9]+ — ' "$review" || true)
+      for field in Location Rule Problem Impact Fix 'Fix risk' Status; do
+        count=$(grep -cE "^- $field: " "$review" || true)
+        [ "$count" = "$findings" ] || { echo "$review has $findings findings but $count '- $field:' lines - every finding carries every field exactly once"; exit 1; }
+      done
+      open=$(grep -cE '^- Status: open$' "$review" || true)
+      [ "$open" = "$findings" ] || { echo "every finding must stay at '- Status: open' - only the fix-specs stage sets a status"; exit 1; }
+  # The Summary numbers are derived, not estimated: they must match the Freshness ❌ lines,
+  # the Coverage rows, the Consistency items and the finding headings. The Coverage table
+  # lists every id proposal.md defines ('- <ID>:' lines) exactly once.
+  - type: command
+    command: |
+      . .gnomish/lib/task-change.sh
+      review="$reports/review-specs.md"
+      section() { awk -v heading="## $1" 'index($0, heading) == 1 { inside = 1; next } /^## / { inside = 0 } inside' "$review"; }
+      summary_value() { section Summary | awk -F'|' -v label="$1" '{ cell = $2; gsub(/^[ \t]+|[ \t]+$/, "", cell); if (cell == label) { value = $3; gsub(/^[ \t]+|[ \t]+$/, "", value); print value; exit } }'; }
+      expect() {
+        actual=$(summary_value "$1")
+        [ "$actual" = "$2" ] || { echo "Summary row '| $1 | ... |' reads '$actual' but the report gives $2 - recount from the sections, see stages/review-specs/instructions.md"; exit 1; }
+      }
+      coverage_rows=$(section Coverage | grep -E '^\| *(FR|NFR-[A-Z]+|UX|NG|M|G|Q)[0-9]+ *\|' || true)
+      coverage_ids=$(printf '%s\n' "$coverage_rows" | awk -F'|' 'NF > 1 { id = $2; gsub(/[ \t]/, "", id); print id }' | sort)
+      duplicates=$(printf '%s\n' "$coverage_ids" | uniq -d)
+      [ -z "$duplicates" ] || { echo "$duplicates"; echo "each requirement id appears in the Coverage table exactly once"; exit 1; }
+      defined_ids=$(grep -oE '^- (FR|NFR-[A-Z]+|UX|NG|M|G|Q)[0-9]+:' "$change/proposal.md" | sed -E 's/^- //; s/:$//' | sort -u)
+      missing=$(for id in $defined_ids; do printf '%s\n' "$coverage_ids" | grep -qxF "$id" || echo "$id"; done)
+      [ -z "$missing" ] || { echo "$missing"; echo "these ids are defined in proposal.md but have no Coverage row - list every id, with n/a where a column does not apply"; exit 1; }
+      total=$(printf '%s\n' "$coverage_rows" | grep -c . || true)
+      covered=$(printf '%s\n' "$coverage_rows" | grep -v '❌' | grep -c . || true)
+      expect 'Stale claims' "$(section Freshness | grep -cE '^- ❌' || true)"
+      expect 'Requirements fully covered' "$covered/$total"
+      expect 'Contradictions' "$(section Consistency | grep -cE '^- ' || true)"
+      for severity in CRITICAL WARNING SUGGESTION; do
+        expect "$severity" "$(grep -cE "^### R[0-9]+ — $severity — " "$review" || true)"
+      done
+  # The reviewer changes nothing but review-specs.md. The stage's baseline is the parent of
+  # the commit that first added review-specs.md (only this stage creates it); .gnomish-task/
+  # is the factory's own bookkeeping.
+  - type: command
+    command: |
+      . .gnomish/lib/task-change.sh
+      review="$reports/review-specs.md"
+      added=$(git log --diff-filter=A --format=%H -- "$review" | tail -1)
+      base=HEAD
+      [ -z "$added" ] || base="$added^"
+      touched=$({ git diff --name-only "$base"; git ls-files -o --exclude-standard; } | sort -u | grep -vxF "$review" | grep -v '^\.gnomish-task/' || true)
+      [ -z "$touched" ] || { echo "$touched"; echo "the review-specs stage writes nothing but $review - restore the files above with: git checkout $base -- <file>"; exit 1; }
+  # LLM judge challenges every finding against acceptance.md; read-only.
+  - type: judge
+    criteriaFile: stages/review-specs/acceptance.md
+    model: opus
+    settings:
+      # Room to check every criterion, not just the first few findings. The judge is read-only
+      # (Read/Grep/Glob only, hard-wired by the factory) and pays a turn per file it opens; the
+      # implement judge ran out at 30 on a 187-file change and escalated without a verdict.
+      # Doubled (was 60) when tasks outgrew the previous limit.
+      maxTurns: 120
+      disallowedTools:
+        - Bash
+        - Agent
+        - ScheduleWakeup
+        - SendMessage
+        - ToolSearch
+        - Edit
+        - Write
+        - WebFetch
+        - WebSearch
+    # Judge runs; must be odd, majority wins.
+    votes: 1
+# auto = go to next stage; manual = wait for a human.
+advancement: auto
+# The judge reviews the whole report adversarially, so a sound review can still need a
+# second correction round; one extra attempt before escalating to a human.
+autonomy:
+  # Doubled (was 3) when tasks outgrew the previous limit.
+  attemptLimit: 6

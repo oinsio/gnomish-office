@@ -42,8 +42,13 @@ Given("браузер запрещает странице хранить дан�
   });
 });
 
+const nativeNames: Record<string, string> = { ru: "Русский", en: "English" };
+
 Given("интерфейс на языке {value}", async ({ page, site }, code: string) => {
   await site.visit("/settings");
+  if ((await page.locator("html").getAttribute("lang")) !== code) {
+    await site.chooseLanguage(nativeNames[code] ?? code);
+  }
   await expect(page.locator("html")).toHaveAttribute("lang", code);
 });
 

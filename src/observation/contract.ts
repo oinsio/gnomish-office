@@ -19,8 +19,29 @@ export const factoryKey = ({ home, project, instanceName }: Factory) =>
 export const isSameFactory = (first: Factory, second: Factory) =>
   factoryKey(first) === factoryKey(second);
 
-const neverStartedProjectSchema = z.object({ home: z.string(), project: z.string() });
+export const neverStartedProjectSchema = z.object({ home: z.string(), project: z.string() });
 export type NeverStartedProject = z.infer<typeof neverStartedProjectSchema>;
+
+/** Что можно скрыть: одну фабрику или незапускавшийся проект целиком. */
+export const HiddenKind = { factory: "factory", project: "project" } as const;
+
+export const hiddenRecordSchema = z.discriminatedUnion("kind", [
+  factorySchema.extend({ kind: z.literal(HiddenKind.factory) }),
+  neverStartedProjectSchema.extend({ kind: z.literal(HiddenKind.project) }),
+]);
+export type HiddenRecord = z.infer<typeof hiddenRecordSchema>;
+
+/** Отличает запись от остальных. Фабрика и проект с одним именем это разные записи. */
+export const hiddenRecordKey = (record: HiddenRecord) =>
+  record.kind === HiddenKind.factory
+    ? factoryKey(record)
+    : JSON.stringify([record.home, record.project]);
+
+/** Скрывает ли запись эту фабрику. Скрытый проект скрывает и все свои фабрики. */
+export const hidesFactory = (record: HiddenRecord, factory: Factory) =>
+  record.kind === HiddenKind.factory
+    ? isSameFactory(record, factory)
+    : record.home === factory.home && record.project === factory.project;
 
 /** Можно ли прочитать место поиска, а если нельзя, то почему. */
 export const Availability = {
@@ -48,6 +69,10 @@ export const factoryListSchema = z.object({
   searchPlaces: z.array(searchPlaceSchema),
   /** Путь к испорченному файлу с местами поиска. */
   brokenPlacesFile: z.string().nullable(),
+  /** Что человек скрыл. Среди фабрик и проектов выше этого нет. */
+  hidden: z.array(hiddenRecordSchema),
+  /** Путь к испорченному файлу со скрытым. */
+  brokenHiddenFile: z.string().nullable(),
 });
 export type FactoryList = z.infer<typeof factoryListSchema>;
 

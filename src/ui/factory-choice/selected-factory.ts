@@ -1,5 +1,11 @@
 import { createStore } from "zustand/vanilla";
-import { type Factory, factorySchema, isSameFactory } from "../../observation/contract.ts";
+import {
+  type Factory,
+  factorySchema,
+  type HiddenRecord,
+  hidesFactory,
+  isSameFactory,
+} from "../../observation/contract.ts";
 import { readStoredChoice, storeChoice } from "../stored-choice/stored-choice.ts";
 
 const storedName = "selected-factory";
@@ -26,17 +32,30 @@ export function createSelectedFactory() {
   }));
 }
 
-/** Что показывает страница: открытую фабрику, сообщение о пропавшей или просьбу выбрать. */
-export const OpeningState = { open: "open", missing: "missing", none: "none" } as const;
+/** Что показывает страница: открытую фабрику, сообщение о скрытой или пропавшей или просьбу выбрать. */
+export const OpeningState = {
+  open: "open",
+  hidden: "hidden",
+  missing: "missing",
+  none: "none",
+} as const;
 
 export type Opening =
   | { state: typeof OpeningState.open; factory: Factory }
+  | { state: typeof OpeningState.hidden; factory: Factory }
   | { state: typeof OpeningState.missing; factory: Factory }
   | { state: typeof OpeningState.none };
 
 // Requirement: ui/factory-choice / Выбранная фабрика исчезла
-export function findOpening(selected: Factory | undefined, found: readonly Factory[]): Opening {
+export function findOpening(
+  selected: Factory | undefined,
+  found: readonly Factory[],
+  hidden: readonly HiddenRecord[],
+): Opening {
   if (!selected) return { state: OpeningState.none };
-  const isFound = found.some((factory) => isSameFactory(factory, selected));
-  return { state: isFound ? OpeningState.open : OpeningState.missing, factory: selected };
+  if (found.some((factory) => isSameFactory(factory, selected))) {
+    return { state: OpeningState.open, factory: selected };
+  }
+  const isHidden = hidden.some((record) => hidesFactory(record, selected));
+  return { state: isHidden ? OpeningState.hidden : OpeningState.missing, factory: selected };
 }

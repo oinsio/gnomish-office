@@ -1,11 +1,19 @@
 import { Availability, type FactoryList } from "../contract.ts";
 import { late, silenceLimitMs, within } from "../folder-reading/deadline.ts";
 import { readRepeatedly } from "../folder-reading/repeated-reading.ts";
+import type { HiddenReading } from "../hidden-factories/hidden-store.ts";
 import type { PlacesReading } from "../search-places/search-places.ts";
 import { emptyFactoryHome, type FactoryHomeContents } from "./factory-home.ts";
 import { afterEvent, DiscoveryEvent, homesOf, listOf, nothingFound } from "./found-factories.ts";
 
 type ReadHome = (home: string) => Promise<FactoryHomeContents>;
+
+/** Откуда поиск узнаёт места, скрытое и содержимое папок фабрик. */
+export type SearchSources = {
+  readPlaces: () => Promise<PlacesReading>;
+  readHidden: () => Promise<HiddenReading>;
+  readHome: ReadHome;
+};
 type Tell = (event: DiscoveryEvent) => void;
 
 // Requirement: observation/factory-discovery / Недоступное место
@@ -40,14 +48,15 @@ export type FactorySearch = {
   list: () => FactoryList | undefined;
   /** Перечитывает список мест, не дожидаясь очередной секунды. */
   refreshPlaces: () => Promise<void>;
+  /** Перечитывает скрытое, не дожидаясь очередной секунды. */
+  refreshHidden: () => Promise<void>;
   stop: () => void;
 };
 
 // Requirement: observation/factory-discovery / Свежесть списка
 /** Ищет фабрики во всех местах и сообщает о списке, только когда он изменился. */
 export function startFactorySearch(
-  readPlaces: () => Promise<PlacesReading>,
-  readHome: ReadHome,
+  { readPlaces, readHidden, readHome }: SearchSources,
   onChange: (list: FactoryList) => void,
 ): FactorySearch {
   let found = nothingFound;
@@ -70,13 +79,19 @@ export function startFactorySearch(
     if (!isStopped) happen({ type: DiscoveryEvent.placesRead, reading });
   }
 
-  const stopRefreshing = readRepeatedly(refreshPlaces);
+  async function refreshHidden() {
+    const reading = await readHidden();
+    if (!isStopped) happen({ type: DiscoveryEvent.hiddenRead, reading });
+  }
+
+  const stopRefreshing = [refreshPlaces, refreshHidden].map((refresh) => readRepeatedly(refresh));
   return {
     list: () => list,
     refreshPlaces,
+    refreshHidden,
     stop: () => {
       isStopped = true;
-      stopRefreshing();
+      for (const stop of stopRefreshing) stop();
       watchHomes([]);
     },
   };

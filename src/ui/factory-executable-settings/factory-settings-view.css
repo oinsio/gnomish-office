@@ -27,3 +27,15 @@
 .factory-settings p {
   overflow-wrap: anywhere;
 }
+
+.factory-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.factory-title .trouble {
+  flex-basis: 100%;
+}

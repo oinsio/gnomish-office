@@ -15,6 +15,8 @@ test("Без настроек действуют обычные значения
       defaultHome: "/Users/anna/.gnomish",
       placesFile: "/Users/anna/.gnomish-office/search-places.json",
     },
+    hiddenFile: "/Users/anna/.gnomish-office/hidden.json",
+    settingsFile: "/Users/anna/.gnomish-office/settings.json",
     executablesFile: "/Users/anna/.gnomish-office/factory-executables.json",
   });
 });

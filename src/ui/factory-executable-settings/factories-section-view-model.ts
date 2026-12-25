@@ -12,10 +12,13 @@ type FactoriesSectionSettings = {
   list: FactoryList | undefined;
   details: FactoryDetails | undefined;
   isConnected: boolean;
+  /** Что человек только что скрыл или вернул. */
+  announcement: { text: string } | undefined;
 };
 
 export type FactoriesSectionModel = {
   title: string;
+  announcement: { text: string } | undefined;
   noneFoundText: string | undefined;
   brokenFileText: string | undefined;
   hintText: string | undefined;
@@ -27,7 +30,7 @@ export type FactoriesSectionModel = {
 // Requirement: ui/factory-executable-settings / Раздел «Фабрики»
 /** Раздел настроек, где человек говорит, с какими клонами и исполняемыми файлами работают фабрики. */
 export function useFactoriesSection(settings: FactoriesSectionSettings): FactoriesSectionModel {
-  const { list, details, isConnected } = settings;
+  const { list, details, isConnected, announcement } = settings;
   const { t } = useTranslation();
   const file = details?.brokenExecutablesFile;
   const executables = new Map(
@@ -35,6 +38,7 @@ export function useFactoriesSection(settings: FactoriesSectionSettings): Factori
   );
   return {
     title: t("executables.title"),
+    announcement,
     noneFoundText: list?.factories.length === 0 ? t("factory.noneFound") : undefined,
     brokenFileText: file ? t("executables.fileBroken", { file }) : undefined,
     hintText: list && !isConnected ? t("connection.neededForExecutables") : undefined,

@@ -27,7 +27,9 @@
     "stale": "This information was received at {{time}} and may be out of date.",
     "neededForPlaces": "Search places can be changed only while the page is connected to the application.",
     "neededForRefresh": "You can refresh the tasks only while the page is connected to the application.",
-    "neededForExecutables": "You can change the clone and the executable only while the page is connected to the application."
+    "neededForExecutables": "You can change the clone and the executable only while the page is connected to the application.",
+    "neededForHiding": "You can hide and bring back only while the page is connected to the application.",
+    "neededForInterval": "The check interval of the stages can be changed only while the application is connected."
   },
   "list": {
     "search": "Search",
@@ -39,7 +41,9 @@
     "noneFound": "No factories found",
     "noneFoundHint": "Check the search places below or add another one.",
     "missing": "Factory {{name}} was not found. It will open by itself when it appears again.",
-    "neverStarted": "The factory of project {{project}} has never been started."
+    "neverStarted": "The factory of project {{project}} has never been started.",
+    "hidden": "Factory {{name}} is hidden. You can bring it back in the settings.",
+    "hiddenCount": "Hidden factories: {{number}}"
   },
   "places": {
     "title": "Where to look for factories",
@@ -159,6 +163,82 @@
       "unknownFactory": "This factory no longer exists.",
       "notSaved": "The clone and the executable could not be saved to the file {{file}}. The previous values are in effect.",
       "noAnswer": "The application did not answer. Try again."
+    }
+  },
+  "hiding": {
+    "hide": "Hide",
+    "reveal": "Bring back",
+    "hidden": "Hidden",
+    "neverStarted": "Projects that have never been started",
+    "fileBroken": "The file {{file}} with hidden factories cannot be read or contains an error. You cannot hide or bring back anything until it is fixed.",
+    "factory": {
+      "kind": "factory",
+      "hide": "Hide factory {{name}}",
+      "reveal": "Bring back factory {{name}}",
+      "hidden": "Factory {{name}} is hidden.",
+      "revealed": "Factory {{name}} is back."
+    },
+    "project": {
+      "kind": "project",
+      "hide": "Hide project {{name}}",
+      "reveal": "Bring back project {{name}}",
+      "hidden": "Project {{name}} is hidden.",
+      "revealed": "Project {{name}} is back."
+    },
+    "refusal": {
+      "hasFactory": "The project already has a factory, so only the factory can be hidden.",
+      "notFound": "This is no longer among the found or hidden ones.",
+      "notSaved": "Could not save what is hidden to the file {{file}}. Nothing has changed.",
+      "noAnswer": "The application did not answer. Try again."
+    }
+  },
+  "pipeline": {
+    "count_one": "{{count}} stage",
+    "count_other": "{{count}} stages",
+    "commit": "commit {{commit}} of {{date}}",
+    "notYet": "Finding out the stages",
+    "unknown": "The stages are unknown",
+    "executor": {
+      "agent": "an agent works",
+      "command": "a command works",
+      "program": "the program {{name}} works",
+      "unknown": "unknown executor: {{word}}"
+    },
+    "checkpoint": "checkpoint",
+    "arbiter": "arbiter",
+    "noChecks": "no checks",
+    "judge": "judge",
+    "advisory": "advice only",
+    "unknownKind": "unknown kind: {{word}}",
+    "kind": {
+      "judgement": "judge's check",
+      "command": "check by a command",
+      "builtIn": "built-in check",
+      "external": "external check",
+      "separate": "check by a separate executor"
+    },
+    "trouble": {
+      "noRepository": "There is no Git repository at {{path}}.",
+      "mainBranchUnknown": "The clone of the factory {{name}} does not know the main branch of the project.",
+      "branchMissing": "The clone of the factory {{name}} has no branch {{branch}}.",
+      "noPipeline": "The branch for new tasks of the factory {{name}} has no pipeline.",
+      "brokenFile": "The file {{file}} of the factory {{name}} contains an error.",
+      "unfamiliarFormat": "The pipeline of the factory {{name}} is written in an unfamiliar format {{version}}.",
+      "unnamedFormat": "The pipeline of the factory {{name}} does not name its format number.",
+      "gitFailed": "Git in the clone of the factory {{name}} ended with an error.",
+      "gitMissing": "The program git is not found.",
+      "gitSilent": "Git in the clone of the factory {{name}} did not answer in 30 seconds."
+    },
+    "interval": {
+      "before": "Check the stages every",
+      "after": "seconds",
+      "save": "Save",
+      "fileBroken": "The file {{file}} with the application settings cannot be read or contains an error. The check interval cannot be changed until the file is fixed.",
+      "refusal": {
+        "wrong": "The interval must be a whole number from 10 to 3600 seconds.",
+        "notSaved": "The interval could not be saved to the file {{file}}. The previous one stays in effect.",
+        "noAnswer": "The application did not answer. Try again."
+      }
     }
   }
 }

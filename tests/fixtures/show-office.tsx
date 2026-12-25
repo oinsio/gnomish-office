@@ -9,6 +9,7 @@ import type {
   FactoryList,
   StatusReport,
 } from "../../src/observation/contract.ts";
+import type { Pipelines } from "../../src/observation/pipeline-contract.ts";
 import { type Clock, Temporal } from "../../src/shared/clock.ts";
 import { prepareTexts } from "../../src/ui/interface-texts.ts";
 import en from "../../src/ui/locales/en.json";
@@ -23,6 +24,7 @@ type Shown = {
   list?: FactoryList | undefined;
   details?: FactoryDetails | undefined;
   awaiting?: AwaitingTasks | undefined;
+  pipelines?: Pipelines | undefined;
   isConnected?: boolean;
   requests?: Partial<OfficeRequests>;
   files?: Record<string, unknown>;
@@ -37,6 +39,9 @@ const silentRequests: OfficeRequests = {
   showFactory: () => undefined,
   chooseClone: noAnswer,
   choosePath: noAnswer,
+  hide: noAnswer,
+  reveal: noAnswer,
+  setCheckInterval: noAnswer,
   refreshAwaiting: noAnswer,
 };
 
@@ -51,13 +56,20 @@ export function showOffice(shown: Shown = {}) {
   const { files = localeFiles, language = "ru" } = shown;
   const texts = prepareTexts(files, { chosen: language, preferred: [] });
   const page = (changed: Shown) => {
-    const { isConnected = true, requests, details, awaiting, ...rest } = { ...shown, ...changed };
+    const {
+      isConnected = true,
+      requests,
+      details,
+      awaiting,
+      pipelines,
+      ...rest
+    } = { ...shown, ...changed };
     const list = "list" in rest ? rest.list : factoryList([factory("bakery")]);
     return (
       <Office
         texts={texts}
         connectionStatus={<p>Состояние связи</p>}
-        news={list && { list, details, awaiting, isConnected, receivedAt: clock.now() }}
+        news={list && { list, details, awaiting, pipelines, isConnected, receivedAt: clock.now() }}
         clock={clock}
         requests={{ ...silentRequests, ...requests }}
       />
