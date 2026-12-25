@@ -50,7 +50,11 @@ ${scenarioHeading(name)}${steps}`;
 
 Given("сценарий {text} есть в {value}", ({ linkedProject }, name: string, capability: string) => {
   const path = readySpec(capability);
-  if (!linkedProject.files.has(path)) linkedProject.files.set(path, newCapability(name));
+  if (!linkedProject.files.has(path)) {
+    linkedProject.files.set(path, newCapability(name));
+    const mark = `// Requirement: ${capability} / Запуск фабрики\n`;
+    linkedProject.files.set("src/factory-run.ts", mark);
+  }
   expect(linkedProject.files.get(path)).toContain(scenarioHeading(name));
 });
 
@@ -104,6 +108,8 @@ Given(
   ({ linkedProject }, change: string, setting: string) => {
     linkedProject.edit(changeFile(change, ".openspec.yaml"), (text) => `${text}${setting}\n`);
     linkedProject.files.delete(changeSpec(change, "app/bell"));
+    // Требования, которого нет, в коде тоже никто не помечает.
+    linkedProject.files.delete("src/bell.ts");
     // Без спецификаций задачи не называют сценариев.
     linkedProject.edit(changeFile(change, "tasks.md"), (text) =>
       text.replace(/ Сценарии: .*$/gm, ""),
