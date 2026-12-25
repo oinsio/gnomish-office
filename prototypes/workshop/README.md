@@ -23,5 +23,12 @@
 | `performers.js` | адаптеры: переводят команду в анимацию |
 | `scene.js`, `main.js` | сцена, камера, доска, окна |
 | `assets.js` | модели, собранные `tools/prep.mjs` |
+| `gnomes/` | три гнома по рисункам Gnomish Factory: `boy.glb`, `girl.glb` и `elder.glb` |
+| `gnomes.html` | витрина гномов: их видно крупно, а кнопки включают каждое движение цеха |
+| `tools/gnomes/` | сборка гномов: форма, волосы, раскраска и привязка к скелету описаны кодом |
 
-Модели: KayKit (Kay Lousberg) и кот Vuena, лицензия CC0.
+**Витрина гномов:** запусти тот же сервер и открой `http://localhost:8974/gnomes.html`.
+
+**Пересобрать гномов:** `node prototypes/workshop/tools/gnomes/build.mjs prototypes/workshop/assets.js prototypes/workshop/gnomes` из корня проекта. Чтобы собрать одного, добавь в конец `boy`, `girl` или `elder`. Сборке нужен Chromium, который ставит `npx playwright install chromium`, потому что он сжимает текстуры.
+
+Модели: KayKit (Kay Lousberg) и кот Vuena, лицензия CC0. Гномы вылеплены для этого проекта, а скелет и движения у них от KayKit.

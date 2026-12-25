@@ -19,6 +19,12 @@ const furs=new Map(),fur=(m,{base,stripe,spots=[]})=>{const key=m.uuid+base+stri
   for(let e=0;e<3;e++)q[n+e]=Math.min(255,col[e]*shade*(1-white)+q[n+e]*white)}
  x.putImageData(d,0,0);const o=m.clone();o.map=new THREE.CanvasTexture(c);o.map.colorSpace=THREE.SRGBColorSpace;o.map.flipY=m.map.flipY;o.map.wrapS=m.map.wrapS;o.map.wrapT=m.map.wrapT;o.map.channel=m.map.channel;o.map.anisotropy=4;furs.set(key,o);return o};
 
+/** Красит гному волосы и брови. Они занимают верхнюю половину текстуры прядей, а белая борода внизу остаётся белой. */
+const dyes=new Map(),dyed=(m,to)=>{const key=m.uuid+to;if(dyes.has(key))return dyes.get(key);const i=m.map.image,c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);const d=x.getImageData(0,0,c.width,c.height/2),q=d.data,T=[1,3,5].map(k=>parseInt(to.slice(k,k+2),16)),ramp=[T.map(v=>v*v/255*.4),T.map(v=>v*.92),T.map(v=>v+(255-v)*.24)],lum=new Float32Array(q.length/4);
+ for(let n=0;n<lum.length;n++)lum[n]=.3*q[n*4]+.59*q[n*4+1]+.11*q[n*4+2];const s=Float32Array.from(lum).sort(),lo=s[s.length*.03|0],mid=s[s.length*.5|0],hi=s[s.length*.98|0];
+ for(let n=0;n<lum.length;n++){const l=lum[n],k=l<mid?0:1,t=Math.max(0,Math.min(1,k?(l-mid)/(hi-mid):(l-lo)/(mid-lo)));for(let e=0;e<3;e++)q[n*4+e]=ramp[k][e]+(ramp[k+1][e]-ramp[k][e])*t}
+ x.putImageData(d,0,0);const o=m.clone();o.map=new THREE.CanvasTexture(c);o.map.colorSpace=THREE.SRGBColorSpace;o.map.flipY=m.map.flipY;o.map.channel=m.map.channel;o.map.anisotropy=4;dyes.set(key,o);return o};
+
 /** Где у позы низ и спина: по ним персонаж ложится на мебель любой высоты. Меряем один раз на паспорт. */
 const poses=new Map();
 class ModelPerformer{
@@ -31,6 +37,7 @@ class ModelPerformer{
   const bone=n=>o.getObjectByName(n);
   if(p.recolor)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material=repaint(m.material,p.recolor)});
   if(p.coat)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material=fur(m.material,p.coat)});
+  if(p.dye)o.traverse(m=>{if(m.isMesh&&m.material.name==='Hair')m.material=dyed(m.material,p.dye)});
   if(p.hat||p.head){const h=top(o,m=>/Head/.test(m.name)),b=bone('head'),hat=p.head?make.head(p.head):make.hat(p.hat),w=h.max.x-h.min.x,s=w*.98/o.scale.x,at=b.worldToLocal(new THREE.Vector3((h.min.x+h.max.x)/2,h.max.y-(h.max.y-h.min.y)*.3,(h.min.z+h.max.z)/2));hat.scale.setScalar(s);hat.position.copy(at);b.add(hat)}
   if(p.tool){this.tool=make[p.tool]();this.tool.visible=false;bone('handslotr')?.add(this.tool)}
   if(p.sheet){this.sheet=make[p.sheet]();this.sheet.position.set(0,p.height*.45,p.height*.32);this.sheet.rotation.x=-.35;this.sheet.visible=false;this.root.add(this.sheet)}
