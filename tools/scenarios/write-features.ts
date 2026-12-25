@@ -1,11 +1,12 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { scenarioNames, toFeatureText } from "./feature-text.ts";
-import { capabilitiesVariable, fullName, scenariosOfTask } from "./scenario-selection.ts";
+import { capabilitiesVariable, scenariosOfTask } from "./scenario-selection.ts";
 import {
   changesFolder,
+  findPossible,
+  findRunnable,
   findSources,
-  findWaiting,
   readExcepted,
   readSpecs,
   type Source,
@@ -40,18 +41,19 @@ function readScenariosOfTask(specs: Spec[], number: string): string[] {
   return named;
 }
 
-/** Сценарии, которые сейчас выполнять рано. У выбранного изменения таких нет. */
-const findPostponed = (spec: Spec): string[] => (isChosen(spec.source) ? [] : findWaiting(spec));
+/** Сценарии, которые нужно выполнить. У выбранного изменения они не ждут своей задачи. */
+const findWanted = (spec: Spec): string[] =>
+  isChosen(spec.source) ? findPossible(spec, excepted) : findRunnable(spec, excepted);
 
-/** Все сценарии спецификации, кроме сценариев выбранной задачи. */
-const findOutsideTask = ({ source, text }: Spec, ofTask: string[]): string[] =>
-  scenarioNames(text).filter((scenario) => !(isChosen(source) && ofTask.includes(scenario)));
+/** Сценарии выбранной задачи. В других спецификациях их нет, даже если названия совпали. */
+const findOfTask = (spec: Spec, ofTask: string[]): string[] =>
+  isChosen(spec.source)
+    ? findPossible(spec, excepted).filter((scenario) => ofTask.includes(scenario))
+    : [];
 
-function writeFeature({ source, capability, text }: Spec, postponed: string[]) {
+function writeFeature({ source, capability, text }: Spec, wanted: string[]) {
   const isSkipped = (scenario: string) =>
-    !isLinkedWithEdit(capability) ||
-    postponed.includes(scenario) ||
-    excepted.has(fullName(capability, scenario));
+    !isLinkedWithEdit(capability) || !wanted.includes(scenario);
   const target = join(featuresFolder, source.name, `${capability}.feature`);
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, toFeatureText(capability, text, isSkipped));
@@ -65,7 +67,7 @@ if (chosenChange && !sources.some(isChosen)) {
 const specs = sources.flatMap(readSpecs);
 if (chosenTask) {
   const ofTask = readScenariosOfTask(specs, chosenTask);
-  for (const spec of specs) writeFeature(spec, findOutsideTask(spec, ofTask));
+  for (const spec of specs) writeFeature(spec, findOfTask(spec, ofTask));
 } else {
-  for (const spec of specs) writeFeature(spec, findPostponed(spec));
+  for (const spec of specs) writeFeature(spec, findWanted(spec));
 }
