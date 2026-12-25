@@ -41,6 +41,6 @@ export const brassMake={
   const y=brow?.02:-.24,z=.55,lens=x=>[new THREE.TorusGeometry(.125,.035,8,18).translate(x,y,z),cyl(.13,.13,.1,0,0,0).rotateX(Math.PI/2).translate(x,y,z-.05)],ear=k=>new THREE.ConeGeometry(.13,.5,8).scale(1,1,.45).rotateZ(-k*1.15).translate(k*.66,-.2,-.05);
   return build([h,...geo],[brass,...lens(.17),...lens(-.17),box(.1,.05,.05,0,y,z)],[leather,new THREE.TorusGeometry(.52,.04,6,28).rotateX(Math.PI/2).scale(1,1.6,.9).translate(0,y,0)],[brow?cyan:glow('#1f8fc4',.5),...[.17,-.17].map(x=>new THREE.CircleGeometry(.105,16).translate(x,y,z+.012))],[skin,ear(1),ear(-1)])},
  sheet:()=>build([plan(),new THREE.PlaneGeometry(.8,.55),new THREE.PlaneGeometry(.8,.55).rotateY(Math.PI)],[brass,cyl(.03,.03,.6,.41,0,0),cyl(.03,.03,.6,-.41,0,0)]),
- welder:()=>build([brass,cyl(.05,.05,.4,0,.2,0)],[steel,cyl(.012,.035,.2,0,.5,0)],[cyan,new THREE.SphereGeometry(.06,8,6).translate(0,.62,0)])
+ welder:()=>build([leather,cyl(.034,.04,.2,0,.04,0)],[brass,cyl(.026,.046,.05,0,-.08,0),cyl(.046,.046,.025,0,.15,0),cyl(.03,.036,.16,0,.24,0),cyl(.042,.042,.02,0,.3,0),cyl(.012,.028,.09,0,.355,0)],[steel,cyl(.006,.01,.14,0,.46,0)],[cyan,cyl(.037,.037,.03,0,.22,0),new THREE.SphereGeometry(.02,10,8).translate(0,.535,0)])
 };
 Object.assign(make,brassMake);
