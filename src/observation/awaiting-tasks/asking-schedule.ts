@@ -18,8 +18,8 @@ type Pair = {
 };
 
 export type AskingSchedule = {
-  /** Спрашивает ровно о тех парах, которые названы. О новой спрашивает сразу. */
-  follow: (pairs: ReadonlyMap<PairKey, boolean>) => void;
+  /** Спрашивает ровно о названных парах, об открытых чаще. О новой паре спрашивает сразу. */
+  follow: (pairsWithOpenness: ReadonlyMap<PairKey, boolean>) => void;
   /** Человек просит обновить. Если запрос уже идёт, человек получит его ответ. */
   askNow: (key: PairKey) => void;
   /** Фабрика взяла или отпустила задачу. */
@@ -107,9 +107,9 @@ export function createAskingSchedule(
     else askNow(key);
   }
 
-  function follow(followed: ReadonlyMap<PairKey, boolean>) {
-    for (const key of pairs.keys()) if (!followed.has(key)) pairs.delete(key);
-    for (const [key, isOpen] of followed) {
+  function follow(pairsWithOpenness: ReadonlyMap<PairKey, boolean>) {
+    for (const key of pairs.keys()) if (!pairsWithOpenness.has(key)) pairs.delete(key);
+    for (const [key, isOpen] of pairsWithOpenness) {
       const known = pairs.get(key);
       pairs.set(key, { mustRepeat: false, ...known, isOpen });
       if (!known) askNow(key);

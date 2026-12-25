@@ -49,8 +49,8 @@ export function createKnownTargets() {
   const asking = new Set<string>();
   let followed: AskedFactory[] = [];
 
-  /** Помнит ровно о парах названных фабрик. Для каждой пары говорит, открыта ли её фабрика. */
-  function follow(factories: readonly FollowedFactory[]): Map<string, boolean> {
+  /** Помнит ровно о парах названных фабрик. */
+  function follow(factories: readonly FollowedFactory[]) {
     followed = factories.map(({ factory, executable, isOpen }) => ({
       factory,
       isOpen,
@@ -61,7 +61,11 @@ export function createKnownTargets() {
     for (const [key, { target }] of pairs) {
       if (!known.has(key)) known.set(key, { target, knowledge: nothingKnown });
     }
-    return new Map(Array.from(pairs, ([key, { isOpen }]) => [key, isOpen]));
+  }
+
+  /** Все пары, о которых помнит, и открыта ли фабрика каждой хотя бы на одной странице. */
+  function pairsWithOpenness(): Map<string, boolean> {
+    return new Map(Array.from(findPairs(followed), ([key, { isOpen }]) => [key, isOpen]));
   }
 
   /** Пары нужных фабрик. Общая для нескольких фабрик пара названа один раз. */
@@ -96,5 +100,5 @@ export function createKnownTargets() {
   /** Что известно о задачах каждой названной фабрики. */
   const describe = (): AwaitingTasks => followed.map(describeFactory);
 
-  return { follow, keysOf, startAsking, accept, describe };
+  return { follow, pairsWithOpenness, keysOf, startAsking, accept, describe };
 }

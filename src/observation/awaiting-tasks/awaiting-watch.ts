@@ -95,7 +95,8 @@ export function createAwaitingWatch({ startBoard, clock, tell }: Surroundings) {
   /** Вызывается после каждого чтения файлов фабрик. */
   function follow(factories: readonly FollowedFactory[]) {
     const changedProjects = findChangedProjects(factories);
-    schedule.follow(known.follow(factories));
+    known.follow(factories);
+    schedule.follow(known.pairsWithOpenness());
     known
       .keysOf((factory) => changedProjects.has(projectKey(factory)))
       .forEach(schedule.askAfterEvent);
