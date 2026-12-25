@@ -2,7 +2,8 @@ import { z } from "zod";
 import { StopReason } from "../../workshop/awaiting-task.ts";
 import { AskingTrouble, type AwaitingList } from "../contract.ts";
 import { parseJson } from "../folder-reading/json-text.ts";
-import { type BoardRun, RunEnd } from "./board-run.ts";
+import { RunEnd } from "../program-run/program-run.ts";
+import type { BoardRun } from "./board-run.ts";
 
 const knownVersion = 1;
 const longestMessage = 500;
