@@ -77,7 +77,11 @@
   "overrides": [
     {
       "includes": ["src/**", "!**/*.test.ts", "!**/*.test.tsx"],
-      "plugins": ["./tools/named-strings/comparisons.grit", "./tools/named-strings/addresses.grit"]
+      "plugins": [
+        "./tools/named-strings/comparisons.grit",
+        "./tools/named-strings/addresses.grit",
+        "./tools/translated-state.grit"
+      ]
     },
     {
       "includes": ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts"],
