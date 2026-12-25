@@ -7,7 +7,8 @@
 import {make} from './shapes.js';import './brass.js';import {GNOME,SCALE} from './moves.js';
 
 /** Команды, которые сцена отдаёт гномам: работникам, судье и арбитру. */
-export const COMMANDS=['idle','walk','run','carry','jump','take','forge','read','inspect','judge','think','call','approve','refuse','cheer','rest'];
+/** Сон сцена гномам пока не отдаёт, он оставлен про запас. */
+export const COMMANDS=['idle','walk','run','carry','jump','take','forge','read','inspect','judge','think','call','approve','refuse','cheer','rest','sleep'];
 /** Команды, которые сцена отдаёт котятам. */
 export const CAT_COMMANDS=['idle','walk','run','jump','inspect','approve','refuse','sleep'];
 /** Эти команды гном выполняет и сидя на полу, если ему не хватило верстака. */
@@ -24,7 +25,7 @@ const coats={catB:{base:'#b0aba4',stripe:'#5f5a56'},catC:{base:'#2a2829',stripe:
  catI:{base:'#f0d9b0',stripe:'#cfa468'},catJ:{base:'#ee9a48',stripe:'#d9742c',spots:['#f7f1e6']},catK:{base:'#f7f1e6',stripe:'#f7f1e6',spots:['#8b8d93']},catL:{base:'#2a2829',stripe:'#1b1a1b',spots:['#f7f1e6']}};
 
 // У человечков KayKit своих движений мало, поэтому часть команд показана ближайшим похожим.
-const low=(clip,o)=>({clip,seated:'Sit_Floor_Idle',...o}),human={idle:low('Idle'),walk:'Walking_A',run:{clip:'Walking_A',rate:1.8},carry:'Walking_A',jump:'Idle',take:'Interact',forge:low('1H_Melee_Attack_Chop',{tools:['hammer']}),read:low('Use_Item'),inspect:low('Interact'),judge:'Spellcasting',think:'Idle',call:'Cheer',approve:'Cheer',refuse:{clip:'Hit_A',once:true},cheer:'Cheer',rest:'Sit_Floor_Idle'};
+const low=(clip,o)=>({clip,seated:'Sit_Floor_Idle',...o}),human={idle:low('Idle'),walk:'Walking_A',run:{clip:'Walking_A',rate:1.8},carry:'Walking_A',jump:'Idle',take:'Interact',forge:low('1H_Melee_Attack_Chop',{tools:['hammer']}),read:low('Use_Item'),inspect:low('Interact'),judge:'Spellcasting',think:'Idle',call:'Cheer',approve:'Cheer',refuse:{clip:'Hit_A',once:true},cheer:'Cheer',rest:'Sit_Floor_Idle',sleep:'Lie_Idle'};
 const cat={idle:'idle',walk:'walk',run:'run',jump:{clip:'jump',once:true},inspect:'idle_alt',approve:'jump',refuse:{clip:'hit',once:true},sleep:'sleep'};
 const barbarian=hat=>({model:'barbarian',height:1.7,hide:/Hat|Cape/,hat,moves:human});
 // У персонажей KayKit один скелет, поэтому движения лежат в одном файле, а остальные берут их оттуда.

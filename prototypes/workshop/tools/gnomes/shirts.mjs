@@ -1,5 +1,5 @@
 // Рубашки. Каждая вылеплена один раз на фигуре зелёного гнома, а потом подогнана по остальным.
-import {clamp,mix,step,smax,ellipsoid,ring,shell,hit} from './sdf.mjs';import {rgb,put,over,brass,cloth,leather,spots,stitch,thread} from './paint.mjs';import {KINDS,trunk,fit,crease} from './figure.mjs';
+import {clamp,mix,step,smax,capsule,ellipsoid,ring,shell,hit} from './sdf.mjs';import {rgb,put,over,brass,cloth,leather,spots,stitch,thread} from './paint.mjs';import {KINDS,ELBOW,trunk,fit,crease} from './figure.mjs';
 const {abs,min,max,sin,cos,sqrt,atan2,exp,PI,floor,hypot}=Math,BASE=KINDS.boy,AY=1.284,dark=(c,k)=>c.map(v=>v*k),line=(e,w)=>exp(-((e/w)**2)),part=v=>v-floor(v),band=(v,a,b,soft=.012)=>step(a-soft,a+soft,v)*step(b+soft,b-soft,v);
 /** neck — вырез, end — край рукава, collar — отложной воротник, trim — цвет закатанных рукавов, edge — кайма ворота, front — что спереди, patch — кожа на плечах, worn — потёртости и масло. */
 export const SHIRTS={
@@ -27,18 +27,23 @@ const inPocket=(x,y,z)=>z<0?9:max(abs(x-.098)-.04,abs(y-1.075)-.045-.008*(1-abs(
 const patch=(x,y,z)=>max(hypot(max(abs(abs(x)-.2)-.05,0),max(abs(z+.005)-.05,0))-.026,1.272-y);
 const BUTTONS=[1.185,1.105,1.025,.955];
 /** Куски одной рубашки на фигуре G. */
-export const sew=(id,G)=>{const A=SHIRTS[id],P=[],add=(name,o)=>P.push({name,k:1,h:.01,limit:.6,...o,tris:Math.round(o.tris*.72)}),body=trunk(G),CO=rgb(A.color),TR=rgb(A.trim),ED=rgb(A.edge||A.trim),neck=NECKS[A.neck],print=PRINTS[A.print]||((x,y,z,c)=>c),SE=rgb(A.seam||'#8a6a44'),pocketX=x=>A.pockets===2?abs(x):x,brassy=A.button==='brass',BU=brassy?null:rgb(A.button||'#6b4327'),r0=G.arm,thick=A.print==='knit'?.007:0;
- const folds=(x,y,z)=>{const a=abs(x);return crease(a*1.1+y*.6,y*1.4,z,9)*.011*step(.1,.2,a)*step(1.05,1.15,y)+crease(y,x*.8,z,8)*.006*step(1.2,1.0,y)},f=(x,y,z)=>{const b=body(x,y,z),d=smax(b-folds(x,y,z)*(thick?.45:1)+.004-thick,abs(x)-.43,.01);return smax(smax(d,-smax(neck(x,y,z),b-.03,.01),.012),.91-y,.01)};
+export const sew=(id,G)=>{const A=SHIRTS[id],P=[],add=(name,o)=>P.push({name,k:1,h:.01,limit:.6,...o,tris:Math.round(o.tris*.72)}),body=trunk(G),CO=rgb(A.color),TR=rgb(A.trim),ED=rgb(A.edge||A.trim),neck=NECKS[A.neck],print=PRINTS[A.print]||((x,y,z,c)=>c),SE=rgb(A.seam||'#8a6a44'),pocketX=x=>A.pockets===2?abs(x):x,brassy=A.button==='brass',BU=brassy?null:rgb(A.button||'#6b4327'),r0=G.arm,thick=A.print==='knit'?.007:0,CUFF=.508;
+ const folds=(x,y,z)=>{const a=abs(x);return crease(a*1.1+y*.6,y*1.4,z,9)*.011*step(.1,.2,a)*step(1.05,1.15,y)+crease(y,x*.8,z,8)*.006*step(1.2,1.0,y)},f=(x,y,z)=>{const b=body(x,y,z),d=b-folds(x,y,z)*(thick?.45:1)+.004-thick;return smax(smax(d,-smax(neck(x,y,z),b-.03,.01),.012),.91-y,.01)};
  const placket=A.front==='placket',flap=(x,y)=>x-(1.185-y)*.42,buttons=(x,y)=>min(...BUTTONS.map(b=>sqrt((x-.002)**2+(y-b)**2))),sewn=(x,y,z)=>y>1.1?line(armhole(x,y),.0028):0;
- add('рубашка',{keep:true,f,g:(x,y,z)=>{let d=f(x,y,z)+.0028*sewn(x,y,z);if(A.patch){const e=patch(x,y,z);if(e<0)return d-.0045*step(0,-.004,e)-.0014*stitch(e-.0075,x+z)}if(A.print==='knit')return d-knit(x,y,z);
+ // Рукав состоит из двух жёстких кусков, а локоть — это шар, общий для обоих. Поэтому согнутая рука не сплющивается, как бы сильно она ни гнулась.
+ const lower=(x,y,z)=>capsule(x,y,z,...ELBOW,CUFF,AY,-.008,r0*.98-.003,r0*.9)-crease(x*1.3+z,y*1.4,z,9)*.006-thick*.6;
+ /** Ткань рубашки на форме f: складки, швы, карманы и узор. */
+ const fabric=f=>({keep:true,f,h:.0095,k:.95,g:(x,y,z)=>{let d=f(x,y,z)+.0028*sewn(x,y,z);if(A.patch){const e=patch(x,y,z);if(e<0)return d-.0045*step(0,-.004,e)-.0014*stitch(e-.0075,x+z)}if(A.print==='knit')return d-knit(x,y,z);
    if(z<0)d+=.002*line(y-1.262-.05*abs(x),.0025)*step(.2,.18,abs(x));
    if(z>0&&placket){if(y<1.235)d-=.0025*step(.0215,.0195,abs(x-.002))+.0035*step(.0105,.008,buttons(x,y));const X=pocketX(x),p=inPocket(X,y,z);d-=.003*step(.002,-.002,p)-.0022*line(y-1.092+.35*abs(X-.098),.0022)*step(0,-.004,p)}
-   if(z>0&&A.front==='wrap'&&y<1.185)d-=.0045*step(.003,-.003,flap(x,y));return d},min:[-.54,.84,-.3],max:[.54,1.44,.3],h:.0095,tris:2500,k:.95,
+   if(z>0&&A.front==='wrap'&&y<1.185)d-=.0045*step(.003,-.003,flap(x,y));return d},
   mat:(x,y,z,c,o)=>{cloth(o,x,y,z,c,print(x,y,z,CO));if(A.worn){const s=spots(x,y,z,7);over(o,CO.map(v=>min(1,v*1.35+.06)),clamp(s*1.2-.1)*.35);over(o,rgb('#241c1a'),clamp(spots(x+5,y,z,9)*1.6-.55)*.75)}over(o,dark(CO,.55),sewn(x,y,z)*.4);if(A.patch){const e=patch(x,y,z);if(e<0){leather(o,x,y,z,c);over(o,thread,stitch(e-.0075,x+z)*.8);return}over(o,dark(CO,.35),step(.009,0,e)*.6)}if(A.print==='knit'){const h=knit(x,y,z);over(o,dark(CO,.38),step(.0011,0,h)*.7);over(o,CO.map(v=>min(1,v*1.25+.05)),step(.0045,.009,h)*.5);o.rough=.97;return}
    if(z<0)over(o,dark(CO,.5),line(y-1.262-.05*abs(x),.002)*step(.2,.18,abs(x))*.45);
    if(z>0&&placket){const e=abs(x-.002),button=(q,a,b)=>{if(brassy){brass(o,x,y,z,c);over(o,[.2,.1,.03],line(q-.0062,.0016)*.7);return}put(o,BU);over(o,dark(BU,.4),max(line(q-.0095,.0016),line(a,.0013)*line(abs(b)-.0032,.0013)*.0+step(.0022,.001,sqrt((abs(a)-.0026)**2+(abs(b)-.0026)**2))));o.rough=.42};if(y<1.235){over(o,dark(CO,.5),line(e-.0215,.0016)*.6);over(o,A.seam?SE:dark(CO,.62),stitch(e-.0325,y)*.7);const q=buttons(x,y);if(q<.0105)button(q,x-.002,y-BUTTONS.reduce((m,v)=>abs(v-y)<abs(m-y)?v:m))}
     const X=pocketX(x),p=inPocket(X,y,z);over(o,dark(CO,.45),max(line(p,.0016),line(y-1.092+.35*abs(X-.098),.0016)*step(0,-.004,p))*.6);if(A.seam&&p<0)over(o,SE,stitch(p-.0105,X+y)*.8);const q=sqrt((X-.098)**2+(y-1.0865)**2);if(q<.0085)button(q*1.2,(X-.098)*1.2,(y-1.0865)*1.2)}
    if(z>0&&A.front==='wrap'&&y<1.2){const e=flap(x,y);over(o,dark(CO,.4),line(e-.0035,.003)*.75);over(o,rgb('#8cc4c8'),stitch(-abs(e+.011)-.0165,y)*.7)}}});
+ add('рубашка',{...fabric(f),min:[-.62,.84,-.3],max:[.62,1.44,.3],tris:2700,apart:['нарукавник','край рукава','предплечье','краги','ремешки краг','перчатка']});
+ add('нарукавник',{...fabric(lower),mirror:true,min:[.3,1.12,-.18],max:[.66,1.45,.17],tris:520,apart:['рубашка']});
  if(A.studs){const pins=[1.165,1.105,1.045,.985].map(y=>hit(f,[(1.185-y)*.42-.024,y,.8],[0,0,-1]));add('заклёпки рубашки',{keep:true,f:(x,y,z)=>{let d=9;for(const p of pins){const L=p.at(x,y,z);d=min(d,ellipsoid(L.X,L.Y,L.Z,0,0,.003,.0115,.0115,.0065),ring(L.X,L.Y,L.Z,0,0,.004,.0115,.0026))}return d},min:[-.05,.95,.1],max:[.11,1.2,.36],h:.0036,tris:420,k:1.2,e:.0008,mat:(x,y,z,c,o)=>brass(o,x,y,z,c)})}
  // Край выреза: полоска ткани на самом теле вдоль границы выреза.
  if(A.edge){const W=.017,trim=(x,y,z)=>shell(body(x,y,z),.004,.0085,abs(neck(x,y,z)-W*.8)-W,.006);add('кайма ворота',{keep:true,f:trim,min:[-.24,1.13,-.24],max:[.24,1.42,.26],h:.0055,tris:1500,k:1.1,mat:(x,y,z,c,o)=>{cloth(o,x,y,z,c,ED);over(o,ED.map(v=>min(1,v*1.8+.12)),stitch(-abs(neck(x,y,z)-W*.8)+W-.0225,x+y+z)*.6)}})}
@@ -47,11 +52,11 @@ export const sew=(id,G)=>{const A=SHIRTS[id],P=[],add=(name,o)=>P.push({name,k:1
   add('воротник',{f,min:[-.24,1.22,-.24],max:[.24,1.42,.24],h:.006,tris:900,k:1.05,keep:true,mat:(x,y,z,c,o)=>cloth(o,x,y,z,c,print(x,y+z*.6,z,CO).map(v=>min(1,v*1.05)))})}
  if(A.neck==='none'){const f=(x,y,z)=>{const r=sqrt(x*x+(z+.012)**2),top=1.388-.13*max(0,z+.02),q=(y-(top-.036))/.036;return max(sqrt(((r-.121-.004*q)/.021)**2+q*q)*.021-.021,0)+min(sqrt(((r-.121)/.021)**2+q*q)-1,0)*.02};
   add('ворот свитера',{f,g:(x,y,z)=>f(x,y,z)-.0032*sin(atan2(x,z+.012)*44),min:[-.18,1.26,-.18],max:[.18,1.43,.18],h:.006,tris:1100,k:1.1,keep:true,mat:(x,y,z,c,o)=>{cloth(o,x,y,z,c,CO);over(o,dark(CO,.4),step(.1,-.8,sin(atan2(x,z+.012)*44))*.6);o.rough=.97}})}
- // Рукава кончаются выше локтя: закатаны или связаны резинкой.
+ // Рукава кончаются под локтем: закатаны или связаны резинкой.
  const polar=(y,z)=>[sqrt((y-AY)**2+z*z),atan2(z,y-AY)],ends={
-  roll:{f:(x,y,z)=>{const [r,a]=polar(y,z);return min(sqrt(((x-.425)*.85)**2+(r-r0*.86)**2)-.031,sqrt(((x-.398)*.8)**2+(r-r0*.92-.004*sin(a*3))**2)-.03)-crease(a*.25,x*2,0,9)*.004},mat:(x,y,z,c,o)=>cloth(o,x,y,z,c,print(x,y,z,TR))},
-  rib:{f:(x,y,z)=>{const [r]=polar(y,z);return shell(r-r0*.98-.006*cos((x-.418)*60),0,.017,abs(x-.418)-.036,.014)},g:(x,y,z)=>ends.rib.f(x,y,z)-.003*sin(polar(y,z)[1]*30),mat:(x,y,z,c,o)=>{cloth(o,x,y,z,c,CO);over(o,dark(CO,.4),step(.1,-.8,sin(polar(y,z)[1]*30))*.6);o.rough=.97}}};
- add('край рукава',{mirror:true,keep:true,min:[.33,1.1,-.18],max:[.49,1.46,.18],h:.0075,tris:750,k:1,...ends[A.end]});
+  roll:{f:(x,y,z)=>{const [r,a]=polar(y,z);return min(sqrt(((x-CUFF-.006)*.9)**2+(r-r0*.8)**2)-.029,sqrt(((x-CUFF+.02)*.8)**2+(r-r0*.87-.004*sin(a*3))**2)-.028)-crease(a*.25,x*2,0,9)*.004},mat:(x,y,z,c,o)=>cloth(o,x,y,z,c,print(x,y,z,TR))},
+  rib:{f:(x,y,z)=>{const [r]=polar(y,z);return shell(r-r0*.92-.006*cos((x-CUFF)*60),0,.017,abs(x-CUFF)-.032,.014)},g:(x,y,z)=>ends.rib.f(x,y,z)-.003*sin(polar(y,z)[1]*30),mat:(x,y,z,c,o)=>{cloth(o,x,y,z,c,CO);over(o,dark(CO,.4),step(.1,-.8,sin(polar(y,z)[1]*30))*.6);o.rough=.97}}};
+ add('край рукава',{mirror:true,keep:true,min:[.43,1.1,-.18],max:[.6,1.46,.18],h:.0075,tris:750,k:1,...ends[A.end]});
  if(A.front==='vest'){const WO=rgb('#6e2331'),LI=rgb('#3b2430'),V=(x,y)=>(abs(x)-(y-1.12)*.56)*.87,edge=(x,y,z)=>max(armhole(x,y)+.034,y-1.335,.905-y,z>0?-V(x,y):-9,-(sqrt(x*x+(z+.02)**2)-.098)),f=(x,y,z)=>shell(body(x,y,z)-folds(x,y,z)*.8,.0045,.0065,edge(x,y,z),.004),welt=(x,y)=>max(abs(abs(x)-.115)-.034,abs(y-1.035-(abs(x)-.115)*.18)-.0075),F=(x,y)=>hit(f,[x,y,.8],[0,0,-1]);
   // Жилет с латунными пуговицами и цепочкой от часов.
   add('жилет',{keep:true,f,g:(x,y,z)=>f(x,y,z)-(z>0?.0028*step(.001,-.002,welt(x,y)):0)+(z>0&&y<1.13?.004*line(x-.002,.0025):0)-.0008*sin((abs(x)+y)*420)*(z>0),min:[-.32,.86,-.32],max:[.32,1.4,.34],h:.0078,tris:2300,k:1.1,mat:(x,y,z,c,o)=>{const front=z>0||y>1.315,p=atan2(x,z*1.2)*.235,h=part(p/.017+(part(p/.034)>.5?1:-1)*y/.017);cloth(o,x,y,z,c,front?WO:LI);if(front)over(o,dark(WO,.55),band(h,.1,.45,.08)*.45);const e=edge(x,y,z);over(o,rgb('#c9964e'),stitch(e+.002,x+y+z)*.8);over(o,dark(WO,.45),step(-.007,-.003,e)*.6);if(z>0&&y<1.13)over(o,dark(WO,.3),line(x-.002,.0022)*.9);if(front)over(o,dark(WO,.4),line(welt(x,y),.002)*.8)}});
@@ -61,4 +66,4 @@ export const sew=(id,G)=>{const A=SHIRTS[id],P=[],add=(name,o)=>P.push({name,k:1
 /** Низ рубашки не опускается ниже, чем был, иначе у деда он вылезает из-под ремня. */
 const tuck=map=>q=>{const [x,y,z]=map(q);return [x,max(y,min(q[1],.94)),z]};
 /** Все рубашки для гардероба, подогнанные по каждому гному. */
-export const shirts=()=>{const body=trunk(BASE),maps=Object.fromEntries(Object.entries(KINDS).map(([k,G])=>[k,G===BASE?q=>q:tuck(fit(body,trunk(G)))]));return Object.keys(SHIRTS).flatMap(id=>sew(id,BASE).map(p=>({...p,set:'shirt-'+id,put:Object.keys(KINDS).map(k=>({node:`Shirt-${id}-${k}`,map:maps[k]}))})))};
+export const shirts=()=>{const WRIST=[.62,AY,0],body=trunk(BASE,WRIST),maps=Object.fromEntries(Object.entries(KINDS).map(([k,G])=>[k,G===BASE?q=>q:tuck(fit(body,trunk(G,WRIST)))]));return Object.keys(SHIRTS).flatMap(id=>sew(id,BASE).map(p=>({...p,set:'shirt-'+id,put:Object.keys(KINDS).map(k=>({node:`Shirt-${id}-${k}`,map:maps[k]}))})))};

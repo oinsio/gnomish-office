@@ -13,8 +13,10 @@ export const KINDS={
  elder:{name:'Синий гном с бородой',trousers:'#38405a',hair:['#031250','#0640d6','#3a92ff','#30bcff'],arm:.108,belly:.06,jaw:.272,nose:.072,shoulder:.165,waist:.24,skin:'#cf7e55'}};
 /** Туловище в рубашке без складок. */
 export const torso=G=>(x,y,z)=>{const Z=z*1.2,r=G.waist;let d=capsule(x,y,Z,0,.86,0,0,1.16,0,r,r*.95);if(G.belly)d=smin(d,ellipsoid(x,y,z,0,1.0,.045,.262,.2,.235),.1);d=smin(d,capsule(abs(x),y,z,0,1.235,-.015,G.shoulder,1.232,-.015,.094),.11);return smin(d,capsule(x,y,z,0,1.2,-.02,0,NECK-.07,-.02,.105,.1),.07)};
-/** Туловище с рукавами до локтя. arm — толщина рукава. */
-export const trunk=G=>{const body=torso(G),r=G.arm;return (x,y,z)=>{const a=abs(x);return smin(body(x,y,z),smin(capsule(a,y,z,.16,1.262,-.005,.27,1.287,0,r*.92,r*1.08),capsule(a,y,z,.27,1.287,0,.4,1.284,0,r*1.08,r*.98),.04),.07)}};
+/** Локтевой сустав. */
+export const ELBOW=[.454,1.286,-.014];
+/** Туловище с рукавами. arm — толщина рукава, end — где рукав кончается: у локтя или дальше, на предплечье. */
+export const trunk=(G,end=ELBOW)=>{const body=torso(G),r=G.arm;return (x,y,z)=>{const a=abs(x);return smin(body(x,y,z),smin(capsule(a,y,z,.16,1.262,-.005,.27,1.287,0,r*.92,r*1.08),capsule(a,y,z,.27,1.287,0,...end,r*1.08,r*.98),.04),.07)}};
 /** Складки ткани: k — сколько их поперёк. */
 export const crease=(u,v,w,k)=>{const q=noise(u*k,v*3.2,w*3.2)+.5*noise(u*k*1.9+7,v*5,w*5);return 1-abs(q)*1.7};
 /** Переносит точку с одной фигуры на другую: высота над поверхностью не меняется. */

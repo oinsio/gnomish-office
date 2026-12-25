@@ -33,11 +33,12 @@ export const sculpt=kind=>{const G=KINDS[kind],boy=kind==='boy',girl=kind==='gir
  const hairline=(x,y,z)=>{const a=abs(x),front=HL(x)-1.6*max(0,a-.17)**1.35*2.4,back=O+.02,t=step(.06,-.1,z);return y-mix(max(front,O+.2),back,t)};
  const strap=(x,y,z)=>shell(skull(x,y,z),.016,.008,max(abs(y-O-.262)-.034,z-.235,-z-.32),.005);
  const dots=(()=>{const R=random(5),l=[];while(l.length<46){const u=(R()*2-1)*.26,v=.115+R()*.085;if(abs(u)<.05&&R()<.6)continue;if(((abs(u)-.15)/.11)**2+((v-.155)/.045)**2<1||abs(u)<.05&&v>.15)l.push([u,O+v,0.0018+R()*.0018,.25+R()*.35])}return l})();
- /** Тени и складка на веках, тёмный край у ресниц. */
- const lidPaint=(a,y,z,o)=>{const L=eye.E.at(a,y,z),u=L.X,v=L.Y,ov=v-eye.top(u),un=eye.bottom(u)-v,k=step(1.2,.7,abs(u-.004)/eye.w)*step(-.01,.03,L.Z),sl=eye.slit(u,v);
-   over(o,rgb('#a94a26'),step(-.004,.004,ov)*step(.05,.026,ov)*k*.6);over(o,lit,exp(-(((ov-.023)/.01)**2))*step(.8,.2,abs(u-.01)/eye.w)*.35*k);over(o,rgb('#6b2412'),exp(-(((ov-.041)/.005)**2))*k*.6);
-   over(o,blush,step(-.004,.003,un)*step(.034,.008,un)*k*.35);over(o,rgb('#3a120c'),step(.0045,-.001,sl)*k*(v>0?.95:.55))};
- const girlSkin=(x,y,z,c,o,s)=>{const a=abs(x),f=step(.04,.16,z);over(o,lit,clamp(s*.4+.08)*.6);over(o,lit,step(.33,.5,y-O)*.12*f);
+ /** Тени и складка на веках, тёмный край у ресниц. У закрытых век краска верхнего тянется вниз до места, где они сходятся. */
+ const lidPaint=(a,y,z,o,shut)=>{const L=eye.E.at(a,y,z),u=L.X,v=L.Y,ov=v-eye.top(u),un=eye.bottom(u)-v,k=step(1.2,.7,abs(u-.004)/eye.w)*step(-.01,.03,L.Z),sl=eye.slit(u,v);
+   over(o,rgb('#a94a26'),(shut?step(-.003,.003,v-eye.seam(u)):step(-.004,.004,ov))*step(.05,.026,ov)*k*.6);over(o,lit,exp(-(((ov-.023)/.01)**2))*step(.8,.2,abs(u-.01)/eye.w)*.35*k);over(o,rgb('#6b2412'),exp(-(((ov-.041)/.005)**2))*k*.6);
+   over(o,blush,step(-.004,.003,un)*step(.034,.008,un)*k*.35);if(shut){over(o,lit,exp(-(((v-eye.seam(u)-.03)/.014)**2))*step(1,.3,abs(u)/eye.w)*.5);over(o,rgb('#3a120c'),exp(-(((v-eye.seam(u))/.0035)**2))*step(1.1,.9,abs(u)/eye.w)*.9);return}
+   over(o,rgb('#3a120c'),step(.0045,-.001,sl)*k*(v>0?.95:.55))};
+ const girlSkin=(x,y,z,c,o,s,shut)=>{const a=abs(x),f=step(.04,.16,z);over(o,lit,clamp(s*.4+.08)*.6);over(o,lit,step(.33,.5,y-O)*.12*f);
   // Румянец: кончик носа, щёки, веки, подбородок и уши.
   over(o,rgb('#e0452a'),exp(-(x*x+(y-O-.144)**2)/.0021)*step(.27,.34,z)*.92);over(o,rgb('#de5638'),exp(-(((a-.19)/.09)**2+((y-O-.138)/.058)**2))*f*.62);over(o,blush,exp(-(x*x+(y-O-.0)**2)/.003)*f*.16);
   over(o,lit,exp(-((x+.012)**2+(y-O-.163)**2)/.00013)*step(.3,.36,z)*.75);
@@ -46,19 +47,25 @@ export const sculpt=kind=>{const G=KINDS[kind],boy=kind==='boy',girl=kind==='gir
    const m=q>0?step(up+.0025,up-.0035,q):step(lo+.004,lo-.005,-q);over(o,rgb('#b8322c'),m*(q>0?.72:.6)*step(1.02,.75,a/.049));over(o,rgb('#ff9f88'),exp(-(x*x/.00024+(q+.0135)**2/.00002))*.65);
    over(o,rgb('#4a120f'),exp(-q*q/.00001)*step(1.1,.5,t)*.92);over(o,deep,exp(-(((a-mouthW)/.012)**2+(q/.012)**2))*.4);over(o,deep,exp(-(x*x/.0012+(q+.043)**2/.00012))*.28)}
   if(f&&y<O+.16){for(const s of [-1,1])over(o,rgb('#5a1a10'),exp(-(((x-s*.0175)/.0085)**2+((y-O-.115)/.006)**2))*step(.31,.33,z)*.75)}
-  if(f)lidPaint(a,y,z,o);
+  if(f)lidPaint(a,y,z,o,shut);
   if(f&&y<O+.215){for(const [u,v,r,k] of dots){const q=((x-u)**2+(y-v)**2)/(r*r);if(q<4)over(o,rgb('#8f3512'),step(1.6,.5,q)*k)}}
   over(o,rgb('#b0452a'),clamp(-c.cw*.8)*.4);over(o,rgb('#b0452a'),step(O+.03,O-.06,y)*.4*step(.24,.1,z));over(o,rgb('#d9603a'),step(.24,.06,y-O)*f*.24);over(o,HR[0],hairline(x,y,z)>.02&&a<.32?.85:0);o.rough=.58-exp(-(x*x+(y-O-.145)**2)/.002)*step(.3,.35,z)*.16};
- add('лицо','Head',{keep:true,f:face0,min:[-.8,O-.32,-.42],max:[.8,O+.75,.48],h:girl?.0054:.0066,tris:girl?9500:6400,k:girl?1.75:1.5,soft:true,e:girl?.0014:.002,
-  g:(x,y,z)=>{const d=face0(x,y,z,true);if(elder&&y>O+.36&&z>.15){let f=0;for(const k of [.42,.452,.482])f+=exp(-((y-O-k-.012*sin(x*16)-.03*x*x*8)**2)/.00001)*step(.17,.08,abs(x));return d+.0028*f}return d},
-  mat:(x,y,z,c,o)=>{const a=abs(x);put(o,SK);const s=fbm(x*8,y*8,z*8,3);if(girl)return girlSkin(x,y,z,c,o,s);over(o,lit,clamp(s*.5+.05));over(o,lit,step(.3,.5,y-O)*.14*step(.0,.2,z));
+ /** Краска кожи. shut — глаза закрыты. */
+ const skin=shut=>(x,y,z,c,o)=>{const a=abs(x);put(o,SK);const s=fbm(x*8,y*8,z*8,3);if(girl)return girlSkin(x,y,z,c,o,s,shut);over(o,lit,clamp(s*.5+.05));over(o,lit,step(.3,.5,y-O)*.14*step(.0,.2,z));
    const n=exp(-(x*x+(y-O-.14)**2)/(.0011+G.nose*.04)*.8)*step(.27,.35,z);over(o,rgb('#df4428'),n*(elder?.8:.72));over(o,lit,exp(-((x-.018)**2+(y-O-.172-G.nose*.2)**2)/.00022)*step(.3,.36,z)*.65);
    over(o,blush,exp(-((a-.19)**2*55+(y-O-.115)**2*110))*step(.05,.2,z)*(girl?.55:.46));
    const e=step(.31,.36,a)*step(O-.02,O+.05,y);if(e){over(o,blush,e*.38);const L=earF.at(a,y,z),w=L.Z+L.X*L.X*.9,up=.1*L.X/EL+.09*(L.X/EL)**2,inn=earIn(L.X,L.Y-up*.9,w),fr=step(-.25,.3,c.n[2]);over(o,rgb('#c2553a'),step(.012,-.012,inn)*.72*fr);over(o,rgb('#7e2a1e'),step(.0,-.02,inn)*step(.2,.04,L.X)*.6*fr);over(o,lit,clamp(c.cw*.8)*.3)}
    if(z>.12&&y<O+.2){const q=y-O-mouthY(x),t=step(1.08,.9,a/mouthW),h=sqrt(max(0,1-(a/.06)**2)),m=q>0?step(.0145*h+.0025,.0145*h-.0035,q):step(.024*h**.8+.004,.024*h**.8-.005,-q);over(o,rgb('#b8402c'),m*t*(elder?.3:.42));over(o,rgb('#4a140f'),exp(-q*q/.000012)*step(1.1,.5,a/mouthW)*.92);over(o,deep,exp(-(((a-mouthW)/.014)**2+(q/.014)**2))*.5);over(o,lit,exp(-(x*x/.0004+(q+.014)**2/.00003))*.4);for(const s of [-1,1])over(o,rgb('#5a1a10'),exp(-(((x-s*G.nose*.5)/.011)**2+((y-O-.112)/.007)**2))*step(.31,.34,z)*(elder?0:.7))}
-   if(z>.05){const r=sqrt((a-.155)**2+(y-O-.25)**2);over(o,deep,step(.165,.1,r)*(elder?.24:.14));lidPaint(a,y,z,o)}
-   over(o,deep,clamp(-c.cw*.9)*.35);over(o,deep,step(O+.03,O-.05,y)*.4*step(.2,.1,z));over(o,rgb(G.hair[1]).map(v=>v*.45),hairline(x,y,z)>.02&&a<.32?.9:0);o.rough=.56-n*.16}});
- add('ресницы','Lashes',{mirror:true,keep:true,f:eye.lashes,min:eye.lo,max:eye.hi,h:.0026,tris:girl?1300:420,k:.5,mat:(x,y,z,c,o)=>{put(o,rgb(elder?'#2a1a1c':'#170a0e'));o.rough=.6;o.metal=0}});
+   if(z>.05){const r=sqrt((a-.155)**2+(y-O-.25)**2);over(o,deep,step(.165,.1,r)*(elder?.24:.14));lidPaint(a,y,z,o,shut)}
+   over(o,deep,clamp(-c.cw*.9)*.35);over(o,deep,step(O+.03,O-.05,y)*.4*step(.2,.1,z));over(o,rgb(G.hair[1]).map(v=>v*.45),hairline(x,y,z)>.02&&a<.32?.9:0);o.rough=.56-n*.16};
+ add('лицо','Head',{keep:true,apart:['закрытые веки','ресницы закрытых век'],f:face0,min:[-.8,O-.32,-.42],max:[.8,O+.75,.48],h:girl?.0054:.0066,tris:girl?9500:6400,k:girl?1.75:1.5,soft:true,e:girl?.0014:.002,
+  g:(x,y,z)=>{const d=face0(x,y,z,true);if(elder&&y>O+.36&&z>.15){let f=0;for(const k of [.42,.452,.482])f+=exp(-((y-O-k-.012*sin(x*16)-.03*x*x*8)**2)/.00001)*step(.17,.08,abs(x));return d+.0028*f}return d},
+  mat:skin(false)});
+ const lashes=({f,lo,hi},tris)=>({mirror:true,keep:true,f,min:lo,max:hi,h:.0026,tris,k:.5,mat:(x,y,z,c,o)=>{put(o,rgb(elder?'#2a1a1c':'#170a0e'));o.rough=.6;o.metal=0}});
+ add('ресницы','Lashes',{...lashes(eye.lashes,girl?1300:420),set:'open'});
+ // Закрытые веки спящего. Кожа под ними та же, поэтому тени от лица на них не нужны: они легли бы ободком.
+ add('закрытые веки','Lids',{mirror:true,keep:true,set:'shut',apart:['лицо'],f:eye.cover.f,g:(x,y,z)=>{const L=eye.E.at(x,y,z);return eye.cover.f(x,y,z)+.004*exp(-(((L.Y-eye.seam(L.X))/.0035)**2))*step(1.1,.9,abs(L.X)/eye.w)},min:eye.cover.lo,max:eye.cover.hi,h:.0045,tris:700,k:1.5,soft:true,mat:skin(true)});
+ add('ресницы закрытых век','Lids',{...lashes(eye.shutLashes,girl?1100:360),set:'shut'});
  // ─── Подложка волос ───
  const HC=[O+.4,-.05];
  const cap=(x,y,z)=>{const a=atan2(x,z+.02),d=skull(x,y,z)-.017-(girl?.018:.024)*step(0,.16,hairline(x,y,z));return smax(d,-hairline(x,y,z)-.004*sin(a*38)-.004*sin(a*61),.03)};
@@ -71,20 +78,21 @@ export const sculpt=kind=>{const G=KINDS[kind],boy=kind==='boy',girl=kind==='gir
   P.head.beard=beard;add('основа бороды','Head',{f:beard,g:(x,y,z)=>beard(x,y,z)+.003*sin(atan2(x,z)*70+noise(x*12,y*12,z*12)*5),min:[-.36,O-.22,-.08],max:[.36,O+.3,.4],h:.0105,tris:900,k:.7,soft:true,mat:(x,y,z,c,o)=>{put(o,rgb('#c9ccd8'));const s=noise(atan2(x,z)*24,y*6,1);over(o,rgb('#8f97b0'),clamp(.35-s*.5));o.rough=.7}});
   add('рот','Head',{f:(x,y,z)=>ellipsoid(x,y,z,0,O+.052,.268,.062,.03,.04),min:[-.1,O,.18],max:[.1,O+.11,.34],h:.006,tris:160,k:1,soft:true,mat:(x,y,z,c,o)=>{put(o,rgb('#4a1512'));over(o,rgb('#d8715c'),step(O+.045,O+.033,y));over(o,rgb('#f3e6d2'),step(O+.062,O+.066,y)*.9);o.rough=.35}})}
  // ─── Руки ───
- const AY=1.286,arm=(x,y,z)=>capsule(x,y,z,.34,AY,0,.64,AY,0,girl?.056:elder?.072:.064,girl?.05:.056);
- add('предплечье','Body',{mirror:true,keep:true,f:arm,min:[.24,1.18,-.11],max:[.75,1.4,.11],h:.01,tris:420,k:.8,soft:true,mat:(x,y,z,c,o)=>{put(o,SK);over(o,blush,.14+step(.46,.52,x)*step(.55,.5,x)*.22*clamp(-c.n[2]*2+.5));over(o,lit,clamp(c.n[1])*.25);o.rough=.58}});
+ // Рукав закрывает локоть, поэтому голое только запястье между рукавом и крагой.
+ const AY=1.286,CUFF=.604,END=.752,arm=(x,y,z)=>capsule(x,y,z,.5,AY,-.01,.68,AY,0,girl?.058:elder?.074:.066,girl?.052:.058);
+ add('предплечье','Body',{mirror:true,keep:true,f:arm,min:[.4,1.18,-.11],max:[.77,1.4,.11],h:.01,tris:260,k:.8,soft:true,mat:(x,y,z,c,o)=>{put(o,SK);over(o,blush,.14);over(o,lit,clamp(c.n[1])*.25);o.rough=.58}});
  // Ладонь бывает трёх видов: кулак держит рукоять, раскрытая машет и носит куб, у третьей большой палец смотрит вверх. Движение включает нужную.
  const GS=girl?1.08:1.2,hc=[.775,AY,0],glove0=pose=>(x,y,z)=>{const X=(x-hc[0])/GS+.775,Y=(y-AY)/GS,Z=z/GS;let d=smin(box(X,Y,Z,.848,.002,0,.056,.04,.074,.034),capsule(X,Y,Z,.74,0,0,.8,0,0,.05,.05),.05);
   if(pose==='open'){for(let i=0;i<4;i++){const q=[.061,.021,-.02,-.059][i],s=[.97,1.04,1,.88][i],l=[.15,.17,.158,.125][i],w=q*1.55;d=smin(d,smin(capsule(X,Y,Z,.895,.004,q,.895+l*.5,.002,(q+w)/2,.0265*s,.0255*s),capsule(X,Y,Z,.895+l*.5,.002,(q+w)/2,.895+l,-.008,w,.0255*s,.0225*s),.012),.009)}
    return smin(d,smin(capsule(X,Y,Z,.8,-.008,.052,.845,-.014,.108,.034,.029),capsule(X,Y,Z,.845,-.014,.108,.9,-.016,.146,.029,.0235),.012),.022)*GS}
   for(let i=0;i<4;i++){const q=[.063,.022,-.02,-.06][i],s=[.97,1.04,1,.88][i],a=.9+.006*(i===1);let f=smin(capsule(X,Y,Z,a,.008,q,.952*1,-.016*s,q*1.02,.0265*s,.0265*s),capsule(X,Y,Z,.952,-.016*s,q*1.02,.948,-.066*s,q*1.0,.0265*s,.025*s),.012);f=smin(f,capsule(X,Y,Z,.948,-.066*s,q,.9,-.083*s,q*.98,.025*s,.0225*s),.012);d=smin(d,f,.009)}
   let t=pose==='thumb'?smin(capsule(X,Y,Z,.82,-.006,.05,.842,-.004,.115,.036,.031),capsule(X,Y,Z,.842,-.004,.115,.832,.008,.18,.031,.026),.012):smin(capsule(X,Y,Z,.805,-.012,.052,.852,-.034,.1,.034,.029),capsule(X,Y,Z,.852,-.034,.1,.905,-.058,.088,.029,.0245),.012);return smin(d,t,.022)*GS};
- const GR=girl?.062:elder?.076:.07,gaunt=(x,y,z)=>{const r=sqrt((y-AY)**2+z*z),R=GR+.026*step(.64,.535,x)+.006*step(.7,.74,x);return shell((r-R),0,.009,max(.535-x,x-.752),.006)};
- const gl=pose=>{const palm=glove0(pose);return (x,y,z)=>min(palm(x,y,z),max(sqrt((y-AY)**2+z*z)-GR+.004,.6-x,x-.8))};
+ const GR=girl?.062:elder?.076:.07,spread=x=>.026*step(CUFF+.09,CUFF,x)+.006*step(.71,.745,x),gaunt=(x,y,z)=>{const r=sqrt((y-AY)**2+z*z),R=GR+spread(x);return shell((r-R),0,.009,max(CUFF-x,x-END),.006)};
+ const gl=pose=>{const palm=glove0(pose);return (x,y,z)=>min(palm(x,y,z),max(sqrt((y-AY)**2+z*z)-GR+.004,.63-x,x-.8))};
  for(const pose of ['fist','open','thumb']){const f=gl(pose);add('перчатка','Hand-'+pose,{mirror:true,sided:true,set:'hand '+pose,keep:true,f:(x,y,z)=>f(x,y,z)-.0035*crease(x,y,z,13)*step(.74,.79,x)*step(.88,.82,x),min:[.58,1.08,-.19],max:[pose==='open'?1.18:1.06,1.42,.28],h:.0072,tris:pose==='open'?2500:2100,k:1,mat:(x,y,z,c,o)=>{leather(o,x,y,z,c,GLOVE);over(o,GLOVE[2],step(.008,-.01,c.cv)*.1)}})}
- add('краги','Body',{mirror:true,keep:true,f:gaunt,g:(x,y,z)=>{const e=min(x-.535,.752-x);return gaunt(x,y,z)-.004*step(.016,.011,e)+.0035*exp(-((e-.0175)**2)/.000004)},min:[.52,1.14,-.13],max:[.77,1.43,.13],h:.0068,tris:900,k:1.1,mat:(x,y,z,c,o)=>{leather(o,x,y,z,c,girl?LEATHER.map((v,i)=>v.map((q,e)=>mix(q,BRASS[i][e],.3))):LEATHER);const a=atan2(z,y-AY);over(o,thread,stitch(-(x-.535)-.008,a*.09)*.8);if(x<.55)over(o,BRASS[0],.55)}});
- const bands=girl?[.585,.655,.725]:[.71],cuffB=(x,y,z)=>{const r=sqrt((y-AY)**2+z*z),a=atan2(z,y-AY);let d=9;for(const b of bands){const R=GR+.026*step(.64,.535,b)+.006*step(.7,.74,b)+.011;d=min(d,shell(r-R,0,.007,abs(x-b)-(girl?.013:.019),.004));const n=8,s=PI*2/n,k=(a/s-floor(a/s+.5))*s;d=min(d,sphere(x,r*cos(k),r*sin(k),b,R+.006,0,.0088))}const n=6,s=PI*2/n,k=((a+.3)/s-floor((a+.3)/s+.5))*s;return girl?d:min(d,sphere(x,r*cos(k),r*sin(k),.575,GR+.026*step(.64,.535,.575)+.009,0,.0095))};
- add('ремешки краг','Body',{mirror:true,keep:true,f:cuffB,min:[.55,1.16,-.13],max:[.76,1.41,.13],h:.0055,tris:girl?1700:1000,k:1.1,mat:(x,y,z,c,o)=>{const r=sqrt((y-AY)**2+z*z);brass(o,x,y,z,c);if(!girl&&c.cv<.35&&x>.6)leather(o,x,y,z,c,DARK)}});
+ add('краги','Body',{mirror:true,keep:true,f:gaunt,g:(x,y,z)=>{const e=min(x-CUFF,END-x);return gaunt(x,y,z)-.004*step(.016,.011,e)+.0035*exp(-((e-.0175)**2)/.000004)},min:[.57,1.14,-.13],max:[.77,1.43,.13],h:.0068,tris:900,k:1.1,mat:(x,y,z,c,o)=>{leather(o,x,y,z,c,girl?LEATHER.map((v,i)=>v.map((q,e)=>mix(q,BRASS[i][e],.3))):LEATHER);const a=atan2(z,y-AY);over(o,thread,stitch(-(x-CUFF)-.008,a*.09)*.8);if(x<CUFF+.013)over(o,BRASS[0],.55)}});
+ const bands=girl?[.638,.684,.73]:[.714],cuffB=(x,y,z)=>{const r=sqrt((y-AY)**2+z*z),a=atan2(z,y-AY);let d=9;for(const b of bands){const R=GR+spread(b)+.011;d=min(d,shell(r-R,0,.007,abs(x-b)-(girl?.011:.017),.004));const n=8,s=PI*2/n,k=(a/s-floor(a/s+.5))*s;d=min(d,sphere(x,r*cos(k),r*sin(k),b,R+.006,0,.0088))}const n=6,s=PI*2/n,k=((a+.3)/s-floor((a+.3)/s+.5))*s;return girl?d:min(d,sphere(x,r*cos(k),r*sin(k),CUFF+.034,GR+spread(CUFF+.034)+.009,0,.0095))};
+ add('ремешки краг','Body',{mirror:true,keep:true,f:cuffB,min:[.58,1.16,-.13],max:[.76,1.41,.13],h:.0055,tris:girl?1700:1000,k:1.1,mat:(x,y,z,c,o)=>{const r=sqrt((y-AY)**2+z*z);brass(o,x,y,z,c);if(!girl&&c.cv<.35&&x>.66)leather(o,x,y,z,c,DARK)}});
  // ─── Штаны ───
  const LX=.155,leg=(x,y,z)=>{let d=smin(capsule(x,y,z,.118,.86,-.005,LX,.5,.008,girl?.112:.12,girl?.102:.112),ellipsoid(x,y,z,LX+.004,.415,-.004,girl?.115:.128,.085,girl?.12:.136),.06);return d};
  const trousers=(x,y,z)=>{const a=abs(x);let d=smin(ellipsoid(x,y,z,0,.86,0,G.waist*.98,.13,G.waist*.84),leg(a,y,z),.05);return d-.011*crease(y+a*.35,x*1.5,z*1.5,10)*step(.88,.7,y)-.007*crease(y-a*.5,x,z,17)*step(.56,.44,y)};
@@ -107,13 +115,14 @@ export const sculpt=kind=>{const G=KINDS[kind],boy=kind==='boy',girl=kind==='gir
  add('инструменты','Body',{keep:true,f:(x,y,z)=>{let d=wrench(wF.at(x,y,z));const L=cF.at(x,y,z);if(!elder)d=min(d,girl?capsule(L.X,L.Y,L.Z,0,-.06,0,0,.03,0,.011,.011):min(box(L.X,L.Y,L.Z,0,.02,0,.024,.048,.013,.01),capsule(L.X,L.Y,L.Z,0,-.12,0,0,-.02,0,.0095)));if(girl){const q=wF.at(x,y,z);d=min(d,capsule(q.X,q.Y,q.Z,.045,-.06,0,.05,.06,0,.0095,.0095))}return d},min:[-.5,.62,-.24],max:[.5,1.1,.22],h:.0052,tris:900,k:1.1,mat:(x,y,z,c,o)=>steel(o,x,y,z,c)});
  return P};
 /** Какие кости ведут точку. Возвращает пары «кость, вес». side — сторона парной вещи: широкий сапог может заходить за середину, но ведёт его своя нога. */
-export const weigh=(name,node,x,y,z,side=x>=0?1:-1)=>{if(/^(Gnome_(Head|Lashes)|Goggles)/.test(node)){const h=name==='лицо'?step(1.32,1.43,y+max(0,z-.05)*1.3+max(0,abs(x)-.12)):1;return [['head',h],['chest',1-h]]}
+export const weigh=(name,node,x,y,z,side=x>=0?1:-1)=>{if(/^(Gnome_(Head|Lashes|Lids)|Goggles)/.test(node)){const h=name==='лицо'?step(1.32,1.43,y+max(0,z-.05)*1.3+max(0,abs(x)-.12)):1;return [['head',h],['chest',1-h]]}
  const s=side>0?'.l':'.r',a=abs(x),spine=()=>{const c=step(1.0,1.16,y),h=step(1.0,.87,y);return [['chest',c],['hips',h],['spine',1-c-h]]};
  if(/^Boots/.test(node)){const f=step(.29,.2,y),t=step(.1,.2,z)*f;return [['lowerleg'+s,1-f],['foot'+s,f-t],['toes'+s,t]]}
  if(/юбка/.test(name)||/^Apron/.test(node)&&/заклёпки/.test(name)&&y<.93){const [l,r,h]=hem(x,y);return [['apron.l',l],['apron.r',r],['hips',h]]}
  // Рука поворачивает только то, что лежит снаружи от проймы, иначе подмышка заходит в бок.
- if(/^(рубашка|жилет)$/.test(name)){const u=step(-.035,.085,(a-.225)*.958+(y-1.16)*.287),l=step(.43,.53,a);return [['upperarm'+s,u*(1-l)],['lowerarm'+s,u*l],...spine().map(([b,w])=>[b,w*(1-u)])]}
- if(/рукав|предплечье|перчатка|краг/.test(name)){const l=step(.43,.53,a),h=step(.755,.815,a);return [['upperarm'+s,1-l],['lowerarm'+s,l*(1-h)],['hand'+s,h]]}
+ if(/^(рубашка|жилет)$/.test(name)){const u=step(-.035,.085,(a-.225)*.958+(y-1.16)*.287);return [['upperarm'+s,u],...spine().map(([b,w])=>[b,w*(1-u)])]}
+ // Всё, что ниже локтя, ведёт предплечье. Гнётся только запястье.
+ if(/рукав|предплечье|перчатка|краг/.test(name)){const h=step(.755,.815,a);return [['lowerarm'+s,1-h],['hand'+s,h]]}
  if(name==='штаны'){const u=step(.93,.8,y),k=step(.56,.44,y),e=mix(.006,.05,step(.72,.84,y)),b=step(-e,e,x)*u;return [['hips',1-u],['upperleg.l',b*(1-k)],['lowerleg.l',b*k],['upperleg.r',(u-b)*(1-k)],['lowerleg.r',(u-b)*k]]}
  if(/сумки|кнопки|инструменты/.test(name)){const w=step(.86,.72,y)*.35;return [['upperleg'+s,w],['hips',1-w]]}
  return /ремень|ремня/.test(name)?[['hips',1]]:spine()};

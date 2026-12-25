@@ -14,7 +14,7 @@ export const rig=(glb,G)=>{const {json}=glb,bones=[],scale={},rest={};
   .filter(t=>{const b=bones.find(b=>b.name===t.name),r=t.path==='rotation'?b.r:b.t,w=r.length;return !t.v.every((q,e)=>Math.abs(q-r[e%w])<1e-5)})}));
  // Кость hold ведёт то, что держат двумя руками: куб, чертёж, планшет.
  bones.push({name:'hold',parent:0,t:[0,1,.6],r:[0,0,0,1]});
- return adapt({bones,clips:G?[...clips,...acts({bones,clips},G)]:[]},G)};
+ return adapt({bones,clips:G?[...clips.filter(c=>c.name!=='Lie_Idle'),...acts({bones,clips},G)]:[]},G)};
 /** Скелет и исходные движения лежат в kaykit.glb, их достаёт pick.mjs. Без гнома G отдаёт кости без движений: гардеробу нужны только они. */
 export const skeleton=G=>rig(readGlb(fs.readFileSync(new URL('./kaykit.glb',import.meta.url))),G);
 const mul=(a,b)=>{const r=Array(16).fill(0);for(let c=0;c<4;c++)for(let i=0;i<4;i++)for(let k=0;k<4;k++)r[c*4+i]+=a[k*4+i]*b[c*4+k];return r};

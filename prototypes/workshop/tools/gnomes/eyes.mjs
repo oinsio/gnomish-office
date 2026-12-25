@@ -30,8 +30,12 @@ const irisPaint=(iris,S)=>{const [d,m,l]=iris.map(hex),out=new Uint8Array(S*S*3)
   to([206,160,146],step(.3,.62,q)*.6);to([176,170,176],step(1.5,1,e)*.35);
   if(e<1.1){const f=noise(a*9,e*1.6,3)*.55+noise(a*23,e*2,8)*.4;let i=[0,1,2].map(k=>mix(m[k],l[k],clamp(step(.35,-.85,v/R)*.95+f*.35-.08)));i=i.map((k,j)=>mix(k,d[j],clamp(step(.68,1,e)*.95+step(.0,.95,v/R)*.6+step(.66,.46,e)*.45)));to(i,step(1.07,.97,e));to([6,4,5],step(.6,.54,e))}
   to([255,253,246],step(1,.7,sqrt(((u-.075)/.062)**2+((v-.105)/.066)**2)));to([255,236,205],step(1,.4,sqrt(((u+.1)/.034)**2+((v+.11)/.03)**2))*.6);out.set(c,(y*S+x)*3)}return out};
+/** Рисунок закрытого глаза за стеклом: веко, складка над ним и тёмная дуга с ресницами. */
+const shutPaint=S=>{const out=new Uint8Array(S*S*3),arc=u=>-.12+1.05*u*u,lash=[-.3,-.19,-.07,.07,.19,.3];for(let y=0;y<S;y++)for(let x=0;x<S;x++){const u=(x+.5)/S-.5,v=.5-(y+.5)/S,d=v-arc(u),wide=step(.42,.34,abs(u));let c=[222,146,100];const to=(k,t)=>{t=clamp(t);for(let i=0;i<3;i++)c[i]+=(k[i]-c[i])*t};
+  to([250,190,142],step(.2,.04,sqrt((u*.7)**2+(v-.06)**2)));to([150,70,42],step(-.01,-.16,d)*.55);to([128,52,32],step(.03,.004,abs(v-.21+.5*u*u))*wide*.3);
+  let k=step(.027,.017,abs(d))*wide;for(const u0 of lash){const t=(arc(u0)-v)/.075;if(t>-.1&&t<1)k=max(k,step(.013,.007,abs(u-u0-u0*t*.32)*(1+t*.8)))}to([26,10,12],k);out.set(c,(y*S+x)*3)}return out};
 /** Складывает рисунки на одну картинку: n — сколько каналов, cells — рисунки по порядку. */
 const sheet=({cols,rows},cells,S,n)=>{const out=new Uint8Array(S*S*cols*rows*n);cells.forEach((c,i)=>{const X=i%cols*S,Y=Math.floor(i/cols)*S;for(let y=0;y<S;y++)out.set(c.subarray(y*S*n,(y+1)*S*n),((Y+y)*S*cols+X)*n)});return {color:out,w:S*cols,h:S*rows}};
-/** Все цвета глаз и все стёкла. Порядок задают EYE_SHEET и GLASS_SHEET в dress.js. */
-export const eyeSheet=(at,S)=>sheet(at,at.cells.map(c=>irisPaint(IRIS[c],S)),S,3);
+/** Все цвета глаз, закрытый глаз и все стёкла. Порядок задают EYE_SHEET и GLASS_SHEET в dress.js. */
+export const eyeSheet=(at,S)=>sheet(at,at.cells.map(c=>c==='shut'?shutPaint(S):irisPaint(IRIS[c],S)),S,3);
 export const glassSheet=(at,S)=>sheet(at,at.cells.map(c=>{const [pose,name]=c.split(' ');return (pose==='eyes'?worn:raised)(name,S)}),S,4);

@@ -2,8 +2,8 @@
 import {parentPort,workerData} from 'node:worker_threads';
 import {surface,simplify,normals,unwrap,compact} from './mesh.mjs';import {grad,clamp,mix,V} from './sdf.mjs';import {pieces} from './wardrobe.mjs';
 const {kind,size,color,normal,orm,mask}=workerData,{list,around}=pieces(kind);
-/** Соседи куска: всё, что бывает на гноме вместе с ним. Вещи из разных наборов set вместе не бывают, поэтому не затеняют друг друга, а очки лепятся отдельно от головы. */
-const company=list.map(p=>p.local?[p]:[...around,...list.filter(q=>!q.set||!p.set||q.set===p.set)]);
+/** Соседи куска: всё, что бывает на гноме вместе с ним. Вещи из разных наборов set вместе не бывают, поэтому не затеняют друг друга, а очки лепятся отдельно от головы. apart называет соседей, тень от которых осталась бы пятном: у согнутой руки они отходят от локтя, а закрытые веки видны только у спящего. */
+const company=list.map(p=>p.local?[p]:[...around,...list.filter(q=>!q.set||!p.set||q.set===p.set)].filter(q=>!p.apart?.includes(q.name)));
 /** Расстояние до соседей. Далёкие куски не считаем: для затенения хватает расстояния до их коробки. */
 const scene=(x,y,z,near,skip)=>{let d=1;for(const p of near){if(p===skip||p.mesh)continue;for(let s=0;s<(p.mirror&&!p.local?2:1);s++){const X=s?-x:x,a=Math.max(p.min[0]-X,X-p.max[0],0),b=Math.max(p.min[1]-y,y-p.max[1],0),c=Math.max(p.min[2]-z,z-p.max[2],0),q=Math.sqrt(a*a+b*b+c*c);if(q>=d||q>.3)continue;d=Math.min(d,p.f(X,y,z))}}return d};
 const jobs={

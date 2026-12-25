@@ -1,7 +1,7 @@
 // Адаптеры персонажей. Переводят команду сцены в движение конкретной модели по её паспорту.
 import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {make} from './shapes.js';import {dress,fold} from './dress.js';
+import {make} from './shapes.js';import {dress,fold,setEyes} from './dress.js';
 
 /** Описание движения из паспорта. Короткая запись — это просто имя движения в файле. */
 const described=m=>typeof m==='string'?{clip:m}:m;
@@ -48,12 +48,12 @@ class ModelPerformer{
   this.hold=bone('hold');
  }
  /** Переодевает гнома. Движение при этом не прерывается. */
- wear(outfit){dress(this.body,this.wardrobe.scene,this.p.model,outfit);if(this.hands)fold(this.body,this.hands)}
+ wear(outfit){dress(this.body,this.wardrobe.scene,this.p.model,outfit);setEyes(this.body,!!this.move?.shut);if(this.hands)fold(this.body,this.hands)}
  /** Выполняет команду сцены. low — гном сидит на полу у своего куба. */
  do(cmd,low=false){if(this.cmd===cmd&&this.low===low)return;this.cmd=cmd;this.low=low;const m=this.p.moves[cmd];this.series=Array.isArray(m)?m:null;this.play(this.series?this.series[this.turn%this.series.length]:cmd)}
  play(cmd){const m=this.move=described(this.p.moves[cmd]),low=this.low&&m.seated,a=this.mix.clipAction(this.clips[low||m.clip]),fade=low||this.sat?.4:.2;this.sat=!!low;this.since=0;
   if(a!==this.now){a.reset().setLoop(m.once?THREE.LoopOnce:THREE.LoopRepeat).setEffectiveTimeScale(m.rate??1).fadeIn(fade).play();a.clampWhenFinished=true;this.now?.fadeOut(fade);this.now=a}
-  if(m.hands){this.hands=m.hands;fold(this.body,m.hands)}this.equip();if(this.book)this.book.visible=cmd==='judge'}
+  if(m.hands){this.hands=m.hands;fold(this.body,m.hands)}if(this.wardrobe)setEyes(this.body,!!m.shut);this.equip();if(this.book)this.book.visible=cmd==='judge'}
  /** Показывает предметы текущего движения и убирает остальные. */
  equip(){const {tools=[],after=0}=this.move,ready=this.now.time>=after*this.now.getClip().duration;for(const n of tools)if(!this.tools[n]){const t=this.tools[n]=make[n]();this.body.getObjectByName(HELD_BY[n]??'handslotr').add(t)}for(const n in this.tools)this.tools[n].visible=ready&&tools.includes(n)}
  /** Середина куба, который гном держит в руках, или ничего, если гном не умеет держать. */
