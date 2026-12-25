@@ -2,7 +2,11 @@
 import { act, cleanup, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { factoryList } from "../../../tests/fixtures/factory-lists.ts";
-import { factoryDetails, openSettings } from "../../../tests/fixtures/show-office.tsx";
+import {
+  chooseEnglish,
+  factoryDetails,
+  openSettings,
+} from "../../../tests/fixtures/show-office.tsx";
 
 afterEach(() => {
   cleanup();
@@ -99,6 +103,17 @@ test.each([
   await user.type(field(), "0{Enter}");
   expect(refusal()).toBe(text);
   expect(field().value).toBe("600");
+});
+
+// Scenario: ui/interface-language / Человек выбирает английский
+test("После отказа сохранить промежуток человек выбирает английский: отказ переведён", async () => {
+  const setCheckInterval = async () => ({ outcome: "notSaved" as const, file: "/settings.json" });
+  const { user } = openSettings({ ...news, requests: { setCheckInterval } });
+  await user.type(field(), "0{Enter}");
+  await chooseEnglish(user);
+  expect(refusal()).toBe(
+    "The interval could not be saved to the file /settings.json. The previous one stays in effect.",
+  );
 });
 
 // Scenario: ui/factory-pipeline / Промежуток сверки не удалось сохранить

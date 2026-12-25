@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type {
   AwaitingKnowledge,
   AwaitingTasks,
@@ -85,6 +85,12 @@ export function showOffice(shown: Shown = {}) {
 export function openSettings(shown: Shown = {}) {
   history.replaceState(null, "", "/settings");
   return showOffice(shown);
+}
+
+/** Меняет русский язык страницы настроек на английский. */
+export async function chooseEnglish(user: UserEvent) {
+  await user.click(screen.getByRole("button", { name: /^Язык: / }));
+  await user.click(screen.getByRole("option", { name: "🇺🇸 English" }));
 }
 
 export const heading = () => screen.queryByRole("heading", { level: 1 })?.textContent;
