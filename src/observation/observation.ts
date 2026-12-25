@@ -67,8 +67,8 @@ async function readList(discovery: FactoryDiscovery): Promise<FactoryList> {
 const includesFactory = ({ factories }: FactoryList, factory: Factory) =>
   factories.some((found) => isSameFactory(found, factory));
 
-/** Чтение конвейеров из настоящего Git. О том, что узнало, говорит функции `tell`. */
-const readPipelines = (
+/** Наблюдение за конвейерами в настоящем Git. О том, что узнало, говорит функции `tell`. */
+const createPipelines = (
   { settingsFile }: ObservationSettings,
   environment: NodeJS.ProcessEnv,
   clock: Clock,
@@ -91,7 +91,7 @@ export function createObservation(
   const pages = createPages();
   const executables = createExecutables(settings);
   const startBoard = createBoardStart(environment);
-  const pipelines = readPipelines(settings, environment, clock, pages.pipelines.publish);
+  const pipelines = createPipelines(settings, environment, clock, pages.pipelines.publish);
   const watch = createFactoryWatch({ pages, executables, startBoard, pipelines, clock });
   let stopDiscovery: (() => void) | undefined;
 
