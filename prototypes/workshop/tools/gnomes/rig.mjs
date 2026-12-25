@@ -1,5 +1,5 @@
-// Скелет и движения. Кости, их повороты и анимации взяты у человечков KayKit, а длины костей подогнаны под гномов.
-import fs from 'node:fs';import {adapt} from './motion.mjs';
+// Скелет и движения. Кости, ходьба и бег взяты у человечков KayKit, а длины костей подогнаны под гномов. Остальные движения описаны в acts.mjs.
+import fs from 'node:fs';import {adapt} from './motion.mjs';import {acts} from './acts.mjs';
 export const LEG=1.7,TORSO=.85,HAND=1.22;
 const longer=n=>/leg|foot|toes|hips/.test(n)?LEG:/spine|chest|head/.test(n)?TORSO:/handslot/.test(n)?HAND:/upperarm/.test(n)?[1,TORSO,1]:1;
 const keep=n=>n==='root'||/^(hips|spine|chest|head|(upperarm|lowerarm|wrist|hand|handslot|upperleg|lowerleg|foot|toes)\.[lr])$/.test(n);
@@ -12,9 +12,11 @@ export const rig=(glb,G)=>{const {json}=glb,bones=[],scale={},rest={};
  const clips=json.animations.map(a=>({name:a.name,tracks:a.channels.filter(c=>keep(json.nodes[c.target.node].name)&&c.target.path!=='scale').map(c=>{const name=json.nodes[c.target.node].name,s=a.samplers[c.sampler],time=values(glb,s.input);let v=values(glb,s.output);if(c.target.path==='translation'){const [o,t]=rest[name],k=scale[name];v=v.map((q,e)=>t[e%3]+(q-o[e%3])*k[e%3])}return {name,path:c.target.path,time,v,mode:s.interpolation||'LINEAR'}})
   // Дорожки, которые повторяют исходное положение кости, ничего не двигают, поэтому их не пишем.
   .filter(t=>{const b=bones.find(b=>b.name===t.name),r=t.path==='rotation'?b.r:b.t,w=r.length;return !t.v.every((q,e)=>Math.abs(q-r[e%w])<1e-5)})}));
- return adapt({bones,clips:G?clips:[]},G)};
-/** Без гнома G отдаёт кости без движений: гардеробу нужны только они. */
-export const fromAssets=(file,G)=>{const w={};new Function('window',fs.readFileSync(file,'utf8'))(w);return rig(readGlb(Buffer.from(w.ASSETS.barbarian,'base64')),G)};
+ // Кость hold ведёт то, что держат двумя руками: куб, чертёж, планшет.
+ bones.push({name:'hold',parent:0,t:[0,1,.6],r:[0,0,0,1]});
+ return adapt({bones,clips:G?[...clips,...acts({bones,clips},G)]:[]},G)};
+/** Скелет и исходные движения лежат в kaykit.glb, их достаёт pick.mjs. Без гнома G отдаёт кости без движений: гардеробу нужны только они. */
+export const skeleton=G=>rig(readGlb(fs.readFileSync(new URL('./kaykit.glb',import.meta.url))),G);
 const mul=(a,b)=>{const r=Array(16).fill(0);for(let c=0;c<4;c++)for(let i=0;i<4;i++)for(let k=0;k<4;k++)r[c*4+i]+=a[k*4+i]*b[c*4+k];return r};
 const mat=({r:[x,y,z,w],t})=>[1-2*(y*y+z*z),2*(x*y+z*w),2*(x*z-y*w),0,2*(x*y-z*w),1-2*(x*x+z*z),2*(y*z+x*w),0,2*(x*z+y*w),2*(y*z-x*w),1-2*(x*x+y*y),0,...t,1];
 export const worlds=bones=>{const W=[];bones.forEach((b,i)=>W[i]=b.parent<0?mat(b):mul(W[b.parent],mat(b)));return W};

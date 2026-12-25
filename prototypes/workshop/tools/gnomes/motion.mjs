@@ -1,18 +1,19 @@
 // Поправки движений. Человечки KayKit стройнее гномов, поэтому ноги в сапогах, подол и хвост волос считаем сами: так, чтобы они касались друг друга, а не проходили насквозь.
-const {abs,min,max,sin,cos,hypot,atan2,sqrt,PI,ceil}=Math,D=PI/180,clamp=(x,a,b)=>min(b,max(a,x)),mix=(a,b,t)=>a+(b-a)*t,step=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,k)=>a.map(v=>v*k),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],size=a=>sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]),unit=a=>mul(a,1/(size(a)||1)),away=(a,b)=>sqrt((a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2);
+const {abs,min,max,sin,cos,hypot,atan2,sqrt,PI,ceil}=Math;
+export const D=PI/180,clamp=(x,a,b)=>min(b,max(a,x)),mix=(a,b,t)=>a+(b-a)*t,step=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+export const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,k)=>a.map(v=>v*k),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],size=a=>sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]),unit=a=>mul(a,1/(size(a)||1)),away=(a,b)=>sqrt((a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2);
 // ─── Повороты и положение костей ───
 export const qmul=([x,y,z,w],[a,b,c,d])=>[w*a+x*d+y*c-z*b,w*b-x*c+y*d+z*a,w*c+x*b-y*a+z*d,w*d-x*a-y*b-z*c];
-const conj=([x,y,z,w])=>[-x,-y,-z,w],turn=(q,v)=>{const t=mul(cross(q,v),2);return add(add(v,mul(t,q[3])),cross(q,t))},around=(axis,a)=>[...mul(unit(axis),sin(a/2)),cos(a/2)];
+export const conj=([x,y,z,w])=>[-x,-y,-z,w],turn=(q,v)=>{const t=mul(cross(q,v),2);return add(add(v,mul(t,q[3])),cross(q,t))},around=(axis,a)=>[...mul(unit(axis),sin(a/2)),cos(a/2)];
 /** Самый короткий поворот от направления a к направлению b. */
-const between=(a,b)=>{const c=cross(a,b),w=1+dot(a,b);if(w<1e-6)return around(abs(a[0])<.9?cross(a,[1,0,0]):cross(a,[0,1,0]),PI);const l=hypot(...c,w);return [...mul(c,1/l),w/l]};
+export const between=(a,b)=>{const c=cross(a,b),w=1+dot(a,b);if(w<1e-6)return around(abs(a[0])<.9?cross(a,[1,0,0]):cross(a,[0,1,0]),PI);const l=hypot(...c,w);return [...mul(c,1/l),w/l]};
 /** Значение дорожки в момент time. */
 const read=(t,time)=>{const w=t.path==='rotation'?4:3,T=t.time,n=T.length;let i=0;while(i<n-1&&T[i+1]<=time)i++;const j=min(n-1,i+1),u=j===i?0:clamp((time-T[i])/(T[j]-T[i]),0,1),a=[...t.v.slice(i*w,i*w+w)];let b=[...t.v.slice(j*w,j*w+w)];if(w===4&&a.reduce((s,v,k)=>s+v*b[k],0)<0)b=mul(b,-1);const q=a.map((v,k)=>v+(b[k]-v)*u);return w===4?mul(q,1/hypot(...q)):q};
 /** Где стоят и как повёрнуты все кости в этот момент. */
-const pose=(bones,clip,time)=>{const own=bones.map(b=>({t:b.t,r:b.r}));if(clip)for(const t of clip.tracks)own[t.bone??=bones.findIndex(b=>b.name===t.name)][t.path==='rotation'?'r':'t']=read(t,time);const W=[];bones.forEach((b,i)=>{const p=W[b.parent],o=own[i];W[i]=p?{r:qmul(p.r,o.r),t:add(p.t,turn(p.r,o.t))}:{r:o.r,t:o.t}});return W};
-const length=c=>max(...c.tracks.map(t=>t.time.at(-1))),moments=(c,rate)=>{const T=length(c),n=max(2,ceil(T*rate));return Float32Array.from({length:n+1},(_,i)=>T*i/n)};
+export const pose=(bones,clip,time)=>{const own=bones.map(b=>({t:b.t,r:b.r}));if(clip)for(const t of clip.tracks)own[t.bone??=bones.findIndex(b=>b.name===t.name)][t.path==='rotation'?'r':'t']=read(t,time);const W=[];bones.forEach((b,i)=>{const p=W[b.parent],o=own[i];W[i]=p?{r:qmul(p.r,o.r),t:add(p.t,turn(p.r,o.t))}:{r:o.r,t:o.t}});return W};
+export const length=c=>max(...c.tracks.map(t=>t.time.at(-1))),moments=(c,rate)=>{const T=length(c),n=max(2,ceil(T*rate));return Float32Array.from({length:n+1},(_,i)=>T*i/n)};
 /** Точка, нарисованная у стоящего гнома, переезжает вместе с костью. */
-const carry=(bind,now,p)=>add(now.t,turn(now.r,turn(conj(bind.r),sub(p,bind.t))));
+export const carry=(bind,now,p)=>add(now.t,turn(now.r,turn(conj(bind.r),sub(p,bind.t))));
 // ─── Ноги ───
 /** Объём ног шарами: кость, середина у стоящего гнома и радиус вместе со штанами и сапогом. */
 const LEG=[];{const row=(bone,p,q,r0,r1,n)=>{for(let i=0;i<n;i++){const u=i/(n-1);LEG.push([bone,add(p,mul(sub(q,p),u)),r0+(r1-r0)*u])}};row('upperleg',[.12,.8,0],[.155,.5,.008],.12,.114,6);row('lowerleg',[.157,.45,0],[.157,.38,0],.126,.134,3);row('lowerleg',[.155,.35,-.01],[.155,.25,-.01],.134,.108,3);row('foot',[.158,.12,-.05],[.16,.11,.05],.108,.115,3);row('toes',[.166,.105,.12],[.169,.105,.19],.12,.126,3)}
@@ -70,4 +71,4 @@ const swing=(bones,clip,rest,loop)=>{const chain=bones.filter(b=>/^tail/.test(b.
 export const adapt=({bones,clips},G)=>{const hips=bones.findIndex(b=>b.name==='hips'),head=bones.findIndex(b=>b.name==='head'),none=[0,0,0,1];let bind=pose(bones);
  for(const [side,s] of [['l',1],['r',-1]])bones.push({name:'apron.'+side,parent:hips,t:sub([s*HEM[0],HEM[1],HEM[2]],bind[hips].t),r:none});
  if(G?.tail)G.tail.slice(0,-1).forEach((p,i)=>bones.push({name:'tail.'+(i+1),parent:i?bones.length-1:head,t:sub(p,i?G.tail[i-1]:bind[head].t),r:none}));
- bind=pose(bones);for(const c of clips){part(bones,c,bind);apron(bones,c,bind,G);if(G.tail)swing(bones,c,{end:sub(G.tail.at(-1),G.tail.at(-2))},!/Hit/.test(c.name))}return {bones,clips}};
+ bind=pose(bones);for(const c of clips){part(bones,c,bind);apron(bones,c,bind,G);if(G.tail)swing(bones,c,{end:sub(G.tail.at(-1),G.tail.at(-2))},!c.once)}return {bones,clips}};

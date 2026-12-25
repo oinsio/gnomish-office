@@ -2,11 +2,16 @@
 // Чтобы заменить модель, меняют только паспорт здесь. Логика и сцена не меняются.
 //
 // Паспорт предмета:   { model, tint, scale, yaw, at:[x,y,z] } | { parts:[…] } | { make }  (make — предмет рисуется кодом)
-// Паспорт персонажа:  { model, clips, height, yaw, hide, hat, tool, head, recolor, dye, wear, moves:{ команда: имя анимации в файле } }
-import {make} from './shapes.js';import './brass.js';
+// Паспорт персонажа:  { model, clips, height или scale, yaw, hide, hat, head, recolor, dye, wear, moves:{ команда: движение } }
+// Движение: имя в файле, { clip, seated, tools, hands, once, after, rate } или список команд, которые сменяют друг друга. Что значат поля, сказано в moves.js.
+import {make} from './shapes.js';import './brass.js';import {GNOME,SCALE} from './moves.js';
 
-/** Команды, которые сцена может отдать любому персонажу. */
-export const COMMANDS=['idle','walk','run','carry','forge','read','inspect','judge','call','approve','refuse','jump','sit','rest','sleep'];
+/** Команды, которые сцена отдаёт гномам: работникам, судье и арбитру. */
+export const COMMANDS=['idle','walk','run','carry','jump','take','forge','read','inspect','judge','think','call','approve','refuse','cheer','rest'];
+/** Команды, которые сцена отдаёт котятам. */
+export const CAT_COMMANDS=['idle','walk','run','jump','inspect','approve','refuse','sleep'];
+/** Эти команды гном выполняет и сидя на полу, если ему не хватило верстака. */
+export const SEATED=['idle','forge','read','inspect'];
 /** Роли предметов, из которых собран цех. */
 // top: высота поверхности, на которой сидят или лежат; back: где начинается спинка, если смотреть от середины.
 export const PROPS=['floor','wall','window','doorway','bench','anvil','books','papers','tools','barrel','crates','treasure','keg','torch','banner','seat','couch','lowtable','lamp','rug','waitrug','catbed','bell','cactus','signpost'];
@@ -18,11 +23,12 @@ const coats={catB:{base:'#b0aba4',stripe:'#5f5a56'},catC:{base:'#2a2829',stripe:
  catF:{base:'#8a6242',stripe:'#44291a'},catG:{base:'#f7f1e6',stripe:'#f7f1e6',spots:['#2a2829','#ee9a48']},catH:{base:'#878a90',stripe:'#7e8187'},
  catI:{base:'#f0d9b0',stripe:'#cfa468'},catJ:{base:'#ee9a48',stripe:'#d9742c',spots:['#f7f1e6']},catK:{base:'#f7f1e6',stripe:'#f7f1e6',spots:['#8b8d93']},catL:{base:'#2a2829',stripe:'#1b1a1b',spots:['#f7f1e6']}};
 
-const human={idle:'Idle',walk:'Walking_A',run:'Walking_A',carry:'Walking_A',forge:'1H_Melee_Attack_Chop',read:'Use_Item',inspect:'Interact',judge:'Spellcasting',call:'Cheer',approve:'Cheer',refuse:'Hit_A',jump:'Idle',sit:'Sit_Floor_Idle',rest:'Sit_Floor_Idle',sleep:'Lie_Idle'};
-const cat={idle:'idle',walk:'walk',run:'run',carry:'walk',forge:'attack',read:'idle_alt',inspect:'idle_alt',judge:'idle_alt',call:'call',approve:'jump',refuse:'hit',jump:'jump',sit:'sit',rest:'sit',sleep:'sleep'};
-const barbarian=hat=>({model:'barbarian',height:1.7,hide:/Hat|Cape/,hat,tool:'hammer',moves:human});
+// У человечков KayKit своих движений мало, поэтому часть команд показана ближайшим похожим.
+const low=(clip,o)=>({clip,seated:'Sit_Floor_Idle',...o}),human={idle:low('Idle'),walk:'Walking_A',run:{clip:'Walking_A',rate:1.8},carry:'Walking_A',jump:'Idle',take:'Interact',forge:low('1H_Melee_Attack_Chop',{tools:['hammer']}),read:low('Use_Item'),inspect:low('Interact'),judge:'Spellcasting',think:'Idle',call:'Cheer',approve:'Cheer',refuse:{clip:'Hit_A',once:true},cheer:'Cheer',rest:'Sit_Floor_Idle'};
+const cat={idle:'idle',walk:'walk',run:'run',jump:{clip:'jump',once:true},inspect:'idle_alt',approve:'jump',refuse:{clip:'hit',once:true},sleep:'sleep'};
+const barbarian=hat=>({model:'barbarian',height:1.7,hide:/Hat|Cape/,hat,moves:human});
 // У персонажей KayKit один скелет, поэтому движения лежат в одном файле, а остальные берут их оттуда.
-const rogue=hat=>({model:'rogue',clips:'barbarian',height:1.62,hide:/Cape/,hat,tool:'hammer',moves:human});
+const rogue=hat=>({model:'rogue',clips:'barbarian',height:1.62,hide:/Cape/,hat,moves:human});
 
 const kaykit={actors:{workerA:barbarian('#d8452e'),workerB:rogue('#2f8f6b'),workerC:barbarian('#2f6fb0'),workerD:rogue('#e0a52b'),workerE:barbarian('#7a4fa8'),workerF:rogue('#d95d8b'),workerG:barbarian('#5f9a3a'),workerH:rogue('#3fa7b5'),
   judge:{model:'mage',clips:'barbarian',height:1.75,moves:human},arbiter:{model:'knight',clips:'barbarian',height:1.75,moves:human},cat:{model:'cat',height:.8,moves:cat},...Object.fromEntries(Object.entries(coats).map(([k,coat])=>[k,{model:'cat',height:.8,moves:cat,coat}]))},
@@ -35,11 +41,11 @@ const kaykit={actors:{workerA:barbarian('#d8452e'),workerB:rogue('#2f8f6b'),work
 // Набор по рисункам Gnomish Factory: мебель KayKit, а гномы, верстаки и кубы свои.
 /** Гномы и их гардероб лежат отдельными файлами в папке gnomes, их собирает tools/gnomes/build.mjs. */
 export const GNOME_FILES=['boy','girl','elder','wardrobe'];
-// dye перекрашивает волосы, wear меняет вещи (выбор перечислен в dress.js). Без них гном остаётся таким, как на рисунке.
-const gnome=(model,height,own)=>(dye,wear,o)=>({model,height,dye,tool:'welder',moves:human,...o,wear:{...own,...wear}}),boy=gnome('boy',1.95,{goggles:'eyes',boots:'brass',apron:'medal'}),girl=gnome('girl',2.02,{goggles:'head',boots:'brass',apron:'gear'}),elder=gnome('elder',1.95,{goggles:'eyes',boots:'leather',apron:'pocket'});
+// dye перекрашивает волосы, wear меняет вещи, цвет стёкол и цвет глаз (выбор перечислен в dress.js). Без них гном остаётся таким, как на рисунке.
+const gnome=(model,own)=>(dye,wear)=>({model,scale:SCALE,dye,moves:GNOME,wear:{...own,...wear}}),boy=gnome('boy',{goggles:'eyes',glass:'clear',iris:'teal',shirt:'linen',apron:'medal',boots:'brass'}),girl=gnome('girl',{goggles:'head',glass:'blue',iris:'hazel',shirt:'linen',apron:'gear',boots:'brass'}),elder=gnome('elder',{goggles:'eyes',glass:'violet',iris:'blue',shirt:'wrap',apron:'pocket',boots:'leather'});
 const brass={parcel:make.cube,
- actors:{workerA:boy(),workerB:girl(),workerC:boy('#f07a18',{goggles:'head',boots:'rubber',apron:'denim'}),workerD:girl('#8b3ff0',{goggles:'eyes',boots:'fur',apron:'pocket'}),workerE:boy('#d0321f',{goggles:'off',boots:'leather',apron:'short'}),workerF:girl('#eab308',{goggles:'off',boots:'rubber',apron:'denim'}),workerG:boy('#0fa38a',{goggles:'head',boots:'fur',apron:'gear'}),workerH:girl('#f0583f',{boots:'leather',apron:'short'}),
-  judge:elder('#c9ced8',{goggles:'head',boots:'fur',apron:'medal'},{tool:null}),arbiter:elder(null,{},{tool:null,sheet:'sheet'}),...Object.fromEntries(CATS.map(k=>[k,kaykit.actors[k]]))},
+ actors:{workerA:boy(),workerB:girl(),workerC:boy('#f07a18',{goggles:'head',glass:'yellow',iris:'green',shirt:'plaid',apron:'denim',boots:'rubber'}),workerD:girl('#8b3ff0',{goggles:'eyes',glass:'violet',iris:'violet',shirt:'vest',apron:'off',boots:'fur'}),workerE:boy('#d0321f',{goggles:'off',iris:'blue',shirt:'work',apron:'short',boots:'leather'}),workerF:girl('#eab308',{goggles:'off',iris:'green',shirt:'plaid',apron:'denim',boots:'rubber'}),workerG:boy('#0fa38a',{glass:'green',iris:'amber',shirt:'knit',apron:'gear',boots:'fur'}),workerH:girl('#f0583f',{glass:'red',iris:'grey',shirt:'work',apron:'short',boots:'leather'}),
+  judge:elder('#c9ced8',{goggles:'head',glass:'yellow',iris:'brown',shirt:'vest',apron:'medal',boots:'fur'}),arbiter:elder(),...Object.fromEntries(CATS.map(k=>[k,kaykit.actors[k]]))},
  props:{...kaykit.props,bench:{make:make.bench},anvil:{make:make.laser},books:{make:make.terminal},papers:{make:make.blueprint},tools:{make:make.toolcup},barrel:{make:make.scrolls},crates:{make:make.chest},treasure:{make:make.vitrine},keg:{make:make.machine,scale:.85},lamp:{make:make.lamp},
   seat:{top:.5,back:-.2,model:'armchair_pillows',tint:'#7d5a48'},couch:{top:.5,back:-.2,model:'couch_pillows',tint:'#7d5a48'},lowtable:{model:'table_low',scale:.55,tint:'#8a6a5a'},rug:{model:'rug_rectangle_A',scale:1.5,paint:'accent'},waitrug:{model:'rug_oval_A',scale:1.8,paint:'accent'},banner:{model:'banner_red',paint:'accent'}}};
 
@@ -51,4 +57,5 @@ const blocks={actors:{workerA:pawn('#d8452e',1.6),workerB:pawn('#2f8f6b',1.6),wo
 
 export const SETS={brass,kaykit,blocks};
 /** Проверка полноты набора: такая же станет тестом в настоящем проекте. */
-export const gaps=(set,clips)=>[...PROPS.filter(r=>!set.props[r]).map(r=>'нет предмета '+r),...Object.entries(set.actors).flatMap(([r,a])=>a.make?[]:COMMANDS.filter(c=>!clips(a.clips||a.model)?.includes(a.moves[c])).map(c=>`${r}: нет движения ${c}`))];
+export const gaps=(set,clips)=>[...PROPS.filter(r=>!set.props[r]).map(r=>'нет предмета '+r),...Object.entries(set.actors).flatMap(([r,a])=>{if(a.make)return [];const have=clips(a.clips||a.model)||[],isCat=CATS.includes(r);
+ return (isCat?CAT_COMMANDS:COMMANDS).flatMap(c=>[a.moves[c]].flat().flatMap(m=>{const d=typeof m==='string'&&a.moves[m]?.clip?a.moves[m]:m,{clip,seated}=typeof d==='string'?{clip:d}:d||{};return [clip,!isCat&&SEATED.includes(c)?seated:clip].filter(n=>!have.includes(n))})).map(n=>`${r}: нет движения ${n}`)})];

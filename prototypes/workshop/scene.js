@@ -4,7 +4,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {performer} from './performers.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {make} from './shapes.js';
-import {WORKERS,CATS} from './catalog.js';import {ui} from './i18n.js';import {setBench} from './brass.js';import {Outside} from './outside.js';
+import {WORKERS,CATS} from './catalog.js';import {PLACE} from './moves.js';import {ui} from './i18n.js';import {setBench} from './brass.js';import {Outside} from './outside.js';
 
 export const COLS=['queue','work','wait','done'];
 const FONT='"Yanone Kaffeesatz",sans-serif',texture=cv=>{const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
@@ -62,16 +62,20 @@ export class Scene{
  sync(sim,dt){
   this.frame++;const many=Object.keys(sim.people).length>60;let i=0;
   for(const id in this.actors)if(!sim.people[id]){this.s.remove(this.actors[id].root);delete this.actors[id]}
-  for(const p of Object.values(sim.people)){let a=this.actors[p.id];if(!a){a=this.actors[p.id]=performer(this.set.actors[p.kind==='worker'?WORKERS[p.look%WORKERS.length]:p.kind==='cat'?CATS[p.look%CATS.length]:p.kind],this.model);a.root.rotation.y=p.yaw;a.do(p.cmd);a.update(.3);a.root.position.set(p.x,p.y,p.z);this.s.add(a.root)}
-   a.do(p.cmd);if(!many)a.update(dt);else{a.lag=(a.lag||0)+dt;if((i+++this.frame)%2){a.update(a.lag);a.lag=0}}
-   const k=1-Math.exp(-14*dt);const on=p.seat&&this.set.props[p.seat.role],f=on&&a.fit(p.kind==='cat'?'sleep':'sit'),up=on?on.top-f.low:0,fwd=on?(on.back!=null?on.back-f.back:-f.mid):0;a.up=(a.up??up)+(up-(a.up??up))*k;a.fwd=(a.fwd??fwd)+(fwd-(a.fwd??fwd))*k;a.y=p.hop?p.y:(a.y??p.y)+(p.y-(a.y??p.y))*k;const s=p.seat||a.was;if(p.seat)a.was=p.seat;a.root.position.set(p.x+(s?Math.sin(s.yaw)*a.fwd:0),a.y+a.up,p.z+(s?Math.cos(s.yaw)*a.fwd:0));let d=(p.yaw-a.root.rotation.y)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;a.root.rotation.y+=d*k}
-  for(const t of sim.tasks){let o=this.parcels[t.n];const p=t.who&&sim.people[t.who],show=p&&(p.carry||t.desk&&!t.moving);if(!show){if(o){this.s.remove(o);delete this.parcels[t.n]}continue}
+  for(const p of Object.values(sim.people)){let a=this.actors[p.id];if(!a){a=this.actors[p.id]=performer(this.set.actors[p.kind==='worker'?WORKERS[p.look%WORKERS.length]:p.kind==='cat'?CATS[p.look%CATS.length]:p.kind],this.model);a.root.rotation.y=p.yaw;a.do(p.cmd,p.low);a.update(.3);a.root.position.set(p.x,p.y,p.z);this.s.add(a.root)}
+   a.do(p.cmd,p.low);if(!many)a.update(dt);else{a.lag=(a.lag||0)+dt;if((i+++this.frame)%2){a.update(a.lag);a.lag=0}}
+   const k=1-Math.exp(-14*dt);const on=p.seat&&this.set.props[p.seat.role],f=on&&a.fit(p.kind==='cat'?'sleep':'rest'),up=on?on.top-f.low:0,fwd=on?(on.back!=null?on.back-f.back:-f.mid):0;a.up=(a.up??up)+(up-(a.up??up))*k;a.fwd=(a.fwd??fwd)+(fwd-(a.fwd??fwd))*k;a.y=p.hop?p.y:(a.y??p.y)+(p.y-(a.y??p.y))*k;const s=p.seat||a.was;if(p.seat)a.was=p.seat;a.root.position.set(p.x+(s?Math.sin(s.yaw)*a.fwd:0),a.y+a.up,p.z+(s?Math.cos(s.yaw)*a.fwd:0));let d=(p.yaw-a.root.rotation.y)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;a.root.rotation.y+=d*k}
+  for(const t of sim.tasks){let o=this.parcels[t.n];const p=t.who&&sim.people[t.who],show=p&&(p.carry||t.cube);if(!show){if(o){this.s.remove(o);delete this.parcels[t.n]}continue}
    if(!o){o=this.parcels[t.n]=(this.set.parcel||make.parcel)(t.color,t.n);this.s.add(o)}
-   if(p.carry){const y=this.actors[p.id].root.rotation.y;o.position.set(p.x-Math.sin(y)*.5,.42+(p.path.length?Math.abs(Math.sin(sim.now*9+t.n))*.05:0),p.z-Math.cos(y)*.5);o.rotation.y=y}else{const d=t.desk;o.position.set(d.x-.32,d.floor?.06:.86,d.z+.25);o.rotation.y=.1}}
+   this.move(o,p.carry?this.inHands(p):t.cube,p.carry?p:t.cube,dt)}
   for(const e of sim.events.splice(0))this.burst(e);
   this.fx=this.fx.filter(f=>{f.t+=dt;const a=f.o.geometry.attributes.position;f.v.forEach((v,i)=>{v[1]-=5*dt;a.setXYZ(i,a.getX(i)+v[0]*dt,Math.max(.1,a.getY(i)+v[1]*dt),a.getZ(i)+v[2]*dt)});a.needsUpdate=true;f.o.material.opacity=1-f.t/1.6;if(f.t>1.6){this.s.remove(f.o);f.o.geometry.dispose();f.o.material.dispose()}return f.t<=1.6});
   this.gears.forEach(k=>k.rotation.z+=k.userData.v*dt);if(sim.dirty){sim.dirty=false;this.paint(sim);this.onchange?.()}
  }
+ /** Где сейчас куб, который гном держит в руках: место его дна и поворот. */
+ inHands(p){const a=this.actors[p.id],m=a.carried(),at=new THREE.Vector3(),turn=new THREE.Quaternion();if(m){m.decompose(at,turn,new THREE.Vector3());at.add(new THREE.Vector3(0,-PLACE.cube/2,0).applyQuaternion(turn))}else{turn.copy(a.root.quaternion);at.set(0,.5,.6).applyQuaternion(turn).add(a.root.position)}return {x:at.x,y:at.y,z:at.z,turn}}
+ /** Ведёт куб к его месту. owner — чьё это место: когда хозяин меняется, куб не прыгает, а переезжает за четверть секунды. */
+ move(o,{x,y,z,turn,yaw=0},owner,dt){const s=o.userData,to=new THREE.Vector3(x,y,z),q=turn??new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw);if(s.owner!==owner){s.t=s.owner?0:1;s.from=o.position.clone();s.was=o.quaternion.clone();s.owner=owner}s.t=Math.min(1,s.t+dt/.25);const k=s.t*s.t*(3-2*s.t);if(k<1){o.position.lerpVectors(s.from,to,k);o.quaternion.slerpQuaternions(s.was,q,k)}else{o.position.copy(to);o.quaternion.copy(q)}}
  burst({type,x,z}){const n=type==='party'?60:20,g=new THREE.BufferGeometry(),pos=new Float32Array(n*3),col=new Float32Array(n*3),v=[],c=new THREE.Color(),pal=type==='bad'?['#ff4d3d']:type==='ok'?['#ffe08a','#fff']:['#ff7a2f','#4fb3bf','#f2c14e','#d95d8b','#fff'];
   for(let i=0;i<n;i++){pos.set([x,1.4,z],i*3);c.set(pal[i%pal.length]).toArray(col,i*3);const a=Math.random()*6.3,r=Math.random()*2.2;v.push([Math.cos(a)*r,2+Math.random()*2,Math.sin(a)*r])}
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));const o=new THREE.Points(g,new THREE.PointsMaterial({size:.12,vertexColors:true,transparent:true}));o.frustumCulled=false;this.s.add(o);this.fx.push({o,v,t:0})}

@@ -1,0 +1,10 @@
+// Достаёт из персонажа KayKit скелет и названные движения: node pick.mjs <Barbarian.glb> <куда.glb> <движение> [движение…]
+// Сетки и картинки не берёт, поэтому файл маленький. Исходный персонаж лежит в наборе KayKit Adventurers, лицензия CC0.
+import fs from 'node:fs';import {readGlb} from './rig.mjs';
+const [from,to,...names]=process.argv.slice(2),{json,bin}=readGlb(fs.readFileSync(from)),missing=names.filter(n=>!json.animations.some(a=>a.name===n));if(missing.length)throw Error('Нет движений: '+missing.join(', '));
+const animations=json.animations.filter(a=>names.includes(a.name)),accessors=[],bufferViews=[],chunks=[],seen=new Map;let at=0;
+const move=i=>{if(seen.has(i))return seen.get(i);const a=json.accessors[i],v=json.bufferViews[a.bufferView],w={SCALAR:1,VEC3:3,VEC4:4}[a.type]*{5126:4,5123:2,5122:2,5121:1,5120:1}[a.componentType],size=w*a.count,o=(v.byteOffset||0)+(a.byteOffset||0);if(v.byteStride&&v.byteStride!==w)throw Error('Движение записано вперемешку с другими данными');
+ const pad=(4-size%4)%4;bufferViews.push({buffer:0,byteOffset:at,byteLength:size});chunks.push(Buffer.from(bin.subarray(o,o+size)),Buffer.alloc(pad));at+=size+pad;accessors.push({...a,bufferView:bufferViews.length-1,byteOffset:0});seen.set(i,accessors.length-1);return accessors.length-1};
+for(const a of animations)for(const s of a.samplers){s.input=move(s.input);s.output=move(s.output)}
+const nodes=json.nodes.map(({mesh,skin,...n})=>n),out={asset:{version:'2.0',generator:'gnomish-office tools/gnomes/pick.mjs',copyright:'KayKit (Kay Lousberg), CC0'},scene:0,scenes:json.scenes,nodes,animations,accessors,bufferViews,buffers:[{byteLength:at}]};
+let j=Buffer.from(JSON.stringify(out));j=Buffer.concat([j,Buffer.alloc((4-j.length%4)%4,32)]);const h=Buffer.alloc(20),b=Buffer.alloc(8);h.writeUInt32LE(0x46546C67,0);h.writeUInt32LE(2,4);h.writeUInt32LE(28+j.length+at,8);h.writeUInt32LE(j.length,12);h.writeUInt32LE(0x4E4F534A,16);b.writeUInt32LE(at,0);b.writeUInt32LE(0x4E4942,4);fs.writeFileSync(to,Buffer.concat([h,j,b,...chunks]));console.log(to,(28+j.length+at)/1024|0,'КБ');

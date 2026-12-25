@@ -1,5 +1,5 @@
 // Фартуки. Каждый вылеплен один раз на фигуре зелёного гнома, а потом подогнан по остальным: точка остаётся на той же высоте над телом.
-import {clamp,mix,step,smin,sphere,ellipsoid,box,disc,ring,shell,gear,fbm,grad,hit,V} from './sdf.mjs';import {rgb,put,over,leather,brass,cloth,buckle,stitch,thread,BRASS,LEATHER} from './paint.mjs';import {KINDS,torso,flare} from './figure.mjs';
+import {clamp,mix,step,smin,sphere,ellipsoid,box,disc,ring,shell,gear,fbm,hit} from './sdf.mjs';import {rgb,put,over,leather,brass,cloth,buckle,stitch,thread,BRASS,LEATHER} from './paint.mjs';import {KINDS,torso,flare,fit} from './figure.mjs';
 const {abs,min,max,sin,cos,sqrt,atan2,exp}=Math,BASE=KINDS.boy;
 const tone=(k,l=LEATHER)=>[l[0].map((v,i)=>v*k[i]),l[1],l[2]],COPPER=['#a8552c','#f0a070','#3a170c'].map(rgb);
 /** bib — нагрудник, end — где кончается подол, patch — карман на груди, pouch — карман на подоле, medal — медальоны, gear — шестерёнка, fabric — ткань вместо кожи. */
@@ -9,8 +9,6 @@ export const APRONS={
  pocket:{bib:true,end:.575,patch:true,hide:['#6b3a26','#b56f45','#2c140d'].map(rgb)},
  denim:{bib:true,end:.545,patch:true,pouch:true,fabric:'#34486b',hide:tone([1,1,1]),metal:COPPER},
  short:{end:.665,pouch:true,fabric:'#4a5a34',hide:tone([.95,.95,.95])}};
-/** Переносит точку с одной фигуры на другую: высота над поверхностью не меняется. */
-const fit=(from,to)=>q=>{const d=from(...q);let p=q;for(let i=0;i<14;i++){const e=to(...p)-d;if(abs(e)<.0002)break;p=V.sub(p,V.mul(grad(to,...p,.004),e))}return p};
 export const aprons=()=>{const P=[],body=torso(BASE),hem=flare(BASE),SX=BASE.shoulder*.62+.022,TOP=1.19;
  const maps=Object.fromEntries(Object.entries(KINDS).map(([k,G])=>{const t=fit(body,torso(G)),h=fit(hem,flare(G)),same=G===BASE;return [k,{body:same?q=>q:t,hem:same?q=>q:h}]}));
  for(const [id,A] of Object.entries(APRONS)){const add=(name,on,o)=>P.push({name,set:'apron-'+id,k:1,h:.01,limit:.6,...o,tris:Math.round(o.tris*.72),put:Object.keys(KINDS).map(k=>({node:`Apron-${id}-${k}`,map:q=>maps[k][on(q)](q)}))}),onBody=()=>'body',onHem=()=>'hem',byHeight=q=>q[1]<.885?'hem':'body';

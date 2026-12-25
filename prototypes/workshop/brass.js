@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {make} from './shapes.js';
 const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.42,metalness:.55,...o});
-const brass=mat('#d9963a'),dark=mat('#5a4a48',{roughness:.6,metalness:.4}),steel=mat('#aab3c4'),copper=mat('#b8683a'),leather=mat('#6e4128',{metalness:0,roughness:.8}),paper=mat('#ecd9ae',{metalness:0,roughness:.9}),skin=mat('#e8a27c',{metalness:0,roughness:.8}),glass=new THREE.MeshStandardMaterial({color:'#9fe8ff',transparent:true,opacity:.2,roughness:.1,depthWrite:false});
+const brass=mat('#d9963a'),dark=mat('#5a4a48',{roughness:.6,metalness:.4}),steel=mat('#aab3c4'),copper=mat('#b8683a'),leather=mat('#6e4128',{metalness:0,roughness:.8}),paper=mat('#ecd9ae',{metalness:0,roughness:.9}),skin=mat('#e8a27c',{metalness:0,roughness:.8}),glass=new THREE.MeshStandardMaterial({color:'#9fe8ff',transparent:true,opacity:.2,roughness:.1,depthWrite:false}),lens=new THREE.MeshStandardMaterial({color:'#bfeeff',transparent:true,opacity:.35,roughness:.05,metalness:0,depthWrite:false}),wood=mat('#8a5a33',{metalness:0,roughness:.7}),amber=mat('#e0762a',{metalness:0,roughness:.45});
 const glow=(c,k=.5)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:k,roughness:.4}),cyan=glow('#0fb4ea'),violet=glow('#8a35ee'),warm=glow('#ffb84d',.9);
 const box=(w,h,d,x=0,y=0,z=0)=>new THREE.BoxGeometry(w,h,d).translate(x,y,z),cyl=(a,b,h,x=0,y=0,z=0,n=18,open=false)=>new THREE.CylinderGeometry(a,b,h,n,1,open).translate(x,y,z);
 /** Собирает предмет: одна сетка на материал, чтобы сцена рисовалась быстро. */
@@ -15,6 +15,7 @@ const picture=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.
 const lazy=f=>{let v;return()=>v??=f()};
 const screen=lazy(()=>picture(128,96,x=>{x.fillStyle='#062a38';x.fillRect(0,0,128,96);x.fillStyle='#4fe3ff';[[14,16,70],[14,32,48],[14,48,84],[14,64,30],[52,64,10],[70,64,10]].forEach(([a,b,w])=>x.fillRect(a,b,w,7))}));
 const plan=lazy(()=>picture(256,176,x=>{x.fillStyle='#0b63b5';x.fillRect(0,0,256,176);x.strokeStyle='#ffffff28';for(let i=0;i<256;i+=16){x.strokeRect(i,0,16,176)}for(let i=0;i<176;i+=16)x.strokeRect(0,i,256,16);x.strokeStyle='#8fefff';x.lineWidth=4;x.strokeRect(70,60,70,70);x.strokeRect(96,40,70,70);for(const [a,b] of [[70,60],[140,60],[70,130],[140,130]]){x.beginPath();x.moveTo(a,b);x.lineTo(a+26,b-20);x.stroke()}x.beginPath();x.arc(212,120,22,0,7);x.stroke()}));
+const written=(w,h,marks)=>lazy(()=>picture(w,h,x=>{x.fillStyle='#f6ead0';x.fillRect(0,0,w,h);x.fillStyle='#5a4a48';x.lineWidth=6;x.strokeStyle='#2f9a4a';for(let i=0;i<5;i++){const y=26+i*(h-30)/5;x.fillRect(marks?48:18,y,(w-70)*[1,.75,.9,.6,.8][i],8);if(marks){x.strokeRect(14,y-8,20,20);if(i<3){x.beginPath();x.moveTo(16,y);x.lineTo(23,y+8);x.lineTo(36,y-12);x.stroke()}}}})),list=written(160,190,true),note=written(128,160,false);
 const diamond=(s,a)=>new THREE.PlaneGeometry(s,s).rotateZ(Math.PI/4).scale(.62,1,1).translate(0,0,.232).rotateY(a);
 
 const lampGeo=(x,z)=>[[brass,cyl(.09,.11,.06,x,.03,z),cyl(.025,.025,.5,x,.28,z),cyl(.05,.05,.08,x,.54,z).rotateX(0),cyl(.022,.022,.42,0,0,0).rotateZ(-1.05).translate(x+.17,.64,z),cyl(.05,.16,.16,x+.36,.68,z)],[warm,new THREE.SphereGeometry(.065,10,8).translate(x+.36,.61,z)]];
@@ -40,7 +41,14 @@ export const brassMake={
   if(beard)for(let i=0;i<11;i++){const a=(i-5)*.24;geo.push(new THREE.ConeGeometry(.12,.44,6).rotateX(Math.PI).translate(Math.sin(a)*.42,-.72+Math.abs(i-5)*.045,Math.cos(a)*.42-.02))}
   const y=brow?.02:-.24,z=.55,lens=x=>[new THREE.TorusGeometry(.125,.035,8,18).translate(x,y,z),cyl(.13,.13,.1,0,0,0).rotateX(Math.PI/2).translate(x,y,z-.05)],ear=k=>new THREE.ConeGeometry(.13,.5,8).scale(1,1,.45).rotateZ(-k*1.15).translate(k*.66,-.2,-.05);
   return build([h,...geo],[brass,...lens(.17),...lens(-.17),box(.1,.05,.05,0,y,z)],[leather,new THREE.TorusGeometry(.52,.04,6,28).rotateX(Math.PI/2).scale(1,1.6,.9).translate(0,y,0)],[brow?cyan:glow('#1f8fc4',.5),...[.17,-.17].map(x=>new THREE.CircleGeometry(.105,16).translate(x,y,z+.012))],[skin,ear(1),ear(-1)])},
- sheet:()=>build([plan(),new THREE.PlaneGeometry(.8,.55),new THREE.PlaneGeometry(.8,.55).rotateY(Math.PI)],[brass,cyl(.03,.03,.6,.41,0,0),cyl(.03,.03,.6,-.41,0,0)]),
+ // Предметы, которые гном держит в руках. Рукоять идёт вдоль Y и проходит через начало координат, а X смотрит туда же, куда пальцы.
+ sheet:()=>build([plan(),new THREE.PlaneGeometry(.56,.42),new THREE.PlaneGeometry(.56,.42).rotateY(Math.PI)],[brass,...[.3,-.3].flatMap(x=>[cyl(.024,.024,.5,x,0,0),cyl(.036,.036,.03,x,.255,0),cyl(.036,.036,.03,x,-.255,0)])]),
+ mallet:()=>build([wood,cyl(.026,.032,.5,0,.13,0)],[leather,cyl(.036,.038,.17,0,-.02,0)],[brass,cyl(.075,.075,.2,0,0,0).rotateZ(Math.PI/2).translate(0,.36,0),cyl(.04,.04,.03,0,.44,0)],[steel,...[.105,-.105].map(x=>cyl(.086,.086,.05,0,0,0).rotateZ(Math.PI/2).translate(x,.36,0))]),
+ screwdriver:()=>build([amber,cyl(.044,.036,.2,0,.02,0,8),cyl(.03,.044,.04,0,-.1,0,8)],[brass,cyl(.03,.044,.05,0,.145,0)],[steel,cyl(.014,.014,.2,0,.27,0),box(.04,.06,.012,0,.395,0)]),
+ loupe:()=>build([wood,cyl(.026,.034,.22,0,.0,0)],[brass,cyl(.022,.03,.05,0,.13,0),new THREE.TorusGeometry(.125,.02,10,32).rotateY(Math.PI/2).translate(0,.28,0)],[lens,cyl(.118,.118,.012,0,0,0,28).rotateZ(Math.PI/2).translate(0,.28,0)]),
+ clipboard:()=>build([wood,box(.44,.54,.026,0,0,.018)],[list(),new THREE.PlaneGeometry(.37,.44).rotateY(Math.PI).translate(0,-.02,.002)],[brass,box(.16,.06,.05,0,.245,.012)]),
+ pencil:()=>build([amber,cyl(.017,.017,.22,0,.03,0,6)],[paper,cyl(.004,.017,.05,0,.165,0,6)],[copper,cyl(.018,.018,.035,0,-.095,0,8)]),
+ card:()=>build([amber,box(.012,.32,.25,0,.2,0)],[note(),new THREE.PlaneGeometry(.22,.28).rotateY(Math.PI/2).translate(.0075,.2,0),new THREE.PlaneGeometry(.22,.28).rotateY(-Math.PI/2).translate(-.0075,.2,0)]),
  welder:()=>build([leather,cyl(.034,.04,.2,0,.04,0)],[brass,cyl(.026,.046,.05,0,-.08,0),cyl(.046,.046,.025,0,.15,0),cyl(.03,.036,.16,0,.24,0),cyl(.042,.042,.02,0,.3,0),cyl(.012,.028,.09,0,.355,0)],[steel,cyl(.006,.01,.14,0,.46,0)],[cyan,cyl(.037,.037,.03,0,.22,0),new THREE.SphereGeometry(.02,10,8).translate(0,.535,0)])
 };
 Object.assign(make,brassMake);
