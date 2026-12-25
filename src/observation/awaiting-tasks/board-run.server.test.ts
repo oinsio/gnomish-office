@@ -129,7 +129,7 @@ test.each([
       const file = `${path}.pids`;
       return existsSync(file) ? readFileSync(file, "utf8").trim().split(" ").map(Number) : [];
     };
-    await expect.poll(pids, { timeout: 5000 }).toHaveLength(2);
+    await expect.poll(pids).toHaveLength(2);
     await stop(200);
     await expect.poll(() => pids().some(isAlive)).toBe(false);
   },

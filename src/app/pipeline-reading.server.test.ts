@@ -82,6 +82,17 @@ test.each(["master", "trunk"])("Основная ветка называется
   await expect.poll(page.known).toEqual(["specify", "deliver"]);
 });
 
+// Scenario: observation/pipeline-reading / Конвейер из основной ветки
+test("Компьютер занят, и каждый запуск Git идёт долго: конвейер всё равно прочитан", async () => {
+  const computer = createBakery(["code/bakery"]);
+  const clone = createGitClone(computer.at("code/bakery"));
+  clone.commitTo("main", pipelineOf("specify"));
+  clone.knowMainBranch();
+  computer.git.answerAfter(clone.folder, 0.3);
+  const page = await (await openOffice(computer)).open();
+  await expect.poll(page.known).toEqual(["specify"]);
+});
+
 // Scenario: observation/pipeline-reading / Рабочая папка стоит на другой ветке
 test("Местная ветка main ушла вперёд: конвейер из копии origin/main", async () => {
   const computer = createBakery(["code/bakery"]);

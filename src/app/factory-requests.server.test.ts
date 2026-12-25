@@ -4,9 +4,6 @@ import { readEvents } from "../../tests/fixtures/event-reader.ts";
 import { type FakeExecutable, placeExecutable } from "../../tests/fixtures/fake-executable.ts";
 import { createComputer, findFreePort, startOffice } from "../../tests/fixtures/office-process.ts";
 
-/** Система может долго проверять программу, которую запускают впервые. */
-const firstRun = { timeout: 5000 };
-
 const usualPath = "code/bakery/.gnomish/factory/gnomish";
 
 /** Приложение на компьютере с проектом `bakery`, у которого два клона. Исполняемый файл лежит в первом. */
@@ -113,17 +110,17 @@ test("Открытых страниц нет: когда страницу отк
   const { executable, open } = await openOffice();
   const events = await open();
   const areRunsOver = () => executable.runs().map(({ isAlive }) => isAlive());
-  await expect.poll(areRunsOver, firstRun).toEqual([false]);
+  await expect.poll(areRunsOver).toEqual([false]);
   events.stop();
   await open();
-  await expect.poll(areRunsOver, firstRun).toHaveLength(2);
+  await expect.poll(areRunsOver).toHaveLength(2);
 });
 
 // Scenario: observation/awaiting-tasks / Исполняемый файл одной фабрики молчит
 test("Приложение завершают, пока исполняемый файл молчит: остановлены оба", async () => {
   const { office, executable, open } = await openOffice((silent) => silent.beSilent());
   await open();
-  await expect.poll(() => executable.runs()[0]?.isAlive(), firstRun).toBe(true);
+  await expect.poll(() => executable.runs()[0]?.isAlive()).toBe(true);
   office.signal("SIGINT");
   expect(await office.finished).toBe(0);
   expect(office.stoppedInMs()).toBeLessThan(2000);
