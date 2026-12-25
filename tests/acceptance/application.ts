@@ -33,35 +33,34 @@ function createLauncher(computer: HumanComputer, port: number) {
 
   const start = async () => running ?? launch(["--no-open"]);
 
-  return {
-    environment,
-    locales,
-    /** Переводит часы приложения на это время сегодняшнего дня. Работающее приложение видит его сразу. */
-    setTime(time: string) {
-      const [hour = 0, minute = 0] = time.split(":").map(Number);
-      const wanted = new Date();
-      wanted.setHours(hour, minute, 1, 0);
-      writeFileSync(shiftFile, String(wanted.getTime() - Date.now()));
-    },
-    launch,
-    start,
-    /** Последняя набранная команда запуска. */
-    lastLaunch() {
-      const last = launched.at(-1);
-      if (!last) throw new Error("Приложение ещё не запускали");
-      return last;
-    },
-    async stop(signal: NodeJS.Signals) {
-      const office = await start();
-      office.signal(signal);
-      running = undefined;
-      return office.finished;
-    },
-    async close() {
-      await Promise.all(launched.map((office) => office.close()));
-      build?.remove();
-    },
-  };
+  async function stop(signal: NodeJS.Signals) {
+    const office = await start();
+    office.signal(signal);
+    running = undefined;
+    return office.finished;
+  }
+
+  /** Последняя набранная команда запуска. */
+  function lastLaunch() {
+    const last = launched.at(-1);
+    if (!last) throw new Error("Приложение ещё не запускали");
+    return last;
+  }
+
+  /** Переводит часы приложения на это время сегодняшнего дня. Работающее приложение видит его сразу. */
+  function setTime(time: string) {
+    const [hour = 0, minute = 0] = time.split(":").map(Number);
+    const wanted = new Date();
+    wanted.setHours(hour, minute, 1, 0);
+    writeFileSync(shiftFile, String(wanted.getTime() - Date.now()));
+  }
+
+  async function close() {
+    await Promise.all(launched.map((office) => office.close()));
+    build?.remove();
+  }
+
+  return { environment, locales, setTime, launch, start, lastLaunch, stop, close };
 }
 
 /** Приложение на компьютере человека. */
@@ -71,6 +70,25 @@ export async function createApplication(computer: HumanComputer) {
   const launcher = createLauncher(computer, names.port());
   const cleanups: (() => unknown)[] = [];
 
+  async function isAnswering(named?: string) {
+    const health = `http://127.0.0.1:${names.port(named)}/api/health`;
+    const answer = await fetch(health).catch(() => undefined);
+    return answer?.ok === true && (await answer.text()).includes("gnomish-office");
+  }
+
+  /** Сведения о фабриках, которые приложение присылает странице. */
+  async function readFound() {
+    await launcher.start();
+    const events = await readEvents(address());
+    cleanups.push(events.stop);
+    return events;
+  }
+
+  async function leave() {
+    for (const cleanup of cleanups) await cleanup();
+    await launcher.close();
+  }
+
   return {
     ...names,
     ...launcher,
@@ -78,22 +96,9 @@ export async function createApplication(computer: HumanComputer) {
     computer,
     address,
     cleanLater: (cleanup: () => unknown) => cleanups.push(cleanup),
-    async isAnswering(named?: string) {
-      const health = `http://127.0.0.1:${names.port(named)}/api/health`;
-      const answer = await fetch(health).catch(() => undefined);
-      return answer?.ok === true && (await answer.text()).includes("gnomish-office");
-    },
-    /** Сведения о фабриках, которые приложение присылает странице. */
-    async readFound() {
-      await launcher.start();
-      const events = await readEvents(address());
-      cleanups.push(events.stop);
-      return events;
-    },
-    async leave() {
-      for (const cleanup of cleanups) await cleanup();
-      await launcher.close();
-    },
+    isAnswering,
+    readFound,
+    leave,
   };
 }
 

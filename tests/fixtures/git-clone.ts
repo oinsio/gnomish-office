@@ -41,6 +41,13 @@ export function createGitClone(folder: string, mainBranch = "main") {
   const write = (ref: string, files: ReadonlyMap<string, string>) =>
     run(folder, ["fast-import", "--quiet", "--force"], commitStream(ref, files));
 
+  function writeFiles(files: ReadonlyMap<string, string>) {
+    for (const [path, text] of files) {
+      mkdirSync(dirname(join(folder, path)), { recursive: true });
+      writeFileSync(join(folder, path), text);
+    }
+  }
+
   return {
     folder,
     /** Записывает коммит в копию ветки, которую клон получил от общего хранилища. */
@@ -59,12 +66,7 @@ export function createGitClone(folder: string, mainBranch = "main") {
       run(folder, ["checkout", "--quiet", "--force", branch]);
     },
     commitOf: (branch: string) => run(folder, ["rev-parse", `refs/remotes/origin/${branch}`]),
-    writeFiles(files: ReadonlyMap<string, string>) {
-      for (const [path, text] of files) {
-        mkdirSync(dirname(join(folder, path)), { recursive: true });
-        writeFileSync(join(folder, path), text);
-      }
-    },
+    writeFiles,
     removeRepository: () => rmSync(join(folder, ".git"), { recursive: true }),
     remove: () => rmSync(folder, { recursive: true }),
     isPresent: () => existsSync(join(folder, ".git")),

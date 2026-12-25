@@ -70,6 +70,27 @@ export function createFakeGit(folder: string) {
         return { folder: runFolder, words, isAlive: () => isAlive(pid), pid };
       });
 
+  function runsIn(clone: string) {
+    if (!existsSync(clone)) return [];
+    const real = realpathSync(clone);
+    return allRuns().filter((run) => run.folder === real);
+  }
+
+  function workAgainIn(clone: string) {
+    for (const part of ["error", "delay"])
+      rmSync(answerFile(realpathSync(clone), part), { force: true });
+  }
+
+  /**
+   * Тест обрывает приложение без предупреждения, и молчащий Git остаётся без присмотра. Остальные
+   * запуски давно кончились, и их номер мог достаться чужой программе, поэтому их не трогаем.
+   */
+  function stopRuns() {
+    for (const run of allRuns()) {
+      if (isSlow(run.folder) && run.isAlive()) process.kill(-run.pid, "SIGKILL");
+    }
+  }
+
   return {
     environment: {
       REAL_GIT: findRealGit(),
@@ -78,29 +99,14 @@ export function createFakeGit(folder: string) {
       ...withoutComputerSettings,
     } satisfies NodeJS.ProcessEnv,
     programFolder: resolve("tests/fixtures/git-program"),
-    runsIn: (clone: string) => {
-      if (!existsSync(clone)) return [];
-      const real = realpathSync(clone);
-      return allRuns().filter((run) => run.folder === real);
-    },
+    runsIn,
     failIn: (clone: string, message: string) =>
       writeFileSync(answerFile(realpathSync(clone), "error"), `${message}\n`),
     answerAfter: (clone: string, seconds: number) =>
       writeFileSync(answerFile(realpathSync(clone), "delay"), String(seconds)),
     beSilentIn: (clone: string) =>
       writeFileSync(answerFile(realpathSync(clone), "delay"), longerThanTest),
-    workAgainIn(clone: string) {
-      for (const part of ["error", "delay"])
-        rmSync(answerFile(realpathSync(clone), part), { force: true });
-    },
-    /**
-     * Тест обрывает приложение без предупреждения, и молчащий Git остаётся без присмотра. Остальные
-     * запуски давно кончились, и их номер мог достаться чужой программе, поэтому их не трогаем.
-     */
-    stopRuns() {
-      for (const run of allRuns()) {
-        if (isSlow(run.folder) && run.isAlive()) process.kill(-run.pid, "SIGKILL");
-      }
-    },
+    workAgainIn,
+    stopRuns,
   };
 }

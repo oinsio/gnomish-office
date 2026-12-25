@@ -11,7 +11,7 @@ type OutgoingRequest = {
   body?: string;
 };
 
-function send(
+function sendRequest(
   port: number,
   { method, path, headers, body = "" }: OutgoingRequest,
 ): Promise<OfficeAnswer> {
@@ -40,26 +40,28 @@ export function createRequests(port: number) {
   let last: OfficeAnswer | undefined;
   let connection: Promise<unknown> = Promise.resolve();
 
-  return {
-    async send(outgoing: OutgoingRequest) {
-      last = await send(port, outgoing);
-    },
-    /** Просьба со своей страницы, такая же, как от кнопки. */
-    async ask(method: string, path: string, body?: object) {
-      last = await send(port, { method, path, headers: ownHeaders, body: JSON.stringify(body) });
-    },
-    connect(address: string) {
-      connection = fetch(address);
-      // Отказ проверит следующий шаг, до него ошибка не должна остановить тест.
-      connection.catch(() => undefined);
-    },
-    connection: () => connection,
-    remember(answer: OfficeAnswer) {
-      last = answer;
-    },
-    lastAnswer() {
-      if (!last) throw new Error("Приложение ещё ни о чём не просили");
-      return last;
-    },
-  };
+  function remember(answer: OfficeAnswer) {
+    last = answer;
+  }
+
+  function lastAnswer(): OfficeAnswer {
+    if (!last) throw new Error("Приложение ещё ни о чём не просили");
+    return last;
+  }
+
+  async function send(outgoing: OutgoingRequest) {
+    remember(await sendRequest(port, outgoing));
+  }
+
+  /** Просьба со своей страницы, такая же, как от кнопки. */
+  const ask = (method: string, path: string, body?: object) =>
+    send({ method, path, headers: ownHeaders, body: JSON.stringify(body) });
+
+  function connect(address: string) {
+    connection = fetch(address);
+    // Отказ проверит следующий шаг, до него ошибка не должна остановить тест.
+    connection.catch(() => undefined);
+  }
+
+  return { send, ask, remember, lastAnswer, connect, connection: () => connection };
 }

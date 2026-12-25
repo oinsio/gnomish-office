@@ -110,7 +110,7 @@ Given(
 When(
   /^исполняемый файл фабрики `(.+)` снова отвечает, что человека ждёт (\d+) задачи$/,
   ({ factoryFiles }, name: string, count: string) => {
-    factoryFiles.usual(name).failWith(undefined);
+    factoryFiles.usual(name).stopFailing();
     setAwaitingCount(factoryFiles, name, Number(count));
   },
 );
