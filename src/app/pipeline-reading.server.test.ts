@@ -44,20 +44,22 @@ async function openOffice(computer: Computer) {
     const events = await readEvents(office.address);
     onTestFinished(events.stop);
     const knowledge = () => events.pipelines()?.factories[0]?.knowledge;
+    const known = () => {
+      const current = knowledge();
+      return current?.state === "known"
+        ? current.pipeline.stages.map(({ name }) => name)
+        : current?.state;
+    };
+    const trouble = () => {
+      const current = knowledge();
+      return current?.state === "unknown" ? current.trouble : current?.state;
+    };
     return {
       interval: () => events.pipelines()?.checkIntervalSeconds,
       factories: () => events.pipelines()?.factories,
       brokenFile: () => events.pipelines()?.brokenSettingsFile,
-      known: () => {
-        const known = knowledge();
-        return known?.state === "known"
-          ? known.pipeline.stages.map(({ name }) => name)
-          : known?.state;
-      },
-      trouble: () => {
-        const known = knowledge();
-        return known?.state === "unknown" ? known.trouble : known?.state;
-      },
+      known,
+      trouble,
     };
   };
   return {
@@ -80,6 +82,17 @@ test.each(["master", "trunk"])("Основная ветка называется
   clone.knowMainBranch();
   const page = await (await openOffice(computer)).open();
   await expect.poll(page.known).toEqual(["specify", "deliver"]);
+});
+
+// Scenario: observation/pipeline-reading / Конвейер из основной ветки
+test("Компьютер занят, и каждый запуск Git идёт долго: конвейер всё равно прочитан", async () => {
+  const computer = createBakery(["code/bakery"]);
+  const clone = createGitClone(computer.at("code/bakery"));
+  clone.commitTo("main", pipelineOf("specify"));
+  clone.knowMainBranch();
+  computer.git.answerAfter(clone.folder, 0.3);
+  const page = await (await openOffice(computer)).open();
+  await expect.poll(page.known).toEqual(["specify"]);
 });
 
 // Scenario: observation/pipeline-reading / Рабочая папка стоит на другой ветке

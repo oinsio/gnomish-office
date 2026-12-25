@@ -25,9 +25,19 @@ async function openOffice(
     await expect.poll(events.last).toBeDefined();
     return events;
   };
+  const ask = async (method: string, wish: unknown, address = "hidden") => {
+    const response = await fetch(`${office.address}/api/${address}`, {
+      method,
+      headers: { origin: office.address, "content-type": "application/json" },
+      body: JSON.stringify(wish),
+    });
+    const text = await response.text();
+    return { status: response.status, answer: text ? JSON.parse(text) : undefined };
+  };
   return {
     computer,
     open,
+    ask,
     file: computer.at(".gnomish-office/hidden.json"),
     bakery: {
       kind: "factory",
@@ -36,15 +46,6 @@ async function openOffice(
       instanceName: "default",
     },
     newShop: { kind: "project", home: computer.at(".gnomish"), project: "new-shop" },
-    async ask(method: string, wish: unknown, address = "hidden") {
-      const response = await fetch(`${office.address}/api/${address}`, {
-        method,
-        headers: { origin: office.address, "content-type": "application/json" },
-        body: JSON.stringify(wish),
-      });
-      const text = await response.text();
-      return { status: response.status, answer: text ? JSON.parse(text) : undefined };
-    },
   };
 }
 

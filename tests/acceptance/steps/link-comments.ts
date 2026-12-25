@@ -104,7 +104,7 @@ Given("в списке исключений назван файл, которо�
 Then("ошибка указывает на строку этой записи", ({ linkedProject }) => {
   const lines = linkedProject.files.get(exceptionsList)?.split("\n") ?? [];
   const line = lines.findIndex((text) => text.startsWith("- ")) + 1;
-  expect(linkedProject.lastRun().problems).toMatchObject([{ file: exceptionsList, line }]);
+  expect(linkedProject.checks.lastRun().problems).toMatchObject([{ file: exceptionsList, line }]);
 });
 
 const addComment = (project: LinkedProject, path: string, line: number, comment: string) => {
@@ -159,11 +159,11 @@ Given(
 Then(
   "ошибка указывает на {value}, строку {int}",
   ({ linkedProject }, file: string, line: number) => {
-    expect(linkedProject.lastRun().problems).toMatchObject([{ file, line }]);
+    expect(linkedProject.checks.lastRun().problems).toMatchObject([{ file, line }]);
   },
 );
 
 Then("ошибка показывает верный вид комментария", ({ linkedProject }) => {
-  const [problem] = linkedProject.lastRun().problems;
+  const [problem] = linkedProject.checks.lastRun().problems;
   expect(problem?.advice).toContain("`// Scenario: ");
 });

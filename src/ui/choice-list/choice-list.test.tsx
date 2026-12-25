@@ -123,6 +123,52 @@ test("Поиск сужает список: после закрытия введ
   expect(shown()).toEqual(twelve);
 });
 
+/** Список, в котором выбирать то можно, то нельзя. Так бывает, когда связь с приложением пропала. */
+function showChangeable() {
+  const page = (isChangeable: boolean) => (
+    <WithTexts>
+      <FactoryList
+        caption="Фабрика"
+        placeholder="Выберите фабрику"
+        choices={twelve.map(toChoice)}
+        chosenId={undefined}
+        onChoose={vi.fn()}
+        isChangeable={isChangeable}
+      />
+      <button type="button">Дальше</button>
+    </WithTexts>
+  );
+  const { rerender } = render(page(true));
+  return {
+    user: userEvent.setup(),
+    forbid: () => rerender(page(false)),
+    allow: () => rerender(page(true)),
+  };
+}
+
+test("Выбирать снова можно: список остаётся закрытым и не забирает фокус", async () => {
+  const { user, forbid, allow } = showChangeable();
+  const next = screen.getByRole("button", { name: "Дальше" });
+  await user.click(row());
+  forbid();
+  next.focus();
+  allow();
+  expect(list()).toBeNull();
+  expect(document.activeElement).toBe(next);
+});
+
+// Scenario: ui/choice-list / Поиск сужает список
+test("Поиск сужает список: выбирать стало нельзя, и введённый текст забывается", async () => {
+  const { user, forbid, allow } = showChangeable();
+  await user.click(row());
+  await user.keyboard("wea");
+  forbid();
+  allow();
+  await user.click(row());
+  expect(search()).toHaveProperty("value", "");
+  expect(shown()).toEqual(twelve);
+});
+
 const focused = () => document.activeElement?.textContent;
 
 // Scenario: ui/choice-list / Поиск и выбор с клавиатуры

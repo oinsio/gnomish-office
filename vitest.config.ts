@@ -20,7 +20,16 @@ export default defineConfig({
   test: {
     projects: [
       fastTests,
-      { test: { name: "thorough", include: thoroughTests, testTimeout: 20_000 } },
+      {
+        test: {
+          name: "thorough",
+          include: thoroughTests,
+          testTimeout: 20_000,
+          // Эти тесты идут вместе с браузером, и на занятом компьютере программы запускаются долго.
+          // Обычной секунды не хватает, чтобы шесть раз подряд запустить Git.
+          expect: { poll: { timeout: 10_000 } },
+        },
+      },
       {
         test: {
           name: "package",

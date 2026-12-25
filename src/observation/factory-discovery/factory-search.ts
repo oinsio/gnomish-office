@@ -85,14 +85,12 @@ export function startFactorySearch(
   }
 
   const stopRefreshing = [refreshPlaces, refreshHidden].map((refresh) => readRepeatedly(refresh));
-  return {
-    list: () => list,
-    refreshPlaces,
-    refreshHidden,
-    stop: () => {
-      isStopped = true;
-      for (const stop of stopRefreshing) stop();
-      watchHomes([]);
-    },
-  };
+
+  function stop() {
+    isStopped = true;
+    for (const stopReading of stopRefreshing) stopReading();
+    watchHomes([]);
+  }
+
+  return { list: () => list, refreshPlaces, refreshHidden, stop };
 }

@@ -81,6 +81,44 @@ const createPipelines = (
     tell,
   });
 
+/** Открывает страницы. За фабриками наблюдает, только пока открыта хотя бы одна страница. */
+function createPageOpening(
+  discovery: FactoryDiscovery,
+  pages: ReturnType<typeof createPages>,
+  watch: ReturnType<typeof createFactoryWatch>,
+) {
+  let stopDiscovery: (() => void) | undefined;
+
+  function openPage(listener: PageListener): OpenPage {
+    const page: Page = { listener, openFactory: undefined };
+    const stopList = discovery.subscribe(listener.acceptList);
+    pages.add(page);
+    stopDiscovery ??= discovery.subscribe(watch.follow);
+
+    function showFactory(factory: Factory | undefined) {
+      page.openFactory = factory;
+      watch.followAwaiting();
+    }
+
+    function close() {
+      stopList();
+      pages.remove(page);
+      if (pages.hasNone()) stopWatching();
+      else watch.followAwaiting();
+    }
+
+    return { showFactory, close };
+  }
+
+  function stopWatching() {
+    stopDiscovery?.();
+    stopDiscovery = undefined;
+    watch.stop();
+  }
+
+  return openPage;
+}
+
 /** Всё, что приложение знает о фабриках компьютера и о чём его могут попросить. */
 export function createObservation(
   settings: ObservationSettings,
@@ -93,32 +131,7 @@ export function createObservation(
   const startBoard = createBoardStart(environment);
   const pipelines = createPipelines(settings, environment, clock, pages.pipelines.publish);
   const watch = createFactoryWatch({ pages, executables, startBoard, pipelines, clock });
-  let stopDiscovery: (() => void) | undefined;
-
-  function openPage(listener: PageListener): OpenPage {
-    const page: Page = { listener, openFactory: undefined };
-    const stopList = discovery.subscribe(listener.acceptList);
-    pages.add(page);
-    stopDiscovery ??= discovery.subscribe(watch.follow);
-    return {
-      showFactory(factory) {
-        page.openFactory = factory;
-        watch.followAwaiting();
-      },
-      close() {
-        stopList();
-        pages.remove(page);
-        if (pages.hasNone()) stopWatching();
-        else watch.followAwaiting();
-      },
-    };
-  }
-
-  function stopWatching() {
-    stopDiscovery?.();
-    stopDiscovery = undefined;
-    watch.stop();
-  }
+  const openPage = createPageOpening(discovery, pages, watch);
 
   const isFound = async (factory: Factory) => includesFactory(await readList(discovery), factory);
 
@@ -127,6 +140,16 @@ export function createObservation(
     const result = await change();
     if (result.outcome === ExecutableOutcome.changed) await watch.refresh();
     return result;
+  }
+
+  async function refreshAwaiting(factory: Factory): Promise<RefreshAnswer> {
+    if (!(await isFound(factory))) return { outcome: RefreshOutcome.refused };
+    watch.awaiting.askNow(factory);
+    return { outcome: RefreshOutcome.asked };
+  }
+
+  async function stopPrograms() {
+    await Promise.all([watch.awaiting.stopPrograms(), pipelines.stopPrograms()]);
   }
 
   return {
@@ -140,14 +163,8 @@ export function createObservation(
       changeExecutable(factory, () => executables.chooseClone(factory, clone)),
     choosePath: (factory, typed) =>
       changeExecutable(factory, () => executables.choosePath(factory, typed)),
-    async refreshAwaiting(factory) {
-      if (!(await isFound(factory))) return { outcome: RefreshOutcome.refused };
-      watch.awaiting.askNow(factory);
-      return { outcome: RefreshOutcome.asked };
-    },
+    refreshAwaiting,
     setCheckInterval: pipelines.setCheckInterval,
-    async stopPrograms() {
-      await Promise.all([watch.awaiting.stopPrograms(), pipelines.stopPrograms()]);
-    },
+    stopPrograms,
   };
 }

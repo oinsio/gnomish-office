@@ -79,25 +79,27 @@ function toAnswer(run: ProgramRun): GitAnswer | PipelineTrouble {
 export function createGitRuns(startGit: StartGit) {
   const running = new Map<StartedProgram, string>();
 
-  return {
-    async run(request: GitRequest): Promise<GitAnswer | PipelineTrouble> {
-      const program = startGit(request);
-      running.set(program, request.clone);
-      void program.run.then(() => running.delete(program));
-      const run = await within(gitLimitMs, program.run);
-      if (run !== late) return toAnswer(run);
-      // Об отказе говорим сразу, а останавливается программа своим чередом.
-      void program.stop();
-      return { reason: PipelineTrouble.gitSilent };
-    },
-    /** Ждёт, пока в клоне не останется работающих запусков. */
-    async whenStopped(clone: string): Promise<void> {
-      const programs = [...running].filter(([, place]) => place === clone);
-      await Promise.all(programs.map(([program]) => program.run));
-    },
-    async stopAll(): Promise<void> {
-      await Promise.all([...running.keys()].map((program) => program.stop(graceAtExitMs)));
-    },
-  };
+  async function run(request: GitRequest): Promise<GitAnswer | PipelineTrouble> {
+    const program = startGit(request);
+    running.set(program, request.clone);
+    void program.run.then(() => running.delete(program));
+    const finished = await within(gitLimitMs, program.run);
+    if (finished !== late) return toAnswer(finished);
+    // Об отказе говорим сразу, а останавливается программа своим чередом.
+    void program.stop();
+    return { reason: PipelineTrouble.gitSilent };
+  }
+
+  /** Ждёт, пока в клоне не останется работающих запусков. */
+  async function whenStopped(clone: string): Promise<void> {
+    const programs = [...running].filter(([, place]) => place === clone);
+    await Promise.all(programs.map(([program]) => program.run));
+  }
+
+  async function stopAll(): Promise<void> {
+    await Promise.all([...running.keys()].map((program) => program.stop(graceAtExitMs)));
+  }
+
+  return { run, whenStopped, stopAll };
 }
 export type GitRuns = ReturnType<typeof createGitRuns>;

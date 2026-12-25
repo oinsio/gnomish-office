@@ -10,16 +10,16 @@ const nothingOpened = "about:blank";
 /** Считает, сколько раз страница обновилась сама после того, как её открыл человек. */
 function createRefreshCounter(page: Page) {
   let loads = 0;
-  return {
-    /** Начинает считать. `already` говорит, сколько раз страницу уже открыли. */
-    countRefreshes(already = 0) {
-      loads = already;
-      page.on("load", () => {
-        loads += 1;
-      });
-    },
-    refreshes: () => Math.max(loads - 1, 0),
-  };
+
+  /** Начинает считать. `already` говорит, сколько раз страницу уже открыли. */
+  function countRefreshes(already = 0) {
+    loads = already;
+    page.on("load", () => {
+      loads += 1;
+    });
+  }
+
+  return { countRefreshes, refreshes: () => Math.max(loads - 1, 0) };
 }
 
 const requestsAboutFolders = /\/api\/(folders|search-places)/;
@@ -30,6 +30,7 @@ const askedFolder = (request: Request) =>
 
 /** Ответы приложения про папки. Сценарий может их дождаться, задержать и отпустить. */
 function createFolderAnswers(page: Page) {
+  /** Задержанные ответы: папка и функция, которая отпускает ответ про неё. */
   const held = new Map<string, () => void>();
 
   /** Второй кадр начинается, когда страница уже показала ответ. Иначе следующий шаг опередил бы её. */
@@ -38,39 +39,43 @@ function createFolderAnswers(page: Page) {
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
     );
 
-  return {
-    async holdAnswer(folder: string) {
-      const { promise, resolve } = Promise.withResolvers<void>();
-      held.set(folder, resolve);
-      await page.route(requestsAboutFolders, async (route) => {
-        if (askedFolder(route.request()) === folder) await promise;
-        await route.fallback();
-      });
-    },
-    async releaseAnswer(folder: string) {
-      const answered = page.waitForResponse(
-        (response) => askedFolder(response.request()) === folder,
-      );
-      held.get(folder)?.();
-      await (await answered).finished();
-      await waitUntilShown();
-    },
-    /** Входит в папку и ждёт, пока страница её покажет. Задержанный сценарием ответ не ждёт. */
-    async enterFolder(name: string, click: () => Promise<void>) {
-      const asked = page.waitForRequest((request) => askedFolder(request)?.endsWith(`/${name}`));
-      await click();
-      const request = await asked;
-      if (held.has(askedFolder(request))) return;
-      await (await request.response())?.finished();
-      await waitUntilShown();
-    },
-  };
+  async function holdAnswer(folder: string) {
+    const { promise: released, resolve: release } = Promise.withResolvers<void>();
+    held.set(folder, release);
+    await page.route(requestsAboutFolders, async (route) => {
+      if (askedFolder(route.request()) === folder) await released;
+      await route.fallback();
+    });
+  }
+
+  async function releaseAnswer(folder: string) {
+    const answered = page.waitForResponse((response) => askedFolder(response.request()) === folder);
+    held.get(folder)?.();
+    await (await answered).finished();
+    await waitUntilShown();
+  }
+
+  /** Входит в папку и ждёт, пока страница её покажет. Задержанный сценарием ответ не ждёт. */
+  async function enterFolder(name: string, click: () => Promise<void>) {
+    const asked = page.waitForRequest((request) => askedFolder(request)?.endsWith(`/${name}`));
+    await click();
+    const request = await asked;
+    if (held.has(askedFolder(request))) return;
+    await (await request.response())?.finished();
+    await waitUntilShown();
+  }
+
+  return { holdAnswer, releaseAnswer, enterFolder };
 }
 
 /** То, что человек находит на странице. Имена из сценария `real` превращает в настоящие. */
 function findOnPage(page: Page, real: (text: string) => string) {
   const row = (caption: RegExp) => page.getByRole("button", { name: caption });
   const options = page.getByRole("option");
+  // У выбранного варианта стиль добавляет к имени галочку, поэтому ищем по тексту.
+  const option = (name: string) =>
+    options.filter({ has: page.getByText(real(name), { exact: true }) });
+  const factoryGroups = page.locator(".factories-section").getByRole("group");
   const settingsOf = (name: string) => page.getByRole("group", { name, exact: true });
   // В окне выбора папки есть свой список, он сюда не входит.
   const places = page.locator(".search-places > ul");
@@ -82,23 +87,16 @@ function findOnPage(page: Page, real: (text: string) => string) {
     options,
     /** Названия вариантов без сведений, которые стоят рядом с ними. */
     optionNames: options.locator(".choice-name"),
-    // У выбранного варианта стиль добавляет к имени галочку, поэтому ищем по тексту.
-    option: (name: string) => options.filter({ has: page.getByText(real(name), { exact: true }) }),
+    option,
     /** Сведения рядом с названием варианта: состояние и число задач. */
-    optionDetails: (name: string) =>
-      options
-        .filter({ has: page.getByText(real(name), { exact: true }) })
-        .locator(".choice-details > span"),
+    optionDetails: (name: string) => option(name).locator(".choice-details > span"),
     refreshButton: page.getByRole("button", { name: /^(Обновить|Узнаём задачи)$/ }),
     tasks: page.locator(".awaiting-tasks > li"),
     overview: page.locator(".factory-overview"),
     settingsHint: page.getByRole("button", { name: "Открыть настройки" }),
-    factoryGroups: page.locator(".factories-section").getByRole("group"),
+    factoryGroups,
     /** Выбор клона и сохранение пути к исполняемому файлу. */
-    executableButtons: page
-      .locator(".factories-section")
-      .getByRole("group")
-      .locator(".choice-list-row, form button"),
+    executableButtons: factoryGroups.locator(".choice-list-row, form button"),
     ...findInFactoriesSection(page),
     hiddenHint: page.locator(".hidden-hint"),
     settingsOf,
@@ -135,37 +133,45 @@ function createNavigation(page: Page, application: Application, { list }: Visibl
     if (await list.isVisible()) await page.keyboard.press("Escape");
   }
 
+  async function openMainPage() {
+    if (!isOpen()) await visit();
+  }
+
+  /** Страница настроек, откуда бы человек на неё ни шёл. */
+  async function enterSettings() {
+    if (isInSettings()) return;
+    if (!isOpen()) return visit("/settings");
+    await closeList();
+    await openSettings();
+  }
+
+  async function leaveSettings() {
+    if (isInSettings()) await page.getByRole("button", { name: "Назад" }).click();
+  }
+
+  /** Человек идёт по странице клавишей Tab, пока фокус не встанет куда нужно. */
+  async function tabTo(target: Locator) {
+    await expect(target).toBeVisible();
+    for (let count = 0; count < longestTabPath; count++) {
+      await page.keyboard.press("Tab");
+      if (await target.evaluate((element) => element === document.activeElement)) return;
+    }
+    throw new Error("Клавишей Tab до этого места не дойти");
+  }
+
   return {
     visit,
     isOpen,
     /** Путь открытой страницы, например `/settings`. */
     address: () => new URL(page.url()).pathname,
+    openMainPage,
     openSettings,
+    enterSettings,
+    leaveSettings,
     closeList,
-    async openMainPage() {
-      if (!isOpen()) await visit();
-    },
-    async leaveSettings() {
-      if (isInSettings()) await page.getByRole("button", { name: "Назад" }).click();
-    },
-    /** Страница настроек, откуда бы человек на неё ни шёл. */
-    async enterSettings() {
-      if (isInSettings()) return;
-      if (!isOpen()) return visit("/settings");
-      await closeList();
-      await openSettings();
-    },
+    tabTo,
     /** Человек закрыл страницу. Браузер помнит его выбор. */
     close: () => page.goto(nothingOpened),
-    /** Человек идёт по странице клавишей Tab, пока фокус не встанет куда нужно. */
-    async tabTo(target: Locator) {
-      await expect(target).toBeVisible();
-      for (let count = 0; count < longestTabPath; count++) {
-        await page.keyboard.press("Tab");
-        if (await target.evaluate((element) => element === document.activeElement)) return;
-      }
-      throw new Error("Клавишей Tab до этого места не дойти");
-    },
   };
 }
 
@@ -204,11 +210,36 @@ export function createSite(page: Page, application: Application) {
     reason: "Менять места поиска можно, только когда есть связь с приложением.",
   };
 
-  const openLanguages = async () => {
+  async function openFactories() {
+    await openMainPage();
+    await leaveSettings();
+    if (await list.isHidden()) await factoryRow.click();
+    await expect(list).toBeVisible();
+  }
+
+  async function chooseFactory(name: string) {
+    await openMainPage();
+    await factoryRow.click();
+    await option(name).click();
+  }
+
+  async function openLanguages() {
     if (!isOpen()) await visit("/settings");
     await languageRow.click();
     await expect(list).toBeVisible();
-  };
+  }
+
+  async function chooseLanguage(name: string) {
+    await openLanguages();
+    await options.filter({ hasText: name }).click();
+  }
+
+  async function addPlace(home: string) {
+    application.computer.addPath(home, "projects/");
+    await application.start();
+    await application.ask("POST", "/api/search-places", { path: real(home) });
+    places.push(home);
+  }
 
   return {
     ...visible,
@@ -220,28 +251,11 @@ export function createSite(page: Page, application: Application) {
     ...createFolderAnswers(page),
     askFromForeignPage: (address: string, wish: object) =>
       askFromForeignPage(page, application, address, wish),
-    async openFactories() {
-      await openMainPage();
-      await leaveSettings();
-      if (await list.isHidden()) await factoryRow.click();
-      await expect(list).toBeVisible();
-    },
-    async chooseFactory(name: string) {
-      await openMainPage();
-      await factoryRow.click();
-      await option(name).click();
-    },
+    openFactories,
+    chooseFactory,
     openLanguages,
-    async chooseLanguage(name: string) {
-      await openLanguages();
-      await options.filter({ hasText: name }).click();
-    },
-    async addPlace(home: string) {
-      application.computer.addPath(home, "projects/");
-      await application.start();
-      await application.ask("POST", "/api/search-places", { path: real(home) });
-      places.push(home);
-    },
+    chooseLanguage,
+    addPlace,
   };
 }
 

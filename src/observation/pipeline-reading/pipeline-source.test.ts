@@ -199,6 +199,38 @@ test.each([
   expect(await read({ ...git, startGit })).toEqual(expected);
 });
 
+test.each([
+  [
+    "вместо файлов в коммите папки",
+    { end: "exited" as const, code: 0, output: "a1 tree 3\nxyz\na2 tree 3\nxyz\n", errors: "" },
+    { reason: "noPipeline" },
+  ],
+  [
+    "ответ оборван на размере файла",
+    { end: "exited" as const, code: 0, output: "a1 blob 10", errors: "" },
+    { reason: "gitFailed", message: "a1 blob 10" },
+  ],
+  [
+    "Git назвал файлы, но завершился с ошибкой",
+    {
+      end: "exited" as const,
+      code: 128,
+      output: "a1 blob 0\n\na2 blob 0\n\n",
+      errors: "fatal: сбой",
+    },
+    { reason: "gitFailed", message: "fatal: сбой" },
+  ],
+  ["Git пропал с компьютера", { end: "missing" as const }, { reason: "gitMissing" }],
+])("Чтение файлов коммита: %s", async (_case, run, expected) => {
+  const git = createMemoryGit();
+  git.commitStages(clone, ["specify"]);
+  const startGit: typeof git.startGit = (request) =>
+    request.words[0] === "cat-file"
+      ? { run: Promise.resolve(run), stop: async () => undefined }
+      : git.startGit(request);
+  expect(await read({ ...git, startGit })).toEqual(expected);
+});
+
 // Scenario: observation/pipeline-reading / Git не отвечает
 test.each([
   [29, ["specify"], false],

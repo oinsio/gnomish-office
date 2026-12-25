@@ -93,13 +93,13 @@ export function startProgram(
   // Программа могла завершиться, не дочитав вход. Чем она кончила, скажет код завершения.
   child.stdin?.on("error", () => undefined);
   child.stdin?.end(input);
-  return {
-    run,
-    async stop(graceMs = usualGraceMs) {
-      signalGroup(child, "SIGTERM");
-      const forced = setTimeout(() => signalGroup(child, "SIGKILL"), graceMs);
-      await run;
-      clearTimeout(forced);
-    },
-  };
+
+  async function stop(graceMs = usualGraceMs) {
+    signalGroup(child, "SIGTERM");
+    const forced = setTimeout(() => signalGroup(child, "SIGKILL"), graceMs);
+    await run;
+    clearTimeout(forced);
+  }
+
+  return { run, stop };
 }

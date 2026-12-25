@@ -1,12 +1,11 @@
 import { writeFileSync } from "node:fs";
 import { expect, onTestFinished, test } from "vitest";
+import { createClockShift } from "../../tests/fixtures/clock-shift.ts";
 import { readEvents } from "../../tests/fixtures/event-reader.ts";
 import { type FakeExecutable, placeExecutable } from "../../tests/fixtures/fake-executable.ts";
 import { createComputer, findFreePort, startOffice } from "../../tests/fixtures/office-process.ts";
 
-/** Система может долго проверять программу, которую запускают впервые. */
-const firstRun = { timeout: 5000 };
-
+const oneMinuteMs = 60_000;
 const usualPath = "code/bakery/.gnomish/factory/gnomish";
 
 /** Приложение на компьютере с проектом `bakery`, у которого два клона. Исполняемый файл лежит в первом. */
@@ -25,30 +24,25 @@ async function openOffice(prepare: (executable: FakeExecutable) => void = () => 
   register("bakery");
   const executable = placeExecutable(computer.at(usualPath));
   prepare(executable);
-  const office = await startOffice(computer, await findFreePort());
+  const clock = createClockShift(computer.at("time-shift.txt"));
+  const office = await startOffice(computer, await findFreePort(), clock.environment);
   onTestFinished(office.close);
   const factory = { home: computer.at(".gnomish"), project: "bakery", instanceName: "default" };
-  return {
-    computer,
-    office,
-    executable,
-    factory,
-    register,
-    async open() {
-      const events = await readEvents(office.address);
-      onTestFinished(events.stop);
-      await expect.poll(events.details).toBeDefined();
-      return events;
-    },
-    async ask(address: string, wish: unknown) {
-      const response = await fetch(`${office.address}/api/${address}`, {
-        method: "POST",
-        headers: { origin: office.address, "content-type": "application/json" },
-        body: JSON.stringify(wish),
-      });
-      return { status: response.status, answer: await response.text().then(parse) };
-    },
+  const open = async () => {
+    const events = await readEvents(office.address);
+    onTestFinished(events.stop);
+    await expect.poll(events.details).toBeDefined();
+    return events;
   };
+  const ask = async (address: string, wish: unknown) => {
+    const response = await fetch(`${office.address}/api/${address}`, {
+      method: "POST",
+      headers: { origin: office.address, "content-type": "application/json" },
+      body: JSON.stringify(wish),
+    });
+    return { status: response.status, answer: await response.text().then(parse) };
+  };
+  return { computer, office, clock, executable, factory, register, open, ask };
 }
 
 const parse = (text: string) => (text ? JSON.parse(text) : undefined);
@@ -108,22 +102,32 @@ test("Страница называет открытую фабрику по н�
   expect((await ask("open-factory", { connection: "none", factory: null })).status).toBe(200);
 });
 
+// Scenario: observation/awaiting-tasks / Человек открыл другую фабрику
+test("Человек открыл другую фабрику: прошла минута, и её исполняемый файл запущен снова", async () => {
+  const { clock, executable, factory, ask, open } = await openOffice();
+  const events = await open();
+  await expect.poll(() => events.awaiting()?.[0]?.knowledge.state).toBe("known");
+  clock.shiftBy(oneMinuteMs);
+  await ask("open-factory", { connection: events.connection(), factory });
+  await expect.poll(executable.runs).toHaveLength(2);
+});
+
 // Scenario: observation/awaiting-tasks / Открытых страниц нет
 test("Открытых страниц нет: когда страницу открыли снова, исполняемый файл запущен сразу", async () => {
   const { executable, open } = await openOffice();
   const events = await open();
   const areRunsOver = () => executable.runs().map(({ isAlive }) => isAlive());
-  await expect.poll(areRunsOver, firstRun).toEqual([false]);
+  await expect.poll(areRunsOver).toEqual([false]);
   events.stop();
   await open();
-  await expect.poll(areRunsOver, firstRun).toHaveLength(2);
+  await expect.poll(areRunsOver).toHaveLength(2);
 });
 
 // Scenario: observation/awaiting-tasks / Исполняемый файл одной фабрики молчит
 test("Приложение завершают, пока исполняемый файл молчит: остановлены оба", async () => {
   const { office, executable, open } = await openOffice((silent) => silent.beSilent());
   await open();
-  await expect.poll(() => executable.runs()[0]?.isAlive(), firstRun).toBe(true);
+  await expect.poll(() => executable.runs()[0]?.isAlive()).toBe(true);
   office.signal("SIGINT");
   expect(await office.finished).toBe(0);
   expect(office.stoppedInMs()).toBeLessThan(2000);

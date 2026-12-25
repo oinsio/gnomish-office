@@ -11,6 +11,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, delimiter, join, resolve } from "node:path";
+import { withoutComputerSettings } from "./git-settings.ts";
+import { isAlive } from "./running-process.ts";
 
 const longerThanTest = "600";
 const runFile = /^\d+\.run$/;
@@ -32,15 +34,6 @@ export function findRealGit(): string {
     .find(isRunnable);
   if (!found) throw new Error("Для тестов нужна программа git");
   return found;
-}
-
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -69,39 +62,43 @@ export function createFakeGit(folder: string) {
         return { folder: runFolder, words, isAlive: () => isAlive(pid), pid };
       });
 
+  function runsIn(clone: string) {
+    if (!existsSync(clone)) return [];
+    const real = realpathSync(clone);
+    return allRuns().filter((run) => run.folder === real);
+  }
+
+  function workAgainIn(clone: string) {
+    for (const part of ["error", "delay"])
+      rmSync(answerFile(realpathSync(clone), part), { force: true });
+  }
+
+  /**
+   * Тест обрывает приложение без предупреждения, и молчащий Git остаётся без присмотра. Остальные
+   * запуски давно кончились, и их номер мог достаться чужой программе, поэтому их не трогаем.
+   */
+  function stopRuns() {
+    for (const run of allRuns()) {
+      if (isSlow(run.folder) && run.isAlive()) process.kill(-run.pid, "SIGKILL");
+    }
+  }
+
   return {
     environment: {
       REAL_GIT: findRealGit(),
       GIT_RUNS_FOLDER: runsFolder,
       GIT_ANSWERS_FOLDER: answersFolder,
-      /** Настройки Git этого компьютера не должны влиять на временный. */
-      GIT_CONFIG_GLOBAL: "/dev/null",
-      GIT_CONFIG_NOSYSTEM: "1",
+      ...withoutComputerSettings,
     } satisfies NodeJS.ProcessEnv,
     programFolder: resolve("tests/fixtures/git-program"),
-    runsIn: (clone: string) => {
-      if (!existsSync(clone)) return [];
-      const real = realpathSync(clone);
-      return allRuns().filter((run) => run.folder === real);
-    },
+    runsIn,
     failIn: (clone: string, message: string) =>
       writeFileSync(answerFile(realpathSync(clone), "error"), `${message}\n`),
     answerAfter: (clone: string, seconds: number) =>
       writeFileSync(answerFile(realpathSync(clone), "delay"), String(seconds)),
     beSilentIn: (clone: string) =>
       writeFileSync(answerFile(realpathSync(clone), "delay"), longerThanTest),
-    workAgainIn(clone: string) {
-      for (const part of ["error", "delay"])
-        rmSync(answerFile(realpathSync(clone), part), { force: true });
-    },
-    /**
-     * Тест обрывает приложение без предупреждения, и молчащий Git остаётся без присмотра. Остальные
-     * запуски давно кончились, и их номер мог достаться чужой программе, поэтому их не трогаем.
-     */
-    stopRuns() {
-      for (const run of allRuns()) {
-        if (isSlow(run.folder) && run.isAlive()) process.kill(-run.pid, "SIGKILL");
-      }
-    },
+    workAgainIn,
+    stopRuns,
   };
 }

@@ -74,7 +74,7 @@ export function createPipelineWatch({ source, settings, clock, tell }: Surroundi
   /** Перечитывает настройки и начинает сверять клоны названных фабрик. */
   async function applySettings() {
     current = await settings.read();
-    schedule.setInterval(current.checkIntervalSeconds);
+    schedule.changeInterval(current.checkIntervalSeconds);
     followClones();
   }
 
@@ -91,31 +91,32 @@ export function createPipelineWatch({ source, settings, clock, tell }: Surroundi
     tellAll();
   }
 
+  /** Вызывается после каждого чтения сведений о фабриках. */
+  function follow(factories: readonly FactoryWithClone[]) {
+    followed = factories;
+    if (current) followClones();
+    else void applySettings();
+  }
+
+  async function setCheckInterval(seconds: unknown): Promise<IntervalAnswer> {
+    const answer = await settings.setCheckInterval(seconds);
+    await applySettings();
+    return answer;
+  }
+
+  /** Открытых страниц не осталось. Начатое чтение доходит до конца. */
   function stop() {
     followed = undefined;
     followClones();
   }
 
-  return {
-    /** Вызывается после каждого чтения сведений о фабриках. */
-    follow(factories: readonly FactoryWithClone[]) {
-      followed = factories;
-      if (current) followClones();
-      else void applySettings();
-    },
-    async setCheckInterval(seconds: unknown): Promise<IntervalAnswer> {
-      const answer = await settings.setCheckInterval(seconds);
-      await applySettings();
-      return answer;
-    },
-    /** Открытых страниц не осталось. Начатое чтение доходит до конца. */
-    stop,
-    /** Приложение завершается, поэтому Git нужно остановить. */
-    stopPrograms() {
-      // Иначе вместо остановленного Git сразу началась бы просроченная сверка.
-      stop();
-      return source.stopAll();
-    },
-  };
+  /** Приложение завершается, поэтому Git нужно остановить. */
+  function stopPrograms() {
+    // Иначе вместо остановленного Git сразу началась бы просроченная сверка.
+    stop();
+    return source.stopAll();
+  }
+
+  return { follow, setCheckInterval, stop, stopPrograms };
 }
 export type PipelineWatch = ReturnType<typeof createPipelineWatch>;

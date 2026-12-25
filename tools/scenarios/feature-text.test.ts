@@ -56,6 +56,14 @@ test("Сценарий, который сейчас не выполняется,
   expect(lines.filter((line) => line === "@skipped")).toHaveLength(1);
 });
 
+test("Пропустить сценарий нельзя, если перед заголовком нет пустой строки", () => {
+  const tight = "# Настройки\n#### Scenario: Первый\n- **WHEN** шаг\n#### Scenario: Второй\n";
+  const skipped = (scenario: string) => scenario === "Второй";
+  expect(() => toFeatureText("ui/settings-page", tight, skipped)).toThrow(
+    "ui/settings-page, строка 4: перед сценарием, который не выполняется, нужна пустая строка",
+  );
+});
+
 test.each([
   ["шаг без ключевого слова", "- человек нажимает Esc"],
   ["продолжение шага на новой строке", "и ждёт"],

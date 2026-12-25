@@ -37,23 +37,26 @@ const msInSecond = 1000;
 const decode = (bytes: string) => Buffer.from(bytes, "latin1").toString("utf8");
 const failure = ({ output, errors }: GitAnswer) => describeGitFailure(errors || decode(output));
 
-/** Тексты файлов из ответа `cat-file` в порядке вопроса. Если ответ не разобрать, возвращает `undefined`. */
-function splitFiles(output: string, count: number): (string | undefined)[] | undefined {
-  const texts: (string | undefined)[] = [];
+/** Git ответил, что искомого нет. Если он при этом на что-то жалуется, это отказ. */
+const hasFoundNothing = ({ code, errors }: GitAnswer) => code === nothingFound && !errors;
+
+/**
+ * Тексты файлов из ответа `cat-file`. Git отвечает о путях в том порядке, в котором его спросили.
+ * Пути, по которому файла нет, нет и в итоге. Если ответ не разобрать, возвращает `undefined`.
+ */
+function parseFiles(output: string, paths: readonly string[]): Map<string, string> | undefined {
+  const texts = new Map<string, string>();
   let position = 0;
-  while (texts.length < count) {
+  for (const path of paths) {
     const lineEnd = output.indexOf("\n", position);
     const header = output.slice(position, lineEnd);
     position = lineEnd + 1;
-    if (missingHeader.test(header)) {
-      texts.push(undefined);
-      continue;
-    }
+    if (missingHeader.test(header)) continue;
     const [, kind, size] = fileHeader.exec(header) ?? [];
     if (lineEnd < 0 || size === undefined) return undefined;
-    const bytes = output.slice(position, position + Number(size));
-    texts.push(kind === blob ? decode(bytes) : undefined);
-    position += Number(size) + 1;
+    const textEnd = position + Number(size);
+    if (kind === blob) texts.set(path, decode(output.slice(position, textEnd)));
+    position = textEnd + 1;
   }
   return texts;
 }
@@ -70,46 +73,43 @@ export function createGitRepository({ run }: GitRuns, clone: string) {
   ): Promise<string | PipelineTrouble> {
     const answer = await ask(words);
     if (isTrouble(answer)) return answer;
-    if (absent && answer.code === nothingFound && !answer.errors) return absent;
+    if (absent && hasFoundNothing(answer)) return absent;
     const line = answer.output.trim();
     return answer.code === 0 && expected.test(line) ? line : failure(answer);
   }
 
-  return {
-    /** Название основной ветки проекта, как её знает клон. */
-    async findMainBranch(): Promise<string | PipelineTrouble> {
-      const ref = await askLine(wordsFor.mainBranch(), new RegExp(`^${branchFolder}\\S+$`), {
-        reason: PipelineTrouble.mainBranchUnknown,
-      });
-      return isTrouble(ref) ? ref : ref.slice(branchFolder.length);
-    },
-    async findCommit(branch: string): Promise<string | PipelineTrouble> {
-      const missing: PipelineTrouble = { reason: PipelineTrouble.branchMissing, branch };
-      if (!isPossibleBranch(branch)) return missing;
-      return askLine(wordsFor.commit(branch), commitId, missing);
-    },
-    async readTime(commit: string): Promise<Temporal.Instant | PipelineTrouble> {
-      const time = await askLine(wordsFor.time(commit), seconds);
-      if (isTrouble(time)) return time;
-      return Temporal.Instant.fromEpochMilliseconds(Number(time) * msInSecond);
-    },
-    /** Тексты файлов коммита. Файла, которого в нём нет, нет и в ответе. */
-    async readFiles(
-      commit: string,
-      paths: readonly string[],
-    ): Promise<Map<string, string> | PipelineTrouble> {
-      const input = paths.map((path) => `${commit}:${path}\n`).join("");
-      const answer = await ask(wordsFor.files(), input);
-      if (isTrouble(answer)) return answer;
-      const texts = answer.code === 0 && splitFiles(answer.output, paths.length);
-      if (!texts) return failure(answer);
-      return new Map(
-        paths.flatMap((path, place) => {
-          const text = texts[place];
-          return text === undefined ? [] : [[path, text]];
-        }),
-      );
-    },
-  };
+  /** Название основной ветки проекта, как её знает клон. */
+  async function findMainBranch(): Promise<string | PipelineTrouble> {
+    const ref = await askLine(wordsFor.mainBranch(), new RegExp(`^${branchFolder}\\S+$`), {
+      reason: PipelineTrouble.mainBranchUnknown,
+    });
+    return isTrouble(ref) ? ref : ref.slice(branchFolder.length);
+  }
+
+  async function findCommit(branch: string): Promise<string | PipelineTrouble> {
+    const missing: PipelineTrouble = { reason: PipelineTrouble.branchMissing, branch };
+    if (!isPossibleBranch(branch)) return missing;
+    return askLine(wordsFor.commit(branch), commitId, missing);
+  }
+
+  async function readTime(commit: string): Promise<Temporal.Instant | PipelineTrouble> {
+    const time = await askLine(wordsFor.time(commit), seconds);
+    if (isTrouble(time)) return time;
+    return Temporal.Instant.fromEpochMilliseconds(Number(time) * msInSecond);
+  }
+
+  /** Тексты файлов коммита. Файла, которого в нём нет, нет и в ответе. */
+  async function readFiles(
+    commit: string,
+    paths: readonly string[],
+  ): Promise<Map<string, string> | PipelineTrouble> {
+    const input = paths.map((path) => `${commit}:${path}\n`).join("");
+    const answer = await ask(wordsFor.files(), input);
+    if (isTrouble(answer)) return answer;
+    if (answer.code !== 0) return failure(answer);
+    return parseFiles(answer.output, paths) ?? failure(answer);
+  }
+
+  return { findMainBranch, findCommit, readTime, readFiles };
 }
 export type GitRepository = ReturnType<typeof createGitRepository>;

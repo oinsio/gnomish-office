@@ -20,16 +20,18 @@ export type SelectedFactoryState = {
 
 // Requirement: ui/factory-choice / Какая фабрика открыта сначала
 export function createSelectedFactory() {
-  return createStore<SelectedFactoryState>((set, get) => ({
-    selected: readStoredChoice(storedName, factorySchema),
-    choose: (factory) => {
+  return createStore<SelectedFactoryState>((set, get) => {
+    function choose(factory: Factory) {
       set({ selected: factory });
       storeChoice(storedName, factory);
-    },
-    acceptFound: (factories) => {
+    }
+
+    function acceptFound(factories: readonly Factory[]) {
       if (!get().selected && factories.length === 1) set({ selected: factories[0] });
-    },
-  }));
+    }
+
+    return { selected: readStoredChoice(storedName, factorySchema), choose, acceptFound };
+  });
 }
 
 /** Что показывает страница: открытую фабрику, сообщение о скрытой или пропавшей или просьбу выбрать. */

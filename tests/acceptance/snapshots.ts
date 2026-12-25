@@ -7,10 +7,21 @@ const rewritePeriodMs = 300;
 
 type Snapshot = {
   state: string;
+  /** Возраст снимка. Без него снимок записан сейчас и один раз. */
   ageSeconds?: number;
   intervalSeconds?: number;
   version?: number;
 };
+
+/** «Записан 0 секунд назад» означает, что фабрика работает прямо сейчас и пишет дальше. */
+const isWrittenConstantly = ({ ageSeconds }: Snapshot) => ageSeconds === 0;
+
+const describeTask = (taskId: string) => ({
+  taskId,
+  stage: "implement",
+  attempt: 1,
+  since: "2026-01-15T12:00:00Z",
+});
 
 /** Снимки, которые фабрики записывают о себе. */
 export function createSnapshots(computer: HumanComputer) {
@@ -18,65 +29,69 @@ export function createSnapshots(computer: HumanComputer) {
   const lastWritten = new Map<string, Date>();
   const tasks = new Map<string, string[]>();
 
+  const tasksOf = (name: string) => tasks.get(name) ?? [];
+  const writtenAt = (name: string) => lastWritten.get(name);
+
   const snapshotFile = (name: string) =>
     computer.real(`${annaHome}/projects/${name}/serve/default/snapshot.json`);
 
-  function stopRewriting(name: string) {
-    clearInterval(rewriting.get(name));
-    rewriting.delete(name);
-  }
-
   /** Фабрика заменяет снимок целиком, поэтому половину файла никто не увидит. */
-  function replaceSnapshot(name: string, content: string) {
+  function replaceFile(name: string, content: string) {
     const file = snapshotFile(name);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(`${file}.tmp`, content);
     renameSync(`${file}.tmp`, file);
   }
 
-  function writeSnapshot(name: string, snapshot: Snapshot) {
+  function writeOnce(name: string, snapshot: Snapshot) {
     const { state, ageSeconds = 0, intervalSeconds = 30, version = 1 } = snapshot;
-    const entries = (tasks.get(name) ?? []).map((taskId) => ({
-      taskId,
-      stage: "implement",
-      attempt: 1,
-      since: "2026-01-15T12:00:00Z",
-    }));
-    const writtenAt = new Date(Date.now() - ageSeconds * 1000);
-    lastWritten.set(name, writtenAt);
-    const lifecycle = { state, reason: null };
-    const slots = { capacity: 1, entries };
-    replaceSnapshot(
-      name,
-      JSON.stringify({ version, writtenAt, intervalSeconds, lifecycle, slots }),
-    );
+    const time = new Date(Date.now() - ageSeconds * 1000);
+    lastWritten.set(name, time);
+    const content = {
+      version,
+      writtenAt: time,
+      intervalSeconds,
+      lifecycle: { state, reason: null },
+      slots: { capacity: 1, entries: tasksOf(name).map(describeTask) },
+    };
+    replaceFile(name, JSON.stringify(content));
   }
 
-  return {
-    write(name: string, snapshot: Snapshot) {
-      stopRewriting(name);
-      writeSnapshot(name, snapshot);
-      // «Записан 0 секунд назад» означает, что фабрика работает прямо сейчас и пишет дальше.
-      if (snapshot.ageSeconds !== 0) return;
-      rewriting.set(
-        name,
-        setInterval(() => writeSnapshot(name, snapshot), rewritePeriodMs),
-      );
-    },
-    writtenAt: (name: string) => lastWritten.get(name),
-    stopWriting: stopRewriting,
-    writeDamaged: (name: string) => replaceSnapshot(name, '{"version":1,"writtenAt'),
-    remove: (name: string) => rmSync(snapshotFile(name), { force: true }),
-    tasksOf: (name: string) => tasks.get(name) ?? [],
-    /** Фабрика взяла или отпустила задачу и сразу записала об этом. */
-    changeTasks(name: string, taskIds: string[]) {
-      tasks.set(name, taskIds);
-      writeSnapshot(name, { state: "running" });
-    },
-    stopAll() {
-      for (const name of [...rewriting.keys()]) stopRewriting(name);
-    },
-  };
+  function keepWriting(name: string, snapshot: Snapshot) {
+    const timer = setInterval(() => writeOnce(name, snapshot), rewritePeriodMs);
+    rewriting.set(name, timer);
+  }
+
+  function stopWriting(name: string) {
+    clearInterval(rewriting.get(name));
+    rewriting.delete(name);
+  }
+
+  function write(name: string, snapshot: Snapshot) {
+    stopWriting(name);
+    writeOnce(name, snapshot);
+    if (isWrittenConstantly(snapshot)) keepWriting(name, snapshot);
+  }
+
+  function writeDamaged(name: string) {
+    replaceFile(name, '{"version":1,"writtenAt');
+  }
+
+  /** Фабрика взяла или отпустила задачу и сразу записала об этом. */
+  function changeTasks(name: string, taskIds: string[]) {
+    tasks.set(name, taskIds);
+    writeOnce(name, { state: "running" });
+  }
+
+  function remove(name: string) {
+    rmSync(snapshotFile(name), { force: true });
+  }
+
+  function stopAll() {
+    for (const name of [...rewriting.keys()]) stopWriting(name);
+  }
+
+  return { write, writeDamaged, changeTasks, tasksOf, writtenAt, stopWriting, stopAll, remove };
 }
 
 export type Snapshots = ReturnType<typeof createSnapshots>;

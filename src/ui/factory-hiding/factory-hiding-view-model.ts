@@ -72,17 +72,21 @@ function nameRecord(record: HiddenRecord, defaultHome: string | undefined): stri
 
 /** Просьбы скрыть и вернуть, их итог и последний отказ. */
 function useHidingRequests() {
-  const { t } = useTranslation();
-  const [announcement, setAnnouncement] = useState<{ text: string }>();
-  const [refusal, setRefusal] = useState<{ id: string; text: string }>();
+  const { t, i18n } = useTranslation();
+  const [announcement, setAnnouncement] = useState<{ text: string; language: string }>();
+  const [refusal, setRefusal] = useState<{ id: string; answer: Failure }>();
   /** О каких записях приложение ещё не ответило. */
   const unanswered = useRef(new Set<string>());
+
+  // Объявление на новом языке программа чтения с экрана прочла бы ещё раз, хотя ничего не случилось.
+  if (announcement && announcement.language !== i18n.language) setAnnouncement(undefined);
 
   /** Пока приложение отвечает о записи, новое нажатие у неё ничего не делает. */
   async function ask(
     record: HiddenRecord,
     request: HidingRequests["hide"],
-    doneText: string,
+    /** Вызывается после ответа и берёт текст на языке, который выбран к этому времени. */
+    describeDone: () => string,
   ): Promise<void> {
     const id = hiddenRecordKey(record);
     if (unanswered.current.has(id)) return;
@@ -91,14 +95,14 @@ function useHidingRequests() {
     unanswered.current.delete(id);
     if (answer.outcome === HidingOutcome.accepted) {
       setRefusal(undefined);
-      setAnnouncement({ text: doneText });
+      setAnnouncement({ text: describeDone(), language: i18n.language });
     } else {
-      setRefusal({ id, text: describeRefusal(answer, t) });
+      setRefusal({ id, answer });
     }
   }
 
   const refusalOf = (record: HiddenRecord) =>
-    refusal?.id === hiddenRecordKey(record) ? refusal.text : undefined;
+    refusal?.id === hiddenRecordKey(record) ? describeRefusal(refusal.answer, t) : undefined;
   return { announcement, ask, refusalOf };
 }
 
@@ -108,7 +112,7 @@ function useHidingRequests() {
 /** Что человек может скрыть и что он уже скрыл. */
 export function useFactoryHiding(settings: FactoryHidingSettings): FactoryHidingModel {
   const { list, isConnected, requests } = settings;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { announcement, ask, refusalOf } = useHidingRequests();
   const file = list?.brokenHiddenFile;
   const isChangeable = isConnected && !file;
@@ -116,7 +120,8 @@ export function useFactoryHiding(settings: FactoryHidingSettings): FactoryHiding
 
   function hideButton(record: HiddenRecord): HidingButton {
     const name = shortName(record);
-    const hide = () => void ask(record, requests.hide, t(`hiding.${record.kind}.hidden`, { name }));
+    const hide = () =>
+      void ask(record, requests.hide, () => i18n.t(`hiding.${record.kind}.hidden`, { name }));
     return {
       text: t("hiding.hide"),
       label: t(`hiding.${record.kind}.hide`, { name }),
@@ -128,7 +133,7 @@ export function useFactoryHiding(settings: FactoryHidingSettings): FactoryHiding
   function revealButton(record: HiddenRecord): HidingButton {
     const name = shortName(record);
     const reveal = () =>
-      void ask(record, requests.reveal, t(`hiding.${record.kind}.revealed`, { name }));
+      void ask(record, requests.reveal, () => i18n.t(`hiding.${record.kind}.revealed`, { name }));
     return {
       text: t("hiding.reveal"),
       label: t(`hiding.${record.kind}.reveal`, { name }),

@@ -1,11 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
 import { defineBddProject } from "playwright-bdd";
+import { resultsFile } from "./tools/change-selection/browser-results.ts";
 
 /** Сценарии из спецификаций и то, что видно только в настоящем браузере. */
 export default defineConfig({
   fullyParallel: true,
   forbidOnly: true,
-  reporter: "line",
+  // Второй отчёт читает полная проверка, чтобы назвать сценарии, которые пропустил бы отбор.
+  reporter: [["line"], ["json", { outputFile: resultsFile }]],
   use: { ...devices["Desktop Chrome"], locale: "ru-RU", trace: "retain-on-failure" },
   projects: [
     { name: "browser", testDir: "tests/browser" },

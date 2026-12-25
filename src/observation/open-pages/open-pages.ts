@@ -15,62 +15,64 @@ export type PageListener = {
   acceptPipelines: (pipelines: Pipelines) => void;
 };
 
-/** Рассылает сведения и помнит последние. То же самое второй раз не отправляет. */
-function createBroadcast<Message>(send: (message: Message) => void) {
-  let last: Message | undefined;
-  return {
-    publish(message: Message) {
-      if (JSON.stringify(message) === JSON.stringify(last)) return;
-      last = message;
-      send(message);
-    },
-    last: () => last,
-    forget: () => {
-      last = undefined;
-    },
-  };
-}
-
 export type Page = { listener: PageListener; openFactory: Factory | undefined };
+
+/** Рассылает страницам сведения одного вида и помнит последние. */
+function createBroadcast<Message>(
+  pages: ReadonlySet<Page>,
+  send: (listener: PageListener, message: Message) => void,
+) {
+  let last: Message | undefined;
+
+  /** То же самое второй раз не отправляет. */
+  function publish(message: Message) {
+    if (JSON.stringify(message) === JSON.stringify(last)) return;
+    last = message;
+    for (const { listener } of pages) send(listener, message);
+  }
+
+  function sendLastTo({ listener }: Page) {
+    if (last) send(listener, last);
+  }
+
+  function forget() {
+    last = undefined;
+  }
+
+  return { publish, sendLastTo, forget };
+}
 
 /** Открытые страницы. Новая страница сразу получает последние сведения. */
 export function createPages() {
   const pages = new Set<Page>();
-  const toEach = (act: (listener: PageListener) => void) => {
-    for (const { listener } of pages) act(listener);
-  };
-  const details = createBroadcast<FactoryDetails>((message) =>
-    toEach(({ acceptDetails }) => acceptDetails(message)),
+  const details = createBroadcast<FactoryDetails>(pages, (listener, message) =>
+    listener.acceptDetails(message),
   );
-  const awaiting = createBroadcast<AwaitingTasks>((message) =>
-    toEach(({ acceptAwaiting }) => acceptAwaiting(message)),
+  const awaiting = createBroadcast<AwaitingTasks>(pages, (listener, message) =>
+    listener.acceptAwaiting(message),
   );
-  const pipelines = createBroadcast<Pipelines>((message) =>
-    toEach(({ acceptPipelines }) => acceptPipelines(message)),
+  const pipelines = createBroadcast<Pipelines>(pages, (listener, message) =>
+    listener.acceptPipelines(message),
   );
+  const broadcasts = [details, awaiting, pipelines];
 
-  return {
-    details,
-    awaiting,
-    pipelines,
-    hasNone: () => pages.size === 0,
-    add(page: Page) {
-      const lastDetails = details.last();
-      const lastAwaiting = awaiting.last();
-      if (lastDetails) page.listener.acceptDetails(lastDetails);
-      if (lastAwaiting) page.listener.acceptAwaiting(lastAwaiting);
-      const lastPipelines = pipelines.last();
-      if (lastPipelines) page.listener.acceptPipelines(lastPipelines);
-      pages.add(page);
-    },
-    remove(page: Page) {
-      pages.delete(page);
-      if (pages.size > 0) return;
-      details.forget();
-      awaiting.forget();
-      pipelines.forget();
-    },
-    isOpenSomewhere: (factory: Factory) =>
-      [...pages].some(({ openFactory }) => openFactory && isSameFactory(openFactory, factory)),
-  };
+  /** Отдаёт новой странице последние сведения. Дальше она получает их вместе с остальными. */
+  function add(page: Page) {
+    for (const broadcast of broadcasts) broadcast.sendLastTo(page);
+    pages.add(page);
+  }
+
+  /** После последней страницы забывает сведения, потому что к приходу новой они устареют. */
+  function remove(page: Page) {
+    pages.delete(page);
+    if (pages.size > 0) return;
+    for (const broadcast of broadcasts) broadcast.forget();
+  }
+
+  const isOpenSomewhere = (factory: Factory) =>
+    [...pages].some(({ openFactory }) => openFactory && isSameFactory(openFactory, factory));
+
+  const hasNone = () => pages.size === 0;
+
+  return { details, awaiting, pipelines, add, remove, isOpenSomewhere, hasNone };
 }

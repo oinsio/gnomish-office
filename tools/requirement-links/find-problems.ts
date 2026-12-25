@@ -1,6 +1,7 @@
 import type { Catalog } from "./catalog.ts";
 import { checkComment } from "./check-comments.ts";
 import { checkExceptions } from "./check-exceptions.ts";
+import { checkMarks } from "./check-marks.ts";
 import { checkForgotten, checkNumbers } from "./check-numbers.ts";
 import { checkSpec } from "./check-specs.ts";
 import { checkTasks } from "./check-tasks.ts";
@@ -22,5 +23,6 @@ export function findProblems(project: Project, catalog: Catalog): Problem[] {
     ...project.comments.flatMap((comment) => checkComment(comment, catalog)),
     ...checkExceptions(project, catalog),
     ...specs.flatMap((spec) => checkSpec(spec, numbers)),
+    ...checkMarks(specs, project, catalog),
   ].sort(byPlace);
 }

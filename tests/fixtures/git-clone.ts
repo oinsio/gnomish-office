@@ -1,19 +1,16 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { findRealGit } from "./fake-git.ts";
+import { withoutComputerSettings } from "./git-settings.ts";
+import { writeFiles } from "./write-files.ts";
 
 const git = findRealGit();
 /** У каждого следующего коммита своя дата, поэтому и номер у него другой. */
 let commitTime = Date.parse("2026-01-14T21:30:00Z") / 1000;
 const oneMinute = 60;
 
-/** Настройки Git этого компьютера не должны влиять на временное хранилище. */
-const environment: NodeJS.ProcessEnv = {
-  PATH: process.env.PATH,
-  GIT_CONFIG_GLOBAL: "/dev/null",
-  GIT_CONFIG_NOSYSTEM: "1",
-};
+const environment: NodeJS.ProcessEnv = { PATH: process.env.PATH, ...withoutComputerSettings };
 
 function run(folder: string, words: string[], input?: string): string {
   const result = spawnSync(git, words, { cwd: folder, env: environment, input, encoding: "utf8" });
@@ -63,12 +60,8 @@ export function createGitClone(folder: string, mainBranch = "main") {
       run(folder, ["checkout", "--quiet", "--force", branch]);
     },
     commitOf: (branch: string) => run(folder, ["rev-parse", `refs/remotes/origin/${branch}`]),
-    writeFiles(files: ReadonlyMap<string, string>) {
-      for (const [path, text] of files) {
-        mkdirSync(dirname(join(folder, path)), { recursive: true });
-        writeFileSync(join(folder, path), text);
-      }
-    },
+    /** Правит файлы в рабочей папке клона, но коммита не делает. */
+    writeFiles: (files: ReadonlyMap<string, string>) => writeFiles(folder, files),
     removeRepository: () => rmSync(join(folder, ".git"), { recursive: true }),
     remove: () => rmSync(folder, { recursive: true }),
     isPresent: () => existsSync(join(folder, ".git")),
