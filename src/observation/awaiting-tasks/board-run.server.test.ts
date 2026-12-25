@@ -9,6 +9,7 @@ import {
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { placeExecutable } from "../../../tests/fixtures/fake-executable.ts";
+import { isAlive } from "../../../tests/fixtures/running-process.ts";
 import { createTemporaryFolder } from "../../../tests/fixtures/temporary-folder.ts";
 import { createBoardStart } from "./board-run.ts";
 
@@ -99,14 +100,6 @@ test("Слишком длинный ответ обрывается", async () =
   writeProgram(path, "yes");
   expect(await start({ clone, executable: path }).run).toEqual({ end: "tooLong" });
 });
-
-const isAlive = (pid: number) => {
-  try {
-    return process.kill(pid, 0);
-  } catch {
-    return false;
-  }
-};
 
 // Scenario: observation/awaiting-tasks / Исполняемый файл не отвечает
 test.each([

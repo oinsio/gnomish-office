@@ -8,6 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { isAlive } from "./running-process.ts";
 
 /**
  * Подставной исполняемый файл фабрики. Отвечает содержимым файла, который лежит рядом, и записывает,
@@ -26,15 +27,6 @@ cat "$0.answer"
 
 const allowedToRun = 0o755;
 const longerThanTest = "600";
-
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /** Задача в ответе исполняемого файла. */
 export type BoardRow = { id: string; title: string; parkReason: string };

@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { basename, delimiter, join, resolve } from "node:path";
 import { withoutComputerSettings } from "./git-settings.ts";
+import { isAlive } from "./running-process.ts";
 
 const longerThanTest = "600";
 const runFile = /^\d+\.run$/;
@@ -33,15 +34,6 @@ export function findRealGit(): string {
     .find(isRunnable);
   if (!found) throw new Error("Для тестов нужна программа git");
   return found;
-}
-
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**
