@@ -36,8 +36,8 @@ export function createComputer(paths: readonly string[] = [], browserExitCode = 
       HOME: home,
       LC_ALL: "ru_RU.UTF-8",
     } satisfies NodeJS.ProcessEnv,
-    /** Программы, без которых не обойтись, но среди них нет `git`. */
-    pathWithoutGit: `${commands}:/bin`,
+    /** Системных папок здесь нет: на Linux `git` лежит и в `/usr/bin`, и в `/bin`. */
+    pathWithoutGit: commands,
     remove() {
       git.stopRuns();
       folder.remove();
