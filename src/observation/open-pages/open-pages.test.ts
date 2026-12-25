@@ -32,6 +32,26 @@ test("Фабрику остановили при открытой страниц
   expect(page.listener.acceptDetails).toHaveBeenLastCalledWith(stopped);
 });
 
+test.each([
+  ["первая", 0],
+  ["вторая", 1],
+] as const)(
+  "Открыли вторую страницу: %s получила сведения каждого вида один раз",
+  (_page, index) => {
+    const pages = createPages();
+    const opened = [createPage(), createPage()] as const;
+    pages.add(opened[0]);
+    pages.details.publish(running);
+    pages.awaiting.publish([]);
+    pages.pipelines.publish(pipelines);
+    pages.add(opened[1]);
+    const { listener } = opened[index];
+    expect(listener.acceptDetails).toHaveBeenCalledExactlyOnceWith(running);
+    expect(listener.acceptAwaiting).toHaveBeenCalledExactlyOnceWith([]);
+    expect(listener.acceptPipelines).toHaveBeenCalledExactlyOnceWith(pipelines);
+  },
+);
+
 test("Закрыли последнюю страницу: новая не получает того, что могло устареть", () => {
   const pages = createPages();
   const [first, second, late] = [createPage(), createPage(), createPage()];

@@ -49,48 +49,52 @@ export function createKnownTargets() {
   const asking = new Set<string>();
   let followed: AskedFactory[] = [];
 
-  return {
-    /** Помнит ровно о парах названных фабрик. Для каждой пары говорит, открыта ли её фабрика. */
-    follow(factories: readonly FollowedFactory[]): Map<string, boolean> {
-      followed = factories.map(({ factory, executable, isOpen }) => ({
-        factory,
-        isOpen,
-        target: findTarget(executable),
-      }));
-      const pairs = findPairs(followed);
-      for (const key of known.keys()) if (!pairs.has(key)) known.delete(key);
-      for (const [key, { target }] of pairs) {
-        if (!known.has(key)) known.set(key, { target, knowledge: nothingKnown });
-      }
-      return new Map(Array.from(pairs, ([key, { isOpen }]) => [key, isOpen]));
-    },
-    /** Пары нужных фабрик. Общая для нескольких фабрик пара названа один раз. */
-    keysOf: (isWanted: (factory: Factory) => boolean) =>
-      new Set(
-        followed.flatMap(({ factory, target }) =>
-          isWanted(factory) && !isTrouble(target) ? [targetKey(target)] : [],
-        ),
-      ),
-    startAsking(key: string): AskingTarget | undefined {
-      const target = known.get(key)?.target;
-      if (target) asking.add(key);
-      return target;
-    },
-    accept(key: string, answer: AwaitingList | AskingTrouble, now: Temporal.Instant) {
-      asking.delete(key);
-      const current = known.get(key);
-      // Клон могли поменять, пока шёл запрос. Тогда о прежнем уже ничего не помнят.
-      if (current) current.knowledge = afterAnswer(current.knowledge, answer, now);
-    },
-    describe: (): AwaitingTasks =>
-      followed.map(({ factory, target }) => {
-        if (isTrouble(target)) {
-          const knowledge = { state: Knowledge.unknown, trouble: target };
-          return { factory, knowledge, isAsking: false };
-        }
-        const key = targetKey(target);
-        const knowledge = known.get(key)?.knowledge ?? nothingKnown;
-        return { factory, knowledge, isAsking: asking.has(key) };
-      }),
-  };
+  /** Помнит ровно о парах названных фабрик. Для каждой пары говорит, открыта ли её фабрика. */
+  function follow(factories: readonly FollowedFactory[]): Map<string, boolean> {
+    followed = factories.map(({ factory, executable, isOpen }) => ({
+      factory,
+      isOpen,
+      target: findTarget(executable),
+    }));
+    const pairs = findPairs(followed);
+    for (const key of known.keys()) if (!pairs.has(key)) known.delete(key);
+    for (const [key, { target }] of pairs) {
+      if (!known.has(key)) known.set(key, { target, knowledge: nothingKnown });
+    }
+    return new Map(Array.from(pairs, ([key, { isOpen }]) => [key, isOpen]));
+  }
+
+  /** Пары нужных фабрик. Общая для нескольких фабрик пара названа один раз. */
+  function keysOf(isWanted: (factory: Factory) => boolean): Set<string> {
+    const wanted = followed.filter(({ factory }) => isWanted(factory));
+    return new Set(findPairs(wanted).keys());
+  }
+
+  function startAsking(key: string): AskingTarget | undefined {
+    const target = known.get(key)?.target;
+    if (target) asking.add(key);
+    return target;
+  }
+
+  function accept(key: string, answer: AwaitingList | AskingTrouble, now: Temporal.Instant) {
+    asking.delete(key);
+    const current = known.get(key);
+    // Клон могли поменять, пока шёл запрос. Тогда о прежнем уже ничего не помнят.
+    if (current) current.knowledge = afterAnswer(current.knowledge, answer, now);
+  }
+
+  function describeFactory({ factory, target }: AskedFactory): AwaitingTasks[number] {
+    if (isTrouble(target)) {
+      const knowledge = { state: Knowledge.unknown, trouble: target };
+      return { factory, knowledge, isAsking: false };
+    }
+    const key = targetKey(target);
+    const knowledge = known.get(key)?.knowledge ?? nothingKnown;
+    return { factory, knowledge, isAsking: asking.has(key) };
+  }
+
+  /** Что известно о задачах каждой названной фабрики. */
+  const describe = (): AwaitingTasks => followed.map(describeFactory);
+
+  return { follow, keysOf, startAsking, accept, describe };
 }
