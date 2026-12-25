@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
+import { writeFiles } from "../tests/fixtures/write-files.ts";
 
 const allowedCode: Record<string, string> = {
   "src/app/main.ts": `import { readFileSync } from "node:fs"; import { find } from "../observation/discovery.ts"; export default [readFileSync, find];`,
@@ -28,10 +29,7 @@ function checkBoundaries(changed: Record<string, string> = {}): string {
     copyFileSync(file, join(folder, file));
   }
   symlinkSync(resolve("node_modules"), join(folder, "node_modules"));
-  for (const [path, code] of Object.entries({ ...allowedCode, ...changed })) {
-    mkdirSync(dirname(join(folder, path)), { recursive: true });
-    writeFileSync(join(folder, path), code);
-  }
+  writeFiles(folder, Object.entries({ ...allowedCode, ...changed }));
   const { stdout, stderr } = spawnSync(
     "node_modules/.bin/depcruise",
     ["src", "--config", ".dependency-cruiser.js"],

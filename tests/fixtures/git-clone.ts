@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { findRealGit } from "./fake-git.ts";
 import { withoutComputerSettings } from "./git-settings.ts";
+import { writeFiles } from "./write-files.ts";
 
 const git = findRealGit();
 /** У каждого следующего коммита своя дата, поэтому и номер у него другой. */
@@ -41,13 +42,6 @@ export function createGitClone(folder: string, mainBranch = "main") {
   const write = (ref: string, files: ReadonlyMap<string, string>) =>
     run(folder, ["fast-import", "--quiet", "--force"], commitStream(ref, files));
 
-  function writeFiles(files: ReadonlyMap<string, string>) {
-    for (const [path, text] of files) {
-      mkdirSync(dirname(join(folder, path)), { recursive: true });
-      writeFileSync(join(folder, path), text);
-    }
-  }
-
   return {
     folder,
     /** Записывает коммит в копию ветки, которую клон получил от общего хранилища. */
@@ -66,7 +60,8 @@ export function createGitClone(folder: string, mainBranch = "main") {
       run(folder, ["checkout", "--quiet", "--force", branch]);
     },
     commitOf: (branch: string) => run(folder, ["rev-parse", `refs/remotes/origin/${branch}`]),
-    writeFiles,
+    /** Правит файлы в рабочей папке клона, но коммита не делает. */
+    writeFiles: (files: ReadonlyMap<string, string>) => writeFiles(folder, files),
     removeRepository: () => rmSync(join(folder, ".git"), { recursive: true }),
     remove: () => rmSync(folder, { recursive: true }),
     isPresent: () => existsSync(join(folder, ".git")),

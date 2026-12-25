@@ -1,6 +1,7 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, relative } from "node:path";
 import { editFile, type ProjectFiles } from "./linked-project.ts";
+import { writeFiles } from "./write-files.ts";
 
 const settings = [".gitignore", ".dependency-cruiser.js", "package.json", "tsconfig.json"];
 const emptyCode = "export {};\n";
@@ -47,13 +48,7 @@ export function createCheckedFiles() {
     editFile(files, path, (text) => importLine + text);
   }
 
-  function writeTo(root: string) {
-    for (const [path, text] of files) {
-      mkdirSync(dirname(join(root, path)), { recursive: true });
-      writeFileSync(join(root, path), text);
-    }
-  }
-
+  const writeTo = (root: string) => writeFiles(root, files);
   const has = (path: string) => files.has(path);
   const textOf = (path: string) => files.get(path);
 

@@ -1,7 +1,8 @@
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { chmodSync } from "node:fs";
+import { join } from "node:path";
 import { editFile, linkedProjectFiles } from "../fixtures/linked-project.ts";
 import { createTemporaryFolder } from "../fixtures/temporary-folder.ts";
+import { writeFiles } from "../fixtures/write-files.ts";
 import { createLinkChecks } from "./link-checks.ts";
 
 export const changeFile = (change: string, file: string) => `openspec/changes/${change}/${file}`;
@@ -19,10 +20,7 @@ export function createLinkedProject() {
   const forbidden: string[] = [];
 
   function writeToDisk() {
-    for (const [path, text] of files) {
-      mkdirSync(dirname(join(folder.path, path)), { recursive: true });
-      writeFileSync(join(folder.path, path), text);
-    }
+    writeFiles(folder.path, files);
     for (const path of forbidden) chmodSync(join(folder.path, path), 0o000);
   }
 
