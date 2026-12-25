@@ -6,8 +6,9 @@ Given("все связи проекта верны", ({ linkedProject }) => {
   expect(linkedProject.files.size).toBeGreaterThan(0);
 });
 
-When("агент запускает проверку связей", ({ linkedProject }) => {
+When("агент запускает проверку связей", ({ linkedProject, lastCheck }) => {
   linkedProject.check();
+  Object.assign(lastCheck, linkedProject.lastRun());
 });
 
 const expectProblems = (project: LinkedProject, count: number) => {
@@ -33,9 +34,8 @@ Then("найдены две ошибки", ({ linkedProject }) => {
   expectProblems(linkedProject, 2);
 });
 
-Then("проверка завершается с признаком ошибки", ({ linkedProject }) => {
-  const { exitCode, output } = linkedProject.lastRun();
-  expect(exitCode, output).toBe(1);
+Then("проверка завершается с признаком ошибки", ({ lastCheck }) => {
+  expect(lastCheck.exitCode, lastCheck.output).toBe(1);
 });
 
 Then("ошибка называет {value}", ({ linkedProject }, name: string) => {
