@@ -1,7 +1,14 @@
 import type { Stage } from "../../workshop/pipeline.ts";
+import { type CubePlace, placeAtBench, placeOnFloor } from "./gnome-places.ts";
 import { type Area, type Hall, type Placement, spread, Turn } from "./placement.ts";
 
-export type Station = { name: string; area: Area };
+/** Участок этапа. Мест на полу столько же, сколько верстаков. */
+export type Station = {
+  name: string;
+  area: Area;
+  benches: CubePlace[];
+  floorSeats: CubePlace[];
+};
 
 const benchStep = { x: 3.2, z: 3.7 };
 /** Свободный пол вокруг верстаков участка. */
@@ -35,7 +42,7 @@ export function arrangeStations(stages: readonly Stage[], workbenches: number) {
   const { columns, rows } = chooseGrid(stages.length, step);
   const rowPlaces = spread(rows, step.depth);
 
-  const stations = rowPlaces.flatMap((z, row): Station[] => {
+  const areas = rowPlaces.flatMap((z, row) => {
     const inRow = stages.slice(row * columns, (row + 1) * columns);
     const places = spread(inRow.length, step.width);
     // Каждый второй ряд идёт обратно, поэтому следующий участок всегда рядом с прежним.
@@ -46,12 +53,24 @@ export function arrangeStations(stages: readonly Stage[], workbenches: number) {
     }));
   });
 
-  const placeWorkbenches = ({ area }: Station): Placement[] =>
+  const placeWorkbenches = (area: Area): Placement[] =>
     spread(benches.rows, benchStep.z, area.z)
       .flatMap((z) => spread(benches.columns, benchStep.x, area.x).map((x) => ({ x, z })))
       .slice(0, workbenches)
       .map((place) => ({ role: "workbench", ...place, turn: Turn.toNear }));
 
+  const furnished = areas.map((station) => ({
+    ...station,
+    workbenches: placeWorkbenches(station.area),
+  }));
+  const stations = furnished.map(
+    ({ name, area, workbenches }): Station => ({
+      name,
+      area,
+      benches: workbenches.map(placeAtBench),
+      floorSeats: workbenches.map(placeOnFloor),
+    }),
+  );
   const size: Hall = { width: gridSize(columns, step.width), depth: gridSize(rows, step.depth) };
-  return { stations, workbenches: stations.flatMap(placeWorkbenches), size };
+  return { stations, workbenches: furnished.flatMap((station) => station.workbenches), size };
 }

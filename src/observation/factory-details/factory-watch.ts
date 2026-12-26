@@ -4,6 +4,7 @@ import type { StartBoard } from "../awaiting-tasks/board-run.ts";
 import type { Factory, FactoryList } from "../contract.ts";
 import type { Executables } from "../factory-executable/executables.ts";
 import { createStatusReading } from "../factory-status/status-reading.ts";
+import { createLedgerReading } from "../handed-tasks/ledger-reading.ts";
 import type { createPages } from "../open-pages/open-pages.ts";
 import type { PipelineWatch } from "../pipeline-reading/pipeline-watch.ts";
 import { createDetailsWatch, type DetailsReading } from "./details-watch.ts";
@@ -20,19 +21,24 @@ type Surroundings = {
 export function createFactoryWatch(surroundings: Surroundings) {
   const { pages, executables, startBoard, pipelines, clock } = surroundings;
   const awaiting = createAwaitingWatch({ startBoard, clock, tell: pages.awaiting.publish });
-  const details = createDetailsWatch(createStatusReading(clock), executables, accept);
+  const details = createDetailsWatch(
+    { readStatus: createStatusReading(clock), readLedger: createLedgerReading() },
+    executables,
+    accept,
+  );
+  const observedSince = clock.now().toString();
   let factories: readonly Factory[] = [];
   let lastReading: DetailsReading | undefined;
 
   function accept(reading: DetailsReading) {
     lastReading = reading;
     pages.details.publish({
-      factories: reading.factories.map(({ factory, report, executable }) => ({
-        factory,
-        report,
-        executable,
+      factories: reading.factories.map(({ handedTasks, ...known }) => ({
+        ...known,
+        handedTasks: handedTasks.map((task) => ({ ...task, handedAt: task.handedAt.toString() })),
       })),
       brokenExecutablesFile: reading.brokenFile,
+      observedSince,
     });
     pipelines.follow(reading.factories);
     followAwaiting();
@@ -44,6 +50,7 @@ export function createFactoryWatch(surroundings: Surroundings) {
     awaiting.follow(
       lastReading.factories.map((read) => ({
         ...read,
+        taskIds: read.tasksInProgress?.map(({ taskNumber }) => taskNumber),
         isOpen: pages.isOpenSomewhere(read.factory),
       })),
     );

@@ -1,10 +1,12 @@
 import type { CameraView } from "../../src/scene/camera-view.ts";
 import type { SceneAccess, SceneOpening, WorkshopScene } from "../../src/scene/scene-access.ts";
 import type { SceneOrder } from "../../src/scene/scene-order.ts";
+import type { Staging } from "../../src/scene/workshop-staging.ts";
 
 /** Сцена, которая ничего не рисует и запоминает, о чём её просили. */
 export function createFakeScene() {
   const orders: SceneOrder[] = [];
+  const stagings: (Staging | null)[] = [];
   const views: (CameraView | undefined)[] = [];
   const opened: SceneOpening[] = [];
   let openCount = 0;
@@ -12,10 +14,14 @@ export function createFakeScene() {
   async function open(opening: SceneOpening): Promise<WorkshopScene> {
     opened.push(opening);
     orders.push(opening.order);
+    stagings.push(opening.staging);
     views.push(opening.view);
     openCount += 1;
     return {
-      update: (order) => orders.push(order),
+      update: (order, staging) => {
+        orders.push(order);
+        stagings.push(staging);
+      },
       showOverview: () => opening.events.keepView(undefined),
       close: () => {
         openCount -= 1;
@@ -28,6 +34,8 @@ export function createFakeScene() {
     access,
     /** Заказы по порядку. Последний говорит, что показано сейчас. */
     orders,
+    /** Расстановки кубов и гномов в том же порядке. */
+    stagings,
     /** С каких видов сцена начинала. */
     views,
     /** Человек сдвинул камеру. */

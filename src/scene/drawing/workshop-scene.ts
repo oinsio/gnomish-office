@@ -11,11 +11,13 @@ import { type FloorPlan, WallSide } from "../plan/floor-plan.ts";
 import { findHiddenWalls } from "../plan/hidden-walls.ts";
 import type { LabelPoint, SceneOpening, WorkshopScene } from "../scene-access.ts";
 import type { SceneOrder } from "../scene-order.ts";
+import type { Staging } from "../workshop-staging.ts";
 import { createCameraman } from "./cameraman.ts";
+import { createCrewDrawing } from "./crew-drawing.ts";
 import { drawHall, type HallDrawing } from "./hall-drawing.ts";
 import { drawLandscape, removeLandscape, skyRadius } from "./landscape.ts";
 import { createLights, removeLights } from "./lights.ts";
-import { loadProps, type PropModels } from "./model-files.ts";
+import { loadModels, type SceneModels } from "./model-files.ts";
 
 const exposure = 1.05;
 /** Больше точек на экране глаз уже не различает, а рисовать их долго. */
@@ -25,24 +27,30 @@ const labelHeight = 0.9;
 /** До этого расстояния от середины зала деревьев нет, если пейзаж не растянут. */
 const clearing = 60;
 
-/** Холст на странице и всё, что на нём нарисовано. Кадр рисуется, только когда что-то изменилось. */
+/** После долгого перерыва гномы не должны пробежать всё пропущенное за один кадр. */
+const longestFrameSeconds = 0.25;
+const msInSecond = 1000;
+const visibilityChange = "visibilitychange" satisfies keyof DocumentEventMap;
+
+/** Холст на странице и всё, что на нём нарисовано. Кадр рисуется, только когда об этом просят. */
 function createStage(place: HTMLElement) {
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, mostPixelRatio));
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = exposure;
   renderer.shadowMap.enabled = true;
-  // Предметы стоят на месте, поэтому тени считаются один раз после каждой перестройки.
+  // Пока в цехе нет гномов, всё стоит на месте, и тени считаются один раз после перестройки.
   renderer.shadowMap.autoUpdate = false;
   const scene = new Scene();
   place.append(renderer.domElement);
 
   let asked: number | undefined;
 
-  /** Сколько бы раз ни попросили, следующий кадр будет один. */
-  function askFrame(camera: PerspectiveCamera) {
-    asked ??= requestAnimationFrame(() => {
+  /** Сколько бы раз ни попросили, следующий кадр будет один. Перед ним вызывается `prepare`. */
+  function askFrame(camera: PerspectiveCamera, prepare: (atMs: number) => void) {
+    asked ??= requestAnimationFrame((atMs) => {
       asked = undefined;
+      prepare(atMs);
       renderer.render(scene, camera);
     });
   }
@@ -56,9 +64,10 @@ function createStage(place: HTMLElement) {
   return { scene, renderer, askFrame, close };
 }
 
+type Stage = ReturnType<typeof createStage>;
 type Drawn = { hall: HallDrawing; landscape: Group; lights: Group };
 
-function drawAll(order: SceneOrder, models: PropModels): Drawn {
+function drawAll(order: SceneOrder, models: SceneModels["props"]): Drawn {
   const look = describeLook(order.theme, order.daytime);
   return {
     hall: drawHall(order, models, look.room),
@@ -82,11 +91,33 @@ function findLabelPoints({ stations }: FloorPlan, camera: PerspectiveCamera, pla
   });
 }
 
+/** Просит кадры. Пока в цехе есть гномы, кадры идут один за другим. Без них хватает одного. */
+function playFrames(stage: Stage, crew: ReturnType<typeof createCrewDrawing>) {
+  let lastFrameMs: number | undefined;
+
+  function askFrame(camera: PerspectiveCamera) {
+    stage.askFrame(camera, (atMs) => {
+      const passed = (atMs - (lastFrameMs ?? atMs)) / msInSecond;
+      lastFrameMs = crew.isAlive() ? atMs : undefined;
+      if (!crew.isAlive()) return;
+      crew.advance(Math.min(passed, longestFrameSeconds));
+      crew.faceCamera(camera);
+      stage.renderer.shadowMap.needsUpdate = true;
+      askFrame(camera);
+    });
+  }
+  return askFrame;
+}
+
 /** Рисует заказ и рисует его заново, когда он изменился. */
-function createPicture({ place, order: first, events }: SceneOpening, models: PropModels) {
+function createPicture(opening: SceneOpening, models: SceneModels) {
+  const { place, events } = opening;
   const stage = createStage(place);
-  let order = first;
-  let drawn = drawAll(order, models);
+  let { order } = opening;
+  let drawn = drawAll(order, models.props);
+  const crew = createCrewDrawing(models, order.passports, opening.chance);
+  stage.scene.add(crew.group);
+  const askFrame = playFrames(stage, crew);
 
   function putOnStage() {
     stage.scene.add(drawn.hall.group, drawn.landscape, drawn.lights);
@@ -97,7 +128,7 @@ function createPicture({ place, order: first, events }: SceneOpening, models: Pr
   function replace(next: SceneOrder) {
     order = next;
     removeAll(drawn);
-    drawn = drawAll(order, models);
+    drawn = drawAll(order, models.props);
     putOnStage();
   }
 
@@ -116,22 +147,38 @@ function createPicture({ place, order: first, events }: SceneOpening, models: Pr
       drawn.hall.walls[side].visible = !hidden.includes(side);
     }
     events.placeLabels(findLabelPoints(order.plan, camera, place));
-    stage.askFrame(camera);
+    crew.faceCamera(camera);
+    askFrame(camera);
+  }
+
+  function showCrew(staging: Staging | null) {
+    crew.show(staging, order.plan);
+    stage.renderer.shadowMap.needsUpdate = true;
   }
 
   const fill = (width: number, height: number) => stage.renderer.setSize(width, height);
 
   function close() {
     removeAll(drawn);
+    crew.remove();
     stage.close();
   }
-  return { canvas: stage.renderer.domElement, replace, stretchLandscape, showFrom, fill, close };
+  return {
+    canvas: stage.renderer.domElement,
+    replace,
+    showCrew,
+    placeCrew: crew.placeAtOnce,
+    stretchLandscape,
+    showFrom,
+    fill,
+    close,
+  };
 }
 
 /** Открывает сцену. Пока модели не загрузились, на странице ничего не появляется. */
 export async function openWorkshopScene(opening: SceneOpening): Promise<WorkshopScene> {
-  const { place, order, view, events } = opening;
-  const picture = createPicture(opening, await loadProps(order.passports));
+  const { place, order, staging, view, events } = opening;
+  const picture = createPicture(opening, await loadModels(order.passports));
   const { canvas } = picture;
   const { hall } = order.plan;
   const onMove = () => picture.showFrom(cameraman.camera);
@@ -149,20 +196,35 @@ export async function openWorkshopScene(opening: SceneOpening): Promise<Workshop
     cameraman.resize(clientWidth, clientHeight);
     show();
   }
+  picture.showCrew(staging);
   fillPlace();
   const sizes = new ResizeObserver(fillPlace);
   sizes.observe(place);
 
-  let shown = order;
-  function update(next: SceneOrder) {
-    if (next === shown) return;
-    shown = next;
-    picture.replace(next);
+  let shown = { order, staging };
+  function update(next: SceneOrder, nextStaging: Staging | null) {
+    const before = shown;
+    shown = { order: next, staging: nextStaging };
+    if (next !== before.order) picture.replace(next);
+    // Новая расстановка нужна и новому залу, потому что места в нём другие.
+    if (nextStaging !== before.staging || next.plan !== before.order.plan) {
+      picture.showCrew(nextStaging);
+    }
     cameraman.enterHall(next.plan.hall);
     show();
   }
 
+  // Requirement: scene/walking / Сцена догоняет данные
+  /** Пока страница скрыта, кадров нет, и гномы отстают. Когда её открыли, они сразу на местах. */
+  function catchUp() {
+    if (document.hidden) return;
+    picture.placeCrew();
+    show();
+  }
+  document.addEventListener(visibilityChange, catchUp);
+
   function close() {
+    document.removeEventListener(visibilityChange, catchUp);
     sizes.disconnect();
     cameraman.stop();
     picture.close();

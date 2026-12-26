@@ -3,7 +3,10 @@ import { join } from "node:path";
 
 const setsFolder = "src/scene/model-sets";
 
-type Passports = Record<string, { file: string; license?: string }>;
+/** Движение из файла модели и часть, которую видно только во время него. */
+type Motion = { motion: string; part?: string };
+type Passport = { file: string; license?: string; motions?: Record<string, Motion[]> };
+type Passports = Record<string, Passport>;
 type SetFile = { props: Passports; actors: Passports };
 type SetTexts = { name: string; phrases: Record<string, Record<string, string>> };
 
@@ -26,6 +29,11 @@ const roles: Record<string, [group: keyof SetFile, role: string]> = {
   верстак: ["props", "workbench"],
   котёнок: ["actors", "kitten"],
   арбитр: ["actors", "arbiter"],
+  работник: ["actors", "worker"],
+  куб: ["props", "taskCube"],
+  "знак вопроса": ["props", "escalationSign"],
+  "знак сбоя": ["props", "infraSign"],
+  "знак контрольной точки": ["props", "checkpointSign"],
 };
 
 function changePassports(
@@ -54,6 +62,23 @@ export const changePassport = (
 ) =>
   changePassports(set, role, (group, name) => {
     Object.assign(group[name] ?? {}, changed);
+  });
+
+/** Слова сценария о действиях персонажа и их имена в паспортах. */
+const actions: Record<string, string> = {
+  идти: "walk",
+  "работать у верстака": "workAtBench",
+};
+
+/** Называет в паспорте персонажа движение для действия. */
+export const nameMotion = (
+  { set, role }: { set: string; role: string },
+  action: string,
+  motion: Motion,
+) =>
+  changePassports(set, role, (group, name) => {
+    const passport = group[name];
+    if (passport) passport.motions = { ...passport.motions, [actions[action] ?? action]: [motion] };
   });
 
 /** Меняет фразы набора для одного состояния. Ключами служат номера фраз. */

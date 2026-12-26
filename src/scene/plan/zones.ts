@@ -1,3 +1,4 @@
+import { countSpotRows, spotStep } from "./gnome-places.ts";
 import { type Area, type Placement, spread, Turn } from "./placement.ts";
 import type { Places } from "./places.ts";
 
@@ -58,14 +59,12 @@ export function arrangeRest({ restCorners }: Places): Zone {
   return { width: restWidth, depth, furniture: spread(restCorners, cornerStep).flatMap(corner) };
 }
 
-const spotsInRow = 3;
-const spotDepth = 1.5;
 /** Ковёр самого широкого набора занимает почти четыре метра. */
 const rugDepth = 4;
 
 /** Ковёр посередине зоны, а места ожидания вокруг него и на нём. */
 export function arrangeWaiting({ waitingSpots }: Places): Zone {
-  const depth = Math.max(rugDepth, Math.ceil(waitingSpots / spotsInRow) * spotDepth);
+  const depth = Math.max(rugDepth, countSpotRows(waitingSpots) * spotStep.z);
   return {
     width: restWidth,
     depth,

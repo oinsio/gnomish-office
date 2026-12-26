@@ -309,6 +309,22 @@
       "accentColor": "Цвет акцента: {{name}}",
       "landscape": "За окнами: холмы, лес, {{sky}}, {{light}}"
     },
+    "task": {
+      "list": "Задачи и гномы",
+      "waiting": "Задача {{number}}: ждёт человека",
+      "unknownReason": "причина неизвестна",
+      "stoppedAt": "остановлена на этапе {{stage}}",
+      "gnomeNearby": "рядом гном",
+      "inPile": "куб в стопке",
+      "atBench": "Задача {{number}}: участок {{station}}. {{stage}}, гном работает у верстака",
+      "onFloor": "Задача {{number}}: участок {{station}}. {{stage}}, гном работает на полу",
+      "withoutPlace": "Задача {{number}}: участок {{station}}. {{stage}}, места на участке нет",
+      "resting": "Отдыхает гномов: {{number}}",
+      "restingUnknown": "Сколько гномов отдыхает, неизвестно",
+      "awaitingUnknown": "Какие задачи ждут человека, неизвестно",
+      "workUnknown": "Какие задачи в работе, неизвестно",
+      "offPipeline": "Задача {{number}} на этапе {{stage}}, которого нет в конвейере"
+    },
     "thing": {
       "floor": "пол",
       "wall": "стены",
@@ -321,7 +337,11 @@
       "arbiterSeat": "места арбитров",
       "waitingRug": "ковёр зоны ожидания",
       "statusSign": "вывеска",
-      "banner": "знамя"
+      "banner": "знамя",
+      "taskCube": "кубы задач",
+      "escalationSign": "знаки вопроса",
+      "infraSign": "знаки сбоя",
+      "checkpointSign": "знаки контрольной точки"
     },
     "daytime": {
       "morning": "утро",

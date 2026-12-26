@@ -29,6 +29,13 @@ Given(
     addTask(factoryFiles, name, task(id, title, reason)),
 );
 
+Given(
+  "в трекере проекта {value} ждут человека с причиной {value} задачи {values}",
+  ({ factoryFiles }, name: string, reason: string, ids: string[]) => {
+    for (const id of ids) addTask(factoryFiles, name, task(id, `Задача ${id}`, reason));
+  },
+);
+
 When(
   "в трекере проекта {value} начинает ждать человека задача {task} с причиной {value}",
   ({ factoryFiles }, name: string, { id, title }: NamedTask, reason: string) =>
@@ -91,6 +98,10 @@ Given(
 When(
   "исполняемый файл фабрики {value} начинает завершаться с ошибкой {value}",
   ({ factoryFiles }, name: string, message: string) => failWith(factoryFiles, name, message),
+);
+
+When("исполняемый файл фабрики {value} начинает отвечать ошибкой", ({ factoryFiles }, name) =>
+  failWith(factoryFiles, name, "трекер недоступен"),
 );
 
 Given(

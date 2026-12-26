@@ -2,12 +2,15 @@ import { test as base, createBdd, defineParameterType } from "playwright-bdd";
 import { type CheckedProject, createCheckedProject } from "../fixtures/checked-project.ts";
 import { type Application, createApplication } from "./application.ts";
 import { createDevice, type Device } from "./device.ts";
+import { createFactoryFacts, type FactoryFacts } from "./factory-facts.ts";
 import { createFactoryFiles, type FactoryFiles } from "./factory-files.ts";
 import { createHumanComputer, type HumanComputer } from "./human-computer.ts";
+import { createLedgers, type Ledgers } from "./ledgers.ts";
 import { changeFile, createLinkedProject, type LinkedProject } from "./linked-project.ts";
 import { createLocaleChecks, type LocaleChecks } from "./locale-checks.ts";
 import { createPipelineFacts, type PipelineFacts } from "./pipeline-facts.ts";
 import { createProjectPipelines, type ProjectPipelines } from "./project-pipelines.ts";
+import { drawRarely } from "./rare-frames.ts";
 import { createSavedChoices, type SavedChoices } from "./saved-choices.ts";
 import { createSite, type Site } from "./site.ts";
 import { createSnapshots, type Snapshots } from "./snapshots.ts";
@@ -16,11 +19,15 @@ import { createWorkshopPage, type WorkshopPage } from "./workshop-page.ts";
 type World = {
   computer: HumanComputer;
   snapshots: Snapshots;
+  /** Журналы, в которые фабрики дописывают, что произошло с задачами. */
+  ledgers: Ledgers;
   /** Клоны, исполняемые файлы и трекеры проектов. */
   factoryFiles: FactoryFiles;
   /** Хранилища Git в клонах проектов и конвейеры в них. */
   projectPipelines: ProjectPipelines;
   application: Application;
+  /** Что приложение сообщает о задачах фабрик. */
+  factoryFacts: FactoryFacts;
   /** Что приложение сообщает о конвейерах фабрик. */
   pipelineFacts: PipelineFacts;
   site: Site;
@@ -52,9 +59,15 @@ type GithubChecks = {
   };
 };
 
+export type NamedPassport = { role: string; set: string };
+
 export type NamedStage = { stage: string; project: string };
 
 export const test = base.extend<World>({
+  context: async ({ context }, use) => {
+    await drawRarely(context);
+    await use(context);
+  },
   // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
   computer: async ({}, use) => {
     const computer = createHumanComputer();
@@ -66,6 +79,7 @@ export const test = base.extend<World>({
     await use(snapshots);
     snapshots.stopAll();
   },
+  ledgers: async ({ computer }, use) => use(createLedgers(computer)),
   factoryFiles: async ({ computer }, use) => {
     const files = createFactoryFiles(computer);
     await use(files);
@@ -80,6 +94,7 @@ export const test = base.extend<World>({
     await application.leave();
   },
   site: async ({ page, application }, use) => use(createSite(page, application)),
+  factoryFacts: async ({ application }, use) => use(createFactoryFacts(application)),
   pipelineFacts: async ({ application }, use) => use(createPipelineFacts(application)),
   secondSite: async ({ application, context }, use) =>
     use(createSite(await context.newPage(), application)),
@@ -155,6 +170,44 @@ defineParameterType({
   name: "task",
   regexp: /`([^`]*)` «([^»]*)»/,
   transformer: (id: string, title: string) => ({ id, title }),
+});
+
+/** Номер задачи и её этап: `155` на этапе `implement`. */
+defineParameterType({
+  name: "numberAtStage",
+  regexp: /`([^`]*)` на этапе `([^`]*)`/,
+  transformer: (taskNumber: string, stage: string) => ({ taskNumber, stage }),
+});
+
+/** Передача в журнале: `github:anna/bakery#155` на этапе `implement` с причиной `escalation`. */
+defineParameterType({
+  name: "handing",
+  regexp: /`([^`]*)` на этапе `([^`]*)` с причиной `([^`]*)`/,
+  transformer: (taskId: string, stage: string, reason: string) => ({ taskId, stage, reason }),
+});
+
+const stopReasons: Record<string, string> = {
+  эскалация: "escalation",
+  сбой: "infra",
+  "контрольная точка": "checkpoint",
+};
+
+/** Переданная задача глазами страницы: `155` на этапе `implement` с причиной «эскалация». */
+defineParameterType({
+  name: "handedTask",
+  regexp: /`([^`]*)` на этапе `([^`]*)` с причиной «([^»]*)»/,
+  transformer: (taskNumber: string, stage: string, reason: string) => ({
+    taskNumber,
+    stage,
+    stopReason: stopReasons[reason] ?? `незнакомая причина «${reason}»`,
+  }),
+});
+
+/** Паспорт модели: `работник` набора `gnomes`. */
+defineParameterType({
+  name: "passport",
+  regexp: /`([^`]*)` набора `([^`]*)`/,
+  transformer: (role: string, set: string) => ({ role, set }),
 });
 
 /** Этап в файлах проекта: `implement` проекта `bakery`. */

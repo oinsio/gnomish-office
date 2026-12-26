@@ -1,9 +1,15 @@
 import { z } from "zod";
 import { type ActorRole, actorRoles, type PropRole, propRoles } from "../roles.ts";
 import { signStatuses } from "../scene-order.ts";
-import { type ModelPassport, readPassport } from "./model-passport.ts";
+import {
+  type ActorPassport,
+  type ModelPassport,
+  readActorPassport,
+  readPropPassport,
+} from "./model-passport.ts";
 
-const roleNames: Record<PropRole | ActorRole, string> = {
+/** Русские имена ролей для сообщений проверок. */
+export const roleNames: Record<PropRole | ActorRole, string> = {
   floor: "пол",
   wall: "стена",
   window: "окно",
@@ -16,6 +22,10 @@ const roleNames: Record<PropRole | ActorRole, string> = {
   waitingRug: "ковёр зоны ожидания",
   statusSign: "вывеска",
   banner: "знамя",
+  taskCube: "куб",
+  escalationSign: "знак вопроса",
+  infraSign: "знак сбоя",
+  checkpointSign: "знак контрольной точки",
   worker: "работник",
   judge: "судья",
   arbiter: "арбитр",
@@ -48,10 +58,13 @@ export type SetFolder = {
   texts: Record<string, unknown>;
 };
 
+/** Паспорта всех ролей набора. */
+export type Passports = Record<PropRole, ModelPassport> & Record<ActorRole, ActorPassport>;
+
 /** Полный набор: модель есть для каждой роли, а английская фраза для каждой вывески. */
 export type ModelSet = {
   code: string;
-  passports: Record<PropRole | ActorRole, ModelPassport>;
+  passports: Passports;
   texts: Record<string, SetTexts> & { en: SetTexts };
 };
 
@@ -89,18 +102,33 @@ function findTextGaps({ name, phrases = {} }: Partial<SetTexts>): string[] {
 /** Собирает набор из его папки. Неполный набор не собирается, и ошибка называет всё, чего в нём нет. */
 export function buildModelSet(folder: SetFolder): ModelSet {
   const { code, props, actors } = readDescription(folder);
-  const written: Partial<Record<PropRole | ActorRole, unknown>> = { ...props, ...actors };
   const gaps: string[] = [];
-  const passports: Partial<Record<PropRole | ActorRole, ModelPassport>> = {};
-  for (const role of [...propRoles, ...actorRoles]) {
-    if (written[role] === undefined) {
-      gaps.push(`нет паспорта роли «${roleNames[role]}»`);
-      continue;
+
+  function readAll<Role extends PropRole | ActorRole, Passport>(
+    roles: readonly Role[],
+    written: Partial<Record<Role, unknown>>,
+    read: (
+      written: unknown,
+      models: SetFolder["models"],
+    ) => { passport: Passport } | { gap: string },
+  ): Partial<Record<Role, Passport>> {
+    const passports: Partial<Record<Role, Passport>> = {};
+    for (const role of roles) {
+      if (written[role] === undefined) {
+        gaps.push(`нет паспорта роли «${roleNames[role]}»`);
+        continue;
+      }
+      const result = read(written[role], folder.models);
+      if ("gap" in result) gaps.push(`паспорт роли «${roleNames[role]}» ${result.gap}`);
+      else passports[role] = result.passport;
     }
-    const read = readPassport(written[role], folder.models);
-    if ("gap" in read) gaps.push(`паспорт роли «${roleNames[role]}» ${read.gap}`);
-    else passports[role] = read.passport;
+    return passports;
   }
+
+  const passports = {
+    ...readAll(propRoles, props, readPropPassport),
+    ...readAll(actorRoles, actors, readActorPassport),
+  };
   const texts = readTexts(folder);
   gaps.push(...findTextGaps(texts.en ?? {}));
   if (gaps.length > 0) throw new Error(gaps.map((gap) => `Набор ${code}: ${gap}`).join("\n"));

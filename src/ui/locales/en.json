@@ -303,6 +303,22 @@
       "accentColor": "Accent color: {{name}}",
       "landscape": "Outside the windows: hills, forest, {{sky}}, {{light}}"
     },
+    "task": {
+      "list": "Tasks and gnomes",
+      "waiting": "Task {{number}}: awaiting a human",
+      "unknownReason": "unknown reason",
+      "stoppedAt": "stopped at stage {{stage}}",
+      "gnomeNearby": "a gnome is nearby",
+      "inPile": "the cube is in a pile",
+      "atBench": "Task {{number}}: station {{station}}. {{stage}}, a gnome works at the workbench",
+      "onFloor": "Task {{number}}: station {{station}}. {{stage}}, a gnome works on the floor",
+      "withoutPlace": "Task {{number}}: station {{station}}. {{stage}}, there is no room at the station",
+      "resting": "Gnomes resting: {{number}}",
+      "restingUnknown": "It is unknown how many gnomes are resting",
+      "awaitingUnknown": "It is unknown which tasks are awaiting a human",
+      "workUnknown": "It is unknown which tasks are in progress",
+      "offPipeline": "Task {{number}} is at stage {{stage}}, which is not in the pipeline"
+    },
     "thing": {
       "floor": "floor",
       "wall": "walls",
@@ -315,7 +331,11 @@
       "arbiterSeat": "arbiter seats",
       "waitingRug": "waiting area rug",
       "statusSign": "status sign",
-      "banner": "banner"
+      "banner": "banner",
+      "taskCube": "task cubes",
+      "escalationSign": "question signs",
+      "infraSign": "failure signs",
+      "checkpointSign": "checkpoint signs"
     },
     "daytime": {
       "morning": "morning",

@@ -1,8 +1,16 @@
 import { z } from "zod";
 import { Temporal } from "../../shared/clock.ts";
+import type { TaskInProgress } from "../../workshop/task-in-progress.ts";
 import { FactoryStatus, SnapshotGap, type UnknownStatus, unknown } from "../contract.ts";
+import { taskNumberIn } from "../factory-words/factory-words.ts";
 import { parseJson } from "../folder-reading/json-text.ts";
-import { type RecordedStatus, type Snapshot, unreadableSnapshot } from "./observed-factory.ts";
+import {
+  nothingRecorded,
+  type RecordedStatus,
+  type RecordedWork,
+  type Snapshot,
+  unreadableSnapshot,
+} from "./observed-factory.ts";
 
 const knownVersion = 1;
 
@@ -15,8 +23,10 @@ const snapshotSchema = z.object({
 });
 
 const slotsSchema = z.object({
-  slots: z.object({ entries: z.array(z.object({ taskId: z.string() })) }),
+  slots: z.object({ capacity: z.unknown().optional(), entries: z.unknown().optional() }),
 });
+const slotCountSchema = z.int().nonnegative();
+const entriesSchema = z.array(z.object({ taskId: z.string().min(1), stage: z.string().min(1) }));
 
 /** Слова фабрики о своём состоянии. */
 const statusByWord = new Map<string, RecordedStatus>([
@@ -26,9 +36,26 @@ const statusByWord = new Map<string, RecordedStatus>([
   ["stopped", FactoryStatus.stopped],
 ]);
 
-/** Без списка задач состояние всё равно известно, поэтому его отсутствие снимок не портит. */
-const readTaskIds = (content: unknown) =>
-  slotsSchema.safeParse(content).data?.slots.entries.map(({ taskId }) => taskId);
+/** Если фабрика назвала задачу дважды, верна последняя запись. */
+function readTasks(entries: unknown): TaskInProgress[] | null {
+  const written = entriesSchema.safeParse(entries).data;
+  if (!written) return null;
+  const tasks = written.map(({ taskId, stage }) => ({ taskNumber: taskNumberIn(taskId), stage }));
+  return [...new Map(tasks.map((task) => [task.taskNumber, task])).values()];
+}
+
+// Requirement: observation/tasks-in-progress / Задачи в работе по снимку
+// Requirement: observation/tasks-in-progress / Число мест для задач
+// Requirement: observation/tasks-in-progress / Задачи в работе неизвестны
+/** Без сведений о задачах состояние всё равно известно, поэтому их отсутствие снимок не портит. */
+function readWork(content: unknown): RecordedWork {
+  const slots = slotsSchema.safeParse(content).data?.slots;
+  if (!slots) return nothingRecorded;
+  return {
+    tasksInProgress: readTasks(slots.entries),
+    slotCount: slotCountSchema.safeParse(slots.capacity).data ?? null,
+  };
+}
 
 // Requirement: observation/factory-status / Состояние по снимку
 // Requirement: observation/factory-status / Состояние неизвестно
@@ -49,5 +76,5 @@ export function translateSnapshot(text: string): Snapshot | UnknownStatus {
   if (!recorded) {
     return { status: unknown, reason: SnapshotGap.unfamiliarStatus, word: lifecycle.state };
   }
-  return { recorded, writtenAt, intervalSeconds, taskIds: readTaskIds(content) };
+  return { recorded, writtenAt, intervalSeconds, ...readWork(content) };
 }

@@ -1,7 +1,6 @@
 import type { ValueOf } from "../shared/named-values.ts";
-import type { ModelPassport } from "./catalog/model-passport.ts";
+import type { Passports } from "./catalog/model-set.ts";
 import type { FloorPlan } from "./plan/floor-plan.ts";
-import type { ActorRole, PropRole } from "./roles.ts";
 
 /** Состояния фабрики, при которых в цехе висит вывеска. */
 export const signStatuses = ["draining", "stopping", "stopped", "unresponsive", "unknown"] as const;
@@ -26,7 +25,7 @@ export type SignTexts = { phrase: string; status: string };
 /** Всё, что нужно знать, чтобы показать цех. Собирает заказ «Интерфейс». */
 export type SceneOrder = {
   plan: FloorPlan;
-  passports: Record<PropRole | ActorRole, ModelPassport>;
+  passports: Passports;
   theme: SceneTheme;
   /** Цвет акцента, например `#ff7a2f`. */
   accent: string;

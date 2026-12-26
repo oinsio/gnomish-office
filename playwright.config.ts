@@ -2,13 +2,24 @@ import { defineConfig, devices } from "@playwright/test";
 import { defineBddProject } from "playwright-bdd";
 import { resultsFile } from "./tools/change-selection/browser-results.ts";
 
+/**
+ * На Mac браузер рисует цех видеокартой. Без неё первый кадр занимает процессор на несколько секунд,
+ * и соседние сценарии не дожидаются страницы. На серверах GitHub видеокарты нет, там рисует процессор.
+ */
+const drawByGraphicsCard = process.platform === "darwin" ? ["--use-angle=metal"] : [];
+
 /** Сценарии из спецификаций и то, что видно только в настоящем браузере. */
 export default defineConfig({
   fullyParallel: true,
   forbidOnly: true,
   // Второй отчёт читает полная проверка, чтобы назвать сценарии, которые пропустил бы отбор.
   reporter: [["line"], ["json", { outputFile: resultsFile }]],
-  use: { ...devices["Desktop Chrome"], locale: "ru-RU", trace: "retain-on-failure" },
+  use: {
+    ...devices["Desktop Chrome"],
+    locale: "ru-RU",
+    trace: "retain-on-failure",
+    launchOptions: { args: drawByGraphicsCard },
+  },
   projects: [
     { name: "browser", testDir: "tests/browser" },
     // Сценарии из спецификаций. Файлы для них готовит `npm run check:browser`.

@@ -1,6 +1,10 @@
 import { z } from "zod";
 import type { ValueOf } from "../shared/named-values.ts";
 import { type AwaitingTask, StopReason } from "../workshop/awaiting-task.ts";
+import { FactoryStatus } from "../workshop/factory-status.ts";
+import type { TaskInProgress } from "../workshop/task-in-progress.ts";
+
+export { FactoryStatus };
 
 export const factorySchema = z.object({
   home: z.string(),
@@ -132,16 +136,6 @@ export const folderViewSchema = z.discriminatedUnion("outcome", [
 ]);
 export type FolderView = z.infer<typeof folderViewSchema>;
 
-/** Состояние фабрики. Первые четыре сообщает она сама, пятое определяет приложение. */
-export const FactoryStatus = {
-  running: "running",
-  draining: "draining",
-  stopping: "stopping",
-  stopped: "stopped",
-  unresponsive: "unresponsive",
-} as const;
-export type FactoryStatus = ValueOf<typeof FactoryStatus>;
-
 /** Почему состояние фабрики неизвестно. */
 export const SnapshotGap = {
   noSnapshot: "noSnapshot",
@@ -202,17 +196,38 @@ const factoryExecutableSchema = z.object({
 });
 export type FactoryExecutable = z.infer<typeof factoryExecutableSchema>;
 
-/** Состояние, клон и исполняемый файл каждой фабрики. */
+const taskInProgressSchema = z.object({
+  taskNumber: z.string(),
+  stage: z.string(),
+}) satisfies z.ZodType<TaskInProgress>;
+
+/** Задача, которую фабрика передала человеку. Момент в сообщении записан строкой. */
+const handedTaskSchema = z.object({
+  taskNumber: z.string(),
+  /** `null`, если журнал не назвал этап. */
+  stage: z.string().nullable(),
+  stopReason: z.enum(StopReason).nullable(),
+  handedAt: z.iso.datetime(),
+});
+
+/** Состояние, задачи, клон и исполняемый файл каждой фабрики. */
 export const factoryDetailsSchema = z.object({
   factories: z.array(
     z.object({
       factory: factorySchema,
       report: statusReportSchema,
+      /** `null`, если неизвестно, какие задачи фабрика ведёт. */
+      tasksInProgress: z.array(taskInProgressSchema).readonly().nullable(),
+      /** Число мест для задач. `null`, если оно неизвестно. */
+      slotCount: z.number().nullable(),
+      handedTasks: z.array(handedTaskSchema),
       executable: factoryExecutableSchema,
     }),
   ),
   /** Путь к испорченному файлу с клонами и исполняемыми файлами. */
   brokenExecutablesFile: z.string().nullable(),
+  /** С какого момента работает приложение. */
+  observedSince: z.iso.datetime(),
 });
 export type FactoryDetails = z.infer<typeof factoryDetailsSchema>;
 

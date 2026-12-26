@@ -1,5 +1,7 @@
+import type { Chance } from "../shared/chance.ts";
 import type { CameraView } from "./camera-view.ts";
 import type { SceneOrder } from "./scene-order.ts";
+import type { Staging } from "./workshop-staging.ts";
 
 /** Где на экране подпись участка, в точках от левого верхнего угла сцены. */
 export type LabelPoint = { x: number; y: number };
@@ -16,14 +18,18 @@ export type SceneOpening = {
   /** Элемент страницы, который сцена заполнит целиком. */
   place: HTMLElement;
   order: SceneOrder;
+  /** Кубы и гномы. `null`, если в цехе их сейчас нет. */
+  staging: Staging | null;
   /** Вид, с которого начать. Без него сцена начинает с обзора. */
   view: CameraView | undefined;
+  /** Случай от нуля до единицы. По нему гномы выбирают движения. */
+  chance: Chance;
   events: SceneEvents;
 };
 
 /** Открытая сцена. */
 export type WorkshopScene = {
-  update: (order: SceneOrder) => void;
+  update: (order: SceneOrder, staging: Staging | null) => void;
   showOverview: () => void;
   close: () => void;
 };

@@ -82,6 +82,10 @@ function findDescription(page: Page) {
     area,
     facts,
     stations: area.getByRole("list", { name: /^(Участки|Stations)$/ }).getByRole("listitem"),
+    /** Задачи цеха и отдыхающие гномы. */
+    tasks: area
+      .getByRole("list", { name: /^(Задачи и гномы|Tasks and gnomes)$/ })
+      .getByRole("listitem"),
     fact,
     expectFact: (caption: string, value: string) =>
       expect(fact(caption)).toHaveText(`${caption}: ${value}`),

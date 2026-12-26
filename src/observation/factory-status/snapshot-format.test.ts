@@ -18,20 +18,78 @@ test("Фабрика сообщила своё состояние: образц�
     recorded: "running",
     writtenAt: Temporal.Instant.from("2026-12-24T20:02:53.453725Z"),
     intervalSeconds: 30,
-    taskIds: [],
+    tasksInProgress: [],
+    slotCount: 1,
   });
   expect(translateSnapshot(sample("stopped"))).toMatchObject({ recorded: "stopped" });
 });
 
-test("Задачи, которые ведёт фабрика, прочитаны, а этап и попытка пропущены", () => {
-  const entries = [{ taskId: "github:anna/bakery#155", stage: "implement", attempt: 2 }];
-  const content = changed({ slots: { capacity: 1, entries } });
-  expect(translateSnapshot(content)).toMatchObject({ taskIds: ["github:anna/bakery#155"] });
+const withSlots = (slots: unknown) => translateSnapshot(changed({ slots }));
+const entry = (taskId: string, stage: string) => ({ taskId, stage, attempt: 2 });
+
+// Scenario: observation/tasks-in-progress / Фабрика ведёт две задачи
+test.each([
+  ["github:anna/bakery#155", "155"],
+  ["PROJ-7", "PROJ-7"],
+  ["github:a/b#c#12", "12"],
+])("Номер задачи %s: %s", (taskId, taskNumber) => {
+  expect(withSlots({ capacity: 3, entries: [entry(taskId, "implement")] })).toMatchObject({
+    tasksInProgress: [{ taskNumber, stage: "implement" }],
+    slotCount: 3,
+  });
 });
 
-test("Снимок не назвал задачи: состояние всё равно известно", () => {
-  const content = changed({ slots: undefined });
-  expect(translateSnapshot(content)).toMatchObject({ recorded: "running", taskIds: undefined });
+// Scenario: observation/tasks-in-progress / Фабрика ведёт две задачи
+test("Одна задача названа в снимке дважды: верна последняя запись", () => {
+  const entries = [entry("x#155", "implement"), entry("x#7", "review"), entry("x#155", "deliver")];
+  expect(withSlots({ capacity: 3, entries })).toMatchObject({
+    tasksInProgress: [
+      { taskNumber: "155", stage: "deliver" },
+      { taskNumber: "7", stage: "review" },
+    ],
+  });
+});
+
+// Scenario: observation/tasks-in-progress / Места названы в снимке
+// Scenario: observation/tasks-in-progress / Число мест в снимке не названо
+test.each([
+  [0, 0],
+  [7, 7],
+  [-1, null],
+  [1.5, null],
+  ["2", null],
+  [undefined, null],
+])("Мест для задач в снимке %j: приложение знает %j", (capacity, slotCount) => {
+  const entries = [entry("x#155", "implement")];
+  expect(withSlots({ capacity, entries })).toMatchObject({
+    tasksInProgress: [{ taskNumber: "155", stage: "implement" }],
+    slotCount,
+  });
+});
+
+// Scenario: observation/tasks-in-progress / В снимке нет раздела о задачах
+test("В снимке нет раздела о задачах: состояние всё равно известно", () => {
+  expect(withSlots(undefined)).toMatchObject({
+    recorded: "running",
+    tasksInProgress: null,
+    slotCount: null,
+  });
+});
+
+// Scenario: observation/tasks-in-progress / В снимке нет раздела о задачах
+// Scenario: observation/tasks-in-progress / У задачи в снимке не назван этап
+test.each([
+  ["список записан не списком", "implement"],
+  ["списка нет", undefined],
+  ["не назван этап", [entry("x#7", "review"), { taskId: "x#155" }]],
+  ["не назван идентификатор", [entry("x#7", "review"), { stage: "implement" }]],
+  ["этап записан пустой строкой", [entry("x#7", "review"), entry("x#155", "")]],
+])("Задачи в работе неизвестны целиком: %s", (_case, entries) => {
+  expect(withSlots({ capacity: 2, entries })).toMatchObject({
+    recorded: "running",
+    tasksInProgress: null,
+    slotCount: 2,
+  });
 });
 
 // Scenario: observation/factory-status / Снимок повреждён

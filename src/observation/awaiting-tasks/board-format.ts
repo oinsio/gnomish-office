@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { StopReason } from "../../workshop/awaiting-task.ts";
 import { AskingTrouble, type AwaitingList } from "../contract.ts";
+import { stopReasonNamed, taskNumberIn } from "../factory-words/factory-words.ts";
 import { parseJson } from "../folder-reading/json-text.ts";
 import { RunEnd } from "../program-run/program-run.ts";
 import type { BoardRun } from "./board-run.ts";
@@ -17,18 +17,6 @@ const boardSchema = z.object({
     z.object({ id: z.string(), title: z.string(), parkReason: z.unknown().optional() }),
   ),
 });
-
-/** Слова фабрики о том, почему задача ждёт человека. */
-const stopReasonByWord = new Map<unknown, StopReason>([
-  ["escalation", StopReason.escalation],
-  ["checkpoint", StopReason.checkpoint],
-  ["infra", StopReason.infra],
-]);
-
-const numberSign = "#";
-
-/** Номер стоит после последнего знака `#`: `github:anna/bakery#155`. Без номера годится весь идентификатор. */
-const taskNumberIn = (id: string) => id.slice(id.lastIndexOf(numberSign) + 1) || id;
 
 const failed = (message: string): AskingTrouble => ({
   reason: AskingTrouble.failed,
@@ -50,7 +38,7 @@ function translateOutput(output: string): AwaitingList | AskingTrouble {
     tasks: board.awaitingHuman.map(({ id, title, parkReason }) => ({
       taskNumber: taskNumberIn(id),
       title,
-      stopReason: stopReasonByWord.get(parkReason) ?? null,
+      stopReason: stopReasonNamed(parkReason),
     })),
     mayBeIncomplete: board.awaitingHuman.length >= mostTasks,
   };
