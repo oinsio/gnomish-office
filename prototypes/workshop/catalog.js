@@ -15,9 +15,12 @@ export const COMMANDS=['idle','walk','run','carry','jump','take','forge','read',
 export const CAT_COMMANDS=['idle','walk','run','jump','inspect','approve','refuse','sleep'];
 /** Эти команды гном выполняет и сидя на полу, если ему не хватило верстака. */
 export const SEATED=['idle','forge','read','inspect'];
+/** Верстаки: для кода, спецификаций, проверки и отгрузки. */
+export const BENCHES=['benchCode','benchSpec','benchCheck','benchShip'];
+const everyBench=of=>Object.fromEntries(BENCHES.map(role=>[role,of(role)]));
 /** Роли предметов, из которых собран цех. */
 // top: высота поверхности, на которой сидят или лежат; back: где начинается спинка, если смотреть от середины.
-export const PROPS=['floor','wall','window','doorway','bench','anvil','books','papers','tools','barrel','crates','treasure','keg','torch','banner','seat','couch','lowtable','lamp','rug','waitrug','catbed','bell','cactus','signpost'];
+export const PROPS=['floor','wall','window','doorway',...BENCHES,'anvil','books','papers','tools','barrel','crates','treasure','keg','torch','banner','seat','couch','lowtable','lamp','rug','waitrug','catbed','bell','cactus','signpost'];
 /** Роли персонажей. Работников несколько, чтобы их можно было отличить друг от друга. */
 export const WORKERS=['workerA','workerB','workerC','workerD','workerE','workerF','workerG','workerH'];
 export const CATS=['cat','catB','catE','catC','catF','catD','catG','catH','catI','catJ','catK','catL'];
@@ -35,7 +38,7 @@ const rogue=hat=>({model:'rogue',clips:'barbarian',height:1.62,hide:/Cape/,hat,m
 
 const kaykit={actors:{workerA:barbarian('#d8452e'),workerB:rogue('#2f8f6b'),workerC:barbarian('#2f6fb0'),workerD:rogue('#e0a52b'),workerE:barbarian('#7a4fa8'),workerF:rogue('#d95d8b'),workerG:barbarian('#5f9a3a'),workerH:rogue('#3fa7b5'),
   judge:{model:'mage',clips:'barbarian',height:1.75,moves:human},arbiter:{model:'knight',clips:'barbarian',height:1.75,moves:human},cat:{model:'cat',height:.8,moves:cat},...Object.fromEntries(Object.entries(coats).map(([k,coat])=>[k,{model:'cat',height:.8,moves:cat,coat}]))},
- props:{floor:{model:'floor_wood_large_dark'},wall:{model:'wall'},window:{model:'wall_window_open'},doorway:{model:'wall_doorway'},bench:{model:'table_medium',scale:.85},
+ props:{floor:{model:'floor_wood_large_dark'},wall:{model:'wall'},window:{model:'wall_window_open'},doorway:{model:'wall_doorway'},...everyBench(()=>({model:'table_medium',scale:.85})),
   anvil:{make:make.anvil},books:{parts:[{model:'book_set',scale:.9,at:[.4,0,-.55]},{model:'candle_triple',scale:.6,at:[-.65,0,-.55]}]},papers:{parts:[{model:'book_single',yaw:1.2,scale:.9,at:[.6,0,-.5]},{model:'bottle_A_green',scale:.45,at:[-.65,0,-.5]}]},tools:{model:'keyring',scale:.7,at:[.35,.02,-.5]},
   barrel:{model:'barrel_large',scale:.7},crates:{model:'crates_stacked',scale:.8},treasure:{model:'chest_gold',scale:.9},keg:{model:'keg_decorated',scale:.8},torch:{model:'torch_mounted'},banner:{model:'banner_red'},
   seat:{top:.42,back:-.3,model:'armchair_pillows'},couch:{top:.42,back:-.3,model:'couch_pillows'},lowtable:{model:'table_low',scale:.55},lamp:{model:'lamp_standing'},rug:{model:'rug_rectangle_A',scale:1.5,tint:'#8a5a78'},waitrug:{model:'rug_oval_A',scale:1.8,tint:'#b0787c'},
@@ -49,13 +52,13 @@ const gnome=(model,own)=>(dye,wear)=>({model,scale:SCALE,dye,moves:GNOME,wear:{.
 const brass={parcel:make.cube,
  actors:{workerA:boy(),workerB:girl(),workerC:boy('#f07a18',{goggles:'head',glass:'yellow',iris:'green',shirt:'plaid',apron:'denim',gloves:'bands',boots:'rubber'}),workerD:girl('#8b3ff0',{goggles:'eyes',glass:'violet',iris:'violet',shirt:'vest',apron:'off',gloves:'strap',boots:'fur'}),workerE:boy('#d0321f',{goggles:'off',iris:'blue',shirt:'work',apron:'short',gloves:'strap',boots:'leather'}),workerF:girl('#eab308',{goggles:'off',iris:'green',shirt:'plaid',apron:'denim',gloves:'bands',boots:'rubber'}),workerG:boy('#0fa38a',{glass:'green',iris:'amber',shirt:'knit',apron:'gear',gloves:'bands',boots:'fur'}),workerH:girl('#f0583f',{glass:'red',iris:'grey',shirt:'work',apron:'short',gloves:'strap',boots:'leather'}),
   judge:elder('#c9ced8',{goggles:'head',glass:'yellow',iris:'brown',shirt:'vest',apron:'medal',gloves:'bands',boots:'fur'}),arbiter:elder(),...Object.fromEntries(CATS.map(k=>[k,kaykit.actors[k]]))},
- props:{...kaykit.props,bench:{make:make.bench},anvil:{make:make.laser},books:{make:make.terminal},papers:{make:make.blueprint},tools:{make:make.toolcup},barrel:{make:make.scrolls},crates:{make:make.chest},treasure:{make:make.vitrine},keg:{make:make.machine,scale:.85},lamp:{make:make.lamp},
+ props:{...kaykit.props,...everyBench(role=>({make:make[role]})),anvil:{make:make.laser},books:{make:make.terminal},papers:{make:make.pens},tools:{make:make.toolcup},barrel:{make:make.scrolls},crates:{make:make.chest},treasure:{make:make.vitrine},keg:{make:make.machine,scale:.85},lamp:{make:make.lamp},
   seat:{top:.42,back:-.3,model:'armchair_pillows',tint:'#7d5a48'},couch:{top:.42,back:-.3,model:'couch_pillows',tint:'#7d5a48'},lowtable:{model:'table_low',scale:.55,tint:'#8a6a5a'},rug:{model:'rug_rectangle_A',scale:1.5,paint:'accent'},waitrug:{model:'rug_oval_A',scale:1.8,paint:'accent'},banner:{model:'banner_red',paint:'accent'}}};
 
 // Третий набор нарочно не похож на первый: он показывает, что цех работает с любыми моделями.
 const box=(w,h,d,c)=>({make:()=>make.box(w,h,d,c)}),pawn=(c,height)=>({make:()=>make.pawn(c),height});
 const blocks={actors:{workerA:pawn('#d8452e',1.6),workerB:pawn('#2f8f6b',1.6),workerC:pawn('#2f6fb0',1.6),workerD:pawn('#e0a52b',1.6),workerE:pawn('#7a4fa8',1.6),workerF:pawn('#d95d8b',1.6),workerG:pawn('#5f9a3a',1.6),workerH:pawn('#3fa7b5',1.6),judge:pawn('#7a4fc0',1.9),arbiter:pawn('#3fa7b5',1.9),cat:pawn('#ff9b45',.7),...Object.fromEntries(Object.entries(coats).map(([k,c])=>[k,pawn(c.base,.7)]))},
- props:{floor:box(3.96,.1,3.96,'#8d7b6a'),wall:box(4,4,.6,'#5d5470'),window:box(4,3,.6,'#7f76a0'),bench:box(1.7,.85,1.5,'#b98d5f'),anvil:box(.8,.5,.4,'#555b66'),books:box(.5,.35,.3,'#b04a4a'),papers:box(.5,.1,.4,'#eee3c8'),tools:box(.3,.1,.3,'#e8c14a'),doorway:box(4,1,.6,'#c98b5a'),
+ props:{floor:box(3.96,.1,3.96,'#8d7b6a'),wall:box(4,4,.6,'#5d5470'),window:box(4,3,.6,'#7f76a0'),...everyBench(()=>box(1.7,.85,1.5,'#b98d5f')),anvil:box(.8,.5,.4,'#555b66'),books:box(.5,.35,.3,'#b04a4a'),papers:box(.5,.1,.4,'#eee3c8'),tools:box(.3,.1,.3,'#e8c14a'),doorway:box(4,1,.6,'#c98b5a'),
   couch:{top:.5,...box(2.8,.5,1.2,'#8b3f5c')},lowtable:box(1.3,.4,.8,'#b98d5f'),lamp:box(.3,1.6,.3,'#ffd88a'),waitrug:box(4,.16,3,'#a05a3a'),barrel:box(1,1.3,1,'#80552f'),crates:box(1.5,1.6,1.5,'#a87a48'),treasure:box(1.3,1,1,'#e8b93a'),keg:box(2.4,1.5,1.4,'#80552f'),torch:box(.2,.6,.2,'#ff9a3c'),banner:{parts:[{...box(1.2,2,.1,'#c23b3b'),at:[0,1.4,.5]}]},seat:{top:.5,...box(1.4,.5,1.2,'#8b3f5c')},rug:box(3.6,.16,2.4,'#8b3f5c'),catbed:{top:.2,...box(1.3,.2,1.3,'#6c8fb8')},bell:box(.4,1.7,.4,'#e8b93a'),signpost:box(.25,1.9,.25,'#4fb3bf'),cactus:box(.4,.8,.4,'#5f9a55')}};
 
 export const SETS={brass,kaykit,blocks};

@@ -1,7 +1,7 @@
 // Набор «Латунная мастерская»: предметы и головные уборы по рисункам Gnomish Factory. Всё нарисовано кодом.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {make} from './shapes.js';import {taskCube,spareCubes} from './cube.js';import {workbench} from './bench.js';import {CUBE_COLORS} from './moves.js';
+import {make} from './shapes.js';import {taskCube,spareCubes} from './cube.js';import {codeBench} from './bench-code.js';import {specBench} from './bench-spec.js';import {checkBench} from './bench-check.js';import {shipBench} from './bench-ship.js';import {CUBE_COLORS} from './moves.js';
 const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.42,metalness:.55,...o});
 const brass=mat('#d9963a'),dark=mat('#5a4a48',{roughness:.6,metalness:.4}),steel=mat('#aab3c4'),copper=mat('#b8683a'),leather=mat('#6e4128',{metalness:0,roughness:.8}),paper=mat('#ecd9ae',{metalness:0,roughness:.9}),skin=mat('#e8a27c',{metalness:0,roughness:.8}),glass=new THREE.MeshStandardMaterial({color:'#9fe8ff',transparent:true,opacity:.2,roughness:.1,depthWrite:false}),lens=new THREE.MeshStandardMaterial({color:'#bfeeff',transparent:true,opacity:.35,roughness:.05,metalness:0,depthWrite:false}),wood=mat('#8a5a33',{metalness:0,roughness:.7}),amber=mat('#e0762a',{metalness:0,roughness:.45});
 const glow=(c,k=.5)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:k,roughness:.4}),cyan=glow('#0fb4ea'),warm=glow('#ffb84d',.9);
@@ -20,11 +20,11 @@ const written=(w,h,marks)=>lazy(()=>picture(w,h,x=>{x.fillStyle='#f6ead0';x.fill
 const lampGeo=(x,z)=>[[brass,cyl(.09,.11,.06,x,.03,z),cyl(.025,.025,.5,x,.28,z),cyl(.05,.05,.08,x,.54,z).rotateX(0),cyl(.022,.022,.42,0,0,0).rotateZ(-1.05).translate(x+.17,.64,z),cyl(.05,.16,.16,x+.36,.68,z)],[warm,new THREE.SphereGeometry(.065,10,8).translate(x+.36,.61,z)]];
 export const setBench=c=>dark.color.set(c);
 export const brassMake={
- bench:workbench,
+ benchCode:codeBench,benchSpec:specBench,benchCheck:checkBench,benchShip:shipBench,
  terminal:()=>build([brass,box(.52,.44,.3,.5,.3,-.5),box(.56,.08,.42,.5,.05,-.46),cyl(.05,.05,.1,.5,.56,-.5)],[screen(),new THREE.PlaneGeometry(.4,.3).translate(.5,.31,-.345),new THREE.PlaneGeometry(.4,.3).rotateY(Math.PI).translate(.5,.31,-.655)],...lampGeo(-.62,-.5)),
- blueprint:()=>build([plan(),new THREE.PlaneGeometry(.62,.42).rotateX(-Math.PI/2).rotateY(.25).translate(.42,.015,.32)],[paper,cyl(.05,.05,.5,0,0,0).rotateZ(Math.PI/2).translate(.45,.06,-.55)],[brass,cyl(.1,.09,.2,.72,.1,-.3)],[steel,cyl(.018,.018,.34,.7,.24,-.3),cyl(.018,.018,.3,.75,.22,-.27)],...lampGeo(-.62,-.5)),
+ pens:()=>build([brass,cyl(.1,.09,.2,.72,.1,-.3)],[steel,cyl(.018,.018,.34,.7,.24,-.3),cyl(.018,.018,.3,.75,.22,-.27)],...lampGeo(-.62,-.5)),
  laser:()=>build([brass,cyl(.13,.16,.12,.1,.06,-.1),cyl(.05,.05,.62,.1,.4,-.1),box(.16,.16,.16,.1,.74,-.1),cyl(.03,.03,.36,0,0,0).rotateZ(1.2).translate(-.06,.76,-.02),cyl(.08,.1,.2,-.22,.66,.06)],[steel,cyl(.015,.045,.16,-.22,.5,.06)],[cyan,cyl(.05,.05,.02,-.22,.555,.06),new THREE.SphereGeometry(.05,10,8).translate(.1,.74,0)]),
- toolcup:()=>build([brass,cyl(.13,.11,.24,.5,.12,-.45)],[steel,cyl(.02,.02,.4,.46,.3,-.45),cyl(.02,.02,.36,.54,.28,-.42),box(.36,.03,.06,-.3,.02,-.5)],[glow('#d8402c',.3),cyl(.035,.03,.18,.5,.36,-.48)]),
+ toolcup:()=>build([brass,cyl(.13,.11,.24,.5,.12,-.45)],[steel,cyl(.02,.02,.4,.46,.3,-.45),cyl(.02,.02,.36,.54,.28,-.42)],[glow('#d8402c',.3),cyl(.035,.03,.18,.5,.36,-.48)]),
  scrolls:()=>build([copper,cyl(.46,.38,.95,0,.48,0)],[brass,cyl(.5,.5,.1,0,.92,0),cyl(.44,.42,.1,0,.2,0)],[paper,cyl(.09,.09,.9,-.14,1.05,.05),cyl(.09,.09,.8,.14,1,.1),cyl(.09,.09,.85,.02,1.02,-.16)]),
  chest:()=>build([dark,box(1.6,.8,1.1,0,.45,0)],[brass,...four(.78,.53,(x,z)=>box(.18,.95,.18,x,.47,z)),...gearGeo(.24,.1,0,.45,.58)],...spareCubes(VIOLET,[.5,-.38,.95,.1],[.5,.36,.95,-.05])),
  machine:()=>build([dark,cyl(.95,1.05,.5,0,.35,0,24),cyl(.7,.7,.12,0,2.02,0,24)],[brass,cyl(1,1,.12,0,.62,0,24),cyl(.85,.85,.26,0,2.2,0,24),cyl(.4,.5,.3,0,2.45,0),cyl(.12,.12,.25,0,2.7,0),...four(.62,.62,(x,z)=>cyl(.06,.06,1.5,x,1.35,z)),...gearGeo(.32,.12,0,.36,1.02),new THREE.TorusGeometry(.55,.08,8,20,Math.PI).rotateZ(-Math.PI/2).translate(.75,1.7,0)],[glass,cyl(.72,.72,1.35,0,1.33,0,24,true)],[cyan,cyl(.1,.1,.04,0,.36,1.09).rotateX(0)],...spareCubes(CYAN,[.62,0,1.02,0])),
