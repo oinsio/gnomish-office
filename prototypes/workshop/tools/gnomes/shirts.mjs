@@ -1,19 +1,19 @@
 // Рубашки. Каждая вылеплена один раз на фигуре зелёного гнома, а потом подогнана по остальным.
-import {clamp,mix,step,smax,capsule,ellipsoid,ring,shell,hit} from './sdf.mjs';import {rgb,put,over,brass,cloth,leather,spots,stitch,thread} from './paint.mjs';import {KINDS,ELBOW,trunk,fitting,crease} from './figure.mjs';
+import {clamp,mix,step,smax,capsule,ellipsoid,ring,shell,hit} from './sdf.mjs';import {rgb,put,over,brass,cloth,leather,stitch,thread} from './paint.mjs';import {KINDS,ELBOW,trunk,fitting,crease} from './figure.mjs';
 const {abs,min,max,sin,cos,sqrt,atan2,exp,PI,floor,hypot}=Math,BASE=KINDS.boy,AY=1.284,dark=(c,k)=>c.map(v=>v*k),line=(e,w)=>exp(-((e/w)**2)),part=v=>v-floor(v),band=(v,a,b,soft=.012)=>step(a-soft,a+soft,v)*step(b+soft,b-soft,v);
-/** neck — вырез, end — край рукава, collar — отложной воротник, trim — цвет закатанных рукавов, edge — кайма ворота, front — что спереди, patch — кожа на плечах, worn — потёртости и масло. */
+/** neck — вырез, end — край рукава, collar — отложной воротник, trim — цвет закатанных рукавов, edge — кайма ворота, front — что спереди, patch — кожа на плечах. Пятен на рубашках нет, потому что гномы работают в чистоте. */
 export const SHIRTS={
  linen:{color:'#d6cab4',trim:'#ddd2bd',neck:'slit',end:'roll',collar:true,front:'placket',button:'#6b4327'},
  wrap:{color:'#2a7787',trim:'#ddd3c0',edge:'#174a58',neck:'deep',end:'roll',front:'wrap',studs:true},
  plaid:{color:'#b3322a',trim:'#b3322a',neck:'slit',end:'roll',collar:true,front:'placket',button:'#e8d9b8',print:'plaid'},
- work:{color:'#56707f',trim:'#56707f',neck:'slit',end:'roll',collar:true,front:'placket',button:'brass',pockets:2,seam:'#d79a4c',patch:true,worn:true},
+ work:{color:'#56707f',trim:'#56707f',neck:'slit',end:'roll',collar:true,front:'placket',button:'brass',pockets:2,seam:'#d79a4c',patch:true},
  knit:{color:'#b57a24',trim:'#b57a24',neck:'none',end:'rib',print:'knit',patch:true},
  vest:{color:'#cfd6da',trim:'#d9dedf',neck:'slit',end:'roll',collar:true,front:'vest',print:'pin'}};
 /** Вырезы: минус внутри выреза. */
 const NECKS={slit:(x,y,z)=>max(abs(x)-(y-1.225)*.42,1.235-y,-z),deep:(x,y,z)=>(max(1.208+abs(x)*2,1.208+3.4*max(0,.03-z))-y)*.45,none:()=>9};
 /** Граница рукава: плюс на рукаве, минус на туловище. */
 const armhole=(x,y)=>abs(x)-.205-1.1*max(0,1.19-y);
-/** Единица на рукаве, ноль на туловище. Глубокие складки и пятна масла бывают только на рукаве: сбоку от женской груди они выглядят как вмятины. */
+/** Единица на рукаве, ноль на туловище. Глубокие складки бывают только на рукаве: сбоку от женской груди они выглядят как вмятины. */
 const onSleeve=(x,y)=>step(-.03,.04,armhole(x,y));
 /** Координаты ткани: p идёт поперёк нитей, q вдоль. На рукаве узор повёрнут вместе с тканью. */
 const weave=(x,y,z)=>armhole(x,y)>0&&y>1.1?[atan2(z,y-AY)*.1,abs(x)+.013]:[atan2(x,z*1.2)*.235,y];
@@ -39,7 +39,7 @@ export const sew=(id,G)=>{const A=SHIRTS[id],P=[],add=(name,o)=>P.push({name,k:1
    if(z<0)d+=.002*line(y-1.262-.05*abs(x),.0025)*step(.2,.18,abs(x));
    if(z>0&&placket){if(y<1.235)d-=.0025*step(.0215,.0195,abs(x-.002))+.0035*step(.0105,.008,buttons(x,y));const X=pocketX(x),p=inPocket(X,y,z);d-=.003*step(.002,-.002,p)-.0022*line(y-1.092+.35*abs(X-.098),.0022)*step(0,-.004,p)}
    if(z>0&&A.front==='wrap'&&y<1.185)d-=.0045*step(.003,-.003,flap(x,y));return d},
-  mat:(x,y,z,c,o)=>{cloth(o,x,y,z,c,print(x,y,z,CO));if(A.worn){const s=spots(x,y,z,7);over(o,CO.map(v=>min(1,v*1.35+.06)),clamp(s*1.2-.1)*.35);over(o,rgb('#241c1a'),clamp(spots(x+5,y,z,9)*1.6-.55)*.75*onSleeve(x,y))}over(o,dark(CO,.55),sewn(x,y,z)*.4);if(A.patch){const e=patch(x,y,z);if(e<0){leather(o,x,y,z,c);over(o,thread,stitch(e-.0075,x+z)*.8);return}over(o,dark(CO,.35),step(.009,0,e)*.6)}if(A.print==='knit'){const h=knit(x,y,z);over(o,dark(CO,.38),step(.0011,0,h)*.7);over(o,CO.map(v=>min(1,v*1.25+.05)),step(.0045,.009,h)*.5);o.rough=.97;return}
+  mat:(x,y,z,c,o)=>{cloth(o,x,y,z,c,print(x,y,z,CO));over(o,dark(CO,.55),sewn(x,y,z)*.4);if(A.patch){const e=patch(x,y,z);if(e<0){leather(o,x,y,z,c);over(o,thread,stitch(e-.0075,x+z)*.8);return}over(o,dark(CO,.35),step(.009,0,e)*.6)}if(A.print==='knit'){const h=knit(x,y,z);over(o,dark(CO,.38),step(.0011,0,h)*.7);over(o,CO.map(v=>min(1,v*1.25+.05)),step(.0045,.009,h)*.5);o.rough=.97;return}
    if(z<0)over(o,dark(CO,.5),line(y-1.262-.05*abs(x),.002)*step(.2,.18,abs(x))*.45);
    if(z>0&&placket){const e=abs(x-.002),button=(q,a,b)=>{if(brassy){brass(o,x,y,z,c);over(o,[.2,.1,.03],line(q-.0062,.0016)*.7);return}put(o,BU);over(o,dark(BU,.4),max(line(q-.0095,.0016),line(a,.0013)*line(abs(b)-.0032,.0013)*.0+step(.0022,.001,sqrt((abs(a)-.0026)**2+(abs(b)-.0026)**2))));o.rough=.42};if(y<1.235){over(o,dark(CO,.5),line(e-.0215,.0016)*.6);over(o,A.seam?SE:dark(CO,.62),stitch(e-.0325,y)*.7);const q=buttons(x,y);if(q<.0105)button(q,x-.002,y-BUTTONS.reduce((m,v)=>abs(v-y)<abs(m-y)?v:m))}
     const X=pocketX(x),p=inPocket(X,y,z);over(o,dark(CO,.45),max(line(p,.0016),line(y-1.092+.35*abs(X-.098),.0016)*step(0,-.004,p))*.6);if(A.seam&&p<0)over(o,SE,stitch(p-.0105,X+y)*.8);const q=sqrt((X-.098)**2+(y-1.0865)**2);if(q<.0085)button(q*1.2,(X-.098)*1.2,(y-1.0865)*1.2)}
