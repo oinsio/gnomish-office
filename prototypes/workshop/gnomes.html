@@ -48,8 +48,8 @@ try{const L=new GLTFLoader(),models={};await Promise.all(GNOME_FILES.map(async n
   for(const b of nav.querySelectorAll('[data-c]'))b.setAttribute('aria-pressed',b.dataset.c===c);floorButton.setAttribute('aria-pressed',down);floorButton.disabled=!AT_CUBE.includes(c)};
  for(const [title,moves] of Object.entries(MOVES)){const f=document.createElement('fieldset'),l=document.createElement('legend');l.textContent=title;f.append(l);for(const [c,name] of Object.entries(moves)){const b=document.createElement('button');b.dataset.c=c;b.textContent=name;b.onclick=()=>go(c);f.append(b)}if(title==='Работа'){floorButton.textContent='Сидя на полу';floorButton.id='low';floorButton.title='Так гном работает, когда ему не хватило верстака';floorButton.onclick=()=>{low=!low;go(cmd)};f.append(floorButton)}nav.append(f)}
  const lost=COMMANDS.filter(c=>!Object.values(MOVES).some(m=>m[c]));if(lost.length)console.warn('Нет кнопок для команд:',lost);
- // Дугу прыжка в цехе ведёт сцена, поэтому витрина повторяет её сама и раз за разом.
- const leap=dt=>{const all=JUMP.ready+JUMP.fly+1;since+=dt;if(since>all){since-=all;for(const a of cast)a.now.reset().play()}const t=(since-JUMP.ready)/JUMP.fly;for(const a of cast)a.root.position.y=t>0&&t<1?Math.sin(t*Math.PI)*.55:0};
+ // Дугу прыжка в цехе ведёт сцена, поэтому витрина повторяет её сама и раз за разом. Между прыжками гном просто стоит.
+ const leap=dt=>{const jump=JUMP.ready+JUMP.fly+JUMP.land,all=jump+1.2;since=(since+dt)%all;for(const a of cast)a.do(since<jump?'jump':'idle');const t=(since-JUMP.ready)/JUMP.fly;for(const a of cast)a.root.position.y=t>0&&t<1?Math.sin(t*Math.PI)*.55:0};
  /** Куб следует за руками гнома. */
  const inHands=a=>{const m=a.place.matrixWorld.clone().invert().multiply(a.carried());m.decompose(a.cube.position,a.cube.quaternion,new THREE.Vector3());a.cube.position.add(new THREE.Vector3(0,-PLACE.cube/2,0).applyQuaternion(a.cube.quaternion))};
  const all=document.getElementById('all');all.hidden=false;all.onclick=()=>{const on=all.getAttribute('aria-pressed')!=='true';all.setAttribute('aria-pressed',on);show(on?CREW:TRIO)};show(TRIO);window.go=go;document.getElementById('wear').hidden=false;

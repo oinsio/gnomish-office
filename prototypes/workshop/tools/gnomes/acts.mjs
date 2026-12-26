@@ -14,18 +14,21 @@ const across=(a,b)=>unit(sub(a,mul(b,dot(a,b))));
 const wave=(u,n=1,lag=0)=>sin((u*n-lag)*2*PI);
 /** Значение между опорными кадрами [доля, число или точка, ход]. Ход 2 разгоняется к кадру, как удар, а ход .5 тормозит. Без хода движение плавное. */
 const key=(u,...list)=>{let i=list.findLastIndex(k=>k[0]<=u);const a=i<0?[list.at(-1)[0]-1,list.at(-1)[1]]:list[i],b=list[i+1]??[list[0][0]+1,...list[0].slice(1)],t=clamp((u-a[0])/max(1e-9,b[0]-a[0]),0,1),k=b[2]?t**b[2]:t*t*(3-2*t);return a[1].map?a[1].map((v,e)=>v+(b[1][e]-v)*k):a[1]+(b[1]-a[1])*k};
+/** Поворот на доле w между a и b. */
+const blend=(a,b,w)=>{const k=a.reduce((n,v,i)=>n+v*b[i],0)<0?-1:1,q=a.map((v,i)=>v+(b[i]*k-v)*w),l=sqrt(q.reduce((n,v)=>n+v*v,0));return q.map(v=>v/l)},near=(a,b,w)=>a.map((v,i)=>v+(b[i]-v)*w);
 // ─── Скелет ───
 /** Сгибает руку или ногу так, чтобы конец встал в точку to. bend — куда смотрит локоть или колено. Отдаёт направления двух костей и то, сколько не хватило. */
 const reach=(from,to,a,b,bend)=>{const v=sub(to,from),far=size(v),d=clamp(far,abs(a-b)+.02,(a+b)*.998),dir=unit(v),x=(a*a-b*b+d*d)/(2*d),h=sqrt(max(0,a*a-x*x)),mid=add(mul(dir,x),mul(across(bend,dir),h));return {first:unit(mid),second:unit(sub(mul(dir,d),mid)),short:max(0,far-(a+b)*.998)}};
-/** Собирает движение. shot(u) описывает кадр, base — исходное движение, из которого берутся ноги и таз. */
-const film=({bones,clips},G)=>{const id=Object.fromEntries(bones.map((b,i)=>[b.name,i])),bind=pose(bones),rest=n=>bones[id[n]],long=n=>size(rest(n).t);
+/** Собирает движение. shot(u) описывает кадр, base — исходное движение, из которого берутся ноги и таз. В кадре stand говорит, на какую долю корпус, руки и ноги стоят так, как у гнома, который просто стоит. */
+const film=({bones,clips},G)=>{const id=Object.fromEntries(bones.map((b,i)=>[b.name,i])),bind=pose(bones),STAND=pose(bones,clips.find(c=>c.name==='Idle'),0),
+ standing=n=>qmul(conj(STAND[bones[id[n]].parent].r),STAND[id[n]].r),rest=n=>bones[id[n]],long=n=>size(rest(n).t);
  return (name,seconds,shot,{base,once=false}={})=>{const from=base&&clips.find(c=>c.name===base),n=ceil(seconds*RATE),time=Float32Array.from({length:n+1},(_,i)=>seconds*i/n),tracks={},miss={};
   const put=(bone,path,v)=>{const t=tracks[bone+path]??={name:bone,path,time,v:[],mode:'LINEAR'},w=path==='rotation'?4:3;if(w===4&&t.v.length&&dot(t.v.slice(-4,-1),v)+t.v.at(-1)*v[3]<0)v=mul(v,-1);t.v.push(...v)};
-  for(let i=0;i<=n;i++){const u=i/n,s=shot(once?u:u%1),W=from?pose(bones,from,length(from)*(u%1)):bind.map(b=>({...b}));
+  for(let i=0;i<=n;i++){const u=i/n,s=shot(once?u:u%1),still=s.stand||{},W=from?pose(bones,from,length(from)*(u%1)):bind.map(b=>({...b}));
    /** Ставит кость: поворот в мире, место по родителю. */
    const set=(bone,r)=>{const b=rest(bone),p=W[b.parent<0?0:b.parent],k=id[bone];W[k]={r,t:add(p.t,turn(p.r,b.t))};put(bone,'rotation',qmul(conj(p.r),r))},follow=bone=>{const b=rest(bone),p=W[b.parent];W[id[bone]]={r:qmul(p.r,b.r),t:add(p.t,turn(p.r,b.t))}};
    // Корпус. Наклон делят таз, поясница и грудь, а голова держит взгляд сама.
-   const lean=s.body||[0,0,0],hip=from?W[id.hips]:{r:spin(mul(lean,.2)),t:add(rest('hips').t,s.hips||[0,0,0])};W[id.hips]=hip;put('hips','translation',hip.t);put('hips','rotation',hip.r);
+   const lean=s.body||[0,0,0],hip=from?W[id.hips]:{r:blend(spin(mul(lean,.2)),STAND[id.hips].r,still.body||0),t:near(add(rest('hips').t,s.hips||[0,0,0]),STAND[id.hips].t,still.body||0)};W[id.hips]=hip;put('hips','translation',hip.t);put('hips','rotation',hip.r);
    const part=k=>from?qmul(hip.r,spin(mul(lean,k))):spin(mul(lean,k));set('spine',part(.6));set('chest',part(1));
    // Бороде нужно место, поэтому дед опускает голову меньше.
    const [p,y,r]=s.head||lean,bow=G.belly?18:26;set('head',spin([clamp(p,lean[0]-30,lean[0]+bow),y,r]));
@@ -42,9 +45,11 @@ const film=({bones,clips},G)=>{const id=Object.fromEntries(bones.map((b,i)=>[b.n
     const aim=(bone,along,dir)=>{const b=rest(bone),r0=qmul(W[b.parent].r,b.r);return qmul(between(unit(turn(r0,along)),dir),r0)};set(up,aim(up,UP,limb.first));let r=aim(low,fore,limb.second);set(low,r);follow(`wrist.${q}`);
     // Скручивание делят предплечье и кисть, иначе запястье сминается.
     const P=palm(),d=qmul(P,conj(qmul(W[id[`wrist.${q}`]].r,rest(hand).r))),twist=2*atan2(dot(d.slice(0,3),limb.second),d[3]),half=((twist+3*PI)%(2*PI)-PI)*.6;tracks[low+'rotation'].v.splice(-4);set(low,qmul(around(limb.second,half),r));follow(`wrist.${q}`);set(hand,P)}
+   // Готовые повороты приближаем к обычной стойке. Руки висят на груди, поэтому их не нужно пересчитывать.
+   for(const [names,w] of [[['spine','chest','head'],still.body],[['upperarm','lowerarm','hand'].flatMap(n=>[n+'.l',n+'.r']),still.arms]])if(w)for(const n of names)put(n,'rotation',blend(tracks[n+'rotation'].v.splice(-4),standing(n),w));
    // Ноги. Стопа стоит, где сказано, а колено находится само.
-   if(!from)for(const [q,k] of SIDES){const F=s.feet?.[q]||{},up=`upperleg.${q}`,low=`lowerleg.${q}`,foot=`foot.${q}`,S=add(hip.t,turn(hip.r,rest(up).t)),to=F.p||bind[id[foot]].t,limb=reach(S,to,long(low),long(foot),F.knee||[k*.25,0,1]);miss['нога '+q]=max(miss['нога '+q]||0,limb.short);
-    const aim=(bone,along,dir)=>{const b=rest(bone),r0=qmul(W[b.parent].r,b.r);return qmul(between(unit(turn(r0,along)),dir),r0)};set(up,aim(up,rest(low).t,limb.first));set(low,aim(low,rest(foot).t,limb.second));set(foot,qmul(spin(F.r||[0,0,0]),bind[id[foot]].r))}
+   if(!from)for(const [q,k] of SIDES){const F=s.feet?.[q]||{},up=`upperleg.${q}`,low=`lowerleg.${q}`,foot=`foot.${q}`,S=add(hip.t,turn(hip.r,rest(up).t)),w=still.feet||0,to=near(F.p||bind[id[foot]].t,STAND[id[foot]].t,w),limb=reach(S,to,long(low),long(foot),near(F.knee||[k*.25,0,1],sub(STAND[id[low]].t,STAND[id[up]].t),w));miss['нога '+q]=max(miss['нога '+q]||0,limb.short);
+    const aim=(bone,along,dir)=>{const b=rest(bone),r0=qmul(W[b.parent].r,b.r);return qmul(between(unit(turn(r0,along)),dir),r0)};set(up,aim(up,rest(low).t,limb.first));set(low,aim(low,rest(foot).t,limb.second));set(foot,blend(qmul(spin(F.r||[0,0,0]),bind[id[foot]].r),STAND[id[foot]].r,w))}
   }
   if(from)for(const t of from.tracks)if(/leg|foot|toes|root/.test(t.name))tracks[t.name+t.path]=t;
   const bad=Object.entries(miss).filter(([,v])=>v>.03).map(([q,v])=>q+' '+v.toFixed(2));if(bad.length)console.warn(`${G.name}, движение ${name}: не дотягивается ${bad.join(', ')}`);
@@ -81,9 +86,15 @@ export const acts=(rig,G)=>{const make=film(rig,G),far=G.belly?.1:0,list=[];
  // Куб в руках. Ноги идут, как при ходьбе, а корпус откинут назад из-за тяжести.
  list.push(make('Carry',1.0667,u=>{const bob=.012*wave(u,2,.1),z=.265+far+HALF,grip=k=>({on:'hold',wrist:[k*(HALF+.06),-.06,-.2-far],fingers:[-k*.06,.12,1],back:[k,0,0],elbow:[k*.8,-.6,-.4]});return {body:[-8,2.5*wave(u),1.5*wave(u,1,.25)],head:[-2,-2*wave(u),0],hold:{p:[0,.97+bob,z],r:[-5,0,2*wave(u)]},left:grip(1),right:grip(-1)}},{base:'Walking_A'}));
  // Прыжок. Высоту полёта добавляет цех, здесь только само тело: присел, распрямился, поджал ноги, приземлился.
- {const T=JUMP.ready+JUMP.fly+.23,a=JUMP.ready/T,b=(JUMP.ready+JUMP.fly)/T,m=v=>a+(b-a)*v,foot=(k,p,r)=>({p:[k*p[0],p[1],p[2]],r:[r,k*8,0]});
-  list.push(make('Jump',T,u=>{const p=key(u,[0,[.17,.247,-.03]],[a,[.17,.247,-.03]],[m(.15),[.16,.255,-.1]],[m(.5),[.2,.42,.06]],[m(.9),[.18,.27,.08]],[b,[.18,.247,.03]],[1,[.17,.247,0]]),r=key(u,[0,0],[a,0],[m(.15),34],[m(.5),16],[m(.9),-6],[b,0],[1,0]),arm=k=>({wrist:mirror(mul(key(u,[0,[.42,.95,.1]],[a*.85,[.4,.98,-.3]],[m(.2),[.46,1.5,.2]],[m(.6),[.55,1.44,.16]],[b,[.5,1.12,.22]],[1,[.42,.95,.12]]),1)).map((v,e)=>e?v:-v*k),fingers:[k*.5,key(u,[0,-.8],[a,-.7],[m(.2),.8],[m(.6),.3],[b,-.3],[1,-.8]),.4],back:[k*.4,.6,-.3],elbow:[k,-.4,-.5]});
-   return {hips:[0,key(u,[0,-.03],[a,-.2],[m(.15),.0],[m(.5),.0],[b,-.04],[b+(1-b)*.35,-.17],[1,-.03]),0],body:key(u,[0,[4,0,0]],[a,[24,0,0]],[m(.2),[-2,0,0]],[m(.6),[10,0,0]],[b,[14,0,0]],[1,[3,0,0]]),head:key(u,[0,[0,0,0]],[a,[4,0,0]],[m(.2),[-10,0,0]],[m(.7),[6,0,0]],[1,[2,0,0]]),feet:{l:foot(1,p,r),r:foot(-1,p,r)},left:arm(1),right:arm(-1)}},{once:true}))}
+ // Прыжок начинается с обычной стойки и ею заканчивается. Руки отходят назад в приседе, взмахивают вперёд при толчке, а к касанию пола уже висят расслабленно. В цехе следующее движение начинается сразу после касания, поэтому позже опускать их нельзя.
+ {const T=JUMP.ready+JUMP.fly+JUMP.land,a=JUMP.ready/T,b=(JUMP.ready+JUMP.fly)/T,m=v=>a+(b-a)*v,soft=b+(1-b)*.35,foot=(k,p,r)=>({p:[k*p[0],p[1],p[2]],r:[r,k*8,0]});
+  list.push(make('Jump',T,u=>{const p=key(u,[0,[.2,.247,-.07]],[a,[.2,.247,-.07]],[m(.15),[.17,.255,-.1]],[m(.5),[.2,.42,.06]],[m(.9),[.2,.27,.02]],[b,[.2,.247,-.04]],[1,[.2,.247,-.07]]),r=key(u,[0,0],[a,0],[m(.15),34],[m(.5),18],[m(.9),8],[b,0],[1,0]),
+    wrist=key(u,[0,[.46,.95,-.1]],[a*.7,[.45,.95,-.27]],[a,[.44,.97,.1]],[m(.25),[.42,1.36,.38]],[m(.45),[.48,1.3,.32]],[m(.8),[.56,1.0,.12]],[1,[.56,1.0,.12]]),
+    fingers=key(u,[0,[.1,-.9,-.2]],[a*.7,[.1,-.75,-.6]],[a,[.1,-.7,.6]],[m(.25),[0,.35,1]],[m(.45),[.25,.1,1]],[m(.8),[.4,-.8,.3]],[1,[.4,-.8,.3]]),
+    back=key(u,[0,[.95,.2,0]],[a,[.95,.2,0]],[m(.25),[.55,.8,-.3]],[m(.45),[.5,.8,-.3]],[m(.8),[.9,.5,0]],[1,[.9,.5,0]]),
+    arm=k=>{const side=([x,y,z])=>[k*x,y,z];return {wrist:side(wrist),fingers:side(fingers),back:side(back),elbow:[k,-.4,-.5]}};
+   return {stand:{body:key(u,[0,1],[a*.7,0],[soft,0],[1,1]),arms:key(u,[0,1],[a*.6,0],[m(.45),0],[b,1],[1,1]),feet:key(u,[0,1],[a,1],[m(.3),0],[m(.6),0],[b,1],[1,1])},
+    hips:[0,key(u,[0,0],[a,-.2],[m(.15),.0],[m(.5),.0],[b,-.03],[soft,-.17],[1,0]),0],body:key(u,[0,[4,0,0]],[a,[24,0,0]],[m(.2),[-2,0,0]],[m(.6),[8,0,0]],[b,[6,0,0]],[soft,[14,0,0]],[1,[2,0,0]]),head:key(u,[0,[0,0,0]],[a,[4,0,0]],[m(.2),[-10,0,0]],[m(.7),[6,0,0]],[soft,[6,0,0]],[1,[0,0,0]]),feet:{l:foot(1,p,r),r:foot(-1,p,r)},left:arm(1),right:arm(-1)}},{once:true}))}
  // Берёт карточку с доски: тянется на носках, снимает и рассматривает.
  list.push(make('Take',1.7,u=>{const up=key(u,[.06,0],[.34,1],[.48,1],[.68,0]),G0=key(u,[.06,[-.3,.98,.28]],[.2,[-.42,1.36,.44]],[.34,[-.34,1.74,.34]],[.48,[-.34,1.72,.36]],[.72,[-.14-far,.95,.56+far*.1]],[.94,[-.14-far,.95,.56+far*.1]]);return {hips:[0,-.03+.05*up,.02*up],body:[4-7*up,-6*up,0],head:key(u,[.06,[2,0,0]],[.3,[-20,-6+far*140,-far*60]],[.48,[-18,-6+far*140,-far*60]],[.7,[23,-3,4]],[.94,[23,-3,4]]),feet:{l:{p:[.17,.247+.06*up,-.02],r:[24*up,8,0]},r:{p:[-.17,.247+.06*up,-.04],r:[24*up,-8,0]}},right:{grip:G0,thumb:key(u,[.06,[.2,.6,.8]],[.34,[.1,1,.15]],[.48,[.1,1,.1]],[.72,[.24,.8,.42]],[.94,[.24,.8,.42]])},left:hip(1)}}));
  // Судья ставит отметки в списке, потом смотрит на работу справа от себя. Доска лежит на левой руке, а правая приходит к ней сверху, со своей стороны. Остриё карандаша касается квадратиков, нарисованных на листе.
