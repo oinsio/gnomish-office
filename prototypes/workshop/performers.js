@@ -1,7 +1,7 @@
 // Адаптеры персонажей. Переводят команду сцены в движение конкретной модели по её паспорту.
 import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {make} from './shapes.js';import {dress,fold,setEyes} from './dress.js';
+import {make} from './shapes.js';import {dress,fold,setEyes} from './dress.js';import {groom} from './coat.js';
 
 /** Описание движения из паспорта. Короткая запись — это просто имя движения в файле. */
 const described=m=>typeof m==='string'?{clip:m}:m;
@@ -16,7 +16,7 @@ const painted=new Map(),repaint=(m,{hue:[a,b],to})=>{const key=m.uuid+to;if(pain
  for(let n=0;n<q.length;n+=4){k.setRGB(q[n]/255,q[n+1]/255,q[n+2]/255).getHSL(h);if(h.h*360<a||h.h*360>b||h.s<.15)continue;const l=.45+h.l*1.3;for(let e=0;e<3;e++)q[n+e]=Math.min(255,T[e]*l)}
  x.putImageData(d,0,0);const r=m.clone();r.map=new THREE.CanvasTexture(c);r.map.colorSpace=THREE.SRGBColorSpace;r.map.flipY=m.map.flipY;r.map.channel=m.map.channel;painted.set(key,r);return r};
 
-/** Перекрашивает котёнка. На его текстуре рыжая шерсть и тёмно-рыжие полоски, их и заменяем; глаза, нос, щёки и белые лапки остаются. */
+/** Перекрашивает котёнка, скачанного из интернета. Своего котёнка красит coat.js. На его текстуре рыжая шерсть и тёмно-рыжие полоски, их и заменяем; глаза, нос, щёки и белые лапки остаются. */
 const SPOTS=[[0,40,62,46],[118,214,48,34],[330,20,56,34],[430,190,46,40],[272,398,34,30],[500,440,38,44],[330,478,40,22],[60,366,34,14],[176,364,26,14],[290,350,16,40],[352,350,14,40],[160,470,20,30]];
 const furs=new Map(),fur=(m,{base,stripe,spots=[]})=>{const key=m.uuid+base+stripe+spots;if(furs.has(key))return furs.get(key);const i=m.map.image,c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);const d=x.getImageData(0,0,c.width,c.height),q=d.data,rgb=s=>[1,3,5].map(k=>parseInt(s.slice(k,k+2),16)),B=rgb(base),S=rgb(stripe),P=spots.map(rgb),k=512/c.width,lim=v=>Math.max(0,Math.min(1,v));
  for(let n=0;n<q.length;n+=4){const r=q[n],g=q[n+1],b=q[n+2];if(r<90||r<=g||g<=b||(g-b)/(r-b)<.22)continue;
@@ -43,6 +43,7 @@ class ModelPerformer{
   const bone=n=>o.getObjectByName(n);
   if(p.recolor)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material=repaint(m.material,p.recolor)});
   if(p.coat)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material=fur(m.material,p.coat)});
+  if(p.pelt)groom(THREE,o,p.pelt);
   if(p.dye)o.traverse(m=>{if(m.isMesh&&m.material.name==='Hair')m.material=dyed(m.material,p.dye)});
   if(p.hat||p.head){const h=top(o,m=>/Head/.test(m.name)),b=bone('head'),hat=p.head?make.head(p.head):make.hat(p.hat),w=h.max.x-h.min.x,s=w*.98/o.scale.x,at=b.worldToLocal(new THREE.Vector3((h.min.x+h.max.x)/2,h.max.y-(h.max.y-h.min.y)*.3,(h.min.z+h.max.z)/2));hat.scale.setScalar(s);hat.position.copy(at);b.add(hat)}
   this.hold=bone('hold');

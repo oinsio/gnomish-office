@@ -39,3 +39,10 @@ const sheet=({cols,rows},cells,S,n)=>{const out=new Uint8Array(S*S*cols*rows*n);
 /** Все цвета глаз, закрытый глаз и все стёкла. Порядок задают EYE_SHEET и GLASS_SHEET в dress.js. */
 export const eyeSheet=(at,S)=>sheet(at,at.cells.map(c=>c==='shut'?shutPaint(S):irisPaint(IRIS[c],S)),S,3);
 export const glassSheet=(at,S)=>sheet(at,at.cells.map(c=>{const [pose,name]=c.split(' ');return (pose==='eyes'?worn:raised)(name,S)}),S,4);
+/** Краски кошачьих глаз: тёмный верх, середина и светлый низ. Имена те же, что в coat.js. */
+const KITTEN={green:['#06301c','#1f8a4c','#a6f08a'],amber:['#4a1c02','#d07a0e','#ffe07a'],blue:['#06235c','#2f7fd6','#a8e6ff'],copper:['#3c0f04','#b0481a','#ffb066'],lime:['#26340a','#8aa51e','#eaf58a'],grey:['#16303a','#5a8c94','#cdeee4']};
+/** Глаз котёнка: радужка занимает его почти целиком, а зрачок большой и немного вытянут вверх. */
+const kittenPaint=(paint,S)=>{const [d,m,l]=paint.map(hex),out=new Uint8Array(S*S*3),R=.47;for(let y=0;y<S;y++)for(let x=0;x<S;x++){const u=(x+.5)/S-.5,v=.5-(y+.5)/S,q=sqrt(u*u+v*v),a=atan2(v,u),e=q/R,f=noise(a*8,e*1.4,3)*.55+noise(a*21,e*2,8)*.45;let c=m.slice();const to=(k,t)=>{t=clamp(t);for(let i=0;i<3;i++)c[i]+=(k[i]-c[i])*t};
+  to(l,step(.12,-.42,v)*.95+f*.3);to(d,step(-.02,.42,v)*.9);to(d,step(.74,1,e)*.85);to(l.map(v=>v+(255-v)*.35),step(.16,.02,abs(sqrt((u/.24)**2+(v/.3)**2)-1.12))*step(.1,-.2,v)*.45);to([8,5,8],step(1.06,.94,sqrt((u/.225)**2+(v/.285)**2)));to([10,6,8],step(.9,1.02,e));
+  to([255,253,246],step(1,.75,sqrt(((u-.13)/.105)**2+((v-.17)/.115)**2)));to([255,250,240],step(1,.5,sqrt(((u+.13)/.052)**2+((v+.2)/.046)**2))*.85);to([255,250,240],step(1,.4,sqrt(((u-.05)/.03)**2+((v+.27)/.026)**2))*.6);out.set(c,(y*S+x)*3)}return out};
+export const kittenEyes=(at,S)=>sheet(at,at.cells.map(c=>kittenPaint(KITTEN[c],S)),S,3);

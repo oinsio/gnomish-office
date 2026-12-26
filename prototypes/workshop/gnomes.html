@@ -3,9 +3,9 @@
 body{margin:0;overflow:hidden;background:#0d1526;color:#f3e6d2;font:16px system-ui,sans-serif}canvas{display:block}
 nav{position:fixed;left:276px;right:0;bottom:0;padding:12px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;background:linear-gradient(transparent,#0d1526e0)}
 button{font:inherit;color:inherit;background:#2a2230;border:1px solid #6b4a30;border-radius:8px;padding:8px 14px;cursor:pointer}button:hover{background:#3a2d38}button[aria-pressed=true]{background:#c98a31;color:#1d120a;border-color:#ffd67a}button:focus-visible{outline:2px solid #ffd67a;outline-offset:2px}
-#all{position:fixed;right:16px;top:12px}#all[hidden]{display:none}p{position:fixed;left:16px;top:8px;margin:8px 0;opacity:.75}
+#corner{position:fixed;right:16px;top:12px;display:flex;gap:16px;align-items:center}a{color:#ffd67a}#all[hidden]{display:none}p{position:fixed;left:16px;top:8px;margin:8px 0;opacity:.75}
 #wear{position:fixed;left:12px;top:44px;width:252px;max-height:calc(100vh - 64px);overflow:auto;padding:4px;display:grid;gap:10px}#wear[hidden]{display:none}fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}nav button{padding:6px 12px}nav button:disabled{opacity:.4;cursor:default;background:#2a2230}legend{padding:0 0 4px;opacity:.75;font-size:14px}#wear button{padding:4px 9px;font-size:14px}#wear .dot{width:24px;height:24px;padding:0;border-radius:50%;border:2px solid #0d1526;background:var(--dot)}#wear .dot:hover{background:var(--dot);border-color:#6b4a30}#wear .dot[aria-pressed=true]{border-color:#0d1526;box-shadow:0 0 0 2px #ffd67a}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script></head>
-<body><p id="note" data-loading>Загружаю гномов…</p><section id="wear" aria-label="Гардероб" hidden></section><button id="all" aria-pressed="false" hidden>Вся бригада</button><nav id="moves" aria-label="Движение"></nav>
+<body><p id="note" data-loading>Загружаю гномов…</p><section id="wear" aria-label="Гардероб" hidden></section><div id="corner"><button id="all" aria-pressed="false" hidden>Вся бригада</button><a href="kittens.html">Котята</a></div><nav id="moves" aria-label="Движение"></nav>
 <script src="fresh.js" data-open="gnomes.js"></script></body></html>

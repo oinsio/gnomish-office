@@ -1,7 +1,7 @@
 // Работник сборки. Одна работа строит сетку куска, другая запекает его цвет, складки и блеск в текстуру.
 import {parentPort,workerData} from 'node:worker_threads';
 import {surface,simplify,normals,unwrap,compact} from './mesh.mjs';import {grad,clamp,mix,V} from './sdf.mjs';import {pieces} from './wardrobe.mjs';
-const {kind,size,color,normal,orm,mask}=workerData,{list,around}=pieces(kind);
+const {kind,size,color,normal,orm,mask,marks}=workerData,{list,around}=pieces(kind);
 /** Соседи куска: всё, что бывает на гноме вместе с ним. Вещи из разных наборов set вместе не бывают, поэтому не затеняют друг друга, а очки лепятся отдельно от головы. apart называет соседей, тень от которых осталась бы пятном: у согнутой руки они отходят от локтя, а закрытые веки видны только у спящего. */
 const company=list.map(p=>p.local?[p]:[...around,...list.filter(q=>!q.set||!p.set||q.set===p.set)].filter(q=>!p.apart?.includes(q.name)));
 /** Расстояние до соседей. Далёкие куски не считаем: для затенения хватает расстояния до их коробки. */
@@ -27,8 +27,8 @@ const jobs={
      const h=Math.abs(r[1])<.9?[0,1,0]:[1,0,0],t1=V.unit(V.cross(h,r)),t2=V.cross(r,t1),cur=e=>{const s=k=>g(x+k[0]*e,y+k[1]*e,z+k[2]*e)+g(x-k[0]*e,y-k[1]*e,z-k[2]*e);return clamp((s(t1)+s(t2)-4*g(x,y,z))/e*1.1,-1,1)};ctx.cv=cur(.006);ctx.cw=cur(.022);
      let ao=0,k=1,sum=0;for(const e of [.012,.03,.065,.12,.2]){const d=Math.min(scene(x+r[0]*e,y+r[1]*e,z+r[2]*e,near),g(x+r[0]*e,y+r[1]*e,z+r[2]*e));ao+=k*clamp((e-d)/e,0,1.6);sum+=k;k*=.72}ctx.ao=clamp(1-ao/sum*1.05);ctx.n=r;
      out.metal=0;out.rough=.7;p.mat(x,y,z,ctx,out);
-     const A=p.soft?mix(.74,1,ctx.ao):mix(.42,1,ctx.ao),top=mix(p.soft?.93:.84,p.soft?1.03:1.07,r[1]*.5+.5)*A;color[o*3]=clamp(out.r*top*(p.soft?1.0:1))*255;color[o*3+1]=clamp(out.g*top*mix(p.soft?.78:.93,1,ctx.ao))*255;color[o*3+2]=clamp(out.b*top*mix(p.soft?.62:.98,1,ctx.ao))*255;
-     orm[o*3]=clamp(mix(.25,1,ctx.ao))*255;orm[o*3+1]=clamp(out.rough,.04,1)*255;orm[o*3+2]=clamp(out.metal)*255;
+     const A=p.soft?mix(.74,1,ctx.ao):mix(p.dim??.42,1,ctx.ao),top=mix(p.soft?.93:.84,p.soft?1.03:1.07,r[1]*.5+.5)*A;color[o*3]=clamp(out.r*top*(p.soft?1.0:1))*255;color[o*3+1]=clamp(out.g*top*mix(p.soft?.78:.93,1,ctx.ao))*255;color[o*3+2]=clamp(out.b*top*mix(p.soft?.62:.98,1,ctx.ao))*255;
+     if(p.marks)p.marks(x,y,z).forEach((v,k)=>marks[k/3|0][o*3+k%3]=clamp(v)*255);orm[o*3]=clamp(mix(.25,1,ctx.ao))*255;orm[o*3+1]=clamp(out.rough,.04,1)*255;orm[o*3+2]=clamp(out.metal)*255;
      const q1=V.cross(e2,n),q0=V.cross(n,e1);let T=V.add(V.mul(q1,s0[0]),V.mul(q0,s1[0])),B=V.add(V.mul(q1,s0[1]),V.mul(q0,s1[1]));const m=1/Math.sqrt(Math.max(V.dot(T,T),V.dot(B,B),1e-20));let nx=V.dot(r,T)*m,ny=-V.dot(r,B)*m,nz=Math.max(.05,V.dot(r,n));const l=Math.hypot(nx,ny,nz);normal[o*3]=(nx/l*.5+.5)*255;normal[o*3+1]=(ny/l*.5+.5)*255;normal[o*3+2]=(nz/l*.5+.5)*255}}}
   return {i}}};
 parentPort.on('message',m=>{try{parentPort.postMessage({id:m.id,ok:jobs[m.job](m)})}catch(e){parentPort.postMessage({id:m.id,err:e.stack})}});

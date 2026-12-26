@@ -4,7 +4,7 @@
 // Паспорт предмета:   { model, tint, scale, yaw, at:[x,y,z] } | { parts:[…] } | { make }  (make — предмет рисуется кодом)
 // У кресла и дивана ещё есть top и back. До высоты top опускается самая низкая точка сидящего гнома, до глубины back достаёт его спина.
 // Обивка лежит на высоте .5, а top меньше, потому что гном проминает подушку. Иначе он касается её одной точкой и как будто висит в воздухе.
-// Паспорт персонажа:  { model, clips, height или scale, yaw, hide, hat, head, recolor, dye, wear, moves:{ команда: движение } }
+// Паспорт персонажа:  { model, clips, height или scale, yaw, hide, hat, head, recolor, dye, wear, pelt, moves:{ команда: движение } }
 // Движение: имя в файле, { clip, seated, tools, hands, once, after, rate } или список команд, которые сменяют друг друга. Что значат поля, сказано в moves.js.
 import {make} from './shapes.js';import './brass.js';import {GNOME,SCALE} from './moves.js';import {TABLEWARE} from './outfits.js';
 
@@ -24,7 +24,7 @@ export const PROPS=['floor','wall','window','doorway',...BENCHES,...Object.value
 /** Роли персонажей. Работников несколько, чтобы их можно было отличить друг от друга. */
 export const WORKERS=['workerA','workerB','workerC','workerD','workerE','workerF','workerG','workerH'];
 export const CATS=['cat','catB','catE','catC','catF','catD','catG','catH','catI','catJ','catK','catL'];
-// Окрасы котят: шерсть, полоски и пятна [цвет, где]. Первый котёнок рыжий, как в исходной модели.
+// Окрасы скачанного котёнка: шерсть, полоски и пятна. Они нужны наборам kaykit и blocks. Первый котёнок рыжий, как в исходной модели.
 const coats={catB:{base:'#b0aba4',stripe:'#5f5a56'},catC:{base:'#2a2829',stripe:'#1b1a1b'},catD:{base:'#f7f1e6',stripe:'#e9dfcd'},catE:{base:'#f7f1e6',stripe:'#f7f1e6',spots:['#2a2829']},
  catF:{base:'#8a6242',stripe:'#44291a'},catG:{base:'#f7f1e6',stripe:'#f7f1e6',spots:['#2a2829','#ee9a48']},catH:{base:'#878a90',stripe:'#7e8187'},
  catI:{base:'#f0d9b0',stripe:'#cfa468'},catJ:{base:'#ee9a48',stripe:'#d9742c',spots:['#f7f1e6']},catK:{base:'#f7f1e6',stripe:'#f7f1e6',spots:['#8b8d93']},catL:{base:'#2a2829',stripe:'#1b1a1b',spots:['#f7f1e6']}};
@@ -44,14 +44,17 @@ const kaykit={actors:{workerA:barbarian('#d8452e'),workerB:rogue('#2f8f6b'),work
   seat:{top:.42,back:-.3,model:'armchair_pillows'},couch:{top:.42,back:-.3,model:'couch_pillows'},lowtable:{model:'table_low',scale:.55},lamp:{model:'lamp_standing'},rug:{model:'rug_rectangle_A',scale:1.5,tint:'#8a5a78'},waitrug:{model:'rug_oval_A',scale:1.8,tint:'#b0787c'},
   catbed:{top:.22,make:make.catbed},bell:{make:make.bell},signpost:{make:make.signpost},cactus:{model:'cactus_medium_A'}}};
 
-// Набор по рисункам Gnomish Factory: мебель KayKit, а гномы, верстаки и кубы свои.
-/** Гномы и их гардероб лежат отдельными файлами в папке gnomes, их собирает tools/gnomes/build.mjs. */
-export const GNOME_FILES=['boy','girl','elder','wardrobe'];
+// Набор по рисункам Gnomish Factory: мебель KayKit, а гномы, котята, верстаки и кубы свои.
+/** Гномы, их гардероб и котёнок лежат отдельными файлами в папке gnomes, их собирает tools/gnomes/build.mjs. */
+export const GNOME_FILES=['boy','girl','elder','wardrobe','kitten'];
+/** Окрасы котят мастерской. Что значат поля, сказано в coat.js. Котята любят свободу, поэтому вещей у них нет. */
+export const PELTS={cat:{base:'#ee9a48',stripe:'#c2591a',white:.38,eyes:'green'},catB:{base:'#a9a6a4',stripe:'#4b484b',white:.28,eyes:'lime'},catC:{base:'#322f37',skin:'#8a5a5c',eyes:'amber'},catD:{base:'#f7f1e6',eyes:'blue'},catE:{base:'#f7f1e6',patches:['#322f34'],eyes:'amber'},catF:{base:'#9c6f48',stripe:'#3f2718',skin:'#c0705c',eyes:'lime'},
+ catG:{base:'#f7f1e6',patches:['#ec8f3a','#332f30'],eyes:'copper'},catH:{base:'#7f8590',skin:'#a86f74',eyes:'copper'},catI:{base:'#f1dfc4',points:'#4a3028',skin:'#a8605c',eyes:'blue'},catJ:{base:'#3a2c2a',patches:['#c96a2c','#eba65c'],white:.26,eyes:'green'},catK:{base:'#f7f1e6',patches:['#8d9099','#8d9099'],eyes:'grey'},catL:{base:'#34313b',white:.52,eyes:'lime'}};
 // dye перекрашивает волосы, wear меняет вещи, цвет стёкол и цвет глаз (выбор перечислен в dress.js). Без них гном остаётся таким, как на рисунке.
 const gnome=(model,own)=>(dye,wear)=>({model,scale:SCALE,dye,moves:GNOME,wear:{...own,...wear}}),boy=gnome('boy',{goggles:'eyes',glass:'clear',iris:'teal',shirt:'linen',apron:'medal',gloves:'strap',boots:'brass'}),girl=gnome('girl',{goggles:'head',glass:'blue',iris:'hazel',shirt:'linen',apron:'gear',gloves:'bands',boots:'brass'}),elder=gnome('elder',{goggles:'eyes',glass:'violet',iris:'blue',shirt:'wrap',apron:'pocket',gloves:'strap',boots:'leather'});
 const brass={parcel:make.cube,
  actors:{workerA:boy(),workerB:girl(),workerC:boy('#f07a18',{goggles:'head',glass:'yellow',iris:'green',shirt:'plaid',apron:'denim',gloves:'bands',boots:'rubber'}),workerD:girl('#8b3ff0',{goggles:'eyes',glass:'violet',iris:'violet',shirt:'vest',apron:'off',gloves:'strap',boots:'fur'}),workerE:boy('#d0321f',{goggles:'off',iris:'blue',shirt:'work',apron:'short',gloves:'strap',boots:'leather'}),workerF:girl('#eab308',{goggles:'off',iris:'green',shirt:'plaid',apron:'denim',gloves:'bands',boots:'rubber'}),workerG:boy('#0fa38a',{glass:'green',iris:'amber',shirt:'knit',apron:'gear',gloves:'bands',boots:'fur'}),workerH:girl('#f0583f',{glass:'red',iris:'grey',shirt:'work',apron:'short',gloves:'strap',boots:'leather'}),
-  judge:elder('#c9ced8',{goggles:'head',glass:'yellow',iris:'brown',shirt:'vest',apron:'medal',gloves:'bands',boots:'fur'}),arbiter:elder(),...Object.fromEntries(CATS.map(k=>[k,kaykit.actors[k]]))},
+  judge:elder('#c9ced8',{goggles:'head',glass:'yellow',iris:'brown',shirt:'vest',apron:'medal',gloves:'bands',boots:'fur'}),arbiter:elder(),...Object.fromEntries(CATS.map(k=>[k,{model:'kitten',scale:SCALE,moves:cat,pelt:PELTS[k]}]))},
  props:{...kaykit.props,...everyBench(role=>({make:make[role]})),...Object.fromEntries(Object.values(TABLEWARE).flat().map(role=>[role,{make:make[role]}])),barrel:{make:make.scrolls},crates:{make:make.chest},treasure:{make:make.vitrine},keg:{make:make.machine,scale:.85},lamp:{make:make.lamp},
   seat:{top:.42,back:-.3,model:'armchair_pillows',tint:'#7d5a48'},couch:{top:.42,back:-.3,model:'couch_pillows',tint:'#7d5a48'},lowtable:{model:'table_low',scale:.55,tint:'#8a6a5a'},rug:{model:'rug_rectangle_A',scale:1.5,paint:'accent'},waitrug:{model:'rug_oval_A',scale:1.8,paint:'accent'},banner:{model:'banner_red',paint:'accent'}}};
 

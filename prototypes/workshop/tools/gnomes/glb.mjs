@@ -10,6 +10,8 @@ export const writeGlb=({bones,clips},meshes,materials,images,extras)=>{const vie
   const N=new Int8Array(n*4),A={target:34962};for(let i=0;i<n;i++)for(let e=0;e<3;e++)N[i*4+e]=Math.round(m.N[i*3+e]*127);
   const at={POSITION:put(Float32Array.from(m.P),'VEC3',{min:min.map(Math.fround),max:max.map(Math.fround)},A),NORMAL:put(N,'VEC3',{normalized:true,width:4},{...A,byteStride:4}),TEXCOORD_0:put(Uint16Array.from(m.uv,v=>Math.round(Math.max(0,Math.min(1,v))*65535)),'VEC2',{normalized:true},{...A,byteStride:4}),JOINTS_0:put(m.J,'VEC4',{},A),WEIGHTS_0:put(m.W,'VEC4',{normalized:true},A)};
   if(m.C)at.COLOR_0=put(Uint8Array.from(m.C,v=>Math.round(Math.max(0,Math.min(1,v))*255)),'VEC4',{normalized:true},A);
+  // Приметы окраса: по ним coat.js считает цвет каждой пряди. Их шесть, поэтому они лежат в двух четвёрках чисел.
+  if(m.K)for(const [n,k] of [['_MARKS_A',0],['_MARKS_B',3]])at[n]=put(Uint8Array.from({length:m.K.length/6*4},(_,i)=>i%4<3?Math.round(Math.max(0,Math.min(1,m.K[(i>>2)*6+k+i%4]))*255):0),'VEC4',{normalized:true},A);
   json.meshes.push({name:m.name,primitives:[{attributes:at,indices:put(n<65536?Uint16Array.from(m.F):Uint32Array.from(m.F),'SCALAR',{},{target:34963}),material:m.material}]});nodes.push({name:m.name,mesh:json.meshes.length-1,skin:0})}
  nodes.push({name:'Rig',children:[...meshes.map((_,i)=>bones.length+i),0]});json.scenes=[{nodes:[nodes.length-1]}];
  const times=new Map;for(const c of clips){const channels=[],samplers=[];for(const t of c.tracks){const k=t.time.join();if(!times.has(k))times.set(k,put(Float32Array.from(t.time),'SCALAR',{min:[Math.fround(Math.min(...t.time))],max:[Math.fround(Math.max(...t.time))]}));
