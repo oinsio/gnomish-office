@@ -1,7 +1,7 @@
 // Набор «Латунная мастерская»: предметы и головные уборы по рисункам Gnomish Factory. Всё нарисовано кодом.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {make} from './shapes.js';import {taskCube,spareCubes} from './cube.js';import {CUBE_COLORS} from './moves.js';
+import {make} from './shapes.js';import {taskCube,spareCubes} from './cube.js';import {workbench} from './bench.js';import {CUBE_COLORS} from './moves.js';
 const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.42,metalness:.55,...o});
 const brass=mat('#d9963a'),dark=mat('#5a4a48',{roughness:.6,metalness:.4}),steel=mat('#aab3c4'),copper=mat('#b8683a'),leather=mat('#6e4128',{metalness:0,roughness:.8}),paper=mat('#ecd9ae',{metalness:0,roughness:.9}),skin=mat('#e8a27c',{metalness:0,roughness:.8}),glass=new THREE.MeshStandardMaterial({color:'#9fe8ff',transparent:true,opacity:.2,roughness:.1,depthWrite:false}),lens=new THREE.MeshStandardMaterial({color:'#bfeeff',transparent:true,opacity:.35,roughness:.05,metalness:0,depthWrite:false}),wood=mat('#8a5a33',{metalness:0,roughness:.7}),amber=mat('#e0762a',{metalness:0,roughness:.45});
 const glow=(c,k=.5)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:k,roughness:.4}),cyan=glow('#0fb4ea'),warm=glow('#ffb84d',.9);
@@ -20,7 +20,7 @@ const written=(w,h,marks)=>lazy(()=>picture(w,h,x=>{x.fillStyle='#f6ead0';x.fill
 const lampGeo=(x,z)=>[[brass,cyl(.09,.11,.06,x,.03,z),cyl(.025,.025,.5,x,.28,z),cyl(.05,.05,.08,x,.54,z).rotateX(0),cyl(.022,.022,.42,0,0,0).rotateZ(-1.05).translate(x+.17,.64,z),cyl(.05,.16,.16,x+.36,.68,z)],[warm,new THREE.SphereGeometry(.065,10,8).translate(x+.36,.61,z)]];
 export const setBench=c=>dark.color.set(c);
 export const brassMake={
- bench:()=>build([dark,box(1.6,.13,1.5,0,.78,0),box(1.1,.34,1,0,.5,0),...four(.68,.6,(x,z)=>box(.16,.6,.16,x,.4,z)),box(1.3,.1,.1,0,.2,.6),box(1.3,.1,.1,0,.2,-.6)],[brass,...four(.7,.64,(x,z)=>box(.3,.2,.3,x,.77,z)),...four(.68,.6,(x,z)=>box(.28,.14,.28,x,.07,z)),box(1.1,.05,.06,0,.66,.5),box(1.1,.05,.06,0,.35,.5),...gearGeo(.17,.07,.2,.5,.53)],[cyan,cyl(.035,.035,.34,-.42,.5,.53),cyl(.035,.035,.34,-.32,.5,.53)]),
+ bench:workbench,
  terminal:()=>build([brass,box(.52,.44,.3,.5,.3,-.5),box(.56,.08,.42,.5,.05,-.46),cyl(.05,.05,.1,.5,.56,-.5)],[screen(),new THREE.PlaneGeometry(.4,.3).translate(.5,.31,-.345),new THREE.PlaneGeometry(.4,.3).rotateY(Math.PI).translate(.5,.31,-.655)],...lampGeo(-.62,-.5)),
  blueprint:()=>build([plan(),new THREE.PlaneGeometry(.62,.42).rotateX(-Math.PI/2).rotateY(.25).translate(.42,.015,.32)],[paper,cyl(.05,.05,.5,0,0,0).rotateZ(Math.PI/2).translate(.45,.06,-.55)],[brass,cyl(.1,.09,.2,.72,.1,-.3)],[steel,cyl(.018,.018,.34,.7,.24,-.3),cyl(.018,.018,.3,.75,.22,-.27)],...lampGeo(-.62,-.5)),
  laser:()=>build([brass,cyl(.13,.16,.12,.1,.06,-.1),cyl(.05,.05,.62,.1,.4,-.1),box(.16,.16,.16,.1,.74,-.1),cyl(.03,.03,.36,0,0,0).rotateZ(1.2).translate(-.06,.76,-.02),cyl(.08,.1,.2,-.22,.66,.06)],[steel,cyl(.015,.045,.16,-.22,.5,.06)],[cyan,cyl(.05,.05,.02,-.22,.555,.06),new THREE.SphereGeometry(.05,10,8).translate(.1,.74,0)]),
