@@ -1,5 +1,6 @@
 // Верстак для проверки: поворотный круг с делениями под кубом, лупа на складном кронштейне, приборы со стрелками и мерный инструмент.
-import {block,bolt,canvas,collar,face,gear,hose,link,picture,pipe,put,sheet,turn,turned} from './metal.js';
+import {block,bolt,collar,face,gear,hose,link,pipe,put,sheet,turn,turned} from './metal.js';
+import {dial,gauge} from './gauge.js';
 import {BOTH,LEG,TOP,atCorners,beams,bench,body,corners,lantern,leg,plates,rims,ring} from './bench.js';
 
 const top=()=>[...plates([[-.65,-.59,-.05,-.2,'iron'],[-.05,-.59,.65,-.2,'iron'],[-.65,-.2,-.15,.22,'iron'],[-.15,-.2,.65,.22,'iron'],[-.65,.22,.12,.59,'iron'],[.12,.22,.65,.59,'iron']]),
@@ -16,12 +17,6 @@ const caliper=()=>[...sheet('brass',[[0,0],[.36,0],[.36,.024],[.02,.024],[.012,.
 const weights=()=>[...block('wood',[.42,.03,.13],[0,.015,0]),...[[-.145,.046],[-.045,.038],[.04,.031],[.108,.025],[.164,.019]].flatMap(([x,r])=>put(turned('brass',[[r*.94,0],[r,.006],[r,r*1.5],[r*.86,r*1.7],[r*.3,r*1.75],[r*.24,r*2],[r*.44,r*2.25],[r*.44,r*2.5],[0,r*2.65]]),x,.03,0))];
 const onTop=()=>[...turntable(),...magnifier(),...put(turn(caliper(),0,.22),-.18,TOP,.26),...put(turn(weights(),0,-.05),.2,TOP,.55)];
 // ─── Приборы ───
-const FROM=-2.2,TO=2.2,at=t=>FROM+(TO-FROM)*t;
-/** Шкала прибора: деления, числа-точки и красный край. */
-const dial=picture(256,256,x=>{x.translate(128,128);x.fillStyle='#efe2c0';x.beginPath();x.arc(0,0,127,0,7);x.fill();const g=x.createRadialGradient(0,0,70,0,0,127);g.addColorStop(0,'#7a4a1c00');g.addColorStop(1,'#7a4a1c88');x.fillStyle=g;x.fill();
- x.lineWidth=13;x.strokeStyle='#b8301c';x.beginPath();x.arc(0,0,88,at(.78)-Math.PI/2,at(1)-Math.PI/2);x.stroke();x.strokeStyle=x.fillStyle='#33211a';for(let i=0;i<=20;i++){x.save();x.rotate(at(i/20));x.lineWidth=i%5?4:9;x.beginPath();x.moveTo(0,-104);x.lineTo(0,i%5?-90:-76);x.stroke();x.restore()}x.fillRect(-26,52,52,8);x.fillRect(-16,68,32,8)});
-/** Прибор со стрелкой лицом к Z. t — место стрелки на шкале от 0 до 1. */
-const gauge=(r,t,where)=>face([...turned('brass',[[r*1.2,0],[r*1.24,.012],[r*1.24,.032],[r*1.16,.046],[r*1.02,.046],[r,.04],[r,.014],[0,.014]],{n:28}),...put(canvas('dial',r*2,r*2),0,.016,0),...put(turn(sheet('red',[[-r*.05,-r*.25],[r*.05,-r*.25],[r*.02,r*.74],[-r*.02,r*.74]],.005),0,-at(t)),0,.02,0),...bolt('brass',r*.1,[0,.024,0]),...turned('glass',[[r,.042],[r*.6,.05],[0,.054]],{n:20})],'z',where);
 /** Щит с приборами под крышкой, а под ним трубки к приборам. */
 const panel=()=>{const x=-.16,y=.485,z=.6;return [...block('steel',[.72,.4,.06],[x,y,z-.02],{bevel:.012}),...BOTH.flatMap(s=>[...block('brass',[.74,.045,.075],[x,y+s*.185,z-.018]),...block('brass',[.045,.4,.07],[x+s*.35,y,z-.018]),...BOTH.flatMap(q=>[...block('brass',[.085,.085,.09],[x+s*.335,y+q*.17,z-.016]),...bolt('brass',.02,[x+s*.335,y+q*.17,z+.029],'z')])]),
  ...gauge(.125,.62,[x-.12,y,z+.01]),...gauge(.062,.3,[x+.14,y+.075,z+.01]),...gauge(.062,.52,[x+.14,y-.085,z+.01]),...[[.235,.075],[.235,-.085]].flatMap(([a,b])=>[...face(collar('brass',.022,.02,{n:10}),'z',[x+a,y+b,z+.018]),...face(collar('steel',.009,.03,{n:6,b:.003}),'z',[x+a,y+b,z+.035])]),
