@@ -80,4 +80,4 @@ try{
   if(sc.mode==='walk'){if(!open||open.task||open==='p')walk.update(dt);aim=walk.near(sim);$('use').hidden=!aim;if(aim){const s=(matchMedia('(pointer:coarse)').matches?'':'E: ')+aim.text;if($('use').textContent!==s)$('use').textContent=s}}
   sc.render(dt,walk);if(slow++%30===0){label();if(open==='who'&&!paused)wholist()}strip();tags();requestAnimationFrame(frame)}
  requestAnimationFrame(frame);$('load').hidden=true;
-}catch(e){console.error(e);$('lt').textContent=ui('app.failed');$('lp').textContent=ui('app.failedWhy',{why:e.message})}
+}catch(e){console.error(e);$('lt').textContent=ui('app.failed');const able=document.createElement('canvas').getContext('webgl2');$('lp').textContent=ui(able?'app.failedInside':'app.failedWhy',{why:e.message})}

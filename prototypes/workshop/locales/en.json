@@ -24,7 +24,8 @@
     "loadingStep": "Loading models: {{i}} of {{n}}",
     "opening": "The gnomes are clocking in",
     "failed": "The workshop did not open",
-    "failedWhy": "A browser with WebGL is required. Reason: {{why}}"
+    "failedWhy": "A browser with WebGL is required. Reason: {{why}}",
+    "failedInside": "Your browser is fine, the error is in the workshop itself. Reason: {{why}}"
   },
   "bar": {
     "newTask": "New task",
