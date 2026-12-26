@@ -1,5 +1,10 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
+import { factoryKey, isSameFactory } from "../observation/contract.ts";
+import { findModelSet } from "../scene/model-sets.ts";
+import type { SceneAccess } from "../scene/scene-access.ts";
+import type { SceneTheme } from "../scene/scene-order.ts";
+import type { Chance } from "../shared/chance.ts";
 import type { Clock } from "../shared/clock.ts";
 import { MainPageView } from "./factory-choice/main-page-view.tsx";
 import { type ReceivedNews, useMainPage } from "./factory-choice/main-page-view-model.ts";
@@ -17,12 +22,20 @@ import { useCheckInterval } from "./factory-pipeline/check-interval-view-model.t
 import { FactoryPipelineView } from "./factory-pipeline/factory-pipeline-view.tsx";
 import { useFactoryPipeline } from "./factory-pipeline/factory-pipeline-view-model.ts";
 import type { InterfaceTexts, Locale } from "./interface-texts.ts";
+import { type Look, type LookChoice, useLookChoice } from "./look-settings/look-choice.ts";
+import { LookSettingsView } from "./look-settings/look-settings-view.tsx";
+import { useLookSettings } from "./look-settings/look-settings-view-model.ts";
+import { useDocumentLook, useShownTheme } from "./look-settings/shown-theme.ts";
 import type { OfficeRequests } from "./office-requests.ts";
 import { OfficeView } from "./office-view.tsx";
 import { PageAddress } from "./page-addresses.ts";
-import { usePageAddress } from "./page-navigation.ts";
+import { usePageNavigation } from "./page-navigation.ts";
 import { SettingsPageView } from "./settings-page/settings-page-view.tsx";
 import { useSettingsPage } from "./settings-page/settings-page-view-model.ts";
+import { WorkshopHallView } from "./workshop/workshop-hall-view.tsx";
+import { useWorkshopHall } from "./workshop/workshop-hall-view-model.ts";
+import { WorkshopPageView } from "./workshop/workshop-page-view.tsx";
+import { useWorkshopPage } from "./workshop/workshop-page-view-model.ts";
 
 type OfficePagesProps = {
   locales: Locale[];
@@ -31,6 +44,8 @@ type OfficePagesProps = {
   news: ReceivedNews | undefined;
   requests: OfficeRequests;
   clock: Clock;
+  scene: SceneAccess;
+  chance: Chance;
 };
 
 type OfficeProps = Omit<OfficePagesProps, "locales"> & {
@@ -106,26 +121,75 @@ function FactoriesSection({ news, requests, clock }: FactoriesSectionProps) {
 }
 
 type SettingsPageProps = Pick<OfficePagesProps, "locales"> &
-  FactoriesSectionProps & { onBack: () => void };
+  FactoriesSectionProps & { lookChoice: LookChoice; onBack: () => void };
 
-function SettingsPage({ locales, onBack, ...sources }: SettingsPageProps) {
+function SettingsPage({ locales, lookChoice, onBack, ...sources }: SettingsPageProps) {
   return (
     <SettingsPageView page={useSettingsPage(locales, onBack)}>
+      <LookSettingsView settings={useLookSettings(lookChoice)} />
       <FactoriesSection {...sources} />
     </SettingsPageView>
   );
 }
 
+type WorkshopPageProps = Parameters<typeof useWorkshopPage>[0] &
+  Pick<OfficePagesProps, "connectionStatus" | "clock" | "chance"> & {
+    details: ReceivedNews["details"];
+    look: Look;
+    theme: SceneTheme;
+  };
+
+function WorkshopHall(settings: Parameters<typeof useWorkshopHall>[0]) {
+  return <WorkshopHallView hall={useWorkshopHall(settings)} />;
+}
+
+function WorkshopPage({ connectionStatus, details, ...settings }: WorkshopPageProps) {
+  const page = useWorkshopPage(settings);
+  const { scene, look, theme, clock, chance } = settings;
+  const { ready } = page;
+  const report =
+    ready &&
+    details?.factories.find(({ factory }) => isSameFactory(factory, ready.factory))?.report;
+  return (
+    <WorkshopPageView page={page} connectionStatus={connectionStatus}>
+      {ready && (
+        <WorkshopHall
+          key={factoryKey(ready.factory)}
+          {...{ ...ready, report, scene, look, theme, clock, chance }}
+          modelSet={findModelSet(look["model-set"])}
+        />
+      )}
+    </WorkshopPageView>
+  );
+}
+
 function OfficePages(props: OfficePagesProps) {
-  const { locales, connectionStatus, news, requests, clock } = props;
+  const { locales, connectionStatus, news, requests, clock, scene, chance } = props;
   const { t } = useTranslation();
-  const [address, go] = usePageAddress();
+  const { page, openMain, openSettings, enterWorkshop, leaveWorkshop } = usePageNavigation();
   const [selectedFactory] = useState(createSelectedFactory);
+  const lookChoice = useLookChoice();
+  const { look } = lookChoice;
+  const theme = useShownTheme(look.theme);
+  useDocumentLook(theme, look["accent-color"]);
   useDocumentLanguage();
 
-  const isMainPage = address === PageAddress.main;
-  const openSettings = () => go(PageAddress.settings);
+  if (page.address === PageAddress.workshop) {
+    return (
+      <WorkshopPage
+        {...{ connectionStatus, requests, clock, scene, chance, look, theme }}
+        factory={page.factory}
+        list={news?.list}
+        details={news?.details}
+        pipelines={news?.pipelines}
+        chooseFactory={selectedFactory.getState().choose}
+        leave={leaveWorkshop}
+      />
+    );
+  }
+  const isMainPage = page.address === PageAddress.main;
   const settings = { label: t("settings.open"), open: openSettings };
+  const mainPage = { requests, clock, selectedFactory, scene, openSettings, enterWorkshop };
   return (
     <OfficeView
       name={officeName}
@@ -133,9 +197,9 @@ function OfficePages(props: OfficePagesProps) {
       settings={isMainPage ? settings : undefined}
     >
       {isMainPage ? (
-        news && <MainPage {...{ news, requests, clock, selectedFactory, openSettings }} />
+        news && <MainPage {...mainPage} news={news} />
       ) : (
-        <SettingsPage {...{ locales, news, requests, clock }} onBack={() => go(PageAddress.main)} />
+        <SettingsPage {...{ locales, news, requests, clock, lookChoice }} onBack={openMain} />
       )}
     </OfficeView>
   );

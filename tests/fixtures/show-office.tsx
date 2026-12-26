@@ -9,7 +9,10 @@ import type {
   FactoryList,
   StatusReport,
 } from "../../src/observation/contract.ts";
-import type { Pipelines } from "../../src/observation/pipeline-contract.ts";
+import type { PipelineKnowledge, Pipelines } from "../../src/observation/pipeline-contract.ts";
+import { modelSets } from "../../src/scene/model-sets.ts";
+import type { SceneAccess } from "../../src/scene/scene-access.ts";
+import type { Chance } from "../../src/shared/chance.ts";
 import { type Clock, Temporal } from "../../src/shared/clock.ts";
 import { prepareTexts } from "../../src/ui/interface-texts.ts";
 import en from "../../src/ui/locales/en.json";
@@ -17,6 +20,7 @@ import ru from "../../src/ui/locales/ru.json";
 import { Office } from "../../src/ui/office.tsx";
 import type { OfficeRequests } from "../../src/ui/office-requests.ts";
 import { factory, factoryList } from "./factory-lists.ts";
+import { createFakeScene } from "./fake-scene.ts";
 
 const localeFiles: Record<string, unknown> = { "en.json": en, "ru.json": ru };
 
@@ -29,6 +33,9 @@ type Shown = {
   requests?: Partial<OfficeRequests>;
   files?: Record<string, unknown>;
   language?: string;
+  scene?: SceneAccess;
+  chance?: Chance;
+  clock?: Clock;
 };
 
 const noAnswer = async () => ({ outcome: "noAnswer" as const });
@@ -46,15 +53,20 @@ const silentRequests: OfficeRequests = {
 };
 
 /** На часах человека 14:05 пятнадцатого января. */
-const clock: Clock = {
+const usualClock: Clock = {
   now: () => Temporal.Instant.from("2026-01-15T09:05:00Z"),
   timeZone: () => "Asia/Yekaterinburg",
 };
 
+/** Браузер на светлом устройстве. В jsdom этого признака нет. */
+globalThis.matchMedia ??= () =>
+  ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }) as never;
+
 /** Показывает страницу с одной фабрикой `bakery`, если тест не назвал другого. */
 export function showOffice(shown: Shown = {}) {
-  const { files = localeFiles, language = "ru" } = shown;
-  const texts = prepareTexts(files, { chosen: language, preferred: [] });
+  const { files = localeFiles, language = "ru", clock = usualClock } = shown;
+  const { scene = createFakeScene().access, chance = () => 0 } = shown;
+  const texts = prepareTexts(files, { chosen: language, preferred: [] }, modelSets);
   const page = (changed: Shown) => {
     const {
       isConnected = true,
@@ -71,6 +83,8 @@ export function showOffice(shown: Shown = {}) {
         connectionStatus={<p>Состояние связи</p>}
         news={list && { list, details, awaiting, pipelines, isConnected, receivedAt: clock.now() }}
         clock={clock}
+        scene={scene}
+        chance={chance}
         requests={{ ...silentRequests, ...requests }}
       />
     );
@@ -136,3 +150,30 @@ export const awaitingOf = (
   knowledge: AwaitingKnowledge,
   { about = factory("bakery"), isAsking = false } = {},
 ): AwaitingTasks => [{ factory: about, knowledge, isAsking }];
+
+const conveyorCommit = {
+  commit: "3bb10ebb00000000000000000000000000000000",
+  committedAt: "2026-01-14T21:30:00Z",
+};
+
+/** Известный конвейер из этапов с этими именами. */
+export const knownPipeline = (names: string[], workLimit = 10): PipelineKnowledge => ({
+  state: "known",
+  pipeline: {
+    stages: names.map((name) => ({
+      name,
+      executor: { kind: "agent" },
+      checks: [],
+      hasArbiter: false,
+      hasCheckpoint: false,
+    })),
+  },
+  workLimit,
+  ...conveyorCommit,
+});
+
+export const pipelinesOf = (...known: [Factory, PipelineKnowledge][]): Pipelines => ({
+  factories: known.map(([about, knowledge]) => ({ factory: about, knowledge })),
+  checkIntervalSeconds: 60,
+  brokenSettingsFile: null,
+});

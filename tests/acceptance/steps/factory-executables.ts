@@ -13,7 +13,8 @@ const brokenContent = '{"version":1,"factories":[{';
 const cloneAddress = "/api/factory-clone";
 const executableAddress = "/api/factory-executable";
 
-const says = textIn("main");
+/** Рядом со входом в цех та же причина названа ещё раз, и её проверяют другие шаги. */
+const says = textIn("main > section:not(.workshop-entry)");
 
 const wishAbout = (application: Application, project: string) => ({
   factory: { home: application.real(annaHome), project, instanceName: "default" },

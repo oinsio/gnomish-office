@@ -1,0 +1,73 @@
+.workshop-hall {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.workshop-scene {
+  position: absolute;
+  inset: 0;
+}
+
+.workshop-scene canvas {
+  display: block;
+}
+
+.station-labels {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  /* Подписи не мешают поворачивать цех мышью. */
+  pointer-events: none;
+}
+
+.station-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* Середина нижнего края стоит в точке участка, а сама подпись всегда внутри окна. */
+  transform: translate(
+    clamp(0px, calc(var(--x) - 50%), calc(100cqw - 100%)),
+    clamp(0px, calc(var(--y) - 100%), calc(100cqh - 100%))
+  );
+}
+
+.workshop-hall .overview {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  background: var(--panel);
+}
+
+.workshop-hall .overview[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.workshop-message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+}
+
+/* Описание слышно в программе чтения с экрана, а на экране вместо него сцена. */
+.workshop-description {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

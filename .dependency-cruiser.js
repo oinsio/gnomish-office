@@ -18,6 +18,10 @@ const observationModels = [
 ];
 const observationModel = `^src/observation/(${observationModels.join("|")})\\.ts$`;
 
+/** Слова, общие для частей «Сцены»: роли предметов и персонажей и заказ. Решение 0012. */
+const sceneWords = "^src/scene/(roles|scene-order)\\.ts$";
+const sceneTest = "\\.test\\.ts$";
+
 /** Границы контекстов из docs/context-map.md. Номера правил взяты из конца этого документа. */
 export default {
   forbidden: [
@@ -112,6 +116,48 @@ export default {
       severity: "error",
       from: { path: "-view-model\\.ts$" },
       to: { path: "\\.(tsx|css)$" },
+    },
+    {
+      name: "three-only-in-drawing",
+      comment: "Библиотеку трёхмерной графики знает только рисование сцены. Решения 0011 и 0012.",
+      severity: "error",
+      from: { path: "^src/", pathNot: "^src/scene/drawing/" },
+      to: { path: "node_modules/(@types/)?three/" },
+    },
+    {
+      name: "scene-plan-stands-alone",
+      comment: "План цеха не знает моделей, оформления и рисования. Решение 0012.",
+      severity: "error",
+      from: { path: "^src/scene/plan/", pathNot: sceneTest },
+      to: { pathNot: ["^src/scene/plan/", "^src/(shared|workshop)/", sceneWords] },
+    },
+    {
+      name: "scene-look-stands-alone",
+      comment: "Оформление сцены не знает плана, моделей и рисования. Решение 0012.",
+      severity: "error",
+      from: { path: "^src/scene/look/", pathNot: sceneTest },
+      to: { pathNot: ["^src/scene/look/", "^src/shared/", sceneWords] },
+    },
+    {
+      name: "scene-catalog-stands-alone",
+      comment: "Каталог моделей не знает плана, оформления и рисования. Решение 0012.",
+      severity: "error",
+      from: { path: "^src/scene/catalog/", pathNot: sceneTest },
+      to: {
+        pathNot: [
+          "^src/scene/(catalog|model-sets)/",
+          "^src/shared/",
+          sceneWords,
+          "node_modules/zod/",
+        ],
+      },
+    },
+    {
+      name: "model-files-only-in-catalog",
+      comment: "Правило 4. Файлы моделей и папки наборов знает только каталог моделей.",
+      severity: "error",
+      from: { path: "^src/", pathNot: "^src/scene/(catalog|model-sets)/" },
+      to: { path: ["^src/scene/model-sets/", "\\.(glb|gltf)$"] },
     },
     {
       name: "only-listed-libraries",

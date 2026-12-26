@@ -9,6 +9,7 @@ import {
   type Stage,
   type StageExecutor,
 } from "../../workshop/pipeline.ts";
+import { isWorkLimit, usualWorkLimit, type WorkLimit } from "../../workshop/work-limit.ts";
 import { PipelineTrouble } from "../pipeline-contract.ts";
 import { parseYaml, readCommentsAbove } from "./yaml-text.ts";
 
@@ -29,6 +30,10 @@ const configSchema = z
       .nullish(),
   })
   .nullable();
+
+const limitSchema = z.object({
+  tracker: z.object({ "wip-limit": z.custom<WorkLimit>(isWorkLimit).nullish() }).nullish(),
+});
 
 /** Название этапа служит именем папки, поэтому косой черты и перевода строки в нём нет. */
 const pipelineSchema = z.object({ stages: z.array(z.string().regex(/^[^/\n\0]+$/)).min(1) });
@@ -94,6 +99,15 @@ function findFormatTrouble(config: string | undefined): PipelineTrouble | undefi
   if (version === undefined) return { reason: PipelineTrouble.unnamedFormat };
   if (String(version) === knownVersion) return undefined;
   return { reason: PipelineTrouble.unfamiliarFormat, version: String(version) };
+}
+
+// Requirement: observation/pipeline-reading / Предел задач в работе
+/** Предел задач в работе. Вызывается, когда формат настроек уже проверен. */
+export function readWorkLimit(config: string | undefined): WorkLimit | PipelineTrouble {
+  if (config === undefined) return usualWorkLimit;
+  const read = limitSchema.safeParse(parseYaml(config));
+  if (!read.success) return broken(configPath);
+  return read.data.tracker?.["wip-limit"] ?? usualWorkLimit;
 }
 
 /** Названия этапов по порядку. */

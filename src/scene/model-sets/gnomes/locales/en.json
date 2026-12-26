@@ -1,0 +1,32 @@
+{
+  "name": "Gnomes and kittens",
+  "phrases": {
+    "draining": {
+      "1": "No new orders, finishing what's started",
+      "2": "Last hammer strokes",
+      "3": "The order window is shut, the anvil still rings"
+    },
+    "stopping": {
+      "1": "Sweeping up, dimming the lamps, tucking the kittens in",
+      "2": "Counting the hammers before we leave",
+      "3": "The last gnome is looking for the keys"
+    },
+    "stopped": {
+      "1": "Kittens are asleep, the gnomes went home",
+      "2": "Shift's over. The forge is cold",
+      "3": "Gone to fetch new hammers",
+      "4": "Hammers shelved, beards combed"
+    },
+    "unresponsive": {
+      "1": "We're knocking, but nobody opens yet",
+      "2": "Silence. Suspicious silence",
+      "3": "The lights are on, but nobody comes to the door",
+      "4": "Peeking through the window. Nothing to see yet"
+    },
+    "unknown": {
+      "1": "We don't know what's going on either",
+      "2": "The sign hasn't been written yet",
+      "3": "We asked the kitten. The kitten won't say"
+    }
+  }
+}

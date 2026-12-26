@@ -9,6 +9,7 @@ const contentTypes: Record<string, string> = {
   ".html": ContentType.html,
   ".js": ContentType.javascript,
   ".css": ContentType.css,
+  ".glb": ContentType.model,
 };
 
 /** Адреса, по которым открывается сама страница. Что показать, решает она. */

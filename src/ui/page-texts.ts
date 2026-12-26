@@ -1,3 +1,4 @@
+import { modelSets } from "../scene/model-sets.ts";
 import { prepareTexts } from "./interface-texts.ts";
 import { readPreference } from "./preferences/preferences.ts";
 
@@ -11,8 +12,6 @@ export function preparePageTexts() {
   const files = Object.fromEntries(
     Object.entries(localeFiles).map(([path, content]) => [path.replace("./locales/", ""), content]),
   );
-  return prepareTexts(files, {
-    chosen: readPreference("language"),
-    preferred: navigator.languages,
-  });
+  const wishes = { chosen: readPreference("language"), preferred: navigator.languages };
+  return prepareTexts(files, wishes, modelSets);
 }

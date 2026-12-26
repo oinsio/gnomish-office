@@ -1,0 +1,25 @@
+.look-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.location-switch {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.location-switch input {
+  width: 20px;
+  min-height: 20px;
+  accent-color: var(--accent);
+}
+
+.look-settings p:empty {
+  /* Без этого пустое сообщение оставляло бы под переключателем лишний просвет. */
+  position: absolute;
+}

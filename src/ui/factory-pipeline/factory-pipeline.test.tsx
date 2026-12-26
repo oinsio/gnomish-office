@@ -39,6 +39,7 @@ const check = (changed: Partial<Parameters<typeof createCheck>[0]> = {}): Check 
 const knownOf = (stages: Stage[]): PipelineKnowledge => ({
   state: "known",
   pipeline: { stages },
+  workLimit: 10,
   commit: "3bb10ebb00000000000000000000000000000000",
   committedAt: "2026-01-14T21:30:00Z",
 });

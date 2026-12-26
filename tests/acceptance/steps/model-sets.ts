@@ -1,0 +1,149 @@
+import { existsSync } from "node:fs";
+import { expect } from "@playwright/test";
+import type { Application } from "../application.ts";
+import {
+  addSet,
+  changePassport,
+  changePhrases,
+  modelContents,
+  phrasesOf,
+  removePassport,
+  removeSetTexts,
+} from "../model-set-files.ts";
+import { Given, Then } from "../scenario-test.ts";
+
+Given(
+  "в наборе {value} нет паспорта роли {value}",
+  ({ application }, set: string, role: string) => {
+    application.changes.edits.push(removePassport(set, role));
+  },
+);
+
+Given(
+  "паспорт роли {value} набора {value} называет файл, которого нет в папке набора",
+  ({ application }, role: string, set: string) => {
+    application.changes.edits.push(changePassport(set, role, { file: "missing.glb" }));
+  },
+);
+
+Given(
+  "в паспорте роли {value} набора {value} лицензия не названа",
+  ({ application }, role: string, set: string) => {
+    application.changes.edits.push(changePassport(set, role, { license: undefined }));
+  },
+);
+
+Given(
+  "в паспорте роли {value} набора {value} лицензия названа {value}",
+  ({ application }, role: string, set: string, license: string) => {
+    application.changes.edits.push(changePassport(set, role, { license }));
+  },
+);
+
+Given(
+  "в наборе {value} нет английской фразы для состояния {value}",
+  ({ application }, set: string, state: string) => {
+    application.changes.edits.push(
+      changePhrases({ set, language: "en", state }, (phrases) => {
+        for (const number of Object.keys(phrases)) delete phrases[number];
+      }),
+    );
+  },
+);
+
+Given(
+  "в русских фразах набора {value} нет фразы номер {int} для состояния {value}",
+  ({ application }, set: string, number: number, state: string) => {
+    application.changes.edits.push(
+      changePhrases({ set, language: "ru", state }, (phrases) => {
+        delete phrases[number];
+      }),
+    );
+  },
+);
+
+Given(
+  "в русских фразах набора {value} есть фраза номер {int} для состояния {value}",
+  ({ application }, set: string, number: number, state: string) => {
+    application.changes.edits.push(
+      changePhrases({ set, language: "ru", state }, (phrases) => {
+        phrases[number] = "Лишняя фраза";
+      }),
+    );
+  },
+);
+
+Given(
+  "в английских фразах набора {value} для состояния {value} две фразы",
+  ({ application: _application }, set: string, state: string) => {
+    expect(phrasesOf(set, state)).toHaveLength(2);
+  },
+);
+
+Given("наборы {values} такие, как в репозитории", ({ application }, sets: string[]) => {
+  expect(application.changes.edits).toEqual([]);
+  for (const set of sets) expect(existsSync(`src/scene/model-sets/${set}`)).toBe(true);
+});
+
+Given(
+  "в приложение добавлена папка полного набора {value} с названием {text}",
+  ({ application }, code: string, name: string) => {
+    application.changes.edits.push(addSet(code, name));
+  },
+);
+
+Given(
+  "в наборе {value} нет фраз языка {value}",
+  ({ application: _application }, set: string, language: string) => {
+    expect(existsSync(`src/scene/model-sets/${set}/locales`)).toBe(true);
+    expect(existsSync(`src/scene/model-sets/${set}/locales/${language}.json`)).toBe(false);
+  },
+);
+
+/** Диалекты, которые добавил сценарий: их файлы называются `ru-x-gnome.json`. */
+const dialectsOf = (application: Application) =>
+  [...application.locales.keys()]
+    .filter((file) => file.includes("-x-"))
+    .map((file) => file.replace(".json", ""));
+
+Given("в наборе {value} нет фраз этого диалекта", ({ application }, set: string) => {
+  const dialects = dialectsOf(application);
+  expect(dialects).toHaveLength(1);
+  for (const dialect of dialects) application.changes.edits.push(removeSetTexts(set, dialect));
+});
+
+Given("файлы моделей набора {value} не загружаются", async ({ page }, set: string) => {
+  const models = modelContents(set);
+  expect(models.length).toBeGreaterThan(0);
+  await page.route(/\.glb$/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.body();
+    if (models.some((model) => model.equals(body))) await route.abort();
+    else await route.fulfill({ response });
+  });
+});
+
+const outputLines = (output: string, words: string[]) =>
+  output.split("\n").filter((line) => words.every((word) => line.includes(word)));
+
+Then(
+  "проверки называют набор {value} и роль {value}",
+  ({ localeChecks }, set: string, role: string) => {
+    expect(outputLines(localeChecks.lastRun().output, [set, role])).not.toEqual([]);
+  },
+);
+
+Then(
+  "проверки называют набор {value} и состояние {value}",
+  ({ localeChecks }, set: string, state: string) => {
+    expect(outputLines(localeChecks.lastRun().output, [set, state])).not.toEqual([]);
+  },
+);
+
+Then(
+  "проверки называют набор {value}, язык {value} и состояние {value}",
+  ({ localeChecks }, set: string, language: string, state: string) => {
+    const words = [set, `${language}.json`, state];
+    expect(outputLines(localeChecks.lastRun().output, words)).not.toEqual([]);
+  },
+);

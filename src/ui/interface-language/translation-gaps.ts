@@ -1,5 +1,8 @@
 import type { Locale } from "./locale.ts";
 
+/** Тексты на одном языке: приложения или набора моделей. */
+type TranslatedTexts = Pick<Locale, "code" | "baseLanguage"> & { texts: object };
+
 /** Имя формы числа в i18next: `tasks_few` для количества, `place_ordinal_few` для порядкового номера. */
 const formName = /^(?<text>.+?)(?<ordinal>_ordinal)?_(?:zero|one|two|few|many|other)$/;
 /** Форму «ноль» i18next понимает в любом языке, но только для количества. */
@@ -33,7 +36,10 @@ function substitutions(name: string, text: string): string {
 // Requirement: ui/interface-language / Полнота основных языков
 // Requirement: ui/interface-language / Формы числа в разных языках
 /** Чем тексты языка расходятся с английскими. Приложению это не нужно, это вызывает проверка. */
-export function findTranslationGaps(locale: Locale, english: Locale): string[] {
+export function findTranslationGaps(
+  locale: TranslatedTexts,
+  english: Pick<TranslatedTexts, "texts">,
+): string[] {
   const { code, baseLanguage } = locale;
   const translated = new Map(namedTexts(locale.texts));
   const expected = new Map(
@@ -60,3 +66,8 @@ export function findTranslationGaps(locale: Locale, english: Locale): string[] {
     ...different,
   ].map((gap) => `${code}.json: ${gap}`);
 }
+
+// Requirement: ui/interface-language / Полнота фраз набора
+/** Чем тексты набора на этом языке расходятся с его английскими. */
+export const findSetTextGaps = (set: string, translated: TranslatedTexts, english: object) =>
+  findTranslationGaps(translated, { texts: english }).map((gap) => `Набор ${set}, ${gap}`);

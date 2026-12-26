@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { modelSets } from "../../scene/model-sets.ts";
 import { buildLocales } from "./locale.ts";
-import { findTranslationGaps } from "./translation-gaps.ts";
+import { findSetTextGaps, findTranslationGaps } from "./translation-gaps.ts";
 
 const german = {
   code: "de",
@@ -46,5 +47,16 @@ test("Тексты языков приложения не расходятся �
   const gaps = english.flatMap((original) =>
     locales.flatMap((locale) => findTranslationGaps(locale, original)),
   );
+  expect(gaps).toEqual([]);
+});
+
+// Scenario: ui/interface-language / В наборе потеряна русская фраза
+// Scenario: ui/interface-language / В наборе лишняя русская фраза
+// Scenario: ui/interface-language / Новый язык без фраз наборов проходит проверки
+test.each(modelSets)("Фразы набора $code не расходятся с английскими", ({ code, texts }) => {
+  const gaps = buildLocales(localeFiles).flatMap((locale) => {
+    const translated = texts[locale.code];
+    return translated ? findSetTextGaps(code, { ...locale, texts: translated }, texts.en) : [];
+  });
   expect(gaps).toEqual([]);
 });

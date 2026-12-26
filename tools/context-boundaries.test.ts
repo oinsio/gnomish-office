@@ -17,6 +17,14 @@ const allowedCode: Record<string, string> = {
   "src/ui/choice-list/choice.ts": "export const choice = 1;",
   "src/ui/choice-list/choice-list-view-model.ts": `import { choice } from "./choice.ts"; export type ChoiceListModel = typeof choice; export const useChoiceList = () => choice;`,
   "src/ui/choice-list/choice-list-view.tsx": `import { useRef } from "react"; import type { ChoiceListModel } from "./choice-list-view-model.ts"; export const ChoiceListView = (list: ChoiceListModel) => useRef(list);`,
+  "src/scene/roles.ts": `export const PropRole = { bench: "bench" } as const;`,
+  "src/scene/scene-order.ts": `export const Daytime = { day: "day" } as const;`,
+  "src/scene/workshop-scene.ts": `export { draw } from "./drawing/draw.ts";`,
+  "src/scene/plan/floor-plan.ts": `import { clock } from "../../shared/clock.ts"; import { journey } from "../../workshop/task-journey.ts"; import { PropRole } from "../roles.ts"; export const plan = [clock, journey, PropRole];`,
+  "src/scene/look/scene-look.ts": `import { Daytime } from "../scene-order.ts"; export const look = Daytime;`,
+  "src/scene/catalog/model-catalog.ts": `import { z } from "zod"; import bench from "../model-sets/gnomes/bench.glb"; import { PropRole } from "../roles.ts"; export const catalog = [z, bench, PropRole];`,
+  "src/scene/model-sets/gnomes/bench.glb": "",
+  "src/scene/drawing/draw.ts": `import { Scene } from "three"; import { catalog } from "../catalog/model-catalog.ts"; import { look } from "../look/scene-look.ts"; import { plan } from "../plan/floor-plan.ts"; export const draw = [Scene, catalog, look, plan];`,
   "src/shared/clock.ts": "export const clock = 1;",
   "src/workshop/task-journey.ts": `import { clock } from "../shared/clock.ts"; export const journey = clock;`,
 };
@@ -157,6 +165,56 @@ test.each([
     {
       "src/app/page.tsx": `import { home } from "./connection/home.ts"; export default home;`,
       "src/app/connection/home.ts": `import { homedir } from "node:os"; export const home = homedir;`,
+    },
+  ],
+  [
+    "«Интерфейс» рисует сам",
+    "three-only-in-drawing",
+    {
+      "src/ui/choice-list/choice.ts": `import { Scene } from "three"; export const choice = Scene;`,
+    },
+  ],
+  [
+    "план знает библиотеку рисования",
+    "three-only-in-drawing",
+    {
+      "src/scene/plan/floor-plan.ts": `import type { Vector3 } from "three"; export type Plan = Vector3;`,
+    },
+  ],
+  [
+    "план знает оформление",
+    "scene-plan-stands-alone",
+    {
+      "src/scene/plan/floor-plan.ts": `import { look } from "../look/scene-look.ts"; export const plan = look;`,
+    },
+  ],
+  [
+    "план достаёт рисование через открытый файл",
+    "scene-plan-stands-alone",
+    {
+      "src/scene/drawing/draw.ts": "export const draw = 1;",
+      "src/scene/plan/floor-plan.ts": `import { draw } from "../workshop-scene.ts"; export const plan = draw;`,
+    },
+  ],
+  [
+    "оформление знает каталог",
+    "scene-look-stands-alone",
+    {
+      "src/scene/look/scene-look.ts": `import { catalog } from "../catalog/model-catalog.ts"; export const look = catalog;`,
+    },
+  ],
+  [
+    "каталог знает план",
+    "scene-catalog-stands-alone",
+    {
+      "src/scene/catalog/model-catalog.ts": `import { plan } from "../plan/floor-plan.ts"; export const catalog = plan;`,
+    },
+  ],
+  [
+    "рисование само называет файл модели",
+    "model-files-only-in-catalog",
+    {
+      "src/scene/drawing/draw.ts": `import bench from "../model-sets/gnomes/bench.glb"; export const draw = bench;`,
     },
   ],
   [
