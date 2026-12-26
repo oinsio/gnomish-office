@@ -5,7 +5,7 @@ import {make} from './shapes.js';import {taskCube,spareCubes} from './cube.js';i
 const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.42,metalness:.55,...o});
 const brass=mat('#d9963a'),dark=mat('#5a4a48',{roughness:.6,metalness:.4}),steel=mat('#aab3c4'),copper=mat('#b8683a'),leather=mat('#6e4128',{metalness:0,roughness:.8}),paper=mat('#ecd9ae',{metalness:0,roughness:.9}),skin=mat('#e8a27c',{metalness:0,roughness:.8}),glass=new THREE.MeshStandardMaterial({color:'#9fe8ff',transparent:true,opacity:.2,roughness:.1,depthWrite:false}),lens=new THREE.MeshStandardMaterial({color:'#bfeeff',transparent:true,opacity:.35,roughness:.05,metalness:0,depthWrite:false}),wood=mat('#8a5a33',{metalness:0,roughness:.7}),amber=mat('#e0762a',{metalness:0,roughness:.45});
 const glow=(c,k=.5)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:k,roughness:.4}),cyan=glow('#0fb4ea'),warm=glow('#ffb84d',.9);
-const [CYAN,VIOLET]=CUBE_COLORS;
+const CYAN=CUBE_COLORS[0],VIOLET=CUBE_COLORS[5];
 const box=(w,h,d,x=0,y=0,z=0)=>new THREE.BoxGeometry(w,h,d).translate(x,y,z),cyl=(a,b,h,x=0,y=0,z=0,n=18,open=false)=>new THREE.CylinderGeometry(a,b,h,n,1,open).translate(x,y,z);
 /** Собирает предмет: одна сетка на материал, чтобы сцена рисовалась быстро. */
 const build=(...parts)=>{const g=new THREE.Group();for(const [m,...geos] of parts){const o=new THREE.Mesh(geos.length>1?mergeGeometries(geos.map(q=>q.index?q.toNonIndexed():q)):geos[0],m);o.castShadow=o.receiveShadow=true;g.add(o)}return g};

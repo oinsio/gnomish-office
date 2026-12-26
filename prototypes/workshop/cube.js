@@ -5,11 +5,14 @@ import {ConvexGeometry} from 'three/addons/geometries/ConvexGeometry.js';
 import {CUBE_COLORS} from './moves.js';
 
 // ─── Краски ───
-/** Краски сняты с рисунков: ромб, его блики, стекло, тёмный край стекла и металл. Стекло темнее и гуще ромба, а металл тёмный, иначе куб выглядит выцветшим. */
+/** Краски стоят в том же порядке, что и CUBE_COLORS: ромб, его блики, стекло, тёмный край стекла и металл. Голубая, зелёная и фиолетовая сняты с рисунков, остальные подобраны по их образцу. Стекло темнее и гуще ромба, а металл тёмный, иначе куб выглядит выцветшим. */
 const PAINT=Object.fromEntries([
  {gem:'#22d3f5',light:'#b4fbff',glass:'#0279cd',deep:'#012a55',steel:'#38667f'},
- {gem:'#c25cff',light:'#f6d2ff',glass:'#7a1fc8',deep:'#240a45',steel:'#6a4576'},
- {gem:'#3df05a',light:'#d2ffd0',glass:'#0f9e34',deep:'#053516',steel:'#3f6b52'}].map((p,i)=>[CUBE_COLORS[i],p]));
+ {gem:'#ff5fb0',light:'#ffdcef',glass:'#d61c74',deep:'#470726',steel:'#7d4761'},
+ {gem:'#3df05a',light:'#d2ffd0',glass:'#0f9e34',deep:'#053516',steel:'#3f6b52'},
+ {gem:'#5590ff',light:'#d3e2ff',glass:'#1f3fe0',deep:'#0a1254',steel:'#45598c'},
+ {gem:'#ffe24d',light:'#fffbdc',glass:'#f2b200',deep:'#6b4300',steel:'#8a7a55'},
+ {gem:'#c25cff',light:'#f6d2ff',glass:'#7a1fc8',deep:'#240a45',steel:'#6a4576'}].map((p,i)=>[CUBE_COLORS[i],p]));
 // ─── Мерки ───
 // Куб стоит на полу или столе, его ребро равно .5. Накладки на углах выступают ещё на .015, на это рассчитаны руки гномов.
 const HALF=.25,CAP={from:.135,to:.265,cut:.05},BEAM={at:.22,half:.028},WALL={at:.225,half:.2},GEM={w:.086,h:.13,out:.022};
