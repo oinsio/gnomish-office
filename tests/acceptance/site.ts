@@ -142,11 +142,18 @@ function createNavigation(page: Page, application: Application, { list }: Visibl
     if (isInSettings()) return;
     if (!isOpen()) return visit("/settings");
     await closeList();
+    await leaveWorkshop();
     await openSettings();
   }
 
+  /** Из цеха в настройки человек идёт через главную страницу. */
+  async function leaveWorkshop() {
+    if (new URL(page.url()).pathname !== "/workshop") return;
+    await page.getByRole("button", { name: /^(Выйти из цеха|Leave the workshop)$/ }).click();
+  }
+
   async function leaveSettings() {
-    if (isInSettings()) await page.getByRole("button", { name: "Назад" }).click();
+    if (isInSettings()) await page.getByRole("button", { name: /^(Назад|Back)$/ }).click();
   }
 
   /** Человек идёт по странице клавишей Tab, пока фокус не встанет куда нужно. */
@@ -219,6 +226,7 @@ export function createSite(page: Page, application: Application) {
 
   async function chooseFactory(name: string) {
     await openMainPage();
+    await leaveSettings();
     await factoryRow.click();
     await option(name).click();
   }

@@ -40,6 +40,10 @@ Given("у фабрики {value} нет снимка", ({ snapshots }, name: str
   snapshots.remove(name);
 });
 
+Given("у фабрики {value} нет снимка состояния", ({ snapshots }, name: string) => {
+  snapshots.remove(name);
+});
+
 Given("снимок фабрики {value} содержит неверные данные", ({ snapshots }, name: string) => {
   snapshots.writeDamaged(name);
 });

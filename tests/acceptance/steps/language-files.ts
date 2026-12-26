@@ -34,7 +34,8 @@ Given(
 );
 
 Given("остальной код прежний", ({ application }) => {
-  expect(application.locales.size).toBe(1);
+  const { locales, edits } = application.changes;
+  expect(locales.size + edits.length).toBe(1);
 });
 
 Given("в файле {value} нет поля {value}", ({ application }, file: string, field: string) => {
@@ -107,6 +108,15 @@ Given(
     });
   },
 );
+
+Given("человек выбрал этот диалект", async ({ site }) => {
+  await site.chooseLanguage(dialectName);
+  await site.close();
+});
+
+Given("в приложение добавлен полный файл языка {value}", ({ application }, file: string) => {
+  application.locales.set(file, { ...en, ...languageFile(file.replace(".json", "")) });
+});
 
 When("человек выбирает этот диалект", async ({ site }) => {
   await site.chooseLanguage(dialectName);

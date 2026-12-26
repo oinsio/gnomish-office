@@ -1,6 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStore } from "zustand";
+import { browserScene } from "../scene/scene-access.ts";
+import { systemChance } from "../shared/chance.ts";
 import { systemClock } from "../shared/clock.ts";
 import { Office } from "../ui/office.tsx";
 import { preparePageTexts } from "../ui/page-texts.ts";
@@ -34,6 +36,8 @@ function Page() {
       news={received && { ...received, details, awaiting, pipelines, isConnected }}
       requests={officeRequests}
       clock={systemClock}
+      scene={browserScene}
+      chance={systemChance}
     />
   );
 }

@@ -1,0 +1,27 @@
+.workshop-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-width: none;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+}
+
+.workshop-page h1 {
+  font-size: 22px;
+}
+
+.workshop-page .workshop-obstacle {
+  flex: 1;
+  display: grid;
+  gap: 8px;
+  place-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+/* Общий стиль кнопок в шапке рассчитан на значок. */
+.workshop-page header .main {
+  font-size: 16px;
+}

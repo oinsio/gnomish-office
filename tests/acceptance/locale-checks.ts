@@ -1,15 +1,21 @@
 import { spawnSync } from "node:child_process";
-import { copyWithLocales } from "./application-build.ts";
+import { copyWithChanges, type SourceChanges } from "./application-build.ts";
 
-const localeTests = ["run", "--project", "fast", "src/ui/interface-language/locale.test.ts"];
+const localeTests = [
+  "run",
+  "--project",
+  "fast",
+  "src/ui/interface-language/locale.test.ts",
+  "src/scene/catalog/repository-sets.test.ts",
+];
 
-/** Проверки, которые агент запускает на копии приложения с файлами языков из сценария. */
-export function createLocaleChecks(locales: ReadonlyMap<string, unknown>) {
+/** Проверки, которые агент запускает на копии приложения с файлами языков и наборами из сценария. */
+export function createLocaleChecks(changes: SourceChanges) {
   let last: { exitCode: number | null; output: string } | undefined;
 
-  /** Запускает ту часть проверок, которая читает файлы языков. Все вместе они идут слишком долго. */
+  /** Запускает ту часть проверок, которая читает файлы языков и наборы моделей. Все вместе они идут слишком долго. */
   function run() {
-    const copy = copyWithLocales(locales);
+    const copy = copyWithChanges(changes);
     const vitest = spawnSync("node_modules/.bin/vitest", localeTests, {
       cwd: copy.root,
       encoding: "utf8",

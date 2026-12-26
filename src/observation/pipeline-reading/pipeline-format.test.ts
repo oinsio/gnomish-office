@@ -9,7 +9,12 @@ import {
   type WrittenCheck,
 } from "../../../tests/fixtures/pipeline-files.ts";
 import type { Pipeline } from "../../workshop/pipeline.ts";
-import { readNewTaskBranch, readStageNames, translateStages } from "./pipeline-format.ts";
+import {
+  readNewTaskBranch,
+  readStageNames,
+  readWorkLimit,
+  translateStages,
+} from "./pipeline-format.ts";
 
 const agent = "executor: {type: agent-cli}\nadvancement: auto\n";
 
@@ -292,4 +297,30 @@ test.each([
   ["не YAML", "task-branch: {", broken(".gnomish/config.yaml")],
 ])("Ветка для новых задач в настройках: %s", (_case, text, expected) => {
   expect(readNewTaskBranch(text)).toEqual(expected);
+});
+
+const configWith = (limit: string) =>
+  `schemaVersion: "1"\ntracker:\n  type: github\n  wip-limit: ${limit}\n`;
+
+// Scenario: observation/pipeline-reading / Предел назван в настройках
+test.each([
+  ["1", 1],
+  ["4", 4],
+  ["1000", 1000],
+])("Предел назван в настройках: %s", (written, limit) => {
+  expect(readWorkLimit(configWith(written))).toBe(limit);
+});
+
+// Scenario: observation/pipeline-reading / Предел в настройках не назван
+test.each([
+  ["ключа нет", 'schemaVersion: "1"\ntracker:\n  type: github\n'],
+  ["раздела о трекере нет", 'schemaVersion: "1"\n'],
+  ["у ключа нет значения", configWith("")],
+])("Предел в настройках не назван: %s", (_case, config) => {
+  expect(readWorkLimit(config)).toBe(10);
+});
+
+// Scenario: observation/pipeline-reading / Предел записан неверно
+test.each(['""', '"4"', "0", "-3", "2.5", "много"])("Предел записан неверно: %s", (written) => {
+  expect(readWorkLimit(configWith(written))).toEqual(broken(".gnomish/config.yaml"));
 });

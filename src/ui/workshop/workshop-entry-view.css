@@ -1,0 +1,10 @@
+.workshop-entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+}
+
+.workshop-entry .workshop-obstacle {
+  flex: 1 1 260px;
+}

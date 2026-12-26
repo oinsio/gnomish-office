@@ -1,14 +1,17 @@
 import { test as base, createBdd, defineParameterType } from "playwright-bdd";
 import { type CheckedProject, createCheckedProject } from "../fixtures/checked-project.ts";
 import { type Application, createApplication } from "./application.ts";
+import { createDevice, type Device } from "./device.ts";
 import { createFactoryFiles, type FactoryFiles } from "./factory-files.ts";
 import { createHumanComputer, type HumanComputer } from "./human-computer.ts";
 import { changeFile, createLinkedProject, type LinkedProject } from "./linked-project.ts";
 import { createLocaleChecks, type LocaleChecks } from "./locale-checks.ts";
 import { createPipelineFacts, type PipelineFacts } from "./pipeline-facts.ts";
 import { createProjectPipelines, type ProjectPipelines } from "./project-pipelines.ts";
+import { createSavedChoices, type SavedChoices } from "./saved-choices.ts";
 import { createSite, type Site } from "./site.ts";
 import { createSnapshots, type Snapshots } from "./snapshots.ts";
+import { createWorkshopPage, type WorkshopPage } from "./workshop-page.ts";
 
 type World = {
   computer: HumanComputer;
@@ -23,6 +26,12 @@ type World = {
   site: Site;
   /** То же приложение во втором окне браузера. */
   secondSite: Site;
+  /** Часы, место, режим и видеокарта устройства, на котором открыт браузер. */
+  device: Device;
+  savedChoices: SavedChoices;
+  /** Всё, что страница отправила за время сценария: адреса и содержимое. */
+  sentRequests: { all: () => string[] };
+  workshopPage: WorkshopPage;
   localeChecks: LocaleChecks;
   /** Фабрики, которые сценарий уже назвал найденными. */
   namedFactories: Set<string>;
@@ -74,7 +83,16 @@ export const test = base.extend<World>({
   pipelineFacts: async ({ application }, use) => use(createPipelineFacts(application)),
   secondSite: async ({ application, context }, use) =>
     use(createSite(await context.newPage(), application)),
-  localeChecks: async ({ application }, use) => use(createLocaleChecks(application.locales)),
+  device: async ({ page }, use) => use(await createDevice(page)),
+  savedChoices: async ({ page, application }, use) => use(createSavedChoices(page, application)),
+  sentRequests: async ({ page }, use) => {
+    const sent: string[] = [];
+    page.on("request", (request) => sent.push(`${request.url()} ${request.postData() ?? ""}`));
+    await use({ all: () => sent });
+  },
+  workshopPage: async ({ site, savedChoices, application, page }, use) =>
+    use(createWorkshopPage(page, { site, savedChoices, application })),
+  localeChecks: async ({ application }, use) => use(createLocaleChecks(application.changes)),
   // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
   namedFactories: async ({}, use) => use(new Set()),
   // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
@@ -117,6 +135,13 @@ defineParameterType({
 
 /** Текст, который видит человек. */
 defineParameterType({ name: "text", regexp: /«([^»]*)»/, transformer: (text: string) => text });
+
+/** Тексты, которые человек видит по порядку: «Утро», «День» и «Вечер». */
+defineParameterType({
+  name: "texts",
+  regexp: /«[^»]*»(?:, «[^»]*»)*(?: и «[^»]*»)?/,
+  transformer: (text: string) => [...text.matchAll(/«([^»]*)»/g)].map(([, shown = ""]) => shown),
+});
 
 /** Документ изменения: `tasks.md` изменения `add-bell`. Шаг получает путь к нему. */
 defineParameterType({

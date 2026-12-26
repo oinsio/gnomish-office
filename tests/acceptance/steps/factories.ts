@@ -69,14 +69,19 @@ Given("в списке фабрик есть {values}", async ({ computer, site 
   await expect(site.optionNames).toHaveText(projects);
 });
 
+/** Добавляет фабрику, если сценарий её ещё не назвал. У названной может быть свой снимок. */
+function ensureFactory(computer: HumanComputer, project: string) {
+  if (!computer.projects().includes(project)) computer.addFactory(project);
+}
+
 Given("открыта фабрика {value}", async ({ computer, site }, project: string) => {
-  computer.addFactory(project);
+  ensureFactory(computer, project);
   await site.chooseFactory(project);
   await expect(site.heading).toHaveText(project);
 });
 
 Given("человек раньше выбрал фабрику {value}", async ({ computer, site }, project: string) => {
-  computer.addFactory(project);
+  ensureFactory(computer, project);
   await site.chooseFactory(project);
   await expect(site.heading).toHaveText(project);
   await site.close();

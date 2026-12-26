@@ -27,6 +27,30 @@ Given(
     projectPipelines.setStages(clone, names, branch),
 );
 
+Given(
+  "в конвейере проекта {value} этапов: {value}",
+  ({ projectPipelines }, project: string, count: string) => {
+    const names = Array.from({ length: Number(count) }, (_, index) => `stage-${101 + index}`);
+    projectPipelines.setStages(projectPipelines.cloneOf(project), names);
+  },
+);
+
+Given(
+  "предел задач в работе проекта {value} равен {value}",
+  ({ projectPipelines }, project: string, limit: string) =>
+    projectPipelines.change(project, ({ pipeline }) => {
+      pipeline.workLimit = limit;
+    }),
+);
+
+Given(
+  "в настройках проекта {value} предел задач в работе не назван",
+  ({ projectPipelines }, project: string) =>
+    projectPipelines.change(project, ({ pipeline }) => {
+      pipeline.workLimit = undefined;
+    }),
+);
+
 /** Файлы клона, в котором от конвейера есть только список этапов. */
 const onlyStageList = (names: readonly string[]) => {
   const lines = names.map((name) => `  - ${name}\n`);

@@ -107,7 +107,9 @@ test("Скрытие клавишей пробела: фокус на загол
   button("Скрыть фабрику old-shop").focus();
   await user.keyboard(" ");
   expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Фабрики" }));
-  expect(document.querySelector("[aria-live]")?.textContent).toBe("Фабрика old-shop скрыта.");
+  expect(document.querySelector(".factories-section [aria-live]")?.textContent).toBe(
+    "Фабрика old-shop скрыта.",
+  );
 });
 
 // Scenario: ui/factory-hiding / Возврат с клавиатуры
@@ -117,7 +119,9 @@ test("Вернули проект: программа чтения узнаёт,
   const { user } = openSettings({ ...shown, requests: { reveal } });
   await user.click(button("Вернуть проект new-shop"));
   expect(reveal).toHaveBeenCalledWith({ kind: "project", ...newShop });
-  expect(document.querySelector("[aria-live]")?.textContent).toBe("Проект new-shop возвращён.");
+  expect(document.querySelector(".factories-section [aria-live]")?.textContent).toBe(
+    "Проект new-shop возвращён.",
+  );
 });
 
 // Scenario: ui/factory-hiding / Скрытие с клавиатуры
@@ -170,7 +174,7 @@ test("После скрытия человек выбирает английск
   const { user } = openSettings({ ...known([bakery]), requests: { hide: accepted } });
   await user.click(button("Скрыть фабрику bakery"));
   await chooseEnglish(user);
-  expect(document.querySelector("[aria-live]")?.textContent).toBe("");
+  expect(document.querySelector(".factories-section [aria-live]")?.textContent).toBe("");
 });
 
 // Scenario: ui/interface-language / Человек выбирает английский
@@ -181,7 +185,7 @@ test("После скрытия человек выбирает английск
   expect(document.activeElement).toBe(button("Language: 🇺🇸 English"));
   await user.click(button("Language: 🇺🇸 English"));
   await user.click(screen.getByRole("option", { name: "🇷🇺 Русский" }));
-  expect(document.querySelector("[aria-live]")?.textContent).toBe("");
+  expect(document.querySelector(".factories-section [aria-live]")?.textContent).toBe("");
   expect(document.activeElement).toBe(button("Язык: 🇷🇺 Русский"));
 });
 
@@ -199,7 +203,7 @@ test.each([
     await user.click(button(name));
     await chooseEnglish(user);
     await act(async () => answer.resolve({ outcome: "accepted" }));
-    expect(document.querySelector("[aria-live]")?.textContent).toBe(text);
+    expect(document.querySelector(".factories-section [aria-live]")?.textContent).toBe(text);
   },
 );
 

@@ -9,6 +9,7 @@ import {
   Knowledge,
 } from "../../observation/contract.ts";
 import type { Pipelines } from "../../observation/pipeline-contract.ts";
+import type { SceneAccess } from "../../scene/scene-access.ts";
 import type { Clock, Temporal } from "../../shared/clock.ts";
 import { describeFactory } from "../factory-names.ts";
 import { describeShortCount } from "../factory-overview/awaiting-texts.ts";
@@ -20,6 +21,10 @@ import { describeStatus } from "../factory-overview/status-texts.ts";
 import { describeTabTitle } from "../factory-overview/tab-title.ts";
 import type { OfficeRequests } from "../office-requests.ts";
 import { describeTime, useWording, type Wording } from "../wording.ts";
+import {
+  useWorkshopEntry,
+  type WorkshopEntryModel,
+} from "../workshop/workshop-entry-view-model.ts";
 import { type FactoryChoiceModel, useFactoryChoice } from "./factory-choice-view-model.ts";
 import { type SearchPlacesModel, useSearchPlaces } from "./search-places-view-model.ts";
 import { findOpening, OpeningState, type SelectedFactoryState } from "./selected-factory.ts";
@@ -42,13 +47,17 @@ type MainPageSettings = {
   requests: OfficeRequests;
   clock: Clock;
   selectedFactory: StoreApi<SelectedFactoryState>;
+  scene: SceneAccess;
   openSettings: () => void;
+  enterWorkshop: (factory: Factory) => void;
 };
 
 export type MainPageModel = {
   tabTitle: string;
   staleText: string | undefined;
   factoryChoice: FactoryChoiceModel;
+  /** Вход в цех выбранной фабрики. */
+  workshopEntry: WorkshopEntryModel | undefined;
   /** Сведения о выбранной фабрике. */
   overview: FactoryOverviewModel | undefined;
   searchPlaces: SearchPlacesModel;
@@ -78,8 +87,8 @@ const describeInList = (
 
 /** Главная страница: какая фабрика открыта, что о ней известно и где приложение ищет фабрики. */
 export function useMainPage(settings: MainPageSettings): MainPageModel {
-  const { news, requests, clock, selectedFactory, openSettings } = settings;
-  const { list, details, awaiting, isConnected } = news;
+  const { news, requests, clock, selectedFactory, scene, openSettings, enterWorkshop } = settings;
+  const { list, details, awaiting, pipelines, isConnected } = news;
   const { showFactory } = requests;
   const wording = useWording(clock);
   const { selected, choose, acceptFound } = useStore(selectedFactory);
@@ -100,6 +109,7 @@ export function useMainPage(settings: MainPageSettings): MainPageModel {
       openSettings,
       describe: (listed) => describeInList(news, listed, wording),
     }),
+    workshopEntry: useWorkshopEntry({ factory, pipelines, scene, enterWorkshop, openSettings }),
     overview: useFactoryOverview({
       factory,
       details: factory && details?.factories.find(isAbout(factory)),

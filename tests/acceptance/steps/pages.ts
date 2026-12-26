@@ -36,9 +36,22 @@ When("человек нажимает {value}", async ({ page }, name: string) =
   await page.keyboard.press(key);
 });
 
-When("человек нажимает «Назад» на странице", async ({ page }) => {
-  await page.getByRole("button", { name: /^(Назад|Back)$/ }).click();
+/** Кнопки, которые бывают и на английской странице. */
+const otherNames: Record<string, RegExp> = { Назад: /^(Назад|Back)$/ };
+
+When("человек нажимает {text} на странице", async ({ page }, name: string) => {
+  const named = { name: otherNames[name] ?? name, exact: true };
+  await page.getByRole("button", named).or(page.getByRole("link", named)).click();
 });
+
+When(
+  "человек переходит клавишей {value} к кнопке {text} и нажимает {value}",
+  async ({ page, site }, tab: string, name: string, key: string) => {
+    expect(tab).toBe("Tab");
+    await site.tabTo(page.getByRole("button", { name, exact: true }));
+    await page.keyboard.press(key);
+  },
+);
 
 When("человек нажимает «Назад» в браузере", async ({ page }) => {
   await page.goBack();
@@ -72,4 +85,33 @@ Then("на странице нет списка фабрик", async ({ site }) 
 
 Then("страница не сдвинулась", async ({ page }) => {
   expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+Then("на странице есть кнопка {text}", async ({ page }, name: string) => {
+  await expect(page.getByRole("button", { name, exact: true })).toBeEnabled();
+});
+
+Then("на странице нет кнопки {text}", async ({ page }, name: string) => {
+  await expect(page.getByRole("main")).toBeVisible();
+  await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+});
+
+Then("кнопка {text} недоступна", async ({ page }, name: string) => {
+  await expect(page.getByRole("button", { name, exact: true })).toBeDisabled();
+});
+
+Then(
+  "не позже чем через {seconds} кнопка {text} доступна",
+  async ({ page }, timeout: number, name: string) => {
+    await expect(page.getByRole("button", { name, exact: true })).toBeEnabled({ timeout });
+  },
+);
+
+Then("на странице есть ссылка {text}", async ({ page }, name: string) => {
+  await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+});
+
+Then("на странице нет ссылки {text}", async ({ page }, name: string) => {
+  await expect(page.getByRole("main")).toBeVisible();
+  await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
 });

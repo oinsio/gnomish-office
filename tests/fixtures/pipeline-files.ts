@@ -15,6 +15,8 @@ export type WrittenPipeline = {
   schemaVersion?: string | undefined;
   /** Ветка для новых задач, если настройки её называют. */
   taskBranch?: string;
+  /** Предел задач в работе так, как он записан в файле. `undefined` значит, что он не назван. */
+  workLimit?: string | undefined;
   /** Названия по порядку. Файлов у них может и не быть. */
   order: string[];
   stages: Map<string, WrittenStage>;
@@ -50,11 +52,12 @@ const pipelineFile = (order: string[]) =>
     ? ["stages:", ...order.map((name) => `  - ${name}`), ""].join("\n")
     : "stages: []\n";
 
-const configFile = ({ schemaVersion, taskBranch }: WrittenPipeline) =>
+const configFile = ({ schemaVersion, taskBranch, workLimit }: WrittenPipeline) =>
   [
     ...(schemaVersion === undefined ? [] : [`schemaVersion: ${text(schemaVersion)}`]),
     "tracker:",
     "  type: github",
+    ...(workLimit === undefined ? [] : [`  wip-limit: ${workLimit}`]),
     ...(taskBranch === undefined
       ? []
       : ["task-branch:", "  base:", `    default: ${text(taskBranch)}`]),

@@ -1,0 +1,25 @@
+{
+  "name": "Simple shapes",
+  "phrases": {
+    "draining": {
+      "1": "Finishing what's started",
+      "2": "Not taking new tasks"
+    },
+    "stopping": {
+      "1": "Closing up",
+      "2": "Almost done"
+    },
+    "stopped": {
+      "1": "Nobody is working here right now",
+      "2": "Work has stopped"
+    },
+    "unresponsive": {
+      "1": "Waiting for a reply",
+      "2": "No reply yet"
+    },
+    "unknown": {
+      "1": "No information",
+      "2": "Status unknown"
+    }
+  }
+}

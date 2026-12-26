@@ -19,7 +19,11 @@ Then(
 
 Then(
   "страница говорит, что этапы фабрики {value} неизвестны, потому что у проекта нет клонов",
-  ({ site }, name: string) => expectReason(site, name, `У проекта ${name} нет клонов.`),
+  async ({ site, workshopPage }, name: string) => {
+    const reason = `У проекта ${name} нет клонов.`;
+    if (site.address() === "/settings") return expectReason(site, name, reason);
+    await expect(workshopPage.obstacle.getByText(reason, { exact: true })).toBeVisible();
+  },
 );
 
 /** Причины, по которым этапы неизвестны. Слова страницы стоят рядом с этой фабрикой. */

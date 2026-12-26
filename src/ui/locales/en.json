@@ -95,6 +95,36 @@
     "language": "Language",
     "chooseLanguage": "Choose a language"
   },
+  "look": {
+    "title": "Appearance",
+    "modelSet": "Model set",
+    "theme": {
+      "caption": "Theme",
+      "device": "Same as the device",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "accentColor": {
+      "caption": "Accent color",
+      "orange": "Orange",
+      "gold": "Gold",
+      "teal": "Teal",
+      "violet": "Violet"
+    },
+    "daytime": {
+      "caption": "Time of day",
+      "clock": "By the clock",
+      "morning": "Morning",
+      "day": "Day",
+      "evening": "Evening",
+      "night": "Night"
+    },
+    "useLocation": "Use my location",
+    "location": {
+      "known": "The time of day follows the sun at your location",
+      "unknown": "Your location could not be found. The time of day follows the device clock"
+    }
+  },
   "status": {
     "running": "running",
     "draining": "finishing its tasks",
@@ -239,6 +269,79 @@
         "notSaved": "The interval could not be saved to the file {{file}}. The previous one stays in effect.",
         "noAnswer": "The application did not answer. Try again."
       }
+    }
+  },
+  "workshop": {
+    "enter": "Enter the workshop",
+    "leave": "Leave the workshop",
+    "overview": "Overview",
+    "opening": "Setting up the workbenches",
+    "obstacle": {
+      "title": "The workshop cannot be entered yet",
+      "noGraphics": "The browser cannot show 3D graphics. Turn on hardware acceleration in it or open the workshop in another browser",
+      "noFactory": "This factory is not among the found ones",
+      "noModels": "The workshop models could not be loaded",
+      "openSettings": "Open settings"
+    },
+    "description": {
+      "title": "Workshop description",
+      "stations": "Stations",
+      "benches_one": "{{count}} workbench at each station",
+      "benches_other": "{{count}} workbenches at each station",
+      "sofas": "Sofas: {{number}}",
+      "armchairs": "Armchairs: {{number}}",
+      "restSpots": "Rest places for workers: {{number}}",
+      "judgeSeats": "Judge seats: {{number}}",
+      "catBeds": "Kitten beds: {{number}}",
+      "arbiterSeats": "Arbiter seats: {{number}}",
+      "waitingSpots": "Waiting spots: {{number}}",
+      "others": "Also in the hall: {{things}}",
+      "painted": "Painted in the accent color: {{things}}",
+      "modelSet": "Model set: {{name}}",
+      "daytime": "Time of day: {{name}}",
+      "theme": "Theme: {{name}}",
+      "accentColor": "Accent color: {{name}}",
+      "landscape": "Outside the windows: hills, forest, {{sky}}, {{light}}"
+    },
+    "thing": {
+      "floor": "floor",
+      "wall": "walls",
+      "window": "windows",
+      "doorway": "doorway",
+      "workbench": "workbenches",
+      "sofa": "sofas",
+      "armchair": "armchairs",
+      "catBed": "kitten beds",
+      "arbiterSeat": "arbiter seats",
+      "waitingRug": "waiting area rug",
+      "statusSign": "status sign",
+      "banner": "banner"
+    },
+    "daytime": {
+      "morning": "morning",
+      "day": "day",
+      "evening": "evening",
+      "night": "night"
+    },
+    "sky": {
+      "morning": "morning sky",
+      "day": "day sky",
+      "evening": "evening sky",
+      "night": "night sky"
+    },
+    "light": {
+      "sun": "sun",
+      "moon": "moon"
+    },
+    "theme": {
+      "light": "light",
+      "dark": "dark"
+    },
+    "accentColor": {
+      "orange": "orange",
+      "gold": "gold",
+      "teal": "teal",
+      "violet": "violet"
     }
   }
 }

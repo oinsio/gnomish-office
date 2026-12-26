@@ -23,6 +23,7 @@ export const ContentType = {
   eventStream: "text/event-stream",
   html: "text/html; charset=utf-8",
   javascript: "text/javascript; charset=utf-8",
+  model: "model/gltf-binary",
   json: "application/json",
   unknown: "application/octet-stream",
 } as const;

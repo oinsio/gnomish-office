@@ -7,7 +7,7 @@ import {
 } from "../../observation/pipeline-contract.ts";
 import { type Clock, Temporal } from "../../shared/clock.ts";
 import { describeDay, useWording, type Wording } from "../wording.ts";
-import { describePipelineTrouble } from "./pipeline-trouble-text.ts";
+import { describePipelineTrouble, isAboutClone } from "./pipeline-trouble-text.ts";
 import { type ListedStage, listStage } from "./stage-texts.ts";
 
 export type { ListedCheck, ListedStage } from "./stage-texts.ts";
@@ -49,7 +49,7 @@ const nothing: FactoryPipelineModel = {
 
 const describeUnknown = (trouble: PipelineTrouble, factory: Factory, { t }: Wording) => ({
   title: t("pipeline.unknown"),
-  reasonText: describePipelineTrouble(trouble, factory, t),
+  reasonText: isAboutClone(trouble) ? undefined : describePipelineTrouble(trouble, factory, t),
   gitMessage: (trouble.reason === PipelineTrouble.gitFailed && trouble.message) || undefined,
 });
 

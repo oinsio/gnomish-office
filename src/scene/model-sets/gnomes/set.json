@@ -1,0 +1,75 @@
+{
+  "code": "gnomes",
+  "props": {
+    "floor": {
+      "file": "floor.glb",
+      "license": "CC0-1.0"
+    },
+    "wall": {
+      "file": "wall.glb",
+      "license": "CC0-1.0"
+    },
+    "window": {
+      "file": "window.glb",
+      "license": "CC0-1.0"
+    },
+    "doorway": {
+      "file": "doorway.glb",
+      "license": "CC0-1.0"
+    },
+    "workbench": {
+      "file": "workbench.glb",
+      "license": "own"
+    },
+    "sofa": {
+      "file": "sofa.glb",
+      "license": "CC0-1.0"
+    },
+    "armchair": {
+      "file": "armchair.glb",
+      "license": "CC0-1.0"
+    },
+    "catBed": {
+      "file": "cat-bed.glb",
+      "license": "own"
+    },
+    "arbiterSeat": {
+      "file": "arbiter-seat.glb",
+      "license": "own"
+    },
+    "waitingRug": {
+      "file": "waiting-rug.glb",
+      "license": "CC0-1.0",
+      "scale": 1.8,
+      "accentParts": ["accent"]
+    },
+    "statusSign": {
+      "file": "status-sign.glb",
+      "license": "own",
+      "textPart": "text"
+    },
+    "banner": {
+      "file": "banner.glb",
+      "license": "CC0-1.0",
+      "accentParts": ["accent"]
+    }
+  },
+  "actors": {
+    "worker": {
+      "file": "worker.glb",
+      "license": "CC0-1.0"
+    },
+    "judge": {
+      "file": "judge.glb",
+      "license": "CC0-1.0"
+    },
+    "arbiter": {
+      "file": "arbiter.glb",
+      "license": "CC0-1.0"
+    },
+    "kitten": {
+      "file": "kitten.glb",
+      "license": "CC0-1.0"
+    }
+  }
+}

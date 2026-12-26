@@ -2,7 +2,7 @@ import { dirname, join } from "node:path";
 import { createClockShift } from "../fixtures/clock-shift.ts";
 import { readEvents } from "../fixtures/event-reader.ts";
 import { type Office, runOffice } from "../fixtures/office-process.ts";
-import { buildWithLocales } from "./application-build.ts";
+import { buildWithChanges, isChanged, type SourceChanges } from "./application-build.ts";
 import type { HumanComputer } from "./human-computer.ts";
 import { createRequests } from "./requests.ts";
 import { createScenarioNames } from "./scenario-names.ts";
@@ -11,14 +11,14 @@ import { createScenarioNames } from "./scenario-names.ts";
 function createLauncher(computer: HumanComputer, port: number) {
   const clock = createClockShift(join(dirname(computer.home), "time-shift.txt"));
   const environment: NodeJS.ProcessEnv = { ...clock.environment };
-  const locales = new Map<string, unknown>();
+  const changes: SourceChanges = { locales: new Map(), edits: [] };
   const launched: Office[] = [];
-  let build: ReturnType<typeof buildWithLocales> | undefined;
+  let build: ReturnType<typeof buildWithChanges> | undefined;
   let running: Office | undefined;
 
   /** Набирает команду запуска и ждёт, пока приложение ответит в терминале или завершится. */
   async function launch(keys: string[] = []) {
-    if (locales.size > 0) build ??= buildWithLocales(locales);
+    if (isChanged(changes)) build ??= buildWithChanges(changes);
     const root = build?.root ?? ".";
     const office = runOffice(computer, { port, keys, environment, root });
     launched.push(office);
@@ -51,12 +51,28 @@ function createLauncher(computer: HumanComputer, port: number) {
     clock.shiftBy(wanted.getTime() - Date.now());
   }
 
+  /** Проходит столько времени. Приложение узнаёт об этом, когда снова смотрит на часы. */
+  function passTime(milliseconds: number) {
+    clock.shiftBy(milliseconds);
+  }
+
   async function close() {
     await Promise.all(launched.map((office) => office.close()));
     build?.remove();
   }
 
-  return { environment, locales, setTime, launch, start, lastLaunch, stop, close };
+  return {
+    environment,
+    changes,
+    locales: changes.locales,
+    setTime,
+    passTime,
+    launch,
+    start,
+    lastLaunch,
+    stop,
+    close,
+  };
 }
 
 /** Приложение на компьютере человека. */

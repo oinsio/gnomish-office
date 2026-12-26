@@ -1,0 +1,78 @@
+import type { CSSProperties } from "react";
+import type { WorkshopHallModel } from "./workshop-hall-view-model.ts";
+import "./workshop-hall-view.css";
+
+type Shown = NonNullable<WorkshopHallModel["shown"]>;
+
+/** Подпись стоит над точкой сцены. Стили не дают ей выйти за край окна. */
+function StationLabelsView({ labels }: Pick<Shown, "labels">) {
+  return (
+    <div className="station-labels" aria-hidden="true">
+      {labels.map(({ text, point }) => (
+        <span
+          key={text}
+          className="station-label"
+          hidden={!point}
+          style={{ "--x": `${point?.x}px`, "--y": `${point?.y}px` } as CSSProperties}
+        >
+          {text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function DescriptionView({ description, sign }: Pick<Shown, "description" | "sign">) {
+  const { title, stationsTitle, stations, facts } = description;
+  return (
+    <section className="workshop-description" aria-label={title}>
+      <ol aria-label={stationsTitle}>
+        {stations.map((station) => (
+          <li key={station}>{station}</li>
+        ))}
+      </ol>
+      <ul>
+        {facts.map((fact) => (
+          <li key={fact}>{fact}</li>
+        ))}
+      </ul>
+      {sign && (
+        <>
+          <p className="sign-phrase">{sign.phrase}</p>
+          <p className="sign-status">{sign.status}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+// Requirement: scene/workshop-hall / Подпись участка
+// Requirement: scene/status-sign / Вывеска для программы чтения с экрана
+export function WorkshopHallView({ hall }: { hall: WorkshopHallModel }) {
+  const { place, waitingText, failureText, shown } = hall;
+  return (
+    <div className="workshop-hall">
+      {!failureText && <div className="workshop-scene" aria-hidden="true" ref={place} />}
+      {waitingText && <p className="workshop-message">{waitingText}</p>}
+      {failureText && (
+        <p role="alert" className="workshop-message">
+          {failureText}
+        </p>
+      )}
+      {shown && (
+        <>
+          <StationLabelsView labels={shown.labels} />
+          <button
+            type="button"
+            className="overview"
+            aria-pressed={shown.overview.isShown}
+            onClick={shown.overview.show}
+          >
+            {shown.overview.text}
+          </button>
+          <DescriptionView description={shown.description} sign={shown.sign} />
+        </>
+      )}
+    </div>
+  );
+}

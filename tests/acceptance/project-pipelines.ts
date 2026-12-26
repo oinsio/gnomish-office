@@ -70,6 +70,13 @@ export function createProjectPipelines(computer: HumanComputer, factoryFiles: Fa
   const change = (project: string, act: (branch: Branch) => void) =>
     changeIn(cloneOf(project), act);
 
+  /** Заменяет только этапы. Остальные настройки ветки, например предел задач, прежние. */
+  const replaceStages = (project: string, names: readonly string[]) =>
+    change(project, ({ pipeline }) => {
+      const { order, stages } = simplePipeline(names);
+      Object.assign(pipeline, { order, stages });
+    });
+
   function changeStage(project: string, name: string, act: (stage: WrittenStage) => void) {
     change(project, ({ pipeline }) => {
       const stage = pipeline.stages.get(name);
@@ -84,7 +91,16 @@ export function createProjectPipelines(computer: HumanComputer, factoryFiles: Fa
     computer.remember(clone);
   }
 
-  return { open, cloneOf, setStages, change, changeIn, changeStage, leaveWithoutPipeline };
+  return {
+    open,
+    cloneOf,
+    setStages,
+    change,
+    changeIn,
+    changeStage,
+    replaceStages,
+    leaveWithoutPipeline,
+  };
 }
 
 export type ProjectPipelines = ReturnType<typeof createProjectPipelines>;

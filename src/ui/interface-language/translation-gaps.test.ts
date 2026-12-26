@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { buildLocales, type Locale } from "./locale.ts";
-import { findTranslationGaps } from "./translation-gaps.ts";
+import { findSetTextGaps, findTranslationGaps } from "./translation-gaps.ts";
 
 function locale(code: string, texts: object, baseLanguage = code): Locale {
   const _meta = { code, name: code, nativeName: code, baseLanguage, emoji: "🏳️" };
@@ -88,4 +88,25 @@ test("В русском не хватает формы", () => {
 test("Форма, которой в языке нет, лишняя", () => {
   const german = locale("de", { tasks_one: "Eine", tasks_few: "Paar", tasks_other: "Viele" });
   expect(findTranslationGaps(german, tasks)).toEqual(["de.json: лишний текст tasks_few"]);
+});
+
+const setTexts = { name: "Robots", phrases: { stopped: { 1: "Off", 2: "Out of power" } } };
+const robotPhrases = (stopped: Record<string, string>) => ({
+  name: "Роботы",
+  phrases: { stopped },
+});
+
+// Scenario: ui/interface-language / В наборе потеряна русская фраза
+// Scenario: ui/interface-language / В наборе лишняя русская фраза
+test.each([
+  ["потеряна", { 1: "Выключены" }, "нет текста phrases.stopped.2"],
+  ["лишняя", { 1: "а", 2: "б", 3: "в" }, "лишний текст phrases.stopped.3"],
+])("Русская фраза набора: %s", (_case, stopped, gap) => {
+  const russian = locale("ru", robotPhrases(stopped));
+  expect(findSetTextGaps("robots", russian, setTexts)).toEqual([`Набор robots, ru.json: ${gap}`]);
+});
+
+test("Диалекту хватает части фраз набора", () => {
+  const dialect = locale("ru-x-gnome", robotPhrases({ 2: "Сели батарейки" }), "ru");
+  expect(findSetTextGaps("robots", dialect, setTexts)).toEqual([]);
 });

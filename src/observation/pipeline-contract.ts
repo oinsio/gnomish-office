@@ -70,6 +70,8 @@ const pipelineKnowledgeSchema = z.discriminatedUnion("state", [
   z.object({
     state: z.literal(Knowledge.known),
     pipeline: pipelineSchema,
+    /** Предел задач в работе из того же коммита. */
+    workLimit: z.number(),
     /** Коммит, из которого прочитан конвейер, и его дата. */
     commit: z.string(),
     committedAt: z.iso.datetime(),

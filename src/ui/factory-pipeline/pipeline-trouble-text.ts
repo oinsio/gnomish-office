@@ -3,17 +3,18 @@ import type { Factory } from "../../observation/contract.ts";
 import { PipelineTrouble } from "../../observation/pipeline-contract.ts";
 import { describeFactory } from "../factory-names.ts";
 
-/** Почему этапы неизвестны. О клоне уже сказано рядом с его выбором, поэтому второй раз не говорим. */
+/** Почему этапы неизвестны. */
 export function describePipelineTrouble(
   trouble: PipelineTrouble,
   factory: Factory,
   t: TFunction,
-): string | undefined {
+): string {
   const name = describeFactory(factory);
   switch (trouble.reason) {
     case PipelineTrouble.noClones:
+      return t("awaiting.trouble.noClones", { project: factory.project });
     case PipelineTrouble.cloneNotChosen:
-      return undefined;
+      return t("awaiting.trouble.cloneNotChosen", { name });
     case PipelineTrouble.noRepository:
       return t("pipeline.trouble.noRepository", { path: trouble.path });
     case PipelineTrouble.branchMissing:
@@ -32,3 +33,7 @@ export function describePipelineTrouble(
       return t(`pipeline.trouble.${trouble.reason}`, { name });
   }
 }
+
+/** О клоне раздел «Фабрики» говорит рядом с его выбором, поэтому рядом с этапами причину не повторяет. */
+export const isAboutClone = ({ reason }: PipelineTrouble): boolean =>
+  reason === PipelineTrouble.noClones || reason === PipelineTrouble.cloneNotChosen;

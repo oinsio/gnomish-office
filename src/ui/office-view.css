@@ -7,9 +7,24 @@
   --page: #dfe9f2;
   --chip: #e6edf5;
   --line: #a9b7c9;
+  /* Цвет акцента. Когда страница открылась, вместо него стоит выбор человека. */
   --accent: #ff7a2f;
+  /* Все цвета акцента светлые, поэтому текст на них тёмный в обеих темах. */
+  --on-accent: #1c1410;
   --trouble: #a3310d;
   --good: #2c7a3f;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e8edf6;
+  --soft: #a9b6ca;
+  --panel: #18263b;
+  --page: #0c1626;
+  --chip: #263750;
+  --line: #55698a;
+  --trouble: #ff9c7a;
+  --good: #7fd094;
 }
 
 * {
@@ -92,6 +107,20 @@ button:disabled {
 
 button:hover:enabled {
   background: color-mix(in srgb, var(--chip), var(--line) 35%);
+}
+
+button.main {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+button.main:hover:enabled {
+  background: color-mix(in srgb, var(--accent), white 18%);
+}
+
+a {
+  color: inherit;
 }
 
 input {

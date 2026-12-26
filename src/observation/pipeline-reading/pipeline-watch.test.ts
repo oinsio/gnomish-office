@@ -64,6 +64,23 @@ describe("Свежесть конвейера", () => {
     expect(stagesOf(bakery)).toEqual(["specify", "review", "deliver"]);
   });
 
+  // Scenario: observation/pipeline-reading / Предел изменился в новом коммите
+  test.each([
+    ["другой", "20", 20],
+    ["тот же", "4", 4],
+  ])("Предел изменился в новом коммите: %s", async (_case, written, limit) => {
+    const { git, follow, knowledgeOf } = createWatch();
+    const commitLimit = (workLimit: string) =>
+      git.commit(cloneOf(bakery), pipelineFiles({ ...simplePipeline(["specify"]), workLimit }));
+    commitLimit("4");
+    follow([withClone(bakery)]);
+    await pass(1);
+    expect(knowledgeOf(bakery)).toMatchObject({ state: "known", workLimit: 4 });
+    const commit = commitLimit(written);
+    await pass(61);
+    expect(knowledgeOf(bakery)).toMatchObject({ state: "known", commit, workLimit: limit });
+  });
+
   // Scenario: observation/pipeline-reading / Открытых страниц нет, и Git не запускается
   test("Открытых страниц нет, и Git не запускается", async () => {
     const { git, stop } = await openPage();
