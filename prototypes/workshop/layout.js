@@ -22,7 +22,7 @@ export function layout(stages,cap){
    for(const i of laid(bench,OUTFITS[bench][benches++%OUTFITS[bench].length]))put(i.role,d.x+i.x,d.z+i.z,i.yaw,null,i.y)}}});
  const forge=zones[stages.findIndex(s=>s.cmd==='forge')],gears=forge&&{x:forge.x+forge.w+.3,z:forge.z+.2};if(gears)solids.push([gears.x-.8,gears.z-.3,gears.x+.8,gears.z+.2]);
  const last=zones.at(-1).desks.at(-1);put('treasure',last.x,last.z+1.75,0,[1.5,.9]);
- // Слева живут проверяющие: судьи в креслах, котята на лежанках, арбитры у развилки. Спящий котёнок кладёт голову набок, поэтому лежанка повёрнута так, чтобы с главной камеры была видна мордочка.
+ // Слева живут проверяющие: судьи в креслах, котята на лежанках, арбитры у развилки. Спящий котёнок сворачивается клубком, и лежанка повёрнута так, чтобы с главной камеры была видна мордочка.
  const judges=[],cats=[],arbiters=[];let z=B+3.4;put('crates',L+1.9,B+1.9,.2,[1.8,1.8]);
  for(let i=0;i<nj;i++,z+=2.6){judges.push({x:L+2,z,yaw:Math.PI/2});put('seat',L+2,z,Math.PI/2,[1.6,1.8]);const bed={x:L+5.7,z:z+.2,yaw:.3,role:CATBEDS[i%CATBEDS.length]};cats.push(bed);put(bed.role,bed.x,bed.z,bed.yaw,[1.9,1.9])}
  for(let i=0;i<na;i++,z+=3){arbiters.push({x:L+2.6,z:z+.4,yaw:.9});put('signpost',L+3.9,z+.2,.5,[.4,.4])}

@@ -6,7 +6,7 @@ const NAMES=24;
 const KIND={worker:{home:'rest',rest:'rest'},cat:{home:'cats',rest:'sleep',name:['who.cat']},judge:{home:'judges',rest:'rest',name:['who.judge']},arbiter:{home:'arbiters',rest:'idle',name:['who.arbiter']}};
 
 // Сколько есть окрасов котят. Новый котёнок получает свободный окрас, а двойник отдыхающего уходит в дверь.
-const COATS=12;
+const COATS=15;
 /** Поворот, при котором персонаж смотрит на точку. */
 const toward=(p,to)=>Math.atan2(to.x-p.x,to.z-p.z);
 const short=s=>typeof s==='string'&&s.length>60?s.slice(0,59).replace(/\s+\S*$/,'')+'…':s;

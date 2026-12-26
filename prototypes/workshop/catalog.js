@@ -23,15 +23,17 @@ const everyBench=of=>Object.fromEntries(BENCHES.map(role=>[role,of(role)])),ever
 export const PROPS=['floor','wall','window','doorway',...BENCHES,...Object.values(TABLEWARE).flat(),'barrel','crates','treasure','keg','torch','banner','seat','couch','lowtable','lamp','rug','waitrug',...CATBEDS,'bell','cactus','signpost'];
 /** Роли персонажей. Работников несколько, чтобы их можно было отличить друг от друга. */
 export const WORKERS=['workerA','workerB','workerC','workerD','workerE','workerF','workerG','workerH'];
-export const CATS=['cat','catB','catE','catC','catF','catD','catG','catH','catI','catJ','catK','catL'];
+export const CATS=['catM','catN','catO','cat','catB','catE','catC','catF','catD','catG','catH','catI','catJ','catK','catL'];
 // Окрасы скачанного котёнка: шерсть, полоски и пятна. Они нужны наборам kaykit и blocks. Первый котёнок рыжий, как в исходной модели.
 const coats={catB:{base:'#b0aba4',stripe:'#5f5a56'},catC:{base:'#2a2829',stripe:'#1b1a1b'},catD:{base:'#f7f1e6',stripe:'#e9dfcd'},catE:{base:'#f7f1e6',stripe:'#f7f1e6',spots:['#2a2829']},
  catF:{base:'#8a6242',stripe:'#44291a'},catG:{base:'#f7f1e6',stripe:'#f7f1e6',spots:['#2a2829','#ee9a48']},catH:{base:'#878a90',stripe:'#7e8187'},
- catI:{base:'#f0d9b0',stripe:'#cfa468'},catJ:{base:'#ee9a48',stripe:'#d9742c',spots:['#f7f1e6']},catK:{base:'#f7f1e6',stripe:'#f7f1e6',spots:['#8b8d93']},catL:{base:'#2a2829',stripe:'#1b1a1b',spots:['#f7f1e6']}};
+ catI:{base:'#f0d9b0',stripe:'#cfa468'},catJ:{base:'#ee9a48',stripe:'#d9742c',spots:['#f7f1e6']},catK:{base:'#f7f1e6',stripe:'#f7f1e6',spots:['#8b8d93']},catL:{base:'#2a2829',stripe:'#1b1a1b',spots:['#f7f1e6']},catM:{base:'#f7f1e6',stripe:'#f7f1e6',spots:['#332c2a']},catN:{base:'#f7f1e6',stripe:'#f7f1e6',spots:['#85807e','#d9a374']},catO:{base:'#a0968a',stripe:'#3b3432'}};
 
 // У человечков KayKit своих движений мало, поэтому часть команд показана ближайшим похожим.
 const low=(clip,o)=>({clip,seated:'Sit_Floor_Idle',...o}),human={idle:low('Idle'),walk:'Walking_A',run:{clip:'Walking_A',rate:1.8},carry:'Walking_A',jump:'Idle',take:'Interact',forge:low('1H_Melee_Attack_Chop',{tools:['hammer']}),read:low('Use_Item'),inspect:low('Interact'),judge:'Spellcasting',think:'Idle',call:'Cheer',approve:'Cheer',refuse:{clip:'Hit_A',once:true},cheer:'Cheer',rest:'Sit_Floor_Idle',sleep:'Lie_Idle'};
 const cat={idle:'idle',walk:'walk',run:'run',jump:{clip:'jump',once:true},inspect:'idle_alt',approve:'jump',refuse:{clip:'hit',once:true},sleep:'sleep'};
+/** Свой котёнок спит клубком. Верх лежанки проходит через начало его модели, поэтому мерить позу не нужно: усы и кончики шерсти уходят ниже и сбили бы мерку. */
+const kitten={...cat,sleep:{clip:'sleep',lies:{low:0,mid:0}}};
 const barbarian=hat=>({model:'barbarian',height:1.7,hide:/Hat|Cape/,hat,moves:human});
 // У персонажей KayKit один скелет, поэтому движения лежат в одном файле, а остальные берут их оттуда.
 const rogue=hat=>({model:'rogue',clips:'barbarian',height:1.62,hide:/Cape/,hat,moves:human});
@@ -49,12 +51,13 @@ const kaykit={actors:{workerA:barbarian('#d8452e'),workerB:rogue('#2f8f6b'),work
 export const GNOME_FILES=['boy','girl','elder','wardrobe','kitten'];
 /** Окрасы котят мастерской. Что значат поля, сказано в coat.js. Котята любят свободу, поэтому вещей у них нет. */
 export const PELTS={cat:{base:'#ee9a48',stripe:'#c2591a',white:.38,eyes:'green'},catB:{base:'#a9a6a4',stripe:'#4b484b',white:.28,eyes:'lime'},catC:{base:'#322f37',skin:'#8a5a5c',eyes:'amber'},catD:{base:'#f7f1e6',eyes:'blue'},catE:{base:'#f7f1e6',patches:['#322f34'],eyes:'amber'},catF:{base:'#9c6f48',stripe:'#3f2718',skin:'#c0705c',eyes:'lime'},
- catG:{base:'#f7f1e6',patches:['#ec8f3a','#332f30'],eyes:'copper'},catH:{base:'#7f8590',skin:'#a86f74',eyes:'copper'},catI:{base:'#f1dfc4',points:'#4a3028',skin:'#a8605c',eyes:'blue'},catJ:{base:'#3a2c2a',patches:['#c96a2c','#eba65c'],white:.26,eyes:'green'},catK:{base:'#f7f1e6',patches:['#8d9099','#8d9099'],eyes:'grey'},catL:{base:'#34313b',white:.52,eyes:'lime'}};
+ catG:{base:'#f7f1e6',patches:['#ec8f3a','#332f30'],eyes:'copper'},catH:{base:'#7f8590',skin:'#a86f74',eyes:'copper'},catI:{base:'#f1dfc4',points:'#4a3028',skin:'#a8605c',eyes:'blue'},catJ:{base:'#3a2c2a',patches:['#c96a2c','#eba65c'],white:.26,eyes:'green'},catK:{base:'#f7f1e6',patches:['#8d9099','#8d9099'],eyes:'grey'},catL:{base:'#34313b',white:.52,eyes:'lime'},
+ catM:{base:'#f7f1e6',pied:'#2a2425',eyes:'yellow'},catN:{base:'#f7f1e6',calico:['#736e70','#dba271'],skin:'#d08a7e',eyes:'green'},catO:{base:'#6c6966',curl:['#231d1c','#e6e0d7','#ab8d69'],skin:'#e6c6c4',nose:'#a8655a',eyes:'olive'}};
 // dye перекрашивает волосы, wear меняет вещи, цвет стёкол и цвет глаз (выбор перечислен в dress.js). Без них гном остаётся таким, как на рисунке.
 const gnome=(model,own)=>(dye,wear)=>({model,scale:SCALE,dye,moves:GNOME,wear:{...own,...wear}}),boy=gnome('boy',{goggles:'eyes',glass:'clear',iris:'teal',shirt:'linen',apron:'medal',gloves:'strap',boots:'brass'}),girl=gnome('girl',{goggles:'head',glass:'blue',iris:'hazel',shirt:'linen',apron:'gear',gloves:'bands',boots:'brass'}),elder=gnome('elder',{goggles:'eyes',glass:'violet',iris:'blue',shirt:'wrap',apron:'pocket',gloves:'strap',boots:'leather'});
 const brass={parcel:make.cube,
  actors:{workerA:boy(),workerB:girl(),workerC:boy('#f07a18',{goggles:'head',glass:'yellow',iris:'green',shirt:'plaid',apron:'denim',gloves:'bands',boots:'rubber'}),workerD:girl('#8b3ff0',{goggles:'eyes',glass:'violet',iris:'violet',shirt:'vest',apron:'off',gloves:'strap',boots:'fur'}),workerE:boy('#d0321f',{goggles:'off',iris:'blue',shirt:'work',apron:'short',gloves:'strap',boots:'leather'}),workerF:girl('#eab308',{goggles:'off',iris:'green',shirt:'plaid',apron:'denim',gloves:'bands',boots:'rubber'}),workerG:boy('#0fa38a',{glass:'green',iris:'amber',shirt:'knit',apron:'gear',gloves:'bands',boots:'fur'}),workerH:girl('#f0583f',{glass:'red',iris:'grey',shirt:'work',apron:'short',gloves:'strap',boots:'leather'}),
-  judge:elder('#c9ced8',{goggles:'head',glass:'yellow',iris:'brown',shirt:'vest',apron:'medal',gloves:'bands',boots:'fur'}),arbiter:elder(),...Object.fromEntries(CATS.map(k=>[k,{model:'kitten',scale:SCALE,moves:cat,pelt:PELTS[k]}]))},
+  judge:elder('#c9ced8',{goggles:'head',glass:'yellow',iris:'brown',shirt:'vest',apron:'medal',gloves:'bands',boots:'fur'}),arbiter:elder(),...Object.fromEntries(CATS.map(k=>[k,{model:'kitten',scale:SCALE,moves:kitten,pelt:PELTS[k]}]))},
  props:{...kaykit.props,...everyBench(role=>({make:make[role]})),...everyBed(role=>({top:TOP,make:BEDS[role]})),...Object.fromEntries(Object.values(TABLEWARE).flat().map(role=>[role,{make:make[role]}])),barrel:{make:make.scrolls},crates:{make:make.chest},treasure:{make:make.vitrine},keg:{make:make.machine,scale:.85},lamp:{make:make.lamp},
   seat:{top:.42,back:-.3,model:'armchair_pillows',tint:'#7d5a48'},couch:{top:.42,back:-.3,model:'couch_pillows',tint:'#7d5a48'},lowtable:{model:'table_low',scale:.55,tint:'#8a6a5a'},rug:{model:'rug_rectangle_A',scale:1.5,paint:'accent'},waitrug:{model:'rug_oval_A',scale:1.8,paint:'accent'},banner:{model:'banner_red',paint:'accent'}}};
 

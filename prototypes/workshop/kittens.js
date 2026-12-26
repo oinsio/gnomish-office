@@ -1,11 +1,11 @@
 // Витрина котят: все окрасы сразу или один крупно, а кнопки включают каждое движение.
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import * as THREE from 'three';
 import {r,s,cam,ctl,PANEL} from './showroom.js';import {performer} from './performers.js';import {SETS,CATS,CAT_COMMANDS} from './catalog.js';import {CATBEDS} from './outfits.js';
-const MOVES={idle:'Стоит',walk:'Идёт',run:'Бежит',jump:'Прыгает',inspect:'Проверяет работу',approve:'Всё хорошо',refuse:'Нашёл ошибку',sleep:'Спит'},NAMES={cat:'Рыжий полосатый',catB:'Серый полосатый',catC:'Чёрный',catD:'Белый',catE:'Белый с чёрным',catF:'Коричневый полосатый',catG:'Трёхцветный',catH:'Дымчатый',catI:'Сиамский',catJ:'Черепаховый',catK:'Белый с серым',catL:'Чёрный с белой грудкой'};
-/** Как котёнок повёрнут к зрителю. Во сне он кладёт голову набок, поэтому повёрнут в другую сторону. */
-const AWAKE=.45,ASLEEP=-.5;
+const MOVES={idle:'Стоит',walk:'Идёт',run:'Бежит',jump:'Прыгает',inspect:'Проверяет работу',approve:'Всё хорошо',refuse:'Нашёл ошибку',sleep:'Спит'},NAMES={cat:'Рыжий полосатый',catB:'Серый полосатый',catC:'Чёрный',catD:'Белый',catE:'Белый с чёрным',catF:'Коричневый полосатый',catG:'Трёхцветный',catH:'Дымчатый',catI:'Сиамский',catJ:'Черепаховый',catK:'Белый с серым',catL:'Чёрный с белой грудкой',catM:'Белый в чёрных пятнах',catN:'Серо-рыжий с белым',catO:'Полосатый кёрл'};
+/** Как котёнок повёрнут к зрителю. Во сне мордочка уже смотрит чуть в сторону, поэтому лежанку доворачиваем меньше. */
+const AWAKE=.45,ASLEEP=.15;
 /** Сколько котят в ряду, расстояние между ними через сколько секунд повторить движение, которое играет один раз, и на сколько секунд каждый котёнок отстаёт от соседа, чтобы они не моргали хором. */
-const ROW=4,GAP=1.95,AGAIN=2.2,LAG=.45;
+const ROW=5,GAP=1.95,AGAIN=2.2,LAG=.45;
 const $=id=>document.getElementById(id);
 try{const model=await new GLTFLoader().loadAsync('gnomes/kitten.glb'),BED=i=>SETS.brass.props[CATBEDS[i%CATBEDS.length]];let cmd='idle',one='',since=0;
  const cast=CATS.map((role,i)=>{const a=performer(SETS.brass.actors[role],()=>model),place=new THREE.Group(),bed=BED(i).make();a.root.traverse(m=>{if(m.isMesh)m.receiveShadow=true});place.add(a.root,bed);s.add(place);const row=i/ROW|0;return Object.assign(a,{role,place,bed,at:[(i%ROW-(ROW-1)/2+(row%2-.5)*.5)*GAP,-row*2.05]})});

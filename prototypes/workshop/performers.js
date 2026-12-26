@@ -31,7 +31,7 @@ const dyes=new Map(),dyed=(m,to)=>{const key=m.uuid+to;if(dyes.has(key))return d
  for(let n=0;n<lum.length;n++){const l=lum[n],k=l<mid?0:1,t=Math.max(0,Math.min(1,k?(l-mid)/(hi-mid):(l-lo)/(mid-lo)));for(let e=0;e<3;e++)q[n*4+e]=ramp[k][e]+(ramp[k+1][e]-ramp[k][e])*t}
  x.putImageData(d,0,0);const o=m.clone();o.map=new THREE.CanvasTexture(c);o.map.colorSpace=THREE.SRGBColorSpace;o.map.flipY=m.map.flipY;o.map.channel=m.map.channel;o.map.anisotropy=4;dyes.set(key,o);return o};
 
-/** Где у позы низ и спина: по ним персонаж ложится на мебель любой высоты. Меряем один раз на паспорт. */
+/** Где у позы низ и спина: по ним персонаж ложится на мебель любой высоты. Меряем один раз на паспорт. Если место известно заранее, его называет поле lies. */
 const poses=new Map();
 class ModelPerformer{
  constructor(p,gltf,clips,wardrobe){
@@ -52,14 +52,14 @@ class ModelPerformer{
  wear(outfit){dress(this.body,this.wardrobe.scene,this.p.model,outfit);setEyes(this.body,!!this.move?.shut);if(this.hands)fold(this.body,this.hands)}
  /** Выполняет команду сцены. low — гном сидит на полу у своего куба. */
  do(cmd,low=false){if(this.cmd===cmd&&this.low===low)return;this.cmd=cmd;this.low=low;const m=this.p.moves[cmd];this.series=Array.isArray(m)?m:null;this.play(this.series?this.series[this.turn%this.series.length]:cmd)}
- play(cmd){const m=this.move=described(this.p.moves[cmd]),low=this.low&&m.seated,a=this.mix.clipAction(this.clips[low||m.clip]),fade=low||this.sat?.4:.2;this.sat=!!low;this.since=0;
+ play(cmd){const m=this.move=described(this.p.moves[cmd]),low=this.low&&m.seated,a=this.mix.clipAction(this.clips[low||m.clip]),fade=m.lies||this.lay?.6:low||this.sat?.4:.2;this.sat=!!low;this.lay=!!m.lies;this.since=0;
   if(a!==this.now){a.reset().setLoop(m.once?THREE.LoopOnce:THREE.LoopRepeat).setEffectiveTimeScale(m.rate??1).fadeIn(fade).play();a.clampWhenFinished=true;this.now?.fadeOut(fade);this.now=a}
   if(m.hands){this.hands=m.hands;fold(this.body,m.hands)}if(this.wardrobe)setEyes(this.body,!!m.shut);this.equip();if(this.book)this.book.visible=cmd==='judge'}
  /** Показывает предметы текущего движения и убирает остальные. */
  equip(){const {tools=[],after=0}=this.move,ready=this.now.time>=after*this.now.getClip().duration;for(const n of tools)if(!this.tools[n]){const t=this.tools[n]=make[n]();this.body.getObjectByName(HELD_BY[n]??'handslotr').add(t)}for(const n in this.tools)this.tools[n].visible=ready&&tools.includes(n)}
  /** Середина куба, который гном держит в руках, или ничего, если гном не умеет держать. */
  carried(){if(!this.hold)return null;this.hold.updateWorldMatrix(true,false);return this.hold.matrixWorld}
- fit(cmd){let f=poses.get(this.p);if(!f)poses.set(this.p,f={});return f[cmd]??=(()=>{const o=clone(this.body);o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh)m.visible=false});const w=new THREE.Group();w.add(o);const x=new THREE.AnimationMixer(o);x.clipAction(this.clips[described(this.p.moves[cmd]).clip]).play();x.update(.5);w.updateMatrixWorld(true);const all=top(w,m=>m.isSkinnedMesh),t=top(w,m=>/Body|^Shirt/.test(m.name));x.stopAllAction();const b=t.isEmpty()?all:t;return {low:all.min.y,back:b.min.z,mid:(all.min.z+all.max.z)/2}})()}
+ fit(cmd){const {lies}=described(this.p.moves[cmd]);if(lies)return lies;let f=poses.get(this.p);if(!f)poses.set(this.p,f={});return f[cmd]??=(()=>{const o=clone(this.body);o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh)m.visible=false});const w=new THREE.Group();w.add(o);const x=new THREE.AnimationMixer(o);x.clipAction(this.clips[described(this.p.moves[cmd]).clip]).play();x.update(.5);w.updateMatrixWorld(true);const all=top(w,m=>m.isSkinnedMesh),t=top(w,m=>/Body|^Shirt/.test(m.name));x.stopAllAction();const b=t.isEmpty()?all:t;return {low:all.min.y,back:b.min.z,mid:(all.min.z+all.max.z)/2}})()}
  update(dt){this.mix.update(dt);if(this.move.after)this.equip();if(this.series&&(this.since+=dt)>TOOL_TIME)this.play(this.series[++this.turn%this.series.length])}
 }
 class ShapePerformer{

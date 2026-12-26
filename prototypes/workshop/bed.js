@@ -1,5 +1,5 @@
 // Четыре мягкие лежанки котят: гнездо, колыбелька, бочонок и тапок. У всех высокие пухлые бортики и овчина внутри. Вход смотрит на зрителя, по Z, там бортик ниже.
-// Спящий котёнок вместе с хвостом занимает круг радиусом .52, поэтому середина свободна.
+// Котёнок, свернувшийся клубком, вместе с хвостом занимает круг радиусом .5, поэтому середина свободна.
 import {block,bolt,collar,face,item,link,pipe,put,sheet,turn,turned,wheel} from './metal.js';import {dial,gauge} from './gauge.js';
 import {FLEECE,corduroy,felt,fleece,fluff,mix,plaid,pompom,sag,smooth,soft,velvet} from './soft.js';
 
