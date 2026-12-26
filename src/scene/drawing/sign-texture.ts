@@ -4,7 +4,7 @@ import { drawTexture, type Pen } from "./drawn-texture.ts";
 
 /** Размер картинки в точках. Стороны относятся так же, как у таблички вывески. */
 const board = { width: 1024, height: 360, margin: 40 };
-const phraseLetters = { largest: 92, smallest: 34, step: 4, lineHeight: 1.12 };
+const phraseLetters = { largest: 92, smallest: 32, step: 4, lineHeight: 1.12 };
 const statusLetters = { size: 66, fromBottom: 50 };
 const phraseArea = { top: 20, height: 220 };
 const colors = { board: "#f3e4c4", phrase: "#3a2414", status: "#8a4a1c" };
