@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Hall } from "./workshop-plan.ts";
+import { type Hall, isSameHall } from "./plan/placement.ts";
 
 const pointSchema = z.object({ x: z.number(), y: z.number(), z: z.number() });
 type Point = z.infer<typeof pointSchema>;
@@ -20,7 +20,7 @@ export type CameraView = Pick<SavedView, "position" | "target">;
 // Requirement: scene/camera / Вид после перестройки зала
 /** Сохранённый вид, если он подходит к этому залу. */
 export function applySavedView(saved: SavedView | undefined, hall: Hall): CameraView | undefined {
-  if (saved?.hall.width !== hall.width || saved.hall.depth !== hall.depth) return undefined;
+  if (!saved || !isSameHall(saved.hall, hall)) return undefined;
   return { position: saved.position, target: saved.target };
 }
 

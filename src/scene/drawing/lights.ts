@@ -14,16 +14,15 @@ const lamp = { color: "#ffa25c", height: 3.6, reach: 13, fading: 1.7 };
 function createSun({ sun }: SceneLook["outside"], { width, depth }: Area, strength: number) {
   const light = new DirectionalLight(sun.color, sun.intensity * strength);
   const radius = Math.hypot(width, depth) / 2 + shadow.margin;
-  const { x, y, z } = sun.from;
-  const distance = (2 * radius) / Math.hypot(x, y, z);
-  light.position.set(x * distance, y * distance, z * distance);
+  const distance = 2 * radius;
+  light.position.copy(sun.from).setLength(distance);
   light.castShadow = true;
   light.shadow.mapSize.set(shadow.pixels, shadow.pixels);
   light.shadow.bias = shadow.bias;
   light.shadow.normalBias = shadow.normalBias;
   const { camera } = light.shadow;
   Object.assign(camera, { left: -radius, right: radius, top: radius, bottom: -radius });
-  camera.far = 2 * distance * Math.hypot(x, y, z);
+  camera.far = 2 * distance;
   camera.updateProjectionMatrix();
   return light;
 }

@@ -38,23 +38,22 @@ function createStage(place: HTMLElement) {
   place.append(renderer.domElement);
 
   let asked: number | undefined;
-  return {
-    scene,
-    renderer,
-    /** Сколько бы раз ни попросили, следующий кадр будет один. */
-    askFrame(camera: PerspectiveCamera) {
-      asked ??= requestAnimationFrame(() => {
-        asked = undefined;
-        renderer.render(scene, camera);
-      });
-    },
-    close() {
-      if (asked !== undefined) cancelAnimationFrame(asked);
-      renderer.dispose();
-      renderer.forceContextLoss();
-      renderer.domElement.remove();
-    },
-  };
+
+  /** Сколько бы раз ни попросили, следующий кадр будет один. */
+  function askFrame(camera: PerspectiveCamera) {
+    asked ??= requestAnimationFrame(() => {
+      asked = undefined;
+      renderer.render(scene, camera);
+    });
+  }
+
+  function close() {
+    if (asked !== undefined) cancelAnimationFrame(asked);
+    renderer.dispose();
+    renderer.forceContextLoss();
+    renderer.domElement.remove();
+  }
+  return { scene, renderer, askFrame, close };
 }
 
 type Drawn = { hall: HallDrawing; landscape: Group; lights: Group };
@@ -62,7 +61,7 @@ type Drawn = { hall: HallDrawing; landscape: Group; lights: Group };
 function drawAll(order: SceneOrder, models: PropModels): Drawn {
   const look = describeLook(order.theme, order.daytime);
   return {
-    hall: drawHall(order, models),
+    hall: drawHall(order, models, look.room),
     landscape: drawLandscape(look.outside),
     lights: createLights(order.plan, look),
   };
@@ -95,35 +94,38 @@ function createPicture({ place, order: first, events }: SceneOpening, models: Pr
   }
   putOnStage();
 
-  return {
-    replace(next: SceneOrder) {
-      order = next;
-      removeAll(drawn);
-      drawn = drawAll(order, models);
-      putOnStage();
-    },
-    /** Растягивает пейзаж: большой зал не должен упереться в лес, а камера выйти за небо. */
-    stretchLandscape(camera: PerspectiveCamera, reach: number) {
-      const stretch = Math.max(1, reach / clearing);
-      drawn.landscape.scale.setScalar(stretch);
-      camera.far = 2 * skyRadius * stretch;
-      camera.updateProjectionMatrix();
-    },
-    showFrom(camera: PerspectiveCamera) {
-      const hidden = findHiddenWalls(camera.position, order.plan.hall);
-      for (const side of Object.values(WallSide)) {
-        drawn.hall.walls[side].visible = !hidden.includes(side);
-      }
-      events.placeLabels(findLabelPoints(order.plan, camera, place));
-      stage.askFrame(camera);
-    },
-    fill: (width: number, height: number) => stage.renderer.setSize(width, height),
-    canvas: stage.renderer.domElement,
-    close() {
-      removeAll(drawn);
-      stage.close();
-    },
-  };
+  function replace(next: SceneOrder) {
+    order = next;
+    removeAll(drawn);
+    drawn = drawAll(order, models);
+    putOnStage();
+  }
+
+  /** Растягивает пейзаж: большой зал не должен упереться в лес, а камера выйти за небо. */
+  function stretchLandscape(camera: PerspectiveCamera, reach: number) {
+    const stretch = Math.max(1, reach / clearing);
+    drawn.landscape.scale.setScalar(stretch);
+    camera.far = 2 * skyRadius * stretch;
+    camera.updateProjectionMatrix();
+  }
+
+  /** Показывает цех с места камеры: скрывает стены, которые его заслоняют, и расставляет подписи. */
+  function showFrom(camera: PerspectiveCamera) {
+    const hidden = findHiddenWalls(camera.position, order.plan.hall);
+    for (const side of Object.values(WallSide)) {
+      drawn.hall.walls[side].visible = !hidden.includes(side);
+    }
+    events.placeLabels(findLabelPoints(order.plan, camera, place));
+    stage.askFrame(camera);
+  }
+
+  const fill = (width: number, height: number) => stage.renderer.setSize(width, height);
+
+  function close() {
+    removeAll(drawn);
+    stage.close();
+  }
+  return { canvas: stage.renderer.domElement, replace, stretchLandscape, showFrom, fill, close };
 }
 
 /** Открывает сцену. Пока модели не загрузились, на странице ничего не появляется. */
@@ -152,19 +154,18 @@ export async function openWorkshopScene(opening: SceneOpening): Promise<Workshop
   sizes.observe(place);
 
   let shown = order;
-  return {
-    update(next) {
-      if (next === shown) return;
-      shown = next;
-      picture.replace(next);
-      cameraman.enterHall(next.plan.hall);
-      show();
-    },
-    showOverview: cameraman.showOverview,
-    close() {
-      sizes.disconnect();
-      cameraman.stop();
-      picture.close();
-    },
-  };
+  function update(next: SceneOrder) {
+    if (next === shown) return;
+    shown = next;
+    picture.replace(next);
+    cameraman.enterHall(next.plan.hall);
+    show();
+  }
+
+  function close() {
+    sizes.disconnect();
+    cameraman.stop();
+    picture.close();
+  }
+  return { update, showOverview: cameraman.showOverview, close };
 }

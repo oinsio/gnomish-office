@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
-import { type Factory, isSameFactory, Knowledge } from "../../observation/contract.ts";
+import { type Factory, Knowledge } from "../../observation/contract.ts";
 import type { PipelineKnowledge, Pipelines } from "../../observation/pipeline-contract.ts";
+import { findPipelineKnowledge } from "../factory-pipeline/pipeline-knowledge.ts";
 import { describePipelineTrouble } from "../factory-pipeline/pipeline-trouble-text.ts";
 
 /** Почему в цех не войти. */
@@ -14,10 +15,15 @@ export type WorkshopObstacle = {
 export type KnownPipeline = Extract<PipelineKnowledge, { state: "known" }>;
 
 /** Цех можно построить по известному конвейеру или нельзя, и тогда названа причина. */
-export type WorkshopReadiness = { ready: KnownPipeline } | { obstacle: WorkshopObstacle };
+type WorkshopReadiness =
+  | { ready: KnownPipeline; obstacle?: undefined }
+  | { ready?: undefined; obstacle: WorkshopObstacle };
 
-const because = (text: string): WorkshopReadiness => ({
-  obstacle: { title: undefined, text, isFixedInSettings: false },
+/** Препятствие, которое настройками не убрать. */
+export const unfixableObstacle = (text: string): WorkshopObstacle => ({
+  title: undefined,
+  text,
+  isFixedInSettings: false,
 });
 
 type Circumstances = {
@@ -33,14 +39,13 @@ type Circumstances = {
 /** Можно ли войти в цех. Причина в браузере названа первой, потому что настройками её не исправить. */
 export function checkReadiness(circumstances: Circumstances): WorkshopReadiness {
   const { factory, pipelines, canDraw, t } = circumstances;
-  if (!canDraw) return because(t("workshop.obstacle.noGraphics"));
-  const knowledge = pipelines?.factories.find((known) => isSameFactory(known.factory, factory))
-    ?.knowledge ?? { state: Knowledge.notYet };
+  if (!canDraw) return { obstacle: unfixableObstacle(t("workshop.obstacle.noGraphics")) };
+  const knowledge = findPipelineKnowledge(pipelines, factory);
   switch (knowledge.state) {
     case Knowledge.known:
       return { ready: knowledge };
     case Knowledge.notYet:
-      return because(t("pipeline.notYet"));
+      return { obstacle: unfixableObstacle(t("pipeline.notYet")) };
     case Knowledge.unknown:
       return {
         obstacle: {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { Temporal } from "../../shared/clock.ts";
 import { daytimeBySun, decideDaytime } from "./daytime.ts";
-import { sunAltitude } from "./sun.ts";
+import { findSunPosition } from "./sun.ts";
 
 const moscow = { latitude: 55.75, longitude: 37.62 };
 const murmansk = { latitude: 68.97, longitude: 33.08 };
@@ -112,7 +112,7 @@ describe("Границы по высоте солнца", () => {
     ["2026-06-21", "12:31", 57.69],
     ["2026-12-21", "12:28", 10.81],
   ])("Высота солнца в полдень солнцестояния: %s", (day, time, published) => {
-    const { altitude } = sunAltitude(momentOf(day, time).now, moscow);
+    const { altitude } = findSunPosition(momentOf(day, time).now, moscow);
     expect(Math.abs(altitude - published)).toBeLessThan(0.5);
   });
 
@@ -128,6 +128,6 @@ describe("Границы по высоте солнца", () => {
     ["2026-11-03", "11:45", false],
   ])("Солнце в Гринвиче поднимается: %s, %s, %s", (day, time, isRising) => {
     const greenwich = { latitude: 51.48, longitude: 0 };
-    expect(sunAltitude(momentOf(day, time, "UTC").now, greenwich).isRising).toBe(isRising);
+    expect(findSunPosition(momentOf(day, time, "UTC").now, greenwich).isRising).toBe(isRising);
   });
 });

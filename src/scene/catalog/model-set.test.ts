@@ -15,7 +15,7 @@ test("Полный набор собирается: код, паспорта с 
   expect(set.texts.en).toMatchObject({ name: "Robots" });
 });
 
-const props = [
+const roles = [
   ["floor", "пол"],
   ["wall", "стена"],
   ["window", "окно"],
@@ -35,7 +35,7 @@ const props = [
 ] as const;
 
 // Scenario: scene/model-sets / В наборе нет паспорта роли
-test.each(props)("В наборе нет паспорта роли %s", (role, name) => {
+test.each(roles)("В наборе нет паспорта роли %s", (role, name) => {
   expect(() => buildModelSet(withPassport(role, undefined))).toThrow(
     `Набор robots: нет паспорта роли «${name}»`,
   );

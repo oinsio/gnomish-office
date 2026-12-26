@@ -1,7 +1,7 @@
 import { PerspectiveCamera } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { type CameraView, isOverview, keepInside, lensAngle, overviewOf } from "../camera-view.ts";
-import type { Hall } from "../plan/floor-plan.ts";
+import { type Hall, isSameHall } from "../plan/placement.ts";
 
 /** Наклон камеры от вертикали в радианах: не совсем сверху и не ниже пола. */
 const tilt = { least: 0.15, most: 1.48 };
@@ -70,28 +70,27 @@ export function createCameraman({ canvas, hall, view, onMove, onChosen }: Camera
   });
   if (view) place(view);
 
-  return {
-    camera,
-    measureReach,
-    /** Новый размер окна. Камера в обзоре отходит так, чтобы зал снова поместился. */
-    resize(width: number, height: number) {
-      camera.aspect = width / height;
-      controls.maxDistance = measureReach();
-      if (isInOverview) takeOverview();
-      else controls.update();
-    },
-    showOverview() {
-      takeOverview();
-      onChosen(undefined);
-    },
-    // Requirement: scene/camera / Вид после перестройки зала
-    enterHall(next: Hall) {
-      if (next.width === shownHall.width && next.depth === shownHall.depth) return;
-      shownHall = next;
-      controls.maxDistance = measureReach();
-      takeOverview();
-      onChosen(undefined);
-    },
-    stop: () => controls.dispose(),
-  };
+  /** Новый размер окна. Камера в обзоре отходит так, чтобы зал снова поместился. */
+  function resize(width: number, height: number) {
+    camera.aspect = width / height;
+    controls.maxDistance = measureReach();
+    if (isInOverview) takeOverview();
+    else controls.update();
+  }
+
+  function showOverview() {
+    takeOverview();
+    onChosen(undefined);
+  }
+
+  // Requirement: scene/camera / Вид после перестройки зала
+  function enterHall(next: Hall) {
+    if (isSameHall(next, shownHall)) return;
+    shownHall = next;
+    controls.maxDistance = measureReach();
+    showOverview();
+  }
+
+  const stop = () => controls.dispose();
+  return { camera, measureReach, resize, showOverview, enterHall, stop };
 }

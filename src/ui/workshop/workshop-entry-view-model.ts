@@ -27,8 +27,7 @@ export function useWorkshopEntry(settings: WorkshopEntrySettings): WorkshopEntry
   const { factory, pipelines, scene, enterWorkshop, openSettings } = settings;
   const { t } = useTranslation();
   if (!factory) return undefined;
-  const readiness = checkReadiness({ factory, pipelines, canDraw: scene.canDraw(), t });
-  const obstacle = "obstacle" in readiness ? readiness.obstacle : undefined;
+  const { obstacle } = checkReadiness({ factory, pipelines, canDraw: scene.canDraw(), t });
   return {
     text: t("workshop.enter"),
     enter: obstacle ? undefined : () => enterWorkshop(factory),

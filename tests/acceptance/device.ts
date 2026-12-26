@@ -1,8 +1,13 @@
 import type { Page } from "@playwright/test";
 import { Temporal } from "../../src/shared/clock.ts";
 
+type Refusal = { refusal: number };
+
 /** Что браузер отвечает странице, когда она спрашивает место устройства. */
-type PlaceAnswer = { latitude: number; longitude: number } | { refusal: number };
+type PlaceAnswer = { latitude: number; longitude: number } | Refusal;
+
+/** Что человек решил, когда браузер спросил его о месте. */
+type Decision = { isAllowed: true } | Refusal;
 
 /** Отказы по стандарту: человек запретил, место не определилось. */
 export const PlaceRefusal = { denied: 1, unavailable: 2 };
@@ -11,7 +16,7 @@ const minuteMs = 60_000;
 
 /** Место устройства. Пока человек не ответил браузеру, страница ждёт. */
 async function createPlace(page: Page) {
-  let answer = Promise.withResolvers<PlaceAnswer | undefined>();
+  let decision = Promise.withResolvers<Decision>();
   let point: PlaceAnswer = { refusal: PlaceRefusal.unavailable };
   let questions = 0;
 
@@ -20,7 +25,7 @@ async function createPlace(page: Page) {
     await page.exposeFunction("askDevicePlace", () => {
       questions += 1;
       // Где стоит устройство, сценарий мог сказать уже после того, как человек разрешил спросить.
-      return answer.promise.then((refusal) => refusal ?? point);
+      return decision.promise.then((made) => ("refusal" in made ? made : point));
     });
     await page.addInitScript(() => {
       const ask = (window as unknown as { askDevicePlace: () => Promise<PlaceAnswer> })
@@ -42,15 +47,15 @@ async function createPlace(page: Page) {
   }
 
   await listen();
-  const refuse = (refusal: number) => answer.resolve({ refusal });
+  const refuse = (refusal: number) => decision.resolve({ refusal });
 
   return {
     standAt,
-    allow: () => answer.resolve(undefined),
+    allow: () => decision.resolve({ isAllowed: true }),
     refuse,
     /** Человек ещё не ответил браузеру. */
     forgetAnswer: () => {
-      answer = Promise.withResolvers();
+      decision = Promise.withResolvers();
     },
     questions: () => questions,
     coordinates: () => ("latitude" in point ? [point.latitude, point.longitude] : []),

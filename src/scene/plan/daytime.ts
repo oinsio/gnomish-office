@@ -1,6 +1,6 @@
 import type { Temporal } from "../../shared/clock.ts";
 import { Daytime } from "../scene-order.ts";
-import { type Place, type SunPosition, sunAltitude } from "./sun.ts";
+import { findSunPosition, type Place, type SunPosition } from "./sun.ts";
 
 /** С какого часа начинается каждое время суток. До первого из них стоит ночь. */
 const startHours = [
@@ -42,6 +42,6 @@ type Circumstances = {
 /** Какое время суток стоит в цехе. */
 export function decideDaytime({ now, timeZone, place, fixed }: Circumstances): Daytime {
   if (fixed) return fixed;
-  if (place && isOnEarth(place)) return daytimeBySun(sunAltitude(now, place));
+  if (place && isOnEarth(place)) return daytimeBySun(findSunPosition(now, place));
   return daytimeByClock(now.toZonedDateTimeISO(timeZone).hour);
 }

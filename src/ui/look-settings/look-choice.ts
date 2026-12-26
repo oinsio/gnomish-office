@@ -39,11 +39,10 @@ export type LookChoice = {
 /** Выбранное оформление. Браузер помнит каждый выбор под своим именем. */
 export function useLookChoice(): LookChoice {
   const [look, setLook] = useState(readLook);
-  return {
-    look,
-    choose: (name, value) => {
-      savePreference(name, value);
-      setLook((previous) => ({ ...previous, [name]: value }));
-    },
-  };
+
+  function choose<Name extends LookPart>(name: Name, value: Preferences[Name]) {
+    savePreference(name, value);
+    setLook((previous) => ({ ...previous, [name]: value }));
+  }
+  return { look, choose };
 }

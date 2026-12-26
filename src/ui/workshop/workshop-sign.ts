@@ -26,12 +26,13 @@ export function useWorkshopSign({ report, modelSet, chance }: SignSettings): Sig
   const choose = () => ({
     status,
     code: modelSet.code,
-    number: status ? choosePhrase(modelSet.texts.en.phrases[status] ?? {}, chance) : 0,
+    /** Номера нет, пока вывеска не висит. */
+    number: status && choosePhrase(modelSet.texts.en.phrases[status] ?? {}, chance),
   });
   const [chosen, setChosen] = useState(choose);
   if (chosen.status !== status || chosen.code !== modelSet.code) setChosen(choose());
 
-  if (!status) return undefined;
+  if (!status || chosen.number === undefined) return undefined;
   return {
     phrase: translateSetText(i18n, modelSet.code, `phrases.${status}.${chosen.number}`),
     status: t(`status.${status}`),

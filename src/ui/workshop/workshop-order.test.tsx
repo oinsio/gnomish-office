@@ -117,10 +117,12 @@ describe("Время суток", () => {
   });
 
   type Answer = (place: { coords: { latitude: number; longitude: number } }) => void;
-  const moscow = { coords: { latitude: 55.75, longitude: 37.62 } };
 
-  // Scenario: scene/daytime / Места нет
-  test("Браузер назвал место через 11 секунд: время суток по часам", async () => {
+  /**
+   * Открывает цех в 07:30, а браузер называет Москву через столько времени. По часам это утро, а
+   * солнце ещё далеко под горизонтом.
+   */
+  async function openAndLocateAfter(delayMs: number) {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const asked: Answer[] = [];
     vi.stubGlobal("navigator", {
@@ -128,25 +130,20 @@ describe("Время суток", () => {
       geolocation: { getCurrentPosition: (answer: Answer) => asked.push(answer) },
     });
     save("use-location", true);
-    // В 07:30 по часам утро, а солнце ещё далеко под горизонтом.
     await openWorkshop({ clock: clockAt("07:30").clock });
-    act(() => void vi.advanceTimersByTime(11_000));
-    act(() => asked.at(-1)?.(moscow));
+    act(() => void vi.advanceTimersByTime(delayMs));
+    act(() => asked.at(-1)?.({ coords: { latitude: 55.75, longitude: 37.62 } }));
+  }
+
+  // Scenario: scene/daytime / Места нет
+  test("Браузер назвал место через 11 секунд: время суток по часам", async () => {
+    await openAndLocateAfter(11_000);
     expect(facts()).toContain("Время суток: утро");
   });
 
   // Scenario: scene/daytime / Солнце в средней полосе
   test("Браузер назвал место через 9 секунд: время суток по солнцу", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const asked: Answer[] = [];
-    vi.stubGlobal("navigator", {
-      ...navigator,
-      geolocation: { getCurrentPosition: (answer: Answer) => asked.push(answer) },
-    });
-    save("use-location", true);
-    await openWorkshop({ clock: clockAt("07:30").clock });
-    act(() => void vi.advanceTimersByTime(9000));
-    act(() => asked.at(-1)?.(moscow));
+    await openAndLocateAfter(9000);
     expect(facts()).toContain("Время суток: ночь");
   });
 

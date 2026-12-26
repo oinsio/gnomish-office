@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type Factory, isSameFactory, Knowledge } from "../../observation/contract.ts";
+import { type Factory, Knowledge } from "../../observation/contract.ts";
 import {
   type PipelineKnowledge,
   type Pipelines,
@@ -7,6 +7,7 @@ import {
 } from "../../observation/pipeline-contract.ts";
 import { type Clock, Temporal } from "../../shared/clock.ts";
 import { describeDay, useWording, type Wording } from "../wording.ts";
+import { findPipelineKnowledge } from "./pipeline-knowledge.ts";
 import { describePipelineTrouble, isAboutClone } from "./pipeline-trouble-text.ts";
 import { type ListedStage, listStage } from "./stage-texts.ts";
 
@@ -76,8 +77,7 @@ export function useFactoryPipeline(settings: FactoryPipelineSettings): FactoryPi
   const { factory, pipelines, clock } = settings;
   const wording = useWording(clock);
   const [isExpanded, setIsExpanded] = useState(false);
-  const knowledge = pipelines?.factories.find((known) => isSameFactory(known.factory, factory))
-    ?.knowledge ?? { state: Knowledge.notYet };
+  const knowledge = findPipelineKnowledge(pipelines, factory);
   // Список, который пропал, потом появляется свёрнутым.
   if (isExpanded && knowledge.state !== Knowledge.known) setIsExpanded(false);
 

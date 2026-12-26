@@ -32,8 +32,11 @@ const axisTilt = 23.439;
 
 const angleOn = (day: number, { start, perDay }: SteadyAngle) => (start + perDay * day) % fullTurn;
 
-/** Высота солнца по приближённым формулам Астрономического альманаха. Ошибка меньше десятой градуса. */
-export function sunAltitude(now: Temporal.Instant, { latitude, longitude }: Place): SunPosition {
+/** Где солнце, по приближённым формулам Астрономического альманаха. Ошибка меньше десятой градуса. */
+export function findSunPosition(
+  now: Temporal.Instant,
+  { latitude, longitude }: Place,
+): SunPosition {
   const day = now.since(countedFrom).total("hours") / hoursInDay;
   const anomaly = angleOn(day, meanAnomaly);
   const sunLongitude =

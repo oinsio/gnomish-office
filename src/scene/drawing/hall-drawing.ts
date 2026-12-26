@@ -1,7 +1,6 @@
 import { BoxGeometry, Group, type Material, Mesh, MeshStandardMaterial, type Texture } from "three";
 import type { ModelPassport } from "../catalog/model-passport.ts";
-import type { Tint } from "../look/scene-look.ts";
-import { describeLook } from "../look/scene-look.ts";
+import type { RoomLook, Tint } from "../look/scene-look.ts";
 import { type Placement, WallSide } from "../plan/floor-plan.ts";
 import type { PropRole } from "../roles.ts";
 import type { SceneOrder } from "../scene-order.ts";
@@ -9,10 +8,8 @@ import { drawCopies, removeCopies } from "./copies.ts";
 import type { PropModels } from "./model-files.ts";
 import { drawSignTexture } from "./sign-texture.ts";
 
-type Room = ReturnType<typeof describeLook>["room"];
-
 /** Комнату красит тема, а мебель остаётся такой, какой её сделал набор. */
-const tintsOf = ({ floorTint, wallTint }: Room): Partial<Record<PropRole, Tint>> => ({
+const tintsOf = ({ floorTint, wallTint }: RoomLook): Partial<Record<PropRole, Tint>> => ({
   floor: floorTint,
   wall: wallTint,
   window: wallTint,
@@ -22,7 +19,7 @@ const tintsOf = ({ floorTint, wallTint }: Room): Partial<Record<PropRole, Tint>>
 /** Основание, на котором стоит зал. Оно чуть шире стен. */
 const base = { margin: 1.2, height: 0.5, gap: 0.02 };
 
-function drawBase({ plan }: SceneOrder, room: Room) {
+function drawBase({ plan }: SceneOrder, room: RoomLook) {
   const { width, depth } = plan.hall;
   const drawn = new Mesh(
     new BoxGeometry(width + base.margin, base.height, depth + base.margin),
@@ -62,10 +59,9 @@ export type HallDrawing = {
 
 // Requirement: scene/workshop-hall / Предметы на местах плана
 /** Рисует зал по плану предметами набора. */
-export function drawHall(order: SceneOrder, models: PropModels): HallDrawing {
-  const { plan, passports, sign, accent, theme, daytime } = order;
+export function drawHall(order: SceneOrder, models: PropModels, room: RoomLook): HallDrawing {
+  const { plan, passports, sign, accent } = order;
   const signTexture = sign && drawSignTexture(sign);
-  const { room } = describeLook(theme, daytime);
   const tints = tintsOf(room);
   const copies: Group[] = [];
 

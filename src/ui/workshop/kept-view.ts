@@ -31,12 +31,10 @@ export type KeptView = {
 export function useKeptView(factory: Factory, hall: Hall): KeptView {
   const [initial] = useState(() => readView(factory, hall));
   const [isOverview, setIsOverview] = useState(!initial);
-  return {
-    initial,
-    isOverview,
-    keep: (view, shownHall) => {
-      setIsOverview(!view);
-      saveView(factory, shownHall, view);
-    },
-  };
+
+  function keep(view: CameraView | undefined, shownHall: Hall) {
+    setIsOverview(!view);
+    saveView(factory, shownHall, view);
+  }
+  return { initial, isOverview, keep };
 }

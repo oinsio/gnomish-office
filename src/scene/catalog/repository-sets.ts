@@ -28,6 +28,7 @@ function filesIn<Content>(files: Record<string, Content>, folder: string, extens
 // Requirement: scene/model-sets / Новый набор одной папкой
 /** Папки наборов, которые лежат в `model-sets`. */
 export const setFolders: SetFolder[] = Object.entries(descriptions).map(([path, description]) => {
+  // Например: ../model-sets/gnomes/
   const folder = path.replace("set.json", "");
   return {
     name: folder.split("/").at(-2) ?? "",

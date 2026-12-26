@@ -1,5 +1,6 @@
-import { CanvasTexture, SRGBColorSpace } from "three";
+import type { CanvasTexture } from "three";
 import type { SignTexts } from "../scene-order.ts";
+import { drawTexture, type Pen } from "./drawn-texture.ts";
 
 /** Размер картинки в точках. Стороны относятся так же, как у таблички вывески. */
 const board = { width: 1024, height: 360, margin: 40 };
@@ -9,8 +10,6 @@ const phraseArea = { top: 20, height: 220 };
 const colors = { board: "#f3e4c4", phrase: "#3a2414", status: "#8a4a1c" };
 
 const fontOf = (size: number) => `700 ${size}px system-ui, sans-serif`;
-
-type Pen = CanvasRenderingContext2D;
 
 /** Делит текст на строки, которые помещаются в ширину таблички. */
 function wrap(pen: Pen, text: string): string[] {
@@ -35,30 +34,30 @@ function fitPhrase(pen: Pen, phrase: string) {
   return { lines: wrap(pen, phrase), lineHeight: size * phraseLetters.lineHeight };
 }
 
-/** Рисует обе строки вывески. Получается картинка для таблички. */
-export function drawSignTexture({ phrase, status }: SignTexts): CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = board.width;
-  canvas.height = board.height;
-  const pen = canvas.getContext("2d");
-  if (!pen) throw new Error("Браузер не дал холст для вывески");
-  pen.fillStyle = colors.board;
-  pen.fillRect(0, 0, board.width, board.height);
-  pen.textAlign = "center";
-  pen.textBaseline = "middle";
-
-  const middle = board.width / 2;
+/** Рисует фразу крупными буквами в верхней части таблички. */
+function drawPhrase(pen: Pen, phrase: string) {
   const { lines, lineHeight } = fitPhrase(pen, phrase);
   const firstLine = phraseArea.top + (phraseArea.height - (lines.length - 1) * lineHeight) / 2;
   pen.fillStyle = colors.phrase;
   for (const [index, line] of lines.entries()) {
-    pen.fillText(line, middle, firstLine + index * lineHeight);
+    pen.fillText(line, board.width / 2, firstLine + index * lineHeight);
   }
+}
+
+/** Рисует состояние фабрики мелкими буквами у нижнего края таблички. */
+function drawStatus(pen: Pen, status: string) {
   pen.fillStyle = colors.status;
   pen.font = fontOf(statusLetters.size);
-  pen.fillText(status, middle, board.height - statusLetters.fromBottom);
-
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
+  pen.fillText(status, board.width / 2, board.height - statusLetters.fromBottom);
 }
+
+/** Рисует обе строки вывески. Получается картинка для таблички. */
+export const drawSignTexture = ({ phrase, status }: SignTexts): CanvasTexture =>
+  drawTexture(board, (pen) => {
+    pen.fillStyle = colors.board;
+    pen.fillRect(0, 0, board.width, board.height);
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    drawPhrase(pen, phrase);
+    drawStatus(pen, status);
+  });

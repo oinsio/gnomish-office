@@ -6,7 +6,7 @@ export type Tint = { red: number; green: number; blue: number };
 type Direction = { x: number; y: number; z: number };
 
 /** Комната зависит от темы, а не от времени суток. */
-type RoomLook = {
+export type RoomLook = {
   floorTint: Tint;
   wallTint: Tint;
   /** Цвет основания, на котором стоит зал. */

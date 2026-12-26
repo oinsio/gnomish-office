@@ -206,6 +206,7 @@ test("Файл модели не пришёл: вместо сцены сказ�
   showOffice({ ...both, scene: { canDraw: () => true, open } });
   expect((await screen.findByRole("alert")).textContent).toBe("Не удалось загрузить модели цеха");
   expect(screen.queryByRole("region", { name: "Описание цеха" })).toBeNull();
+  expect(screen.queryByText("Расставляем верстаки")).toBeNull();
   expect(exit()).toBeTruthy();
 });
 

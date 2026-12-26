@@ -5,7 +5,12 @@ import type { Pipelines } from "../../observation/pipeline-contract.ts";
 import type { SceneAccess } from "../../scene/scene-access.ts";
 import { describeFactory } from "../factory-names.ts";
 import type { OfficeRequests } from "../office-requests.ts";
-import { checkReadiness, type KnownPipeline, type WorkshopObstacle } from "./workshop-obstacle.ts";
+import {
+  checkReadiness,
+  type KnownPipeline,
+  unfixableObstacle,
+  type WorkshopObstacle,
+} from "./workshop-obstacle.ts";
 
 export type WorkshopPageModel = {
   /** Имени нет, если такой фабрики нет среди найденных. */
@@ -44,15 +49,15 @@ export function useWorkshopPage(settings: WorkshopPageSettings): WorkshopPageMod
 
   const shared = { leave: { text: t("workshop.leave"), act: leave } };
   if (!opened) {
-    const text = t("workshop.obstacle.noFactory");
-    const obstacle = { title: undefined, text, isFixedInSettings: false };
+    const obstacle = unfixableObstacle(t("workshop.obstacle.noFactory"));
     return { ...shared, title: undefined, obstacle: list && obstacle, ready: undefined };
   }
-  const readiness = checkReadiness({ factory: opened, pipelines, canDraw: scene.canDraw(), t });
+  const canDraw = scene.canDraw();
+  const { ready, obstacle } = checkReadiness({ factory: opened, pipelines, canDraw, t });
   return {
     ...shared,
     title: describeFactory(opened),
-    obstacle: "obstacle" in readiness ? readiness.obstacle : undefined,
-    ready: "ready" in readiness ? { factory: opened, known: readiness.ready } : undefined,
+    obstacle,
+    ready: ready && { factory: opened, known: ready },
   };
 }

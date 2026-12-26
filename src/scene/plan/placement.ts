@@ -3,6 +3,9 @@ import type { PropRole } from "../roles.ts";
 /** Размеры зала в метрах. Середина зала стоит в начале координат. */
 export type Hall = { width: number; depth: number };
 
+export const isSameHall = (first: Hall, second: Hall) =>
+  first.width === second.width && first.depth === second.depth;
+
 /** Прямоугольник на полу: его середина и размеры. */
 export type Area = { x: number; z: number; width: number; depth: number };
 
