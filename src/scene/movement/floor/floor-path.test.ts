@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { manyStages } from "../../../tests/fixtures/situations.ts";
-import { type Area, buildFloorPlan, type FloorPlan, type Point } from "../plan/floor-plan.ts";
+import { manyStages } from "../../../../tests/fixtures/situations.ts";
+import { type Area, buildFloorPlan, type FloorPlan, type Point } from "../../plan/floor-plan.ts";
 import { createFloor } from "./floor-path.ts";
 
 /** Зал с одним участком и двумя верстаками, 28 на 16 метров. */
@@ -91,6 +91,21 @@ describe("Путь по свободному полу", () => {
   });
 
   // Scenario: scene/walking / Гном обходит верстак
+  test("Стена стоит поперёк всего зала: пути нет, даже если оба места у края пола", () => {
+    const floor = createFloor({
+      hall: { width: 20, depth: 10 },
+      door: { entry: { x: -9, z: 0, turn: 0 }, exit: { x: -9, z: 0, turn: 0 } },
+      occupied: [{ x: 0, z: 0, width: 1, depth: 10 }],
+    });
+    const [left, right] = [
+      { x: -9.9, z: 0 },
+      { x: 9.9, z: 0 },
+    ];
+    expect(floor.findPath(left, right)).toBeUndefined();
+    expect(floor.findPath(right, left)).toBeUndefined();
+  });
+
+  // Scenario: scene/walking / Гном обходит верстак
   test("Любые два места любого плана: путь найден и не заходит на занятый пол", () => {
     const sizes = [fc.integer({ min: 1, max: 30 }), fc.integer({ min: 1, max: 100 })] as const;
     fc.assert(
@@ -109,7 +124,7 @@ describe("Путь по свободному полу", () => {
       }),
       { numRuns: 25 },
     );
-    // Проверка порчами замедляет код в несколько раз, а обычно тест идёт меньше секунды.
+    // Мутационное тестирование замедляет код в несколько раз, а обычно тест идёт меньше секунды.
   }, 30_000);
 });
 

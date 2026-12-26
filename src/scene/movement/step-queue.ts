@@ -1,5 +1,5 @@
 import { arrangeLooseCubes, type CrewHall, liftCube, putCube, seatAt } from "./crew-hall.ts";
-import { distanceBetween } from "./floor-path.ts";
+import { distanceBetween } from "./floor/floor-path.ts";
 import { type Gnome, type Step, StepKind, standAt } from "./gnome.ts";
 import { leastGap, moveWalkers, startWalk } from "./walking.ts";
 
@@ -81,12 +81,10 @@ function work(hall: CrewHall, gnome: Gnome, time: number) {
 }
 
 // Requirement: scene/walking / Сцена догоняет данные
-/** Делает все шаги гнома до этого разом, а вместе с ними чужие шаги, которых они ждут. */
-function catchUp(hall: CrewHall, gnome: Gnome, last: Step | undefined) {
-  let step: Step | undefined;
-  while (step !== last || !step) {
-    [step] = gnome.steps;
-    if (!step) return;
+/** Делает все шаги гнома до этого включительно, а вместе с ними чужие шаги, которых они ждут. */
+function catchUp(hall: CrewHall, gnome: Gnome, last: Step) {
+  const count = gnome.steps.indexOf(last) + 1;
+  for (const step of gnome.steps.slice(0, count)) {
     let earlier = findEarlier(hall.gnomes, gnome, step);
     while (earlier) {
       catchUp(hall, earlier.other, earlier.step);
@@ -101,7 +99,10 @@ const isLate = ({ steps }: Gnome) =>
 
 /** Проживает в зале это время. `time` говорит, который теперь миг. */
 export function live(hall: CrewHall, seconds: number, time: number) {
-  for (const gnome of hall.gnomes.filter(isLate)) catchUp(hall, gnome, gnome.steps.at(-1));
+  for (const gnome of hall.gnomes.filter(isLate)) {
+    const last = gnome.steps.at(-1);
+    if (last) catchUp(hall, gnome, last);
+  }
   for (const gnome of hall.gnomes) work(hall, gnome, time);
   moveWalkers(
     hall.gnomes.filter(({ isInside }) => isInside),

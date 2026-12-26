@@ -20,6 +20,7 @@ import { Office } from "../../src/ui/office.tsx";
 import type { OfficeRequests } from "../../src/ui/office-requests.ts";
 import { factory, factoryList } from "./factory-lists.ts";
 import { createFakeScene } from "./fake-scene.ts";
+import { pipelineOf } from "./situations.ts";
 
 const localeFiles: Record<string, unknown> = { "en.json": en, "ru.json": ru };
 
@@ -165,15 +166,7 @@ const conveyorCommit = {
 /** Известный конвейер из этапов с этими именами. */
 export const knownPipeline = (names: string[], workLimit = 10): PipelineKnowledge => ({
   state: "known",
-  pipeline: {
-    stages: names.map((name) => ({
-      name,
-      executor: { kind: "agent" },
-      checks: [],
-      hasArbiter: false,
-      hasCheckpoint: false,
-    })),
-  },
+  pipeline: pipelineOf(names),
   workLimit,
   ...conveyorCommit,
 });

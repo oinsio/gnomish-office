@@ -1,4 +1,4 @@
-import type { Area, FloorPlan, Point } from "../plan/floor-plan.ts";
+import type { Area, FloorPlan, Point } from "../../plan/floor-plan.ts";
 
 /** Сторона клетки пола в метрах. */
 const cellSize = 0.2;
@@ -25,10 +25,21 @@ const distanceTo = ({ x, z, width, depth }: Area, point: Point) =>
     Math.max(Math.abs(point.z - z) - depth / 2, 0),
   );
 
-export const centerOf = ({ columns, left, far }: FloorCells, cell: number): Point => ({
-  x: left + ((cell % columns) + 1 / 2) * cellSize,
-  z: far + (Math.floor(cell / columns) + 1 / 2) * cellSize,
+/** Клетки пронумерованы рядами от дальнего левого угла. */
+export const cellIn = ({ columns }: FloorCells, column: number, row: number) =>
+  row * columns + column;
+export const placeOfCell = ({ columns }: FloorCells, cell: number) => ({
+  column: cell % columns,
+  row: Math.floor(cell / columns),
 });
+
+export function centerOf(cells: FloorCells, cell: number): Point {
+  const { column, row } = placeOfCell(cells, cell);
+  return {
+    x: cells.left + (column + 1 / 2) * cellSize,
+    z: cells.far + (row + 1 / 2) * cellSize,
+  };
+}
 
 const within = (index: number, count: number) => Math.min(Math.max(index, 0), count - 1);
 const columnOf = ({ left, columns }: FloorCells, x: number) =>
@@ -38,7 +49,7 @@ const rowOf = ({ far, rows }: FloorCells, z: number) =>
 
 /** Клетка, в которой лежит точка. */
 export const cellAt = (cells: FloorCells, { x, z }: Point) =>
-  rowOf(cells, z) * cells.columns + columnOf(cells, x);
+  cellIn(cells, columnOf(cells, x), rowOf(cells, z));
 
 /** Клетки, середина которых ближе `reach` метров к прямоугольнику. */
 export function cellsNear(cells: FloorCells, area: Area, reach: number): number[] {
@@ -48,7 +59,7 @@ export function cellsNear(cells: FloorCells, area: Area, reach: number): number[
   const near: number[] = [];
   for (let row = rowOf(cells, z - depth / 2 - reach); row <= lastRow; row += 1) {
     for (let column = columnOf(cells, x - width / 2 - reach); column <= lastColumn; column += 1) {
-      const cell = row * cells.columns + column;
+      const cell = cellIn(cells, column, row);
       if (distanceTo(area, centerOf(cells, cell)) < reach) near.push(cell);
     }
   }

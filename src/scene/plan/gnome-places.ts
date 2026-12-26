@@ -103,7 +103,7 @@ export function pilePlace(
     cube,
     gnomes: [
       gnomeAt(0),
-      ...Array.from({ length: cubesInPile - 1 }, (_, index) => gnomeAt(index + 1)),
+      ...Array.from({ length: cubesInPile - 1 }, (_, below) => gnomeAt(below + 1)),
     ],
   };
 }

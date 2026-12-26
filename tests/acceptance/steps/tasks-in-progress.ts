@@ -8,6 +8,9 @@ const addTasks = (snapshots: Snapshots, name: string, added: TaskAtStage[]) =>
     tasks.push(...added);
   });
 
+const allAtStage = (taskIds: string[], stage: string): TaskAtStage[] =>
+  taskIds.map((taskId) => ({ taskId, stage }));
+
 Given(
   "фабрика {value} ведёт задачу {value} на этапе {value}",
   ({ snapshots }, name: string, taskId: string, stage: string) =>
@@ -17,11 +20,7 @@ Given(
 Given(
   "фабрика {value} ведёт на этапе {value} задачи {values}",
   ({ snapshots }, name: string, stage: string, taskIds: string[]) =>
-    addTasks(
-      snapshots,
-      name,
-      taskIds.map((taskId) => ({ taskId, stage })),
-    ),
+    addTasks(snapshots, name, allAtStage(taskIds, stage)),
 );
 
 Given(
@@ -31,11 +30,7 @@ Given(
       { length: Number(count) },
       (_, index) => `github:x/y#${170 + index}`,
     );
-    addTasks(
-      snapshots,
-      name,
-      taskIds.map((taskId) => ({ taskId, stage })),
-    );
+    addTasks(snapshots, name, allAtStage(taskIds, stage));
   },
 );
 

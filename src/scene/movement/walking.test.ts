@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { manyStages } from "../../../tests/fixtures/situations.ts";
 import { type Area, buildFloorPlan, type FloorPlan, type Point } from "../plan/floor-plan.ts";
-import { createFloor, distanceBetween, type Floor } from "./floor-path.ts";
+import { createFloor, distanceBetween, type Floor } from "./floor/floor-path.ts";
 import { moveWalkers, startWalk, type Walker } from "./walking.ts";
 
 const frame = 1 / 30;
@@ -149,6 +149,20 @@ describe("Кто идёт первым", () => {
   });
 
   // Scenario: scene/walking / Уступающий гном отходит в сторону
+  test("Сбоку стоит третий гном: уступающий к нему не прижимается", () => {
+    const walkers = placeWalkers(openHall(), [
+      { from: left, to: right, hasCube: true },
+      { from: right, to: left },
+      { from: { x: 0.45, z: 0.65 } },
+    ]);
+    const gaps = walkFor(walkers, 12, ({ walkers: [, second, third] }) =>
+      gapOf({ walkers: [second, third].flatMap((walker) => walker ?? []), time: 0 }),
+    );
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(0.6);
+    expect(positionsOf(walkers).slice(0, 2)).toEqual([right, left]);
+  });
+
+  // Scenario: scene/walking / Уступающий гном отходит в сторону
   test("Свободного пола сбоку нет: гном стоит на месте и ждёт", () => {
     const walkers = placeWalkers(passage(0.8), [
       { from: left, to: right, hasCube: true },
@@ -286,5 +300,5 @@ test("Все доходят в любом зале", () => {
     ),
     { numRuns: 8 },
   );
-  // Проверка порчами замедляет код в несколько раз, а обычно тест идёт меньше секунды.
+  // Мутационное тестирование замедляет код в несколько раз, а обычно тест идёт меньше секунды.
 }, 30_000);

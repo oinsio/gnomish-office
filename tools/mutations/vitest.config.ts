@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 import { fastTests } from "../../vitest.config.ts";
 
 // Тесты, которые лежат прямо в `tools`, проверяют проект целиком через другие программы.
-// Порчу они не увидят, поэтому здесь только тесты из папок внутри `tools`.
+// Мутацию они не увидят, поэтому здесь только тесты из папок внутри `tools`.
 export default defineConfig({
   ...fastTests,
   test: {

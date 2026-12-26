@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { openCrew } from "../../../tests/fixtures/crew-in-hall.ts";
 import { atStation, foreignWaiting, ownWaiting } from "../../../tests/fixtures/situations.ts";
-import { distanceBetween } from "./floor-path.ts";
+import { distanceBetween } from "./floor/floor-path.ts";
 import { pointOfCube, spotBeside } from "./hall-spots.ts";
 
 const busy = {
@@ -38,12 +38,10 @@ describe("Все на местах", () => {
   });
 
   // Scenario: scene/workers / Гном работает на полу
-  test.each([
-    ["Гном на полу работает на полу", [atStation("1", 0), atStation("2", 0)], [], "workOnFloor"],
-  ] as const)("%s", (_case, atWork, awaiting, action) => {
-    const situation = { tasksAtStations: [...atWork], awaitingTasks: [...awaiting] };
-    const { gnomeAt, plan } = openCrew(2, situation, 1);
-    expect(gnomeAt(plan.stations[0]?.floorSeats[0]?.gnome)?.action).toBe(action);
+  test("Гном работает на полу", () => {
+    const tasksAtStations = [atStation("1", 0), atStation("2", 0)];
+    const { gnomeAt, plan } = openCrew(2, { tasksAtStations }, 1);
+    expect(gnomeAt(plan.stations[0]?.floorSeats[0]?.gnome)?.action).toBe("workOnFloor");
   });
 });
 
@@ -169,6 +167,35 @@ test("Гном уходит за дверь: он исчезает только 
   expect(xs.at(-1)).toBeLessThan(-hall.plan.hall.width / 2);
 });
 
+describe("Вход в дверь", () => {
+  // Scenario: scene/walking / Встречные гномы не сближаются
+  test("Дверь занята: следующий гном входит, когда прежний отошёл", () => {
+    const hall = openCrew(3, {});
+    hall.learn({ restingWorkers: 2 });
+    const gaps: number[] = [];
+    hall.waitUntil(() => {
+      const [first, second] = hall.crew.gnomes();
+      if (first && second) gaps.push(distanceBetween(first.position, second.position));
+      return hall.actions().join() === "restSitting,restSitting";
+    });
+    expect(gaps.length).toBeGreaterThan(0);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(0.6);
+  });
+
+  // Scenario: scene/task-moves / Куб вносят через дверь на третий участок
+  test("Куб ещё несут: гном, который будет над ним работать, не стоит в дверях", () => {
+    const hall = openCrew(3, {});
+    hall.learn({ tasksAtStations: [atStation("163", 2)] });
+    const actions = new Set<string>();
+    hall.waitUntil(() => {
+      const hasCome = hall.cubeOf("163")?.place !== undefined;
+      if (!hasCome) hall.actions().forEach((action) => void actions.add(action));
+      return hasCome;
+    });
+    expect(actions).toEqual(new Set(["carryCube"]));
+  });
+});
+
 type Position = "station" | "own" | "foreign" | "gone";
 const anyTask = fc.record({
   position: fc.constantFrom<Position>("station", "own", "foreign", "gone"),
@@ -222,7 +249,7 @@ test("После любых перемен всё оказывается там,
     }),
     { numRuns: 8 },
   );
-  // Проверка порчами замедляет код в несколько раз, а обычно тест идёт около секунды.
+  // Мутационное тестирование замедляет код в несколько раз, а обычно тест идёт около секунды.
 }, 30_000);
 
 // Scenario: scene/walking / Все доходят в любом зале

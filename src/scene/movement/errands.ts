@@ -15,6 +15,7 @@ import {
   type Gnome,
   keyOfSeat,
   keyOfTask,
+  keysOfCube,
   keysOfPlace,
   PostKind,
   StepKind,
@@ -30,11 +31,6 @@ const goBeside = (place: CubeSpot, plan: FloorPlan) => ({
 });
 const goOut = ({ door }: FloorPlan) => ({ kind: StepKind.go, spot: door.exit });
 
-const keysOf = (taskNumber: string, place: CubeSpot) => [
-  keyOfTask(taskNumber),
-  ...keysOfPlace(place),
-];
-
 /** Гном берёт куб там, где он стоит, и относит на новое место или за дверь. */
 function carry(change: Change, gnome: Gnome, { taskNumber, carrier, from, to }: TaskMove) {
   const { plan } = change.hall;
@@ -42,12 +38,12 @@ function carry(change: Change, gnome: Gnome, { taskNumber, carrier, from, to }: 
     const isBeside = carrier === Doer.owner;
     addSteps(gnome, orderOf(change, Phase.clear), [
       ...(isBeside ? [] : [goBeside(from, plan)]),
-      { kind: StepKind.take, taskNumber, keys: keysOf(taskNumber, from) },
+      { kind: StepKind.take, taskNumber, keys: keysOfCube(taskNumber, from) },
     ]);
   }
   const order = orderOf(change, Phase.bring);
   if (to) {
-    const keys = keysOf(taskNumber, to);
+    const keys = keysOfCube(taskNumber, to);
     addSteps(gnome, order, [
       goBeside(to, plan),
       { kind: StepKind.put, taskNumber, place: to, keys },
@@ -65,7 +61,7 @@ function comeTo(change: Change, gnome: Gnome, place: CubeSpot, { taskNumber, eve
   const order = orderOf(change, Phase.come);
   addSteps(gnome, order, [goBeside(place, change.hall.plan)]);
   if (event !== TaskEvent.startedAnew) return;
-  const keys = keysOf(taskNumber, place);
+  const keys = keysOfCube(taskNumber, place);
   addSteps(gnome, order, [{ kind: StepKind.appear, taskNumber, place, keys }]);
 }
 

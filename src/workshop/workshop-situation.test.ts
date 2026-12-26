@@ -1,20 +1,10 @@
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
+import { pipelineOf } from "../../tests/fixtures/situations.ts";
 import { Temporal } from "../shared/clock.ts";
 import type { AwaitingTask } from "./awaiting-task.ts";
 import type { HandedTask } from "./handed-task.ts";
-import type { Pipeline } from "./pipeline.ts";
 import { describeSituation, type WorkshopFacts } from "./workshop-situation.ts";
-
-const pipelineOf = (...names: string[]): Pipeline => ({
-  stages: names.map((name) => ({
-    name,
-    executor: { kind: "agent" },
-    checks: [],
-    hasArbiter: false,
-    hasCheckpoint: false,
-  })),
-});
 
 const noon = Temporal.Instant.from("2026-01-15T12:00:00Z");
 const afterNoon = (seconds: number) => noon.add({ seconds });
@@ -35,7 +25,7 @@ const handed = (taskNumber: string, changed: Partial<HandedTask> = {}): HandedTa
 /** Работающая фабрика с тремя этапами. Список задач в ожидании получен в полдень. */
 const factsWith = (changed: Partial<WorkshopFacts> = {}): WorkshopFacts => ({
   factoryStatus: "running",
-  pipeline: pipelineOf("specify", "implement", "deliver"),
+  pipeline: pipelineOf(["specify", "implement", "deliver"]),
   tasksInProgress: [],
   slotCount: 1,
   handedTasks: [],
@@ -75,7 +65,7 @@ describe("Участок задачи в работе", () => {
 
   // Scenario: workshop/task-positions / Задача стоит на участке своего этапа
   test("Два этапа с одним названием: задача относится к первому", () => {
-    const pipeline = pipelineOf("specify", "implement", "implement");
+    const pipeline = pipelineOf(["specify", "implement", "implement"]);
     const { tasksAtStations } = situationOf({ pipeline, tasksInProgress: [inWork("170")] });
     expect(tasksAtStations).toMatchObject([{ stationIndex: 1 }]);
   });

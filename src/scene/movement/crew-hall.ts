@@ -1,7 +1,7 @@
-import type { FloorPlan, RestSeat } from "../plan/floor-plan.ts";
+import type { FloorPlan, RestSeat, Spot } from "../plan/floor-plan.ts";
 import type { SignRole } from "../roles.ts";
-import type { Floor } from "./floor-path.ts";
-import { createNewcomer, type Gnome, keyOfTask, keysOfPlace, PostKind, standAt } from "./gnome.ts";
+import type { Floor } from "./floor/floor-path.ts";
+import { createNewcomer, type Gnome, keysOfCube, PostKind, standAt } from "./gnome.ts";
 import { spotBeside } from "./hall-spots.ts";
 import { type CubeSpot, isSamePlace, type StagedCube, type Staging } from "./staging.ts";
 
@@ -36,7 +36,7 @@ export function seatAt({ restSeats }: FloorPlan, index: number): RestSeat {
 /** Ставит все кубы и всех гномов туда, где им положено, без ходьбы. */
 export function placeAtOnce(hall: CrewHall) {
   const { plan, staging, createId } = hall;
-  const createAt = (spot: Parameters<typeof standAt>[1], post: Gnome["post"]) => {
+  const createAt = (spot: Spot, post: Gnome["post"]) => {
     const gnome = { ...createNewcomer(createId(), plan), isInside: true, post };
     standAt(gnome, spot);
     return gnome;
@@ -73,8 +73,7 @@ export function arrangeLooseCubes(hall: CrewHall) {
   const { cubes, gnomes, staging } = hall;
   const busy = new Set(gnomes.flatMap(({ steps }) => steps.flatMap(({ keys }) => keys)));
   const isLoose = ({ taskNumber, place }: StagedCube) =>
-    cubes.get(taskNumber)?.place &&
-    ![keyOfTask(taskNumber), ...keysOfPlace(place)].some((key) => busy.has(key));
+    cubes.get(taskNumber)?.place && !keysOfCube(taskNumber, place).some((key) => busy.has(key));
   for (const { taskNumber, place } of staging.cubes.filter(isLoose)) {
     putCube(hall, taskNumber, place);
   }

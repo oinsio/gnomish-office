@@ -67,9 +67,9 @@
 - scene/task-moves / Мест для задач стало меньше => src/scene/movement/task-moves.test.ts
 - scene/task-moves / К новой задаче некому встать => src/scene/movement/task-moves.test.ts
 - scene/task-moves / Свободному гному негде сесть => src/scene/movement/task-moves.test.ts
-- scene/walking / Гном обходит верстак => src/scene/movement/floor-path.test.ts
-- scene/walking / Путь по открытому месту прямой => src/scene/movement/floor-path.test.ts
-- scene/walking / Гном входит через дверь => src/scene/movement/floor-path.test.ts
+- scene/walking / Гном обходит верстак => src/scene/movement/floor/floor-path.test.ts
+- scene/walking / Путь по открытому месту прямой => src/scene/movement/floor/floor-path.test.ts
+- scene/walking / Гном входит через дверь => src/scene/movement/floor/floor-path.test.ts
 - scene/walking / Гном сидит на диване и идёт к верстаку => src/scene/movement/crew.test.ts
 - scene/walking / Гном с кубом идёт первым => src/scene/movement/walking.test.ts
 - scene/walking / Оба без куба => src/scene/movement/walking.test.ts

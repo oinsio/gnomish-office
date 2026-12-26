@@ -34,7 +34,8 @@ export type ModelPassport = z.infer<typeof passportSchema>;
 /** Паспорт персонажа называет ещё и движения. */
 export type ActorPassport = z.infer<typeof actorPassportSchema>;
 
-type ReadPassport<Passport> = { passport: Passport } | { gap: string };
+/** Паспорт или слова о том, чем он не годится. */
+export type ReadPassport<Passport> = { passport: Passport } | { gap: string };
 
 function readBy<Passport extends ModelPassport>(
   schema: z.ZodType<Passport>,
@@ -50,7 +51,7 @@ function readBy<Passport extends ModelPassport>(
   return { passport: { ...data, file: address } };
 }
 
-/** Паспорт предмета с адресом файла или слова о том, чем он не годится. */
+/** Читает паспорт предмета и подставляет в него адрес файла. */
 export const readPropPassport = (written: unknown, models: Record<string, string>) =>
   readBy(passportSchema, written, models);
 

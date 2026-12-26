@@ -2,7 +2,7 @@ import type { FloorPlan, Point } from "../plan/floor-plan.ts";
 import type { Action } from "../roles.ts";
 import { arrangeLooseCubes, type CrewHall, placeAtOnce, type ShownCube } from "./crew-hall.ts";
 import { giveErrands } from "./errands.ts";
-import { createFloor } from "./floor-path.ts";
+import { createFloor } from "./floor/floor-path.ts";
 import { type Gnome, PostKind } from "./gnome.ts";
 import { PlaceKind, type Staging } from "./staging.ts";
 import { live } from "./step-queue.ts";

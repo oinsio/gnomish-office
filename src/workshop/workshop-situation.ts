@@ -94,17 +94,16 @@ function findWaiting({ awaitingTasks, awaitingKnownAt, handedTasks }: WorkshopFa
 function describeWaiting(facts: WorkshopFacts): WaitingTask[] {
   const { tasksInProgress, handedTasks } = facts;
   const busy = new Set(tasksInProgress?.map(({ taskNumber }) => taskNumber));
-  const own = new Map(
-    tasksInProgress && handedTasks.map(({ taskNumber, stage }) => [taskNumber, stage]),
-  );
+  const handedStages = new Map(handedTasks.map(({ taskNumber, stage }) => [taskNumber, stage]));
+  const isOwn = (taskNumber: string) => tasksInProgress !== null && handedStages.has(taskNumber);
   return findWaiting(facts)
     .filter(({ taskNumber }) => !busy.has(taskNumber))
-    .map((task): WaitingTask => {
-      const stage = own.get(task.taskNumber);
-      return stage === undefined
-        ? { ownership: Ownership.foreign, ...task }
-        : { ownership: Ownership.own, ...task, stage };
-    })
+    .map(
+      (task): WaitingTask =>
+        isOwn(task.taskNumber)
+          ? { ownership: Ownership.own, ...task, stage: handedStages.get(task.taskNumber) ?? null }
+          : { ownership: Ownership.foreign, ...task },
+    )
     .sort(byTaskNumber);
 }
 

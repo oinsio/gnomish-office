@@ -4,6 +4,7 @@ import { signStatuses } from "../scene-order.ts";
 import {
   type ActorPassport,
   type ModelPassport,
+  type ReadPassport,
   readActorPassport,
   readPropPassport,
 } from "./model-passport.ts";
@@ -107,10 +108,7 @@ export function buildModelSet(folder: SetFolder): ModelSet {
   function readAll<Role extends PropRole | ActorRole, Passport>(
     roles: readonly Role[],
     written: Partial<Record<Role, unknown>>,
-    read: (
-      written: unknown,
-      models: SetFolder["models"],
-    ) => { passport: Passport } | { gap: string },
+    read: (written: unknown, models: SetFolder["models"]) => ReadPassport<Passport>,
   ): Partial<Record<Role, Passport>> {
     const passports: Partial<Record<Role, Passport>> = {};
     for (const role of roles) {

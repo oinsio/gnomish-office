@@ -1,6 +1,6 @@
 import type { Point } from "../plan/floor-plan.ts";
 import { type CrewHall, seatAt } from "./crew-hall.ts";
-import { lengthOf } from "./floor-path.ts";
+import { lengthOf } from "./floor/floor-path.ts";
 import {
   addSteps,
   createNewcomer,

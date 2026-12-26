@@ -79,8 +79,6 @@ function handOut<Task, Place extends CubeSpot>(
   return tasks.map(({ task, place }) => ({ task, place: place ?? free.shift() }));
 }
 
-const placesInOrder = (count: number) => Array.from({ length: count }, (_, index) => index);
-
 /** Расставляет задачи одного участка: сначала по верстакам, потом на полу. */
 function stageStation(
   tasks: readonly TaskAtStation[],
@@ -120,10 +118,7 @@ function stageWaiting(
   const inTurn = tasks
     .toSorted(byPriority)
     .map((task) => ({ task, place: placeOf(task, PlaceKind.waiting) }));
-  const spots = placesInOrder(waitingSpots.length).map((index) => ({
-    kind: PlaceKind.waiting,
-    index,
-  }));
+  const spots = waitingSpots.map((_, index) => ({ kind: PlaceKind.waiting, index }));
   const settled = handOut(inTurn, spots);
   // Кто уже стоял в стопках, остаётся в прежнем порядке, а новые кубы ложатся сверху.
   const orderInPiles = (task: WaitingTask) =>

@@ -53,6 +53,12 @@ const waitingCube = (index = 0): ShownCube => ({
   sign: "escalationSign",
 });
 
+const inPile = (taskNumber: string, index: number): ShownCube => ({
+  taskNumber,
+  place: { kind: "pile", index },
+  sign: "infraSign",
+});
+
 function show(...cubes: ShownCube[]) {
   const drawing = createTaskDrawing(models, findModelSet("gnomes").passports);
   drawing.show({ cubes, plan }, () => undefined);
@@ -135,11 +141,6 @@ describe("Знак причины", () => {
 
   // Scenario: scene/task-cubes / Мест ожидания не хватает
   test("Знаки стопки висят над её верхом в том же порядке, что и кубы", () => {
-    const inPile = (taskNumber: string, index: number): ShownCube => ({
-      taskNumber,
-      place: { kind: "pile", index },
-      sign: "infraSign",
-    });
     const drawing = show(inPile("1", 0), inPile("2", 1), inPile("3", 2), inPile("4", 3));
     drawing.faceCamera(lookFrom(0, 3, 12));
     const heights = ["1", "2", "3", "4"].map(
@@ -194,11 +195,6 @@ describe("Куб", () => {
 
   // Scenario: scene/task-cubes / Мест ожидания не хватает
   test("Кубы в стопке стоят друг на друге", () => {
-    const inPile = (taskNumber: string, index: number): ShownCube => ({
-      taskNumber,
-      place: { kind: "pile", index },
-      sign: undefined,
-    });
     const { group } = show(inPile("1", 0), inPile("2", 1), inPile("3", 2));
     const heights = ["1", "2", "3"].map((number) => named(group, `cube ${number}`).position.y);
     expect(heights.map((height) => Number(height.toFixed(2)))).toEqual([0, 0.48, 0.96]);

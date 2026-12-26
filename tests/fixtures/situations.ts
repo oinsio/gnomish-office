@@ -2,7 +2,7 @@ import type { Pipeline } from "../../src/workshop/pipeline.ts";
 import type { WaitingTask, WorkshopSituation } from "../../src/workshop/workshop-situation.ts";
 
 /** Конвейер из этапов с этими названиями. */
-const pipelineOf = (names: string[]): Pipeline => ({
+export const pipelineOf = (names: string[]): Pipeline => ({
   stages: names.map((name) => ({
     name,
     executor: { kind: "agent" },

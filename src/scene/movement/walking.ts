@@ -1,5 +1,5 @@
 import type { Point } from "../plan/floor-plan.ts";
-import { distanceBetween, type Floor, lengthOf } from "./floor-path.ts";
+import { distanceBetween, type Floor, lengthOf, pointBetween } from "./floor/floor-path.ts";
 
 /** Метров в секунду. */
 const speed = 3.3;
@@ -81,23 +81,20 @@ const byImportance = (first: Walking, second: Walking) =>
 
 const isMoreImportant = (first: Walking, second: Walking) => byImportance(first, second) < 0;
 
-/** Точка, в которой гном окажется, если пройдёт по пути столько метров. */
-function pointAhead({ position, walk }: Walking, distance: number): Point {
+/** Где гном окажется, если пройдёт по пути столько метров, и какой путь ему останется. */
+function lookAhead({ position, walk }: Walking, distance: number): { at: Point; path: Point[] } {
   let at = position;
   let left = distance;
-  for (const corner of walk.path) {
+  for (const [index, corner] of walk.path.entries()) {
     const length = distanceBetween(at, corner);
-    if (length > left) return moveTowards(at, corner, left / length);
+    if (length > left) {
+      return { at: pointBetween(at, corner, left / length), path: walk.path.slice(index) };
+    }
     left -= length;
     at = corner;
   }
-  return at;
+  return { at, path: [] };
 }
-
-const moveTowards = (from: Point, to: Point, share: number): Point => ({
-  x: from.x + (to.x - from.x) * share,
-  z: from.z + (to.z - from.z) * share,
-});
 
 /** Направление на следующий поворот пути. Длина равна единице, а у стоящего на месте нулю. */
 function headingOf({ position, walk }: Walking): Point {
@@ -121,20 +118,19 @@ function isTooClose(from: Point, to: Point, other: Walker): boolean {
   return gap < leastGap && gap < distanceBetween(from, other.position);
 }
 
+/** Гномы, к которым он подошёл бы слишком близко, если бы прошёл столько метров. */
+function findBlocking(walker: Walking, others: readonly Walker[], distance: number): Walker[] {
+  const { at } = lookAhead(walker, distance);
+  return others.filter((other) => isTooClose(walker.position, at, other));
+}
+
 /** Проходит этот отрезок пути и поворачивается лицом по ходу. */
 function advance(walker: Walking, distance: number) {
-  const { walk } = walker;
   const heading = headingOf(walker);
   if (heading.x !== 0 || heading.z !== 0) walker.turn = Math.atan2(heading.x, heading.z);
-  const target = pointAhead(walker, distance);
-  let left = distance;
-  let at = walker.position;
-  while (walk.path[0] && distanceBetween(at, walk.path[0]) <= left) {
-    left -= distanceBetween(at, walk.path[0]);
-    at = walk.path[0];
-    walk.path.shift();
-  }
-  walker.position = target;
+  const { at, path } = lookAhead(walker, distance);
+  walker.position = at;
+  walker.walk.path = path;
 }
 
 /** Отходит на шаг в сторону с пути более важного гнома, если там свободно. */
@@ -167,8 +163,8 @@ function wait(walker: Walking, obstacle: Walker, others: readonly Walker[], seco
   }
 }
 
-/** Ищет путь в обход этих гномов. Говорит, можно ли по нему сразу шагнуть. */
-function findDetour(walker: Walking, around: readonly Walker[], step: number): boolean {
+/** Меняет путь гнома на путь в обход этих гномов. Говорит, нашёлся ли он. */
+function takeDetour(walker: Walking, around: readonly Walker[]): boolean {
   const { position, walk } = walker;
   if (walk.searchPause > 0) return false;
   const circles = around
@@ -182,7 +178,7 @@ function findDetour(walker: Walking, around: readonly Walker[], step: number): b
   walk.path = path;
   // Путь в обход длиннее прежнего, поэтому продвижение по нему считается заново.
   walk.leastLeft = lengthOf(position, path);
-  return !around.some((other) => isTooClose(position, pointAhead(walker, step), other));
+  return true;
 }
 
 /** Важный гном, который идёт навстречу и уже близко. */
@@ -199,20 +195,19 @@ const findOncoming = (walker: Walking, others: readonly Walker[]) =>
 
 /** Решает, идёт ли гном в этот кадр, и если он ждёт слишком долго, ищет ему другой путь. */
 function takeTurn(walker: Walking, others: readonly Walker[], seconds: number) {
-  const { walk, position } = walker;
+  const { walk } = walker;
   const step = speed * seconds;
-  const next = pointAhead(walker, step);
-  const blocking = others.filter((other) => isTooClose(position, next, other));
+  const blocking = findBlocking(walker, others, step);
   const oncoming = findOncoming(walker, others);
   const goesFirst = (other: Walker) =>
     isWalking(other) && (other.walk.isMoving || isMoreImportant(other, walker));
   const awaited = oncoming ?? blocking.find(goesFirst);
   const obstacle = awaited ?? blocking[0];
   const isTired = walk.waitedFor > patienceSeconds;
-  const mayGo =
-    !obstacle ||
-    (isTired && findDetour(walker, others, step)) ||
-    (!awaited && !isTired && findDetour(walker, blocking, step));
+  const canGoRound = (around: readonly Walker[]) =>
+    takeDetour(walker, around) && findBlocking(walker, around, step).length === 0;
+  // Того, кто скоро уйдёт, гном сначала ждёт, а стоящего обходит сразу.
+  const mayGo = !obstacle || (isTired ? canGoRound(others) : !awaited && canGoRound(blocking));
   if (mayGo) {
     walk.isMoving = true;
     walk.waitedFor = 0;
@@ -234,8 +229,13 @@ function watchProgress({ position, walk }: Walking, seconds: number) {
   if (walk.stuckFor > stuckSeconds) walk.isThrough = true;
 }
 
+/** Гном, который прошёл весь путь, больше никуда не идёт. */
+function stopAtGoal(walker: Walker) {
+  if (walker.walk?.path.length === 0) walker.walk = undefined;
+}
+
 // Requirement: scene/walking / Гномы не сталкиваются
-/** Проводит всех идущих гномов по их путям за это время. Дошедший гном больше никуда не идёт. */
+/** Проводит всех идущих гномов по их путям за это время. */
 export function moveWalkers(walkers: readonly Walker[], seconds: number) {
   for (const walking of walkers.filter(isWalking).sort(byImportance)) {
     const { walk } = walking;
@@ -249,7 +249,6 @@ export function moveWalkers(walkers: readonly Walker[], seconds: number) {
       takeTurn(walking, others, seconds);
       watchProgress(walking, seconds);
     }
-    const walker: Walker = walking;
-    if (walk.path.length === 0) walker.walk = undefined;
+    stopAtGoal(walking);
   }
 }

@@ -27,7 +27,7 @@ function watchEntrances(hall: Hall) {
   look();
   hall.waitUntil(() => {
     look();
-    return !hall.actions().some((action) => ["walk", "carryCube", "stand"].includes(action));
+    return !hall.isAnyoneOnWay();
   });
   return entered;
 }
@@ -300,7 +300,7 @@ describe("Число гномов в зале", () => {
   });
 });
 
-/** Случаи, о которых таблица событий молчит. Решения названы в отчёте. */
+/** Случаи, о которых молчит таблица «Что видно в цехе после события» из `domain.md`. */
 describe("Событий нет в таблице", () => {
   // Scenario: scene/task-moves / Чужой куб вносят в зону ожидания
   test("Своя ждущая задача, которой в цехе не было: куб вносит гном и остаётся ждать", () => {

@@ -1,25 +1,12 @@
 import fc from "fast-check";
 import { expect, test } from "vitest";
-import type { Pipeline } from "../../workshop/pipeline.ts";
-import { type Area, buildFloorPlan, type FloorPlan } from "./floor-plan.ts";
+import { manyStages, pipelineOf } from "../../../tests/fixtures/situations.ts";
+import { type Area, buildFloorPlan, type FloorPlan, type Point } from "./floor-plan.ts";
 import { pilePlace } from "./gnome-places.ts";
 
-const pipelineOf = (names: string[]): Pipeline => ({
-  stages: names.map((name) => ({
-    name,
-    executor: { kind: "agent" },
-    checks: [],
-    hasArbiter: false,
-    hasCheckpoint: false,
-  })),
-});
 const planOf = (stageCount: number, workLimit: number) =>
-  buildFloorPlan(
-    pipelineOf(Array.from({ length: stageCount }, (_, index) => `stage-${index + 1}`)),
-    workLimit,
-  );
+  buildFloorPlan(manyStages(stageCount), workLimit);
 
-type Point = { x: number; z: number };
 const distance = (first: Point, second: Point) =>
   Math.hypot(first.x - second.x, first.z - second.z);
 const pairsOf = <Item>(items: Item[]) =>

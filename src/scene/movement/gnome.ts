@@ -65,6 +65,12 @@ export function keysOfPlace(place: CubeSpot): string[] {
   return [`${place.kind} ${station} ${place.index}`];
 }
 
+/** Ключи куба и места, на котором он стоит или будет стоять. */
+export const keysOfCube = (taskNumber: string, place: CubeSpot) => [
+  keyOfTask(taskNumber),
+  ...keysOfPlace(place),
+];
+
 type Draft = Deed & { keys?: string[] };
 
 /** Дописывает гному шаги с этим номером. */
@@ -72,10 +78,12 @@ export function addSteps(gnome: Gnome, order: number, drafts: readonly Draft[]) 
   gnome.steps.push(...drafts.map((draft) => ({ keys: [], ...draft, order })));
 }
 
+const pointOf = ({ x, z }: Point): Point => ({ x, z });
+
 /** Гном без дела, который ждёт за дверью. */
 export const createNewcomer = (id: number, { door }: FloorPlan): Gnome => ({
   id,
-  position: { x: door.entry.x, z: door.entry.z },
+  position: pointOf(door.entry),
   turn: door.entry.turn,
   cube: undefined,
   walk: undefined,
@@ -89,7 +97,6 @@ export function standAt(gnome: Gnome, spot: Spot) {
   gnome.position = pointOf(spot);
   gnome.turn = spot.turn;
 }
-const pointOf = ({ x, z }: Point): Point => ({ x, z });
 
 export const isAtCube = (gnome: Gnome, taskNumber: string) =>
   gnome.post?.kind === PostKind.cube && gnome.post.taskNumber === taskNumber;

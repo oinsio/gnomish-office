@@ -8,7 +8,7 @@ export default {
   mutator: { excludedMutations: ["StringLiteral"] },
   // Процента здесь нет нарочно: важны сами пробелы, а не число.
   reporters: ["clear-text", "result"],
-  // Пишет в конце, сколько порч проверено и сколько не замечено.
+  // Пишет в конце, сколько мутаций проверено и сколько не замечено.
   appendPlugins: [fileURLToPath(new URL("result-reporter.ts", import.meta.url))],
   clearTextReporter: { logTests: false, reportTests: false, reportScoreTable: false },
   // В этих папках лежат ссылки и большие файлы. Stryker копирует проект и на ссылках останавливается.

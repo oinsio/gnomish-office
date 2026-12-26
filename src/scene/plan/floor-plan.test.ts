@@ -1,27 +1,15 @@
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import type { Pipeline } from "../../workshop/pipeline.ts";
+import { manyStages, pipelineOf } from "../../../tests/fixtures/situations.ts";
 import { type Area, buildFloorPlan, type FloorPlan, WallSide } from "./floor-plan.ts";
 
-const pipelineOf = (names: string[]): Pipeline => ({
-  stages: names.map((name) => ({
-    name,
-    executor: { kind: "agent" },
-    checks: [],
-    hasArbiter: false,
-    hasCheckpoint: false,
-  })),
-});
-const stages = (count: number) =>
-  pipelineOf(Array.from({ length: count }, (_, index) => `stage-${index + 1}`));
-
 const planOf = (stageCount: number, workLimit: number) =>
-  buildFloorPlan(stages(stageCount), workLimit);
+  buildFloorPlan(manyStages(stageCount), workLimit);
 
 // Scenario: scene/floor-plan / Три этапа дают три участка
 test.each([
   ["по порядку конвейера, а не алфавита", ["specify", "deliver", "archive"]],
-  ["тридцать этапов", stages(30).stages.map(({ name }) => name)],
+  ["тридцать этапов", manyStages(30).stages.map(({ name }) => name)],
 ])("Участки идут в порядке этапов: %s", (_case, names) => {
   const { stations } = buildFloorPlan(pipelineOf(names), 10);
   expect(stations.map(({ name }) => name)).toEqual(names);
@@ -269,7 +257,7 @@ describe("Один конвейер даёт один план", () => {
 
   // Scenario: scene/floor-plan / План после нового входа
   test("Арбитр и контрольная точка этапа план не меняют", () => {
-    const plain = stages(2);
+    const plain = manyStages(2);
     const other = {
       stages: plain.stages.map((stage) => ({ ...stage, hasArbiter: true, hasCheckpoint: true })),
     };

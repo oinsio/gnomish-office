@@ -1,4 +1,4 @@
-import type { FloorCells } from "./floor-cells.ts";
+import { cellIn, type FloorCells, placeOfCell } from "./floor-cells.ts";
 import { createNearestFirst } from "./nearest-first.ts";
 
 /** Неудачный поиск обошёл бы весь зал и задержал кадр, поэтому дальше этого числа клеток он не идёт. */
@@ -13,26 +13,20 @@ const neighbours = [-1, 0, 1].flatMap((column) =>
 );
 
 /** Соседние клетки, в которые можно шагнуть. */
-function findSteps(
-  { columns, rows }: FloorCells,
-  isOpen: (cell: number) => boolean,
-  cell: number,
-): Step[] {
-  const column = cell % columns;
-  const row = Math.floor(cell / columns);
+function findSteps(cells: FloorCells, isOpen: (cell: number) => boolean, cell: number): Step[] {
+  const { column, row } = placeOfCell(cells, cell);
+  const isOnFloor = (nextColumn: number, nextRow: number) =>
+    nextColumn >= 0 && nextColumn < cells.columns && nextRow >= 0 && nextRow < cells.rows;
   const isPassable = (nextColumn: number, nextRow: number) =>
-    nextColumn >= 0 &&
-    nextColumn < columns &&
-    nextRow >= 0 &&
-    nextRow < rows &&
-    isOpen(nextRow * columns + nextColumn) &&
+    isOnFloor(nextColumn, nextRow) &&
+    isOpen(cellIn(cells, nextColumn, nextRow)) &&
     // Наискосок между двумя закрытыми клетками гном не протиснется.
-    isOpen(row * columns + nextColumn) &&
-    isOpen(nextRow * columns + column);
+    isOpen(cellIn(cells, nextColumn, row)) &&
+    isOpen(cellIn(cells, column, nextRow));
   return neighbours
     .map((step) => ({ column: column + step.column, row: row + step.row, length: step.length }))
     .filter((next) => isPassable(next.column, next.row))
-    .map((next) => ({ cell: next.row * columns + next.column, length: next.length }));
+    .map((next) => ({ cell: cellIn(cells, next.column, next.row), length: next.length }));
 }
 
 /** Ищет по клеткам кратчайшую дорогу. Возвращает её клетки, кроме первой. */
@@ -45,11 +39,13 @@ export function searchCells(
   const cameFrom = new Map<number, number>();
   const passed = new Set<number>();
   const waiting = createNearestFirst();
+  const goal = placeOfCell(cells, to);
 
   /** Длина дороги, если бы на пути не было ни одной закрытой клетки. */
   function leastLeft(cell: number): number {
-    const across = Math.abs((cell % cells.columns) - (to % cells.columns));
-    const along = Math.abs(Math.floor(cell / cells.columns) - Math.floor(to / cells.columns));
+    const { column, row } = placeOfCell(cells, cell);
+    const across = Math.abs(column - goal.column);
+    const along = Math.abs(row - goal.row);
     return Math.max(across, along) + (Math.SQRT2 - 1) * Math.min(across, along);
   }
 

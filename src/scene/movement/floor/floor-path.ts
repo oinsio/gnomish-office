@@ -1,4 +1,4 @@
-import type { Point } from "../plan/floor-plan.ts";
+import type { Point } from "../../plan/floor-plan.ts";
 import { searchCells } from "./cell-search.ts";
 import {
   bodyRadius,
@@ -15,6 +15,12 @@ export type Circle = Point & { radius: number };
 export const distanceBetween = (first: Point, second: Point) =>
   Math.hypot(first.x - second.x, first.z - second.z);
 
+/** Точка отрезка, до которой пройдена эта доля пути: ноль в начале, единица в конце. */
+export const pointBetween = (from: Point, to: Point, share: number): Point => ({
+  x: from.x + (to.x - from.x) * share,
+  z: from.z + (to.z - from.z) * share,
+});
+
 export function lengthOf(from: Point, path: readonly Point[]): number {
   const starts = [from, ...path];
   return path.reduce((sum, to, index) => sum + distanceBetween(starts[index] ?? to, to), 0);
@@ -27,8 +33,8 @@ const lookStep = 0.1;
  * всегда остаётся хотя бы один ряд клеток.
  */
 const walkingRadius = 0.29;
-/** На сколько клеток вокруг искать свободную, если сама точка стоит вплотную к предмету. */
-const searchAround = 1;
+/** На сколько метров вокруг искать свободную клетку, если сама точка стоит вплотную к предмету. */
+const searchRadius = 1;
 
 const isInCircle = (point: Point, circles: readonly Circle[]) =>
   circles.some((circle) => distanceBetween(point, circle) < circle.radius);
@@ -48,10 +54,13 @@ export function createFloor(plan: WalkedPlan) {
   const cells = divideFloor(plan);
   const isFree = (cell: number) => (cells.clearance[cell] ?? 0) >= walkingRadius;
 
+  const cellsAround = (point: Point, radius: number) =>
+    cellsNear(cells, { ...point, width: 0, depth: 0 }, radius);
+
   function nearestFree(point: Point): number | undefined {
     const own = cellAt(cells, point);
     if (isFree(own)) return own;
-    const around = cellsNear(cells, { ...point, width: 0, depth: 0 }, searchAround).filter(isFree);
+    const around = cellsAround(point, searchRadius).filter(isFree);
     const distanceOf = (cell: number) => distanceBetween(centerOf(cells, cell), point);
     return around.toSorted((first, second) => distanceOf(first) - distanceOf(second))[0];
   }
@@ -61,7 +70,7 @@ export function createFloor(plan: WalkedPlan) {
     const steps = Math.ceil(distanceBetween(from, to) / lookStep);
     return Array.from({ length: Math.max(steps - 1, 0) }, (_, index) => (index + 1) / steps).every(
       (share) => {
-        const point = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share };
+        const point = pointBetween(from, to, share);
         return isFree(cellAt(cells, point)) && !isInCircle(point, circles);
       },
     );
@@ -93,11 +102,7 @@ export function createFloor(plan: WalkedPlan) {
     const start = nearestFree(from);
     const finish = nearestFree(goal);
     if (start === undefined || finish === undefined) return undefined;
-    const closed = new Set(
-      circles.flatMap((circle) =>
-        cellsNear(cells, { ...circle, width: 0, depth: 0 }, circle.radius),
-      ),
-    );
+    const closed = new Set(circles.flatMap((circle) => cellsAround(circle, circle.radius)));
     const isOpen = (cell: number) => isFree(cell) && !closed.has(cell);
     const road = searchCells(cells, isOpen, { from: start, to: finish });
     return road && straighten(from, [...road.map((cell) => centerOf(cells, cell)), goal], circles);

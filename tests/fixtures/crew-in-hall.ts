@@ -6,6 +6,10 @@ import { manyStages, situationWith } from "./situations.ts";
 
 const frame = 1 / 60;
 
+/** Идёт ли кто-нибудь из гномов или ждёт, чтобы пойти дальше. */
+const isAnyoneOnWay = (crew: Crew) =>
+  crew.gnomes().some(({ action }) => ["walk", "carryCube", "stand"].includes(action));
+
 /** Открывает цех с такими участками и обстановкой и даёт тесту самому вести время. */
 export function openCrew(stageCount: number, first: Partial<WorkshopSituation>, workLimit = 10) {
   let plan = buildFloorPlan(manyStages(stageCount), workLimit);
@@ -37,9 +41,7 @@ export function openCrew(stageCount: number, first: Partial<WorkshopSituation>, 
     }
     throw new Error(`За ${limitSeconds} секунд этого не случилось`);
   }
-  const isCalm = () =>
-    crew.gnomes().every(({ action }) => !["walk", "carryCube", "stand"].includes(action)) &&
-    crew.cubes().every(({ place }) => place);
+  const isCalm = () => !isAnyoneOnWay(crew) && crew.cubes().every(({ place }) => place);
 
   learn(first);
   return {
@@ -50,6 +52,7 @@ export function openCrew(stageCount: number, first: Partial<WorkshopSituation>, 
     gnomeWith,
     gnomeAt,
     waitUntil,
+    isAnyoneOnWay: () => isAnyoneOnWay(crew),
     /** Ведёт время, пока все не придут на места. */
     settle(limitSeconds?: number) {
       // Новички входят в дверь только с ходом времени.

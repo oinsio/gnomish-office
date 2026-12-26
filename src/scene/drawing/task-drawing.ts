@@ -1,9 +1,9 @@
 import { Group, Vector3 } from "three";
 import type { Passports } from "../catalog/model-set.ts";
 import type { ShownCube } from "../movement/crew-hall.ts";
-import { pointOfCube } from "../movement/hall-spots.ts";
+import { placeInPiles, pointOfCube } from "../movement/hall-spots.ts";
 import { type CubeSpot, PlaceKind } from "../movement/staging.ts";
-import { cubesInPile, type FloorPlan } from "../plan/floor-plan.ts";
+import type { FloorPlan } from "../plan/floor-plan.ts";
 import { buildCube, heightOf, topOf } from "./cube-model.ts";
 import type { PropModels } from "./model-files.ts";
 import { createSignDrawing } from "./sign-drawing.ts";
@@ -12,10 +12,10 @@ import { createSignDrawing } from "./sign-drawing.ts";
 export type Hands = { x: number; y: number; z: number; turn: number };
 
 /** Сколько кубов в стопке, в которой лежит этот куб. */
-function countInPile(shown: readonly ShownCube[], { index }: CubeSpot): number {
-  const pileOf = (one: number) => Math.floor(one / cubesInPile);
+function countInPile(shown: readonly ShownCube[], wanted: CubeSpot): number {
+  const { pile } = placeInPiles(wanted);
   return shown.filter(
-    ({ place }) => place?.kind === PlaceKind.pile && pileOf(place.index) === pileOf(index),
+    ({ place }) => place?.kind === PlaceKind.pile && placeInPiles(place).pile === pile,
   ).length;
 }
 
