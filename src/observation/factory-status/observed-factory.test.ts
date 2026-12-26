@@ -11,7 +11,8 @@ function snapshot(changed: Partial<Snapshot> & { ageSeconds?: number } = {}): Sn
     recorded: "running",
     writtenAt: now.subtract({ seconds: ageSeconds }),
     intervalSeconds: 30,
-    taskIds: [],
+    tasksInProgress: [],
+    slotCount: 1,
     ...rest,
   };
 }

@@ -13,5 +13,10 @@ export const instancesFolder = (home: string, project: string) =>
   join(projectFolder(home, project), instancesFolderName);
 export const projectFile = (home: string, project: string) =>
   join(projectFolder(home, project), projectFileName);
-export const snapshotFile = ({ home, project, instanceName }: Factory) =>
-  join(instancesFolder(home, project), instanceName, snapshotFileName);
+/** Папка, в которой фабрика ведёт снимок состояния и журнал. */
+export const instanceFolder = ({ home, project, instanceName }: Factory) =>
+  join(instancesFolder(home, project), instanceName);
+export const snapshotFile = (factory: Factory) => join(instanceFolder(factory), snapshotFileName);
+
+/** Журнал разложен по дням: `ledger-2026-01-15.jsonl`. */
+export const isLedgerFile = (name: string) => /^ledger-.+\.jsonl$/.test(name);

@@ -6,11 +6,12 @@ import {
   changePassport,
   changePhrases,
   modelContents,
+  nameMotion,
   phrasesOf,
   removePassport,
   removeSetTexts,
 } from "../model-set-files.ts";
-import { Given, Then } from "../scenario-test.ts";
+import { Given, type NamedPassport, Then } from "../scenario-test.ts";
 
 Given(
   "в наборе {value} нет паспорта роли {value}",
@@ -37,6 +38,27 @@ Given(
   "в паспорте роли {value} набора {value} лицензия названа {value}",
   ({ application }, role: string, set: string, license: string) => {
     application.changes.edits.push(changePassport(set, role, { license }));
+  },
+);
+
+Given(
+  "в паспорте роли {passport} для действия {value} названо движение",
+  ({ application }, passport: NamedPassport, action: string) => {
+    application.changes.edits.push(nameMotion(passport, action, { motion: "Idle" }));
+  },
+);
+
+Given(
+  "в паспорте роли {passport} для действия {value} названо движение {value}, которого нет в файле модели",
+  ({ application }, passport: NamedPassport, action: string, motion: string) => {
+    application.changes.edits.push(nameMotion(passport, action, { motion }));
+  },
+);
+
+Given(
+  "в паспорте роли {passport} для действия {value} названа часть {value}, которой нет в файле модели",
+  ({ application }, passport: NamedPassport, action: string, part: string) => {
+    application.changes.edits.push(nameMotion(passport, action, { motion: "Idle", part }));
   },
 );
 
@@ -147,3 +169,12 @@ Then(
     expect(outputLines(localeChecks.lastRun().output, words)).not.toEqual([]);
   },
 );
+
+for (const named of ["действие", "движение", "часть"]) {
+  Then(
+    `проверки называют набор {value}, роль {value} и ${named} {value}`,
+    ({ localeChecks }, set: string, role: string, name: string) => {
+      expect(outputLines(localeChecks.lastRun().output, [set, role, name])).not.toEqual([]);
+    },
+  );
+}

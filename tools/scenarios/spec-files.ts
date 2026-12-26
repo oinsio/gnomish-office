@@ -1,6 +1,7 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { scenarioNames } from "./feature-text.ts";
+import { findReplaced } from "./replaced-requirements.ts";
 import { chooseWaiting, exceptionsFile, fullName, readExceptions } from "./scenario-selection.ts";
 
 export const changesFolder = "openspec/changes";
@@ -13,8 +14,6 @@ const readySpecs: Source = { name: "specs", folder: "openspec/specs" };
 
 const readIfExists = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : undefined);
 
-// shortcut: изменённое требование выполняется и по старому тексту, переделать, когда первое
-// изменение поправит готовую спецификацию.
 export function findSources(): Source[] {
   const changes = globSync(`${changesFolder}/*/specs`, { exclude: [`${changesFolder}/archive`] });
   return [
@@ -37,6 +36,19 @@ export const readSpecs = (source: Source): Spec[] =>
 const findWaiting = ({ source, text }: Spec): string[] =>
   source === readySpecs ? [] : chooseWaiting(scenarioNames(text), source.tasks);
 
+/** Та же возможность во всех изменениях, которые её затрагивают. */
+const readChanged = (capability: string) =>
+  findSources()
+    .filter((source) => source !== readySpecs)
+    .flatMap(({ folder, tasks }) => {
+      const text = readIfExists(join(folder, capability, "spec.md"));
+      return text === undefined ? [] : { text, tasks };
+    });
+
+/** Сценарии готовой спецификации, которые заменило законченное изменение. */
+const findOutdated = ({ source, capability, text }: Spec): string[] =>
+  source === readySpecs ? findReplaced(text, readChanged(capability)) : [];
+
 /** Полные названия сценариев, которые Cucumber не выполняет. */
 export const readExcepted = (): Set<string | undefined> =>
   new Set(readExceptions(readIfExists(exceptionsFile) ?? "").map(({ scenario }) => scenario));
@@ -47,10 +59,10 @@ export const findPossible = (
   excepted: ReadonlySet<string | undefined>,
 ): string[] => scenarioNames(text).filter((name) => !excepted.has(fullName(capability, name)));
 
-/** Сценарии, которые пора выполнять: Cucumber это может, и своей задачи они не ждут. */
+/** Сценарии, которые пора выполнять: Cucumber это может, задачи они не ждут, и их не заменили. */
 export function findRunnable(spec: Spec, excepted: ReadonlySet<string | undefined>): string[] {
-  const waiting = findWaiting(spec);
-  return findPossible(spec, excepted).filter((name) => !waiting.includes(name));
+  const idle = [...findWaiting(spec), ...findOutdated(spec)];
+  return findPossible(spec, excepted).filter((name) => !idle.includes(name));
 }
 
 /** Сколько сценариев каждой возможности выполнил бы Cucumber без отбора. */

@@ -21,6 +21,7 @@ const allowedCode: Record<string, string> = {
   "src/scene/scene-order.ts": `export const Daytime = { day: "day" } as const;`,
   "src/scene/workshop-scene.ts": `export { draw } from "./drawing/draw.ts";`,
   "src/scene/plan/floor-plan.ts": `import { clock } from "../../shared/clock.ts"; import { journey } from "../../workshop/task-journey.ts"; import { PropRole } from "../roles.ts"; export const plan = [clock, journey, PropRole];`,
+  "src/scene/movement/staging.ts": `import { clock } from "../../shared/clock.ts"; import { journey } from "../../workshop/task-journey.ts"; import { plan } from "../plan/floor-plan.ts"; import { PropRole } from "../roles.ts"; export const staging = [clock, journey, plan, PropRole];`,
   "src/scene/look/scene-look.ts": `import { Daytime } from "../scene-order.ts"; export const look = Daytime;`,
   "src/scene/catalog/model-catalog.ts": `import { z } from "zod"; import bench from "../model-sets/gnomes/bench.glb"; import { PropRole } from "../roles.ts"; export const catalog = [z, bench, PropRole];`,
   "src/scene/model-sets/gnomes/bench.glb": "",
@@ -194,6 +195,35 @@ test.each([
     {
       "src/scene/drawing/draw.ts": "export const draw = 1;",
       "src/scene/plan/floor-plan.ts": `import { draw } from "../workshop-scene.ts"; export const plan = draw;`,
+    },
+  ],
+  [
+    "Движение знает библиотеку трёхмерной графики",
+    "scene-movement-stands-alone",
+    {
+      "src/scene/movement/staging.ts": `import type { Vector3 } from "three"; export type Staging = Vector3;`,
+    },
+  ],
+  [
+    "Движение зависит от оформления",
+    "scene-movement-stands-alone",
+    {
+      "src/scene/movement/staging.ts": `import { look } from "../look/scene-look.ts"; export const staging = look;`,
+    },
+  ],
+  [
+    "Движение зависит от каталога моделей",
+    "scene-movement-stands-alone",
+    {
+      "src/scene/movement/staging.ts": `import { catalog } from "../catalog/model-catalog.ts"; export const staging = catalog;`,
+    },
+  ],
+  [
+    "План зависит от движения",
+    "scene-plan-stands-alone",
+    {
+      "src/scene/movement/staging.ts": "export const staging = 1;",
+      "src/scene/plan/floor-plan.ts": `import { staging } from "../movement/staging.ts"; export const plan = staging;`,
     },
   ],
   [

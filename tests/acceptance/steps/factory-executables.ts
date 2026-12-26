@@ -92,6 +92,14 @@ Given(
   },
 );
 
+Given(
+  "исполняемого файла фабрики {value} нет по пути",
+  ({ computer, projectPipelines }, project: string) => {
+    const path = usualExecutableIn(projectPipelines.cloneOf(project));
+    expect(existsSync(computer.real(path))).toBe(false);
+  },
+);
+
 Given("в клоне {value} исполняемого файла нет", ({ computer }, clone: string) => {
   expect(existsSync(computer.real(usualExecutableIn(clone)))).toBe(false);
 });

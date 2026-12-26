@@ -6,14 +6,15 @@ export type Hall = { width: number; depth: number };
 export const isSameHall = (first: Hall, second: Hall) =>
   first.width === second.width && first.depth === second.depth;
 
+/** Точка на полу: вправо и к ближней стене от середины зала. */
+export type Point = { x: number; z: number };
+
 /** Прямоугольник на полу: его середина и размеры. */
-export type Area = { x: number; z: number; width: number; depth: number };
+export type Area = Point & { width: number; depth: number };
 
 /** Предмет на своём месте. */
-export type Placement = {
+export type Placement = Point & {
   role: PropRole;
-  x: number;
-  z: number;
   /** Поворот вокруг вертикали в радианах. Без поворота предмет смотрит на ближнюю стену. */
   turn: number;
 };

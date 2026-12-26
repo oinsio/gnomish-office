@@ -22,7 +22,23 @@ function StationLabelsView({ labels }: Pick<Shown, "labels">) {
   );
 }
 
-function DescriptionView({ description, sign }: Pick<Shown, "description" | "sign">) {
+/**
+ * Строки о том, чего в цехе не показать. Их видит и зрячий человек. Роли `status` здесь нет, потому
+ * что на странице её уже носит состояние связи.
+ */
+function NoticesView({ notices }: Pick<Shown, "notices">) {
+  return (
+    <div className="workshop-notices" aria-live="polite">
+      {notices.map((notice) => (
+        <p key={notice}>{notice}</p>
+      ))}
+    </div>
+  );
+}
+
+type DescriptionProps = Pick<Shown, "description" | "tasks" | "sign">;
+
+function DescriptionView({ description, tasks, sign }: DescriptionProps) {
   const { title, stationsTitle, stations, facts } = description;
   return (
     <section className="workshop-description" aria-label={title}>
@@ -36,6 +52,13 @@ function DescriptionView({ description, sign }: Pick<Shown, "description" | "sig
           <li key={fact}>{fact}</li>
         ))}
       </ul>
+      {tasks.lines.length > 0 && (
+        <ul aria-label={tasks.title}>
+          {tasks.lines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
       {sign && (
         <>
           <p className="sign-phrase">{sign.phrase}</p>
@@ -70,7 +93,8 @@ export function WorkshopHallView({ hall }: { hall: WorkshopHallModel }) {
           >
             {shown.overview.text}
           </button>
-          <DescriptionView description={shown.description} sign={shown.sign} />
+          <NoticesView notices={shown.notices} />
+          <DescriptionView description={shown.description} tasks={shown.tasks} sign={shown.sign} />
         </>
       )}
     </div>

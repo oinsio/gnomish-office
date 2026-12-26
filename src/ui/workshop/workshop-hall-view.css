@@ -53,6 +53,26 @@
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
+.workshop-notices {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  max-width: min(480px, calc(100% - 32px));
+  /* Строки не мешают поворачивать цех мышью. */
+  pointer-events: none;
+}
+
+.workshop-notices p {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
 .workshop-message {
   position: absolute;
   inset: 0;

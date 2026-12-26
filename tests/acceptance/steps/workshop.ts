@@ -71,6 +71,41 @@ Then("программа чтения с экрана находит в цехе
   await expect(workshopPage.description.area.getByText(text, { exact: true })).toBeVisible();
 });
 
+Then(
+  "не позже чем через {seconds} программа чтения с экрана находит в цехе текст {text}",
+  async ({ workshopPage }, timeout: number, text: string) => {
+    const { area } = workshopPage.description;
+    await expect(area.getByText(text, { exact: true })).toBeVisible({ timeout });
+  },
+);
+
+Then("программа чтения с экрана не находит в цехе текст {text}", async ({ workshopPage }, text) => {
+  await expect(workshopPage.description.stations.first()).toBeAttached();
+  await expect(workshopPage.description.area).not.toContainText(text);
+});
+
+Then(
+  "программа чтения с экрана находит в цехе по порядку тексты {texts}",
+  async ({ workshopPage }, texts: string[]) => {
+    await expect(workshopPage.description.tasks).toHaveText(texts);
+  },
+);
+
+Then("на странице не виден текст {text}", async ({ page, workshopPage }, text: string) => {
+  const line = workshopPage.description.area.getByText(text, { exact: true });
+  await expect(line).toBeAttached();
+  await expect(page.getByText(text, { exact: true })).toHaveCount(1);
+  // Описание для программы чтения с экрана сжато в точку, и всё, что не поместилось, обрезано.
+  const { width = 0, height = 0 } = (await workshopPage.description.area.boundingBox()) ?? {};
+  expect(width * height).toBeLessThanOrEqual(1);
+  await expect(workshopPage.description.area).toHaveCSS("overflow", "hidden");
+});
+
+Then("на странице нет текста {text}", async ({ page, workshopPage }, text: string) => {
+  await expect(workshopPage.description.area).toBeVisible();
+  await expect(page.getByText(text)).toHaveCount(0);
+});
+
 Then("участок {value} подписан {text}", async ({ workshopPage }, name: string, label: string) => {
   const shown = workshopPage.labels.filter({ hasText: name });
   await expect(shown).toHaveText(label);
@@ -120,17 +155,27 @@ Then("на стене цеха висит знамя", async ({ workshopPage }) 
   await expect(workshopPage.description.fact(singleThings)).toContainText("знамя");
 });
 
+/** Строки описания, которые называют что-то из этого. */
+async function expectNothing({ description }: WorkshopPage, words: RegExp, timeout = 5000) {
+  const { fact, facts } = description;
+  // Описание перечисляет всё, что стоит в зале. Название набора к этому перечню не относится.
+  await expect(fact(singleThings)).toBeVisible();
+  const readNamed = async () =>
+    (await facts.allTextContents()).filter(
+      (text) => !text.startsWith("Набор: ") && words.test(text),
+    );
+  await expect.poll(readNamed, { timeout }).toEqual([]);
+}
+
+/** О кубе описание говорит словами о задаче. */
 for (const [phrase, words] of [
   ["персонажей", /гном|котёнок|персонаж/i],
-  ["кубов", /куб/i],
+  ["кубов", /куб|^Задача /i],
 ] as const) {
-  Then(`в цехе нет ${phrase}`, async ({ workshopPage }) => {
-    const { fact, facts } = workshopPage.description;
-    // Описание перечисляет всё, что стоит в зале. Название набора к этому перечню не относится.
-    await expect(fact(singleThings)).toBeVisible();
-    const things = (await facts.allTextContents()).filter((text) => !text.startsWith("Набор: "));
-    expect(things.filter((text) => words.test(text))).toEqual([]);
-  });
+  Then(`в цехе нет ${phrase}`, ({ workshopPage }) => expectNothing(workshopPage, words));
+  Then(`не позже чем через {seconds} в цехе нет ${phrase}`, ({ workshopPage }, timeout: number) =>
+    expectNothing(workshopPage, words, timeout),
+  );
 }
 
 const setNames: Record<string, string> = {

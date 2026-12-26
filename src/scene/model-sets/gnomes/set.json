@@ -52,12 +52,39 @@
       "file": "banner.glb",
       "license": "CC0-1.0",
       "accentParts": ["accent"]
+    },
+    "taskCube": {
+      "file": "task-cube.glb",
+      "license": "own",
+      "scale": 0.8,
+      "textPart": "number"
+    },
+    "escalationSign": {
+      "file": "escalation-sign.glb",
+      "license": "own"
+    },
+    "infraSign": {
+      "file": "infra-sign.glb",
+      "license": "own"
+    },
+    "checkpointSign": {
+      "file": "checkpoint-sign.glb",
+      "license": "own"
     }
   },
   "actors": {
     "worker": {
       "file": "worker.glb",
-      "license": "CC0-1.0"
+      "license": "CC0-1.0",
+      "motions": {
+        "stand": [{ "motion": "Idle" }],
+        "walk": [{ "motion": "Walking_A" }],
+        "carryCube": [{ "motion": "Walking_A" }],
+        "workAtBench": [{ "motion": "Interact" }, { "motion": "Use_Item" }],
+        "workOnFloor": [{ "motion": "Sit_Floor_Idle" }],
+        "restSitting": [{ "motion": "Sit_Chair_Idle" }],
+        "waitAtCube": [{ "motion": "Idle" }]
+      }
     },
     "judge": {
       "file": "judge.glb",

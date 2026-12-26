@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { expect, test } from "vitest";
-import { buildModelSet } from "./model-set.ts";
+import { actorRoles } from "../roles.ts";
+import { buildModelSet, roleNames } from "./model-set.ts";
 import { setFolders } from "./repository-sets.ts";
 
 // Scenario: scene/model-sets / Оба набора полные
@@ -25,17 +26,22 @@ test("Файлы моделей всех наборов вместе заним�
   expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThanOrEqual(10 * megabyte);
 });
 
-/** Имена материалов из начала файла GLB: 20 байт заголовка, а за ними описание модели в JSON. */
-function materialsOf(set: string, file: string): (string | undefined)[] {
+type Named = { name?: string };
+type ModelContents = { materials: Named[]; nodes: Named[]; animations?: Named[] };
+
+/** Описание модели из начала файла GLB: оно идёт за заголовком в 20 байт и записано в JSON. */
+function describeModel(set: string, file: string): ModelContents {
   const content = readFileSync(join(setsFolder, set, "models", file));
-  const description = JSON.parse(content.toString("utf8", 20, 20 + content.readUInt32LE(12)));
-  return description.materials.map(({ name }: { name?: string }) => name);
+  return JSON.parse(content.toString("utf8", 20, 20 + content.readUInt32LE(12)));
 }
+
+const namesOf = (named: Named[] = []) => named.map(({ name }) => name);
+const fileOf = (address: string) => basename(new URL(address, "file:///").pathname);
 
 const namedParts = setFolders.flatMap((folder) =>
   Object.values(buildModelSet(folder).passports).map(({ file, accentParts, textPart }) => ({
     set: folder.name,
-    file: basename(new URL(file, "file:///").pathname),
+    file: fileOf(file),
     parts: textPart === undefined ? accentParts : [...accentParts, textPart],
   })),
 );
@@ -43,10 +49,44 @@ const namedParts = setFolders.flatMap((folder) =>
 test.each(namedParts.filter(({ parts }) => parts.length > 0))(
   "Части, названные паспортом, есть в файле $set/$file",
   ({ set, file, parts }) => {
-    expect(materialsOf(set, file)).toEqual(expect.arrayContaining(parts));
+    expect(namesOf(describeModel(set, file).materials)).toEqual(expect.arrayContaining(parts));
   },
 );
 
-test.each(setFolders)("Паспорт вывески набора $name называет место для текста", (folder) => {
-  expect(buildModelSet(folder).passports.statusSign.textPart).toBeDefined();
+test.each(
+  setFolders.flatMap((folder) => [
+    { set: folder.name, role: "statusSign" as const, folder },
+    { set: folder.name, role: "taskCube" as const, folder },
+  ]),
+)("Паспорт $role набора $set называет место для текста", ({ role, folder }) => {
+  expect(buildModelSet(folder).passports[role].textPart).toBeDefined();
+});
+
+/** Все движения и части, названные паспортами персонажей, с набором и русским именем роли. */
+const namedMotions = setFolders.flatMap((folder) => {
+  const { passports } = buildModelSet(folder);
+  return actorRoles.flatMap((role) => {
+    const { file, motions } = passports[role];
+    const { nodes, animations } = describeModel(folder.name, fileOf(file));
+    const shared = { set: folder.name, role: roleNames[role] };
+    return Object.values(motions)
+      .flat()
+      .flatMap(({ motion, part }) => [
+        { ...shared, kind: "движение", name: motion, known: namesOf(animations) },
+        ...(part === undefined
+          ? []
+          : [{ ...shared, kind: "часть", name: part, known: namesOf(nodes) }]),
+      ]);
+  });
+});
+
+// Scenario: scene/model-actions / Паспорт называет движение, которого нет в файле
+// Scenario: scene/model-actions / Паспорт называет часть, которой нет в файле
+test("Движения и части, названные паспортами, есть в файлах моделей", () => {
+  const missing = namedMotions.filter(({ name, known }) => !known.includes(name));
+  const described = missing.map(
+    ({ set, role, kind, name }) =>
+      `Набор ${set}, роль «${role}»: в файле модели нет: ${kind} ${name}`,
+  );
+  expect(described).toEqual([]);
 });

@@ -1,3 +1,5 @@
+import { expect } from "@playwright/test";
+import type { Application } from "../application.ts";
 import type { FactoryFiles } from "../factory-files.ts";
 import { Given, When } from "../scenario-test.ts";
 
@@ -27,6 +29,13 @@ Given(
   "в трекере проекта {value} ждёт человека задача {task} с причиной {value}",
   ({ factoryFiles }, name: string, { id, title }: NamedTask, reason: string) =>
     addTask(factoryFiles, name, task(id, title, reason)),
+);
+
+Given(
+  "в трекере проекта {value} ждут человека с причиной {value} задачи {values}",
+  ({ factoryFiles }, name: string, reason: string, ids: string[]) => {
+    for (const id of ids) addTask(factoryFiles, name, task(id, `Задача ${id}`, reason));
+  },
 );
 
 When(
@@ -91,6 +100,23 @@ Given(
 When(
   "исполняемый файл фабрики {value} начинает завершаться с ошибкой {value}",
   ({ factoryFiles }, name: string, message: string) => failWith(factoryFiles, name, message),
+);
+
+/** Ждёт, пока приложение получит задачи этой фабрики. */
+async function waitUntilTasksKnown(application: Application, project: string) {
+  const { awaiting } = await application.readFound();
+  const readState = () =>
+    awaiting()?.find(({ factory }) => factory.project === project)?.knowledge.state;
+  await expect.poll(readState).toBe("known");
+}
+
+When(
+  "исполняемый файл фабрики {value} начинает отвечать ошибкой",
+  async ({ application, factoryFiles }, name: string) => {
+    // Если сломать его до первого ответа, приложение так и не узнает задач, и устаревать будет нечему.
+    await waitUntilTasksKnown(application, name);
+    failWith(factoryFiles, name, "трекер недоступен");
+  },
 );
 
 Given(

@@ -1,4 +1,9 @@
-type WrittenPassport = { file: string; license?: string | undefined; scale?: number };
+type WrittenPassport = {
+  file: string;
+  license?: string | undefined;
+  scale?: number;
+  motions?: unknown;
+};
 
 const roles = {
   props: [
@@ -14,6 +19,10 @@ const roles = {
     "waitingRug",
     "statusSign",
     "banner",
+    "taskCube",
+    "escalationSign",
+    "infraSign",
+    "checkpointSign",
   ],
   actors: ["worker", "judge", "arbiter", "kitten"],
 };

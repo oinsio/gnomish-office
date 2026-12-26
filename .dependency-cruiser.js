@@ -8,6 +8,7 @@ const nodeModules = builtinModules.filter((name) => !name.startsWith("_"));
  */
 const observationModels = [
   "factory-status/observed-factory",
+  "handed-tasks/handed-tasks",
   "hidden-factories/hidden-list",
   "pipeline-reading/pipeline-knowledge",
   "pipeline-reading/check-interval",
@@ -130,6 +131,13 @@ export default {
       severity: "error",
       from: { path: "^src/scene/plan/", pathNot: sceneTest },
       to: { pathNot: ["^src/scene/plan/", "^src/(shared|workshop)/", sceneWords] },
+    },
+    {
+      name: "scene-movement-stands-alone",
+      comment: "Движение не знает графики, оформления, моделей и рисования. Решение 0015.",
+      severity: "error",
+      from: { path: "^src/scene/movement/", pathNot: sceneTest },
+      to: { pathNot: ["^src/scene/(movement|plan)/", "^src/(shared|workshop)/", sceneWords] },
     },
     {
       name: "scene-look-stands-alone",

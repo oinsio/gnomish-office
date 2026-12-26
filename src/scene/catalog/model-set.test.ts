@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { completeSet, withPassport } from "../../../tests/fixtures/set-folders.ts";
 import { buildModelSet } from "./model-set.ts";
 
@@ -28,6 +28,10 @@ const roles = [
   ["waitingRug", "ковёр зоны ожидания"],
   ["statusSign", "вывеска"],
   ["banner", "знамя"],
+  ["taskCube", "куб"],
+  ["escalationSign", "знак вопроса"],
+  ["infraSign", "знак сбоя"],
+  ["checkpointSign", "знак контрольной точки"],
   ["worker", "работник"],
   ["judge", "судья"],
   ["arbiter", "арбитр"],
@@ -100,4 +104,37 @@ test("Описание набора написано не по форме", () =
 test("Незнакомое состояние в текстах набора", () => {
   const folder = { ...completeSet(), texts: { en: { name: "Robots", phrases: { sleeping: {} } } } };
   expect(() => buildModelSet(folder)).toThrow(/^Тексты набора robots записаны неверно.*sleeping/s);
+});
+
+describe("Движения персонажа", () => {
+  const workerWith = (motions: unknown) =>
+    withPassport("worker", { file: "sofa.glb", license: "own", motions });
+
+  // Scenario: scene/model-actions / Паспорта обоих наборов годятся
+  test("Паспорт называет для действия несколько движений и части", () => {
+    const motions = { workAtBench: [{ motion: "Hammer", part: "Mallet" }, { motion: "Screw" }] };
+    expect(buildModelSet(workerWith(motions)).passports.worker.motions).toEqual(motions);
+  });
+
+  // Scenario: scene/model-actions / Паспорта обоих наборов годятся
+  test("Паспорт персонажа вовсе не называет действий", () => {
+    expect(buildModelSet(workerWith(undefined)).passports.worker.motions).toEqual({});
+  });
+
+  // Scenario: scene/model-actions / Паспорт называет действие не из списка
+  test.each([
+    ["действие не из списка", { танцевать: [{ motion: "Idle" }] }, "танцевать"],
+    ["пустой список движений", { walk: [] }, "walk"],
+  ])("Не годится: %s", (_case, motions, named) => {
+    expect(() => buildModelSet(workerWith(motions))).toThrow(
+      new RegExp(`^Набор robots: .*«работник».*${named}`),
+    );
+  });
+
+  // Scenario: scene/model-actions / Паспорт называет часть, которой нет в файле
+  test("Паспорт предмета называет движения", () => {
+    const motions = { stand: [{ motion: "Idle" }] };
+    const folder = withPassport("sofa", { file: "sofa.glb", license: "own", motions });
+    expect(() => buildModelSet(folder)).toThrow(/^Набор robots: .*«диван».*motions/);
+  });
 });

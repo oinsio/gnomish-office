@@ -1,7 +1,8 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import type { Application } from "../application.ts";
 import type { FactoryFiles } from "../factory-files.ts";
 import { Given, Step, Then, valuesIn, When } from "../scenario-test.ts";
-import type { Site } from "../site.ts";
+import { createSite, type Site } from "../site.ts";
 import { factoryName, textIn } from "../texts.ts";
 
 const says = textIn("main");
@@ -31,8 +32,21 @@ async function askToRefresh(site: Site) {
   if (await site.refreshButton.isEnabled()) await site.refreshButton.click();
 }
 
-When("человек просит обновить задачи в ожидании", async ({ site }) => {
-  await askToRefresh(site);
+/** Кнопки обновления в цехе нет, поэтому человек нажимает её в соседнем окне, а цех остаётся открытым. */
+async function refreshInNextWindow(page: Page, application: Application) {
+  const window = await page.context().newPage();
+  const { awaiting } = await application.readFound();
+  const readKnowledge = () => JSON.stringify(awaiting()?.map(({ knowledge }) => knowledge));
+  await expect.poll(readKnowledge).toContain("receivedAt");
+  const before = readKnowledge();
+  await askToRefresh(createSite(window, application));
+  await expect.poll(readKnowledge).not.toBe(before);
+  await window.close();
+}
+
+When("человек просит обновить задачи в ожидании", async ({ application, page, site }) => {
+  if (site.address() === "/workshop") await refreshInNextWindow(page, application);
+  else await askToRefresh(site);
 });
 
 When(

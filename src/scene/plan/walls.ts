@@ -8,6 +8,12 @@ export type WallSide = ValueOf<typeof WallSide>;
 /** Ширина куска стены и плитки пола в моделях всех наборов. */
 export const wallPiece = 4;
 
+/** Стена толщиной метр стоит на границе зала, поэтому внутрь она выступает на полметра. */
+export const wallInside = 0.5;
+
+/** Ширина дверного проёма в моделях всех наборов. */
+export const doorWidth = 2;
+
 /** Половина вывески вместе с запасом. На этом отрезке стена глухая. */
 const signReach = 2.8;
 
@@ -29,11 +35,19 @@ function buildFarWall({ width, depth }: Hall): Placement[] {
   return [...pieces, { role: "banner", x: bannerPlace, ...place }];
 }
 
-/** Стены зала с окнами и одной дверью. Дверь стоит слева, во втором куске от ближнего угла. */
+/** Дверь стоит в левой стене, во втором куске от ближнего угла. */
+export const placeDoorway = ({ width, depth }: Hall): Placement => ({
+  role: "doorway",
+  x: -width / 2,
+  z: depth / 2 - wallPiece - wallPiece / 2,
+  turn: Turn.toRight,
+});
+
+/** Стены зала с окнами и одной дверью. */
 export function buildWalls(hall: Hall): Record<WallSide, Placement[]> {
   const { width, depth } = hall;
   const sideMiddles = middlesOf(depth);
-  const doorPlace = sideMiddles.length - 2;
+  const doorway = placeDoorway(hall);
   return {
     [WallSide.far]: buildFarWall(hall),
     [WallSide.near]: middlesOf(width).map((x, index) => ({
@@ -42,12 +56,9 @@ export function buildWalls(hall: Hall): Record<WallSide, Placement[]> {
       z: depth / 2,
       turn: Turn.toFar,
     })),
-    [WallSide.left]: sideMiddles.map((z, index) => ({
-      role: index === doorPlace ? "doorway" : roleAt(index),
-      x: -width / 2,
-      z,
-      turn: Turn.toRight,
-    })),
+    [WallSide.left]: sideMiddles.map((z, index) =>
+      z === doorway.z ? doorway : { ...doorway, role: roleAt(index), z },
+    ),
     [WallSide.right]: sideMiddles.map((z, index) => ({
       role: roleAt(index),
       x: width / 2,

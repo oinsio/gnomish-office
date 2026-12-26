@@ -9,7 +9,8 @@ import { createDetailsWatch } from "./details-watch.ts";
 
 const status: StatusReading = {
   report: { status: "unknown", reason: "noSnapshot" },
-  taskIds: undefined,
+  tasksInProgress: null,
+  slotCount: null,
 };
 
 test("Список фабрик сменился, пока шло чтение: о прежних фабриках не сообщают", async () => {
@@ -22,8 +23,9 @@ test("Список фабрик сменился, пока шло чтение: 
   const slow = Promise.withResolvers<StatusReading>();
   const [bakery, weather] = [factory("bakery"), factory("weather")];
   const readStatus = async (about: Factory) => (about === bakery ? slow.promise : status);
+  const readLedger = async () => [];
   const told: string[][] = [];
-  const watch = createDetailsWatch(readStatus, executables, ({ factories }) =>
+  const watch = createDetailsWatch({ readStatus, readLedger }, executables, ({ factories }) =>
     told.push(factories.map((read) => read.factory.project)),
   );
   onTestFinished(watch.stop);

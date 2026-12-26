@@ -7,7 +7,7 @@ function onMutationTestReportReady(_report: unknown, results: Results) {
   console.log(describeResult(results.systemUnderTestMetrics.metrics));
 }
 
-/** Stryker находит свои дополнения по этому имени и вызывает отчёт, когда порчи проверены. */
+/** Stryker находит свои дополнения по этому имени и вызывает отчёт, когда мутации проверены. */
 export const strykerPlugins = [
   { kind: "Reporter", name: "result", value: { onMutationTestReportReady } },
 ];

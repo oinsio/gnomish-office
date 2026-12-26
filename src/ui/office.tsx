@@ -135,6 +135,7 @@ function SettingsPage({ locales, lookChoice, onBack, ...sources }: SettingsPageP
 type WorkshopPageProps = Parameters<typeof useWorkshopPage>[0] &
   Pick<OfficePagesProps, "connectionStatus" | "clock" | "chance"> & {
     details: ReceivedNews["details"];
+    awaiting: ReceivedNews["awaiting"];
     look: Look;
     theme: SceneTheme;
   };
@@ -143,7 +144,7 @@ function WorkshopHall(settings: Parameters<typeof useWorkshopHall>[0]) {
   return <WorkshopHallView hall={useWorkshopHall(settings)} />;
 }
 
-function WorkshopPage({ connectionStatus, details, ...settings }: WorkshopPageProps) {
+function WorkshopPage({ connectionStatus, details, awaiting, ...settings }: WorkshopPageProps) {
   const page = useWorkshopPage(settings);
   const { scene, look, theme, clock, chance } = settings;
   const { ready } = page;
@@ -155,7 +156,7 @@ function WorkshopPage({ connectionStatus, details, ...settings }: WorkshopPagePr
       {ready && (
         <WorkshopHall
           key={factoryKey(ready.factory)}
-          {...{ ...ready, report, scene, look, theme, clock, chance }}
+          {...{ ...ready, details, awaiting, report, scene, look, theme, clock, chance }}
           modelSet={findModelSet(look["model-set"])}
         />
       )}
@@ -181,6 +182,7 @@ function OfficePages(props: OfficePagesProps) {
         factory={page.factory}
         list={news?.list}
         details={news?.details}
+        awaiting={news?.awaiting}
         pipelines={news?.pipelines}
         chooseFactory={selectedFactory.getState().choose}
         leave={leaveWorkshop}

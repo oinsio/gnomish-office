@@ -17,6 +17,8 @@ Given("страница показывает {text}", async ({ application, page
   await expect(page.getByText(text, { exact: true })).toBeVisible({ timeout: preparationMs });
 });
 
+Given("человек открыл страницу", ({ site }) => site.visit());
+
 Given(
   "страница получила список фабрик в {int}:{int}",
   async ({ page, site }, hour: number, minute: number) => {

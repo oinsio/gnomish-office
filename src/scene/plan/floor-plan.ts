@@ -1,12 +1,37 @@
 import type { Pipeline } from "../../workshop/pipeline.ts";
 import type { WorkLimit } from "../../workshop/work-limit.ts";
-import { type Area, type Hall, type Placement, Turn } from "./placement.ts";
+import {
+  type CubePlace,
+  cubesInPile,
+  type Door,
+  type Piles,
+  pilePlace,
+  placeDoor,
+  placePiles,
+  placeRestSeats,
+  placeWaitingSpots,
+  type RestSeat,
+  type Spot,
+} from "./gnome-places.ts";
+import { findOccupiedFloor } from "./occupied-floor.ts";
+import { type Area, type Hall, type Placement, type Point, Turn } from "./placement.ts";
 import { countPlaces, type Places } from "./places.ts";
 import { arrangeStations, type Station } from "./stations.ts";
-import { buildFloor, buildWalls, WallSide, wallPiece } from "./walls.ts";
+import { buildFloor, buildWalls, placeDoorway, WallSide, wallPiece } from "./walls.ts";
 import { arrangeCheckers, arrangeRest, arrangeWaiting, placeZone } from "./zones.ts";
 
-export { type Area, type Hall, type Placement, WallSide };
+export {
+  type Area,
+  type CubePlace,
+  cubesInPile,
+  type Hall,
+  type Placement,
+  type Point,
+  pilePlace,
+  type RestSeat,
+  type Spot,
+  WallSide,
+};
 
 /** Где что стоит в цехе. О моделях и рисовании план не знает. */
 export type FloorPlan = {
@@ -22,6 +47,12 @@ export type FloorPlan = {
   walls: Record<WallSide, Placement[]>;
   /** Место вывески на дальней стене. Висит ли она, план не знает. */
   signPlace: Placement;
+  door: Door;
+  restSeats: RestSeat[];
+  waitingSpots: CubePlace[];
+  piles: Piles;
+  /** Пол, по которому нельзя пройти. */
+  occupied: Area[];
 };
 
 /** Свободный пол между стеной и всем, что стоит в зале. */
@@ -37,6 +68,7 @@ const toWholePieces = (length: number) => Math.ceil(length / wallPiece) * wallPi
 
 // Requirement: scene/floor-plan / Участки по этапам
 // Requirement: scene/floor-plan / Зал без пересечений
+// Requirement: scene/floor-plan / Места для гномов
 // Requirement: scene/floor-plan / Один конвейер даёт один план
 /** Строит цех: слева проверяющие и дверь, посередине участки, справа зоны отдыха и ожидания. */
 export function buildFloorPlan({ stages }: Pipeline, workLimit: WorkLimit): FloorPlan {
@@ -66,6 +98,13 @@ export function buildFloorPlan({ stages }: Pipeline, workLimit: WorkLimit): Floo
   const checkersZone = placeZone(checkers, left + checkers.width / 2, far + checkers.depth / 2);
   const restZone = placeZone(rest, right - rest.width / 2, far + rest.depth / 2);
   const waitingZone = placeZone(waiting, right - waiting.width / 2, near - waiting.depth / 2);
+  const furniture = [
+    ...middle.workbenches,
+    ...checkersZone.furniture,
+    ...restZone.furniture,
+    ...waitingZone.furniture,
+  ];
+  const doorway = placeDoorway(hall);
   return {
     hall,
     places,
@@ -73,12 +112,7 @@ export function buildFloorPlan({ stages }: Pipeline, workLimit: WorkLimit): Floo
     restArea: restZone.area,
     checkersArea: checkersZone.area,
     waitingArea: waitingZone.area,
-    furniture: [
-      ...middle.workbenches,
-      ...checkersZone.furniture,
-      ...restZone.furniture,
-      ...waitingZone.furniture,
-    ],
+    furniture,
     floor: buildFloor(hall),
     walls: buildWalls(hall),
     signPlace: {
@@ -87,5 +121,10 @@ export function buildFloorPlan({ stages }: Pipeline, workLimit: WorkLimit): Floo
       z: -hall.depth / 2 + signGap,
       turn: Turn.toNear,
     },
+    door: placeDoor(doorway),
+    restSeats: placeRestSeats(restZone.furniture),
+    waitingSpots: placeWaitingSpots(waitingZone.area, places.waitingSpots),
+    piles: placePiles(hall, waitingZone.area),
+    occupied: findOccupiedFloor(hall, furniture, doorway),
   };
 }

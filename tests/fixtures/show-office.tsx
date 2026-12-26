@@ -7,7 +7,6 @@ import type {
   FactoryDetails,
   FactoryExecutable,
   FactoryList,
-  StatusReport,
 } from "../../src/observation/contract.ts";
 import type { PipelineKnowledge, Pipelines } from "../../src/observation/pipeline-contract.ts";
 import { modelSets } from "../../src/scene/model-sets.ts";
@@ -21,6 +20,7 @@ import { Office } from "../../src/ui/office.tsx";
 import type { OfficeRequests } from "../../src/ui/office-requests.ts";
 import { factory, factoryList } from "./factory-lists.ts";
 import { createFakeScene } from "./fake-scene.ts";
+import { pipelineOf } from "./situations.ts";
 
 const localeFiles: Record<string, unknown> = { "en.json": en, "ru.json": ru };
 
@@ -117,19 +117,26 @@ const usualExecutable: FactoryExecutable = {
   location: { path: "/code/bakery/.gnomish/factory/gnomish", presence: "found" },
 };
 
-type Known = { factory?: Factory; report?: StatusReport; executable?: Partial<FactoryExecutable> };
+type Known = Partial<Omit<FactoryDetails["factories"][number], "executable">> & {
+  executable?: Partial<FactoryExecutable>;
+};
 
 /** Сведения о работающих фабриках, у которых всё на месте, кроме названного. */
 export const factoryDetails = (
   known: Known[],
   brokenExecutablesFile: string | null = null,
 ): FactoryDetails => ({
-  factories: known.map(({ factory: about = factory("bakery"), report, executable }) => ({
-    factory: about,
-    report: report ?? { status: "running" },
+  factories: known.map(({ executable, ...named }) => ({
+    factory: factory("bakery"),
+    report: { status: "running" },
+    tasksInProgress: [],
+    slotCount: 0,
+    handedTasks: [],
+    ...named,
     executable: { ...usualExecutable, ...executable },
   })),
   brokenExecutablesFile,
+  observedSince: "2026-01-15T09:00:00Z",
 });
 
 /** Известно, что ждёт столько задач. Сведения получены в 14:05 по часам человека. */
@@ -159,15 +166,7 @@ const conveyorCommit = {
 /** Известный конвейер из этапов с этими именами. */
 export const knownPipeline = (names: string[], workLimit = 10): PipelineKnowledge => ({
   state: "known",
-  pipeline: {
-    stages: names.map((name) => ({
-      name,
-      executor: { kind: "agent" },
-      checks: [],
-      hasArbiter: false,
-      hasCheckpoint: false,
-    })),
-  },
+  pipeline: pipelineOf(names),
   workLimit,
   ...conveyorCommit,
 });

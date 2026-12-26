@@ -2,6 +2,8 @@ import { type RefCallback, useEffect, useEffectEvent, useState } from "react";
 import type { CameraView } from "../../scene/camera-view.ts";
 import type { LabelPoint, SceneAccess, WorkshopScene } from "../../scene/scene-access.ts";
 import type { SceneOrder } from "../../scene/scene-order.ts";
+import type { Staging } from "../../scene/workshop-staging.ts";
+import type { Chance } from "../../shared/chance.ts";
 import type { ValueOf } from "../../shared/named-values.ts";
 
 /** Чем кончилась загрузка моделей и кончилась ли она. */
@@ -15,9 +17,12 @@ type OpenedScene =
 type SceneSettings = {
   access: SceneAccess;
   order: SceneOrder;
+  /** `null`, если задач и гномов в цехе нет. */
+  staging: Staging | null;
   /** Вид, с которого начать. Без него сцена начинает с обзора. */
   view: CameraView | undefined;
   keepView: (view: CameraView | undefined) => void;
+  chance: Chance;
 };
 
 type SceneOnPage = {
@@ -30,7 +35,8 @@ type SceneOnPage = {
 
 // Requirement: scene/workshop-hall / Перестройка зала
 /** Открывает сцену в элементе страницы, передаёт ей каждый новый заказ и закрывает её. */
-export function useOpenedScene({ access, order, view, keepView }: SceneSettings): SceneOnPage {
+export function useOpenedScene(settings: SceneSettings): SceneOnPage {
+  const { access, order, staging, view, keepView } = settings;
   const [place, setPlace] = useState<HTMLElement | null>(null);
   const [opened, setOpened] = useState<OpenedScene>({ state: SceneState.loading });
   const [labelPoints, setLabelPoints] = useState<(LabelPoint | undefined)[]>([]);
@@ -38,7 +44,7 @@ export function useOpenedScene({ access, order, view, keepView }: SceneSettings)
   const keepLatest = useEffectEvent(keepView);
   const open = useEffectEvent((element: HTMLElement) => {
     const events = { placeLabels: setLabelPoints, keepView: keepLatest };
-    return access.open({ place: element, order, view, events });
+    return access.open({ place: element, order, staging, view, chance: settings.chance, events });
   });
   useEffect(() => {
     if (!place) return;
@@ -63,8 +69,8 @@ export function useOpenedScene({ access, order, view, keepView }: SceneSettings)
 
   const scene = opened.state === SceneState.shown ? opened.scene : undefined;
   useEffect(() => {
-    scene?.update(order);
-  }, [scene, order]);
+    scene?.update(order, staging);
+  }, [scene, order, staging]);
 
   return { place: setPlace, opened, labelPoints };
 }

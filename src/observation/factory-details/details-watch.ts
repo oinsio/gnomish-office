@@ -1,3 +1,4 @@
+import type { HandedTask } from "../../workshop/handed-task.ts";
 import type { Factory, FactoryExecutable } from "../contract.ts";
 import type { Executables } from "../factory-executable/executables.ts";
 import type { StatusReading } from "../factory-status/status-reading.ts";
@@ -5,16 +6,27 @@ import { readRepeatedly } from "../folder-reading/repeated-reading.ts";
 
 /** Всё, что прочитано о фабриках за один раз. */
 export type DetailsReading = {
-  factories: (StatusReading & { factory: Factory; executable: FactoryExecutable })[];
+  factories: (StatusReading & {
+    factory: Factory;
+    executable: FactoryExecutable;
+    handedTasks: readonly HandedTask[];
+  })[];
   /** Путь к испорченному файлу с клонами и исполняемыми файлами. */
   brokenFile: string | null;
 };
 
+/** Чтение файлов, которые фабрика пишет о себе. */
+export type FactoryFilesReading = {
+  readStatus: (factory: Factory) => Promise<StatusReading>;
+  readLedger: (factory: Factory) => Promise<readonly HandedTask[]>;
+};
+
 // Requirement: observation/factory-status / Свежесть состояния
 // Requirement: observation/factory-status / Повреждённый снимок не мешает остальным
-/** Раз в секунду читает снимок, клоны и исполняемый файл каждой названной фабрики. */
+// Requirement: observation/tasks-in-progress / Свежесть задач в работе
+/** Раз в секунду читает снимок, журнал, клоны и исполняемый файл каждой названной фабрики. */
 export function createDetailsWatch(
-  readStatus: (factory: Factory) => Promise<StatusReading>,
+  { readStatus, readLedger }: FactoryFilesReading,
   executables: Executables,
   accept: (reading: DetailsReading) => void,
 ) {
@@ -23,11 +35,12 @@ export function createDetailsWatch(
   async function readDetails(factories: readonly Factory[]): Promise<DetailsReading> {
     const { choices, brokenFile } = await executables.readChoices();
     const readings = factories.map(async (factory) => {
-      const [status, executable] = await Promise.all([
+      const [status, handedTasks, executable] = await Promise.all([
         readStatus(factory),
+        readLedger(factory),
         executables.describe(factory, choices),
       ]);
-      return { factory, ...status, executable };
+      return { factory, ...status, handedTasks, executable };
     });
     return { factories: await Promise.all(readings), brokenFile };
   }
