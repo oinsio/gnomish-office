@@ -125,8 +125,8 @@ export const weigh=(name,node,x,y,z,side=x>=0?1:-1)=>{if(/^(Gnome_(Head|Lashes|L
  const s=side>0?'.l':'.r',a=abs(x),spine=()=>{const c=step(1.0,1.16,y),h=step(1.0,.87,y);return [['chest',c],['hips',h],['spine',1-c-h]]};
  if(/^Boots/.test(node)){const f=step(.29,.2,y),t=step(.1,.2,z)*f;return [['lowerleg'+s,1-f],['foot'+s,f-t],['toes'+s,t]]}
  if(/юбка/.test(name)||/^Apron/.test(node)&&/заклёпки/.test(name)&&y<.93){const [l,r,h]=hem(x,y);return [['apron.l',l],['apron.r',r],['hips',h]]}
- // Рука поворачивает только то, что лежит снаружи от проймы, иначе подмышка заходит в бок.
- if(/^(рубашка|жилет)$/.test(name)){const u=step(-.035,.085,(a-.225)*.958+(y-1.16)*.287);return [['upperarm'+s,u],...spine().map(([b,w])=>[b,w*(1-u)])]}
+ // Рука поворачивает только то, что лежит снаружи от проймы, иначе подмышка заходит в бок. Живот деда шире проймы, но рука его не тянет, поэтому ниже подмышки её вес пропадает.
+ if(/^(рубашка|жилет)$/.test(name)){const u=step(-.035,.085,(a-.225)*.958+(y-1.16)*.287)*step(1.1,1.18,y);return [['upperarm'+s,u],...spine().map(([b,w])=>[b,w*(1-u)])]}
  // Всё, что ниже локтя, ведёт предплечье. Гнётся только запястье.
  if(/рукав|предплечье|перчатка|краг/.test(name)){const h=step(.755,.815,a);return [['lowerarm'+s,1-h],['hand'+s,h]]}
  if(name==='штаны'){const u=step(.93,.8,y),k=step(.56,.44,y),e=mix(.006,.05,step(.72,.84,y)),b=step(-e,e,x)*u;return [['hips',1-u],['upperleg.l',b*(1-k)],['lowerleg.l',b*k],['upperleg.r',(u-b)*(1-k)],['lowerleg.r',(u-b)*k]]}

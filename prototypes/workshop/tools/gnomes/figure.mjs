@@ -1,7 +1,7 @@
 // Мерки гномов: рост, цвета и формы, на которые надевают одежду.
 // Оси: X — влево от гнома, Y — вверх, Z — вперёд. Кости стоят там же, где в rig.mjs.
-import {clamp,mix,smin,ellipsoid,capsule,shell,curve,noise,grad,V} from './sdf.mjs';
-const {abs,min,sqrt}=Math;
+import {clamp,mix,step,smin,ellipsoid,capsule,shell,curve,noise,grad,V} from './sdf.mjs';
+const {abs,max,min,sqrt}=Math;
 /** Высота шейного сустава. От неё отсчитаны все части головы. */
 export const NECK=1.4;
 /** Ось хвоста гномки: от резинки вверх и назад, потом вниз вдоль правого плеча. Поэтому хвост видно и спереди. */
@@ -9,10 +9,16 @@ const TAIL=[[-.02,.645,-.235],[-.075,.815,-.315],[-.165,.915,-.41],[-.28,.88,-.5
 export const tailLine=curve(TAIL);
 export const KINDS={
  boy:{name:'Зелёный гном',hand:1.2,trousers:'#3d4766',hair:['#183a02','#4f8c02','#b2dc12','#2fc48c'],arm:.1,belly:0,jaw:.24,nose:.051,shoulder:.15,wrist:.07,waist:.222,skin:'#d98a5e'},
- girl:{name:'Розовая гномиха',hand:1.08,trousers:'#5f5742',hair:['#46052c','#bb1160','#f24fa0','#b43ae6'],arm:.088,belly:0,jaw:.222,nose:.041,shoulder:.135,wrist:.062,waist:.2,skin:'#dc875b',tail:[0,.25,.5,.75,1].map(tailLine)},
+ girl:{name:'Розовая гномиха',hand:1.08,trousers:'#5f5742',hair:['#46052c','#bb1160','#f24fa0','#b43ae6'],arm:.088,belly:0,jaw:.222,nose:.041,shoulder:.135,wrist:.062,waist:.2,bust:.074,skin:'#dc875b',tail:[0,.25,.5,.75,1].map(tailLine)},
  elder:{name:'Синий гном с бородой',hand:1.2,trousers:'#38405a',hair:['#031250','#0640d6','#3a92ff','#30bcff'],arm:.108,belly:.06,jaw:.272,nose:.072,shoulder:.165,wrist:.076,waist:.24,skin:'#cf7e55'}};
+/** Женская грудь под одеждой: на сколько в точке (x, y) она выдвигает ткань вперёд. bust — на сколько всего. Ложбинка мелкая, потому что ткань и кожа фартука натянуты и в неё не проваливаются. */
+const swell=({bust},x,y)=>{const dome=s=>{const u=max(0,1-((x-s*.083)/.13)**2-((y-1.11)/(y>1.11?.14:.115))**2);return u*u*(2-u)};return bust*(1-(1-dome(1))*(1-dome(-1)))},ahead=z=>step(-.06,.1,z);
+/** Добавляет фигуре f грудь. Точки уходят только вперёд, поэтому лямки и карманы на груди не растягиваются вширь, а спина остаётся прежней. */
+const busty=(G,f)=>G.bust?(x,y,z)=>f(x,y,z-swell(G,x,y)*ahead(z)):f;
+/** Туловище в рубашке без складок и без груди. */
+const trim=G=>(x,y,z)=>{const Z=z*1.2,r=G.waist;let d=capsule(x,y,Z,0,.86,0,0,1.16,0,r,r*.95);if(G.belly)d=smin(d,ellipsoid(x,y,z,0,1.0,.045,.262,.2,.235),.1);d=smin(d,capsule(abs(x),y,z,0,1.235,-.015,G.shoulder,1.232,-.015,.094),.11);return smin(d,capsule(x,y,z,0,1.2,-.02,0,NECK-.07,-.02,.105,.1),.07)};
 /** Туловище в рубашке без складок. */
-export const torso=G=>(x,y,z)=>{const Z=z*1.2,r=G.waist;let d=capsule(x,y,Z,0,.86,0,0,1.16,0,r,r*.95);if(G.belly)d=smin(d,ellipsoid(x,y,z,0,1.0,.045,.262,.2,.235),.1);d=smin(d,capsule(abs(x),y,z,0,1.235,-.015,G.shoulder,1.232,-.015,.094),.11);return smin(d,capsule(x,y,z,0,1.2,-.02,0,NECK-.07,-.02,.105,.1),.07)};
+export const torso=G=>busty(G,trim(G));
 /** Хват на левой ладони: через какую точку проходит предмет (at), куда смотрит его рабочий конец (along), с какой стороны большой палец (side) и где тыльная сторона ладони (top). Мерки даны для ладони размером 1, а во сколько раз она больше, говорит hand у гнома. */
 const hold=(at,way)=>{const along=V.unit(way),side=V.unit(V.sub([0,0,1],V.mul(along,along[2])));return {at,along,side,top:V.cross(side,along)}};
 /** pen — карандаш и паяльник в трёх пальцах, как ручка. driver — отвёртка: рукоять лежит в ладони наискосок и упирается торцом в её основание. */
@@ -22,11 +28,14 @@ export const PALM=[.775,1.286,0];
 /** Локтевой сустав. */
 export const ELBOW=[.454,1.286,-.014];
 /** Туловище с рукавами. arm — толщина рукава, end — где рукав кончается: у локтя или дальше, на предплечье. */
-export const trunk=(G,end=ELBOW)=>{const body=torso(G),r=G.arm;return (x,y,z)=>{const a=abs(x);return smin(body(x,y,z),smin(capsule(a,y,z,.16,1.262,-.005,.27,1.287,0,r*.92,r*1.08),capsule(a,y,z,.27,1.287,0,...end,r*1.08,r*.98),.04),.07)}};
+export const trunk=(G,end=ELBOW)=>{const body=trim(G),r=G.arm;return busty(G,(x,y,z)=>{const a=abs(x);return smin(body(x,y,z),smin(capsule(a,y,z,.16,1.262,-.005,.27,1.287,0,r*.92,r*1.08),capsule(a,y,z,.27,1.287,0,...end,r*1.08,r*.98),.04),.07)})};
 /** Складки ткани: k — сколько их поперёк. */
 export const crease=(u,v,w,k)=>{const q=noise(u*k,v*3.2,w*3.2)+.5*noise(u*k*1.9+7,v*5,w*5);return 1-abs(q)*1.7};
 /** Переносит точку с одной фигуры на другую: высота над поверхностью не меняется. */
 export const fit=(from,to)=>q=>{const d=from(...q);let p=q;for(let i=0;i<14;i++){const e=to(...p)-d;if(abs(e)<.0002)break;p=V.sub(p,V.mul(grad(to,...p,.004),e))}return p};
+/** Переносит вещь с зелёного гнома на гнома G: on туда, back обратно. shape строит фигуру по меркам. */
+export const fitting=(shape,G)=>{const body=shape(KINDS.boy),flat=shape({...G,bust:0}),on=fit(body,flat),back=fit(flat,body);if(!G.bust)return {on,back};
+ return {on:q=>{const [x,y,z]=on(q),h=swell(G,x,y);let Z=z;for(let i=0;i<16;i++)Z=z+h*ahead(Z);return [x,y,Z]},back:([x,y,z])=>back([x,y,z-swell(G,x,y)*ahead(z)])}};
 export const BELT=.935;
 /** Пояс: полоса вокруг таза. */
 export const belt=G=>{const body=torso(G),hip=(x,y,z)=>min(body(x,y,z),ellipsoid(x,y,z,0,.86,0,G.waist*.98,.13,G.waist*.84));return (x,y,z)=>shell(hip(x,mix(BELT,y,.25),z),.034,.011,abs(y-BELT-z*.05)-.037,.006)};

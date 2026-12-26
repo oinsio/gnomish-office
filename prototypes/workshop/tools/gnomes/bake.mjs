@@ -6,8 +6,10 @@ const {kind,size,color,normal,orm,mask}=workerData,{list,around}=pieces(kind);
 const company=list.map(p=>p.local?[p]:[...around,...list.filter(q=>!q.set||!p.set||q.set===p.set)].filter(q=>!p.apart?.includes(q.name)));
 /** Расстояние до соседей. Далёкие куски не считаем: для затенения хватает расстояния до их коробки. */
 const scene=(x,y,z,near,skip)=>{let d=1;for(const p of near){if(p===skip||p.mesh)continue;for(let s=0;s<(p.mirror&&!p.local?2:1);s++){const X=s?-x:x,a=Math.max(p.min[0]-X,X-p.max[0],0),b=Math.max(p.min[1]-y,y-p.max[1],0),c=Math.max(p.min[2]-z,z-p.max[2],0),q=Math.sqrt(a*a+b*b+c*c);if(q>=d||q>.3)continue;d=Math.min(d,p.f(X,y,z))}}return d};
+/** Прореживает сетку. Вещь вылеплена на зелёном гноме, а грудь у него плоская, и там осталось бы несколько больших треугольников, из которых грудь гномихи вышла бы угловатой. Поэтому вещь с полем curvy прореживают на фигуре гномихи: curvy переносит точку на неё и обратно. */
+const thin=(m,tris,curvy)=>{if(!curvy)return simplify(m,tris);const move=({P,F},map)=>{const Q=new Float64Array(P.length);for(let i=0;i<P.length;i+=3)Q.set(map([P[i],P[i+1],P[i+2]]),i);return {P:Q,F}};return move(simplify(move(simplify(m,tris*7),curvy.on),tris),curvy.back)};
 const jobs={
- mesh({i}){const p=list[i];if(p.mesh)return {i,P:p.mesh.P,F:p.mesh.F,N:normals(p.mesh),charts:unwrap(p.mesh,p.limit)};let m=surface(p.f,p.min,p.max,p.h);if(!m.F.length)throw Error('пустой кусок '+p.name);m=simplify(m,p.tris*1.15);
+ mesh({i}){const p=list[i];if(p.mesh)return {i,P:p.mesh.P,F:p.mesh.F,N:normals(p.mesh),charts:unwrap(p.mesh,p.limit)};let m=surface(p.f,p.min,p.max,p.h);if(!m.F.length)throw Error('пустой кусок '+p.name);m=thin(m,p.tris*1.15,p.curvy);
   // Треугольники, спрятанные глубоко внутри других кусков, никто не увидит.
   if(!p.keep){const deep=Array.from({length:m.P.length/3},(_,v)=>scene(m.P[v*3],m.P[v*3+1],m.P[v*3+2],company[i],p)<-.014),F=[];for(let t=0;t<m.F.length;t+=3)if(!(deep[m.F[t]]&&deep[m.F[t+1]]&&deep[m.F[t+2]]))F.push(m.F[t],m.F[t+1],m.F[t+2]);m=compact({P:m.P,F:F})}
   const N=normals(m),charts=unwrap(m,p.limit);return {i,P:m.P,F:m.F,N,charts}},

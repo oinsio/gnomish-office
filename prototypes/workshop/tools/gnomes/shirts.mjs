@@ -1,5 +1,5 @@
 // Рубашки. Каждая вылеплена один раз на фигуре зелёного гнома, а потом подогнана по остальным.
-import {clamp,mix,step,smax,capsule,ellipsoid,ring,shell,hit} from './sdf.mjs';import {rgb,put,over,brass,cloth,leather,spots,stitch,thread} from './paint.mjs';import {KINDS,ELBOW,trunk,fit,crease} from './figure.mjs';
+import {clamp,mix,step,smax,capsule,ellipsoid,ring,shell,hit} from './sdf.mjs';import {rgb,put,over,brass,cloth,leather,spots,stitch,thread} from './paint.mjs';import {KINDS,ELBOW,trunk,fitting,crease} from './figure.mjs';
 const {abs,min,max,sin,cos,sqrt,atan2,exp,PI,floor,hypot}=Math,BASE=KINDS.boy,AY=1.284,dark=(c,k)=>c.map(v=>v*k),line=(e,w)=>exp(-((e/w)**2)),part=v=>v-floor(v),band=(v,a,b,soft=.012)=>step(a-soft,a+soft,v)*step(b+soft,b-soft,v);
 /** neck — вырез, end — край рукава, collar — отложной воротник, trim — цвет закатанных рукавов, edge — кайма ворота, front — что спереди, patch — кожа на плечах, worn — потёртости и масло. */
 export const SHIRTS={
@@ -66,4 +66,4 @@ export const sew=(id,G)=>{const A=SHIRTS[id],P=[],add=(name,o)=>P.push({name,k:1
 /** Низ рубашки не опускается ниже, чем был, иначе у деда он вылезает из-под ремня. */
 const tuck=map=>q=>{const [x,y,z]=map(q);return [x,max(y,min(q[1],.94)),z]};
 /** Все рубашки для гардероба, подогнанные по каждому гному. */
-export const shirts=()=>{const WRIST=[.62,AY,0],body=trunk(BASE,WRIST),maps=Object.fromEntries(Object.entries(KINDS).map(([k,G])=>[k,G===BASE?q=>q:tuck(fit(body,trunk(G,WRIST)))]));return Object.keys(SHIRTS).flatMap(id=>sew(id,BASE).map(p=>({...p,set:'shirt-'+id,put:Object.keys(KINDS).map(k=>({node:`Shirt-${id}-${k}`,map:maps[k]}))})))};
+export const shirts=()=>{const shape=G=>trunk(G,[.62,AY,0]),curvy=fitting(shape,KINDS.girl),maps=Object.fromEntries(Object.entries(KINDS).map(([k,G])=>[k,G===BASE?q=>q:tuck(fitting(shape,G).on)]));return Object.keys(SHIRTS).flatMap(id=>sew(id,BASE).map(p=>({...p,curvy:/^(рубашка|жилет)$/.test(p.name)&&curvy,set:'shirt-'+id,put:Object.keys(KINDS).map(k=>({node:`Shirt-${id}-${k}`,map:maps[k]}))})))};

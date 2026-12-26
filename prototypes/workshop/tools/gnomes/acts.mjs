@@ -59,8 +59,8 @@ const film=({bones,clips,seats},G)=>{const id=Object.fromEntries(bones.map((b,i)
 const FRONT=(PLACE.reach-PLACE.cube/2)/SCALE,HALF=PLACE.cube/2/SCALE,SEAT=.67,PENCIL=.115,IRON=.23;
 /** Рука, которая упёрлась в пояс. */
 const hip=k=>({on:'hips',wrist:[k*.32,1.02,.03],fingers:[-k*.5,-.75,.35],back:[k*.8,-.45,.2],elbow:[k,-.1,-.6]});
-/** far — насколько дальше от себя и от середины дед держит руки: впереди у него живот и борода. */
-export const acts=(rig,G)=>{const make=film(rig,G),far=G.belly?.1:0,list=[];
+/** far — насколько дальше от себя и от середины дед держит руки: впереди у него живот и борода. bust — насколько гномиха отводит вперёд руки, которые проходят перед грудью. */
+export const acts=(rig,G)=>{const make=film(rig,G),far=G.belly?.1:0,bust=G.bust?.05:0,list=[];
  const stand={l:{p:[.19,.247,.0],r:[0,14,0]},r:{p:[-.19,.247,-.06],r:[0,-14,0]}};
  /** Гном сидит на полу, а куб стоит у него между сапогами. */
  const floor={l:{p:[.46,.206,.5],r:[-66,24,0],knee:[.35,1,.1]},r:{p:[-.46,.206,.5],r:[-66,-24,0],knee:[-.35,1,.1]}};
@@ -104,9 +104,9 @@ export const acts=(rig,G)=>{const make=film(rig,G),far=G.belly?.1:0,list=[];
    /** Галочка: на сколько остриё ушло от середины квадратика влево и вверх и насколько поднято над листом. */
    mark=[.07,.23,.4].flatMap(t=>[[t-.025,[.018,.004,away]],[t,[.016,0,0]],[t+.022,[.002,-.016,0]],[t+.075,[-.024,.024,0]],[t+.1,[-.03,.03,away]]]);
   list.push(make('Judge',5,u=>{const look=key(u,[0,0],[.5,0],[.58,1],[.88,1],[.96,0]),[x,y,off]=key(u,...mark),pen=unit([.5+x*3,.25+y*3,.83]),tip=[BOX+x-look*(.1+far*.6),key(u,...line)+y+look*.03,-.004-off-look*(.05-far*.3)];
-   return {body:[5-look*2,-(7+far*80)*look+2,0],head:key(u,[0,[21,4,3]],[.2,[22,4,3]],[.5,[24,4,3]],[.58,[8,-38+far*130,-3]],[.72,[13,-34+far*130,4]],[.88,[8,-38+far*130,-3]],[.96,[21,4,3]]),feet:stand,hold:{p:[.04-far*.8,.97,.56+far*.7],r:[54,3,-3]},left:{on:'hold',grip:[.175,-.05,.0],thumb:[0,1,0],elbow:[.9,-.7,-.2]},right:{on:'hold',held:'pen',grip:sub(tip,mul(pen,PENCIL)),point:pen,thumb:[.75,.35,-.55],elbow:[-.8,-.9,-.1]}}}))}
+   return {body:[5-look*2,-(7+far*80)*look+2,0],head:key(u,[0,[21,4,3]],[.2,[22,4,3]],[.5,[24,4,3]],[.58,[8,-38+far*130,-3]],[.72,[13,-34+far*130,4]],[.88,[8,-38+far*130,-3]],[.96,[21,4,3]]),feet:stand,hold:{p:[.04-far*.8,.97,.56+far*.7+bust],r:[54,3,-3]},left:{on:'hold',grip:[.175,-.05,.0],thumb:[0,1,0],elbow:[.9,-.7,-.2]},right:{on:'hold',held:'pen',grip:sub(tip,mul(pen,PENCIL)),point:pen,thumb:[.75,.35,-.55],elbow:[-.8,-.9,-.1]}}}))}
  // Думает: кулак у подбородка, вторая рука поддерживает локоть.
- list.push(make('Think',4.4,u=>{const h=key(u,[0,[2,-12,8]],[.4,[-6,-14,9]],[.52,[4,13,-4]],[.86,[-4,14,-6]],[1,[2,-12,8]]),tap=max(0,wave(u,4))*(u<.5?1:0);return {hips:[-.03,-.035,0],body:[1,h[1]*.25,2],head:h,feet:{l:{p:[.19,.247,.05],r:[0,18,0]},r:{p:[-.17,.247,-.03],r:[-14*tap,-12,0]}},right:{on:'chest',wrist:[-.13-far*.3,1.235+.008*wave(u,2),.35+far*1.3],fingers:[.45,.85,-.1],back:[-.35,.1,.95],elbow:[-.5,-1,.1]},left:{on:'chest',wrist:[-.02,1.06,.29+far],fingers:[-1,.12,.05],back:[0,.15,1],elbow:[.8,-.7,.1]}}}));
+ list.push(make('Think',4.4,u=>{const h=key(u,[0,[2,-12,8]],[.4,[-6,-14,9]],[.52,[4,13,-4]],[.86,[-4,14,-6]],[1,[2,-12,8]]),tap=max(0,wave(u,4))*(u<.5?1:0);return {hips:[-.03,-.035,0],body:[1,h[1]*.25,2],head:h,feet:{l:{p:[.19,.247,.05],r:[0,18,0]},r:{p:[-.17,.247,-.03],r:[-14*tap,-12,0]}},right:{on:'chest',wrist:[-.13-far*.3,1.235+.008*wave(u,2),.35+far*1.3],fingers:[.45,.85,-.1],back:[-.35,.1,.95],elbow:[-.5,-1,.1]},left:{on:'chest',wrist:[-.02+bust*.4,1.06-bust*.8,.29+far+bust*1.4],fingers:[-1,.12,.05],back:[0,.15,1],elbow:[.8+bust*4,-.7+bust*6,.1-bust*4]}}}));
  // Зовёт: машет раскрытой ладонью над головой.
  list.push(make('Call',1.5,u=>{const w=wave(u,2);return {hips:[.02,-.03+.02*abs(wave(u,1)),0],body:[-2,-5,4+1.5*w],head:[-5,-4+far*80,-5-far*50+2*wave(u,2,.1)],feet:stand,right:{wrist:[-.45-far*.2-.07*w,1.67-far*.5,.25+far*.3],fingers:[-.42*w-.05,1,.08],back:[0,.05,-1],elbow:[-1,-.35,.2]},left:hip(1)}}));
  // Одобряет: большой палец вверх и два кивка.
