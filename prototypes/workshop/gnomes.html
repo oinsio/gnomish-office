@@ -41,7 +41,7 @@ try{const L=new GLTFLoader(),models={};await Promise.all(GNOME_FILES.map(async n
  const any=l=>l[Math.random()*l.length|0];row('Весь наряд',[button('Случайный',{},()=>picked().forEach(a=>put(a,Object.fromEntries(Object.entries(WARDROBE).map(([k,l])=>[k,any(l)]))))),button('Как было',{},()=>picked().forEach(a=>put(a,a.p.wear)))]);
  const nav=document.getElementById('moves'),floorButton=document.createElement('button');
  const go=c=>{cmd=c;const atCube=AT_CUBE.includes(c)&&(c!=='idle'||low),down=low&&atCube,seat=c==='rest';since=0;
-  for(const a of cast){a.do(c,down);a.bench.visible=atCube&&!down;a.cube.visible=atCube||c==='carry';a.seat.visible=seat;a.cube.position.set(0,down?PLACE.floor:PLACE.top,PLACE.reach);a.cube.quaternion.identity();
+  for(const a of cast){a.do(c,down);a.bench.visible=atCube&&!down;a.cube.visible=atCube||c==='carry';a.cube.userData.pool.visible=c!=='carry';a.seat.visible=seat;a.cube.position.set(0,down?PLACE.floor:PLACE.top,PLACE.reach);a.cube.quaternion.identity();
    a.root.position.set(0,0,0);if(seat){const f=a.fit('rest');a.root.position.set(0,SEAT.top-f.low,SEAT.back-f.back)}}
   // Куб и верстак загораживают гнома спереди, поэтому за работой он повёрнут боком. Спящий повёрнут лицом, иначе видны одни подошвы.
   if(atCube)spread(down?2:2.8,1.1,down?.45:.85);else if(seat)spread(2.3,0,0);else if(c==='sleep')spread(2.1,-1.35,-.2);else spread(1.7,ON_THE_WAY.includes(c)?.7:0,0);

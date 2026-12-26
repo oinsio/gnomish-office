@@ -67,7 +67,7 @@ export class Scene{
    const k=1-Math.exp(-14*dt);const on=p.seat&&this.set.props[p.seat.role],f=on&&a.fit(p.kind==='cat'?'sleep':'rest'),up=on?on.top-f.low:0,fwd=on?(on.back!=null?on.back-f.back:-f.mid):0;a.up=(a.up??up)+(up-(a.up??up))*k;a.fwd=(a.fwd??fwd)+(fwd-(a.fwd??fwd))*k;a.y=p.hop?p.y:(a.y??p.y)+(p.y-(a.y??p.y))*k;const s=p.seat||a.was;if(p.seat)a.was=p.seat;a.root.position.set(p.x+(s?Math.sin(s.yaw)*a.fwd:0),a.y+a.up,p.z+(s?Math.cos(s.yaw)*a.fwd:0));let d=(p.yaw-a.root.rotation.y)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;a.root.rotation.y+=d*k}
   for(const t of sim.tasks){let o=this.parcels[t.n];const p=t.who&&sim.people[t.who],show=p&&(p.carry||t.cube);if(!show){if(o){this.s.remove(o);delete this.parcels[t.n]}continue}
    if(!o){o=this.parcels[t.n]=(this.set.parcel||make.parcel)(t.color,t.n);this.s.add(o)}
-   this.move(o,p.carry?this.inHands(p):t.cube,p.carry?p:t.cube,dt)}
+   if(o.userData.pool)o.userData.pool.visible=!p.carry;this.move(o,p.carry?this.inHands(p):t.cube,p.carry?p:t.cube,dt)}
   this.glow(Object.values(this.parcels).filter(o=>o.userData.glow),this.mode==='walk'?this.cam.position:this.ctl.target,dt);
   for(const e of sim.events.splice(0))this.burst(e);
   this.fx=this.fx.filter(f=>{f.t+=dt;const a=f.o.geometry.attributes.position;f.v.forEach((v,i)=>{v[1]-=5*dt;a.setXYZ(i,a.getX(i)+v[0]*dt,Math.max(.1,a.getY(i)+v[1]*dt),a.getZ(i)+v[2]*dt)});a.needsUpdate=true;f.o.material.opacity=1-f.t/1.6;if(f.t>1.6){this.s.remove(f.o);f.o.geometry.dispose();f.o.material.dispose()}return f.t<=1.6});
