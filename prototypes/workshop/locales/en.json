@@ -74,13 +74,15 @@
     "judge": "Judge",
     "arbiter": "Arbiter",
     "numbered": "{{name}} {{n}}",
-    "resting": "Resting"
+    "resting": "Resting",
+    "asleep": "Asleep"
   },
   "idle": {
     "cat": "Sleeping until there is something to check.",
     "judge": "Reviews finished work. Nothing to review right now.",
     "arbiter": "Picks a path at a fork while work is still going on. No forks right now.",
-    "worker": "Resting: no free tasks."
+    "worker": "Resting: no free tasks.",
+    "asleep": "There has been no work for a while, so this gnome lay down for a nap. A new task will wake them up."
   },
   "task": {
     "done": "Task delivered.",

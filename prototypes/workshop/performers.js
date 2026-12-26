@@ -67,6 +67,6 @@ class ShapePerformer{
  do(c){this.cmd=c}
  carried(){return null}
  fit(){return {low:0,back:-.3,mid:0}}
- update(dt){this.t+=dt;const b=this.body,s=Math.sin(this.t*9),w=['walk','run','carry'].includes(this.cmd);b.position.y=w||['approve','call','cheer'].includes(this.cmd)?Math.abs(s)*.16:0;b.rotation.x=['forge','read','inspect','judge','take'].includes(this.cmd)?.12+s*.12:0;b.rotation.z=w?s*.07:this.cmd==='sleep'?1.2:0}
+ update(dt){this.t+=dt;const b=this.body,s=Math.sin(this.t*9),w=['walk','run','carry'].includes(this.cmd);b.position.y=w||['approve','call','cheer'].includes(this.cmd)?Math.abs(s)*.16:0;b.rotation.x=['forge','read','inspect','judge','take'].includes(this.cmd)?.12+s*.12:this.cmd==='sleep'?-1.4:0;b.position.z=this.cmd==='sleep'?.45:0;b.rotation.z=w?s*.07:0}
 }
 export const performer=(passport,model)=>passport.make?new ShapePerformer(passport):new ModelPerformer(passport,model(passport.model),model(passport.clips||passport.model).animations,passport.wear&&model('wardrobe'));

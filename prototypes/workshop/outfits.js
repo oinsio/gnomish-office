@@ -6,6 +6,8 @@ import {PLACE} from './moves.js';
 export const TABLEWARE={light:['desklamp','lantern'],device:['solder','screen','flask'],cup:['tools','pens'],trinket:['spares','mug']};
 /** Лежанки котят: колыбелька, тапок, бочонок и гнездо. В цехе их ставят в этом порядке: сначала самые мягкие, а красное гнездо с ремнём последним. */
 export const CATBEDS=['catbedCradle','catbedSlipper','catbedBarrel','catbedNest'];
+/** Курпешки, на которых спят гномы: с шестерёнками, с кубами и с инструментами. В цехе их стелют по очереди. */
+export const MATS=['matGears','matCubes','matTools'];
 /** Места вещей. Лампа при yaw, равном нулю, тянется влево. */
 // Справа сзади вещей нет: там на стол запрыгивает котёнок, а над дальним углом наклоняется судья. На верстаке для отгрузки прибор ставить некуда.
 const SPOTS={benchCode:{light:{x:-.715,z:-.3,yaw:2},device:{x:.62,z:.56,yaw:-.1},cup:{x:-.56,z:.45},trinket:{x:.2,z:.5}},

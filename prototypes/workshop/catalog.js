@@ -6,10 +6,9 @@
 // Обивка лежит на высоте .5, а top меньше, потому что гном проминает подушку. Иначе он касается её одной точкой и как будто висит в воздухе.
 // Паспорт персонажа:  { model, clips, height или scale, yaw, hide, hat, head, recolor, dye, wear, pelt, moves:{ команда: движение } }
 // Движение: имя в файле, { clip, seated, tools, hands, once, after, rate } или список команд, которые сменяют друг друга. Что значат поля, сказано в moves.js.
-import {make} from './shapes.js';import './brass.js';import {BEDS,TOP} from './bed.js';import {GNOME,SCALE} from './moves.js';import {CATBEDS,TABLEWARE} from './outfits.js';
+import {make} from './shapes.js';import './brass.js';import {BEDS,TOP} from './bed.js';import {SOFAS} from './sofa.js';import {BEDDING,TOP as MAT_TOP} from './mat.js';import {LOUNGE} from './lounge.js';import {GNOME,SCALE} from './moves.js';import {CATBEDS,MATS,TABLEWARE} from './outfits.js';
 
 /** Команды, которые сцена отдаёт гномам: работникам, судье и арбитру. */
-/** Сон сцена гномам пока не отдаёт, он оставлен про запас. */
 export const COMMANDS=['idle','walk','run','carry','jump','take','forge','read','inspect','judge','think','call','approve','refuse','cheer','rest','sleep'];
 /** Команды, которые сцена отдаёт котятам. */
 export const CAT_COMMANDS=['idle','walk','run','jump','inspect','approve','refuse','sleep'];
@@ -17,10 +16,10 @@ export const CAT_COMMANDS=['idle','walk','run','jump','inspect','approve','refus
 export const SEATED=['idle','forge','read','inspect'];
 /** Верстаки: для кода, спецификаций, проверки и отгрузки. */
 export const BENCHES=['benchCode','benchSpec','benchCheck','benchShip'];
-const everyBench=of=>Object.fromEntries(BENCHES.map(role=>[role,of(role)])),everyBed=of=>Object.fromEntries(CATBEDS.map(role=>[role,of(role)]));
+const everyBench=of=>Object.fromEntries(BENCHES.map(role=>[role,of(role)])),everyBed=of=>Object.fromEntries(CATBEDS.map(role=>[role,of(role)])),everyMat=of=>Object.fromEntries(MATS.map(role=>[role,of(role)]));
 /** Роли предметов, из которых собран цех. */
 // top: высота поверхности, на которой сидят или лежат; back: где начинается спинка, если смотреть от середины.
-export const PROPS=['floor','wall','window','doorway',...BENCHES,...Object.values(TABLEWARE).flat(),'barrel','crates','treasure','keg','torch','banner','seat','couch','lowtable','lamp','rug','waitrug',...CATBEDS,'bell','cactus','signpost'];
+export const PROPS=['floor','wall','window','doorway',...BENCHES,...Object.values(TABLEWARE).flat(),'barrel','crates','treasure','keg','torch','banner','seat','judgeseat','couch','lowtable','lamp','rug','waitrug',...MATS,'matstack',...CATBEDS,'bell','cactus','signpost'];
 /** Роли персонажей. Работников несколько, чтобы их можно было отличить друг от друга. */
 export const WORKERS=['workerA','workerB','workerC','workerD','workerE','workerF','workerG','workerH'];
 export const CATS=['catM','catN','catO','cat','catB','catE','catC','catF','catD','catG','catH','catI','catJ','catK','catL'];
@@ -43,10 +42,10 @@ const kaykit={actors:{workerA:barbarian('#d8452e'),workerB:rogue('#2f8f6b'),work
  props:{floor:{model:'floor_wood_large_dark'},wall:{model:'wall'},window:{model:'wall_window_open'},doorway:{model:'wall_doorway'},...everyBench(()=>({model:'table_medium',scale:.85})),
   desklamp:{model:'candle_triple',scale:.6},lantern:{model:'candle_triple',scale:.45},solder:{make:make.anvil},screen:{model:'book_set',scale:.9},flask:{model:'bottle_A_green',scale:.45},tools:{model:'keyring',scale:.7,at:[0,.02,0]},pens:{model:'book_single',scale:.9},spares:{model:'crates_stacked',scale:.12},mug:{model:'barrel_large',scale:.09},
   barrel:{model:'barrel_large',scale:.7},crates:{model:'crates_stacked',scale:.8},treasure:{model:'chest_gold',scale:.9},keg:{model:'keg_decorated',scale:.8},torch:{model:'torch_mounted'},banner:{model:'banner_red'},
-  seat:{top:.42,back:-.3,model:'armchair_pillows'},couch:{top:.42,back:-.3,model:'couch_pillows'},lowtable:{model:'table_low',scale:.55},lamp:{model:'lamp_standing'},rug:{model:'rug_rectangle_A',scale:1.5,tint:'#8a5a78'},waitrug:{model:'rug_oval_A',scale:1.8,tint:'#b0787c'},
+  seat:{top:.42,back:-.3,model:'armchair_pillows'},judgeseat:{top:.42,back:-.3,model:'armchair_pillows',tint:'#8a5560'},...everyMat(()=>({top:.07,model:'rug_rectangle_A',scale:.52,yaw:Math.PI/2,at:[0,0,-.3],tint:'#8a5a78'})),matstack:{model:'crates_stacked',scale:.5},couch:{top:.42,back:-.3,model:'couch_pillows'},lowtable:{model:'table_low',scale:.55},lamp:{model:'lamp_standing'},rug:{model:'rug_rectangle_A',scale:1.5,tint:'#8a5a78'},waitrug:{model:'rug_oval_A',scale:1.8,tint:'#b0787c'},
   ...everyBed(()=>({top:.22,make:make.catbed})),bell:{make:make.bell},signpost:{make:make.signpost},cactus:{model:'cactus_medium_A'}}};
 
-// Набор по рисункам Gnomish Factory: мебель KayKit, а гномы, котята, верстаки, лежанки и кубы свои.
+// Набор по рисункам Gnomish Factory: гномы, котята, верстаки, мебель для отдыха, лежанки и кубы свои, а остальное от KayKit.
 /** Гномы, их гардероб и котёнок лежат отдельными файлами в папке gnomes, их собирает tools/gnomes/build.mjs. */
 export const GNOME_FILES=['boy','girl','elder','wardrobe','kitten'];
 /** Окрасы котят мастерской. Что значат поля, сказано в coat.js. Котята любят свободу, поэтому вещей у них нет. */
@@ -58,14 +57,14 @@ const gnome=(model,own)=>(dye,wear)=>({model,scale:SCALE,dye,moves:GNOME,wear:{.
 const brass={parcel:make.cube,
  actors:{workerA:boy(),workerB:girl(),workerC:boy('#f07a18',{goggles:'head',glass:'yellow',iris:'green',shirt:'plaid',apron:'denim',gloves:'bands',boots:'rubber'}),workerD:girl('#8b3ff0',{goggles:'eyes',glass:'violet',iris:'violet',shirt:'vest',apron:'off',gloves:'strap',boots:'fur'}),workerE:boy('#d0321f',{goggles:'off',iris:'blue',shirt:'work',apron:'short',gloves:'strap',boots:'leather'}),workerF:girl('#eab308',{goggles:'off',iris:'green',shirt:'plaid',apron:'denim',gloves:'bands',boots:'rubber'}),workerG:boy('#0fa38a',{glass:'green',iris:'amber',shirt:'knit',apron:'gear',gloves:'bands',boots:'fur'}),workerH:girl('#f0583f',{glass:'red',iris:'grey',shirt:'work',apron:'short',gloves:'strap',boots:'leather'}),
   judge:elder('#c9ced8',{goggles:'head',glass:'yellow',iris:'brown',shirt:'vest',apron:'medal',gloves:'bands',boots:'fur'}),arbiter:elder(),...Object.fromEntries(CATS.map(k=>[k,{model:'kitten',scale:SCALE,moves:kitten,pelt:PELTS[k]}]))},
- props:{...kaykit.props,...everyBench(role=>({make:make[role]})),...everyBed(role=>({top:TOP,make:BEDS[role]})),...Object.fromEntries(Object.values(TABLEWARE).flat().map(role=>[role,{make:make[role]}])),barrel:{make:make.scrolls},crates:{make:make.chest},treasure:{make:make.vitrine},keg:{make:make.machine,scale:.85},lamp:{make:make.lamp},
-  seat:{top:.42,back:-.3,model:'armchair_pillows',tint:'#7d5a48'},couch:{top:.42,back:-.3,model:'couch_pillows',tint:'#7d5a48'},lowtable:{model:'table_low',scale:.55,tint:'#8a6a5a'},rug:{model:'rug_rectangle_A',scale:1.5,paint:'accent'},waitrug:{model:'rug_oval_A',scale:1.8,paint:'accent'},banner:{model:'banner_red',paint:'accent'}}};
+ props:{...kaykit.props,...everyBench(role=>({make:make[role]})),...everyBed(role=>({top:TOP,make:BEDS[role]})),...Object.fromEntries(Object.values(TABLEWARE).flat().map(role=>[role,{make:make[role]}])),barrel:{make:make.scrolls},crates:{make:make.chest},treasure:{make:make.vitrine},keg:{make:make.machine,scale:.85},...Object.fromEntries(Object.entries(SOFAS).map(([role,make])=>[role,{top:.42,back:-.3,make}])),...everyMat(role=>({top:MAT_TOP,make:BEDDING[role]})),matstack:{make:BEDDING.matstack},...Object.fromEntries(Object.entries(LOUNGE).map(([role,make])=>[role,{make}])),
+  waitrug:{model:'rug_oval_A',scale:1.8,paint:'accent'},banner:{model:'banner_red',paint:'accent'}}};
 
 // Третий набор нарочно не похож на первый: он показывает, что цех работает с любыми моделями.
 const box=(w,h,d,c)=>({make:()=>make.box(w,h,d,c)}),pawn=(c,height)=>({make:()=>make.pawn(c),height});
 const blocks={actors:{workerA:pawn('#d8452e',1.6),workerB:pawn('#2f8f6b',1.6),workerC:pawn('#2f6fb0',1.6),workerD:pawn('#e0a52b',1.6),workerE:pawn('#7a4fa8',1.6),workerF:pawn('#d95d8b',1.6),workerG:pawn('#5f9a3a',1.6),workerH:pawn('#3fa7b5',1.6),judge:pawn('#7a4fc0',1.9),arbiter:pawn('#3fa7b5',1.9),cat:pawn('#ff9b45',.7),...Object.fromEntries(Object.entries(coats).map(([k,c])=>[k,pawn(c.base,.7)]))},
  props:{floor:box(3.96,.1,3.96,'#8d7b6a'),wall:box(4,4,.6,'#5d5470'),window:box(4,3,.6,'#7f76a0'),...everyBench(()=>box(1.7,.85,1.5,'#b98d5f')),desklamp:box(.15,.6,.15,'#ffd88a'),lantern:box(.15,.3,.15,'#ffb84d'),solder:box(.3,.6,.25,'#555b66'),screen:box(.4,.45,.3,'#4f8fb0'),flask:box(.14,.28,.14,'#8f68e6'),tools:box(.15,.3,.15,'#e8c14a'),pens:box(.15,.25,.15,'#eee3c8'),spares:box(.2,.1,.2,'#aab3c4'),mug:box(.12,.12,.12,'#b8683a'),doorway:box(4,1,.6,'#c98b5a'),
-  couch:{top:.5,...box(2.8,.5,1.2,'#8b3f5c')},lowtable:box(1.3,.4,.8,'#b98d5f'),lamp:box(.3,1.6,.3,'#ffd88a'),waitrug:box(4,.16,3,'#a05a3a'),barrel:box(1,1.3,1,'#80552f'),crates:box(1.5,1.6,1.5,'#a87a48'),treasure:box(1.3,1,1,'#e8b93a'),keg:box(2.4,1.5,1.4,'#80552f'),torch:box(.2,.6,.2,'#ff9a3c'),banner:{parts:[{...box(1.2,2,.1,'#c23b3b'),at:[0,1.4,.5]}]},seat:{top:.5,...box(1.4,.5,1.2,'#8b3f5c')},rug:box(3.6,.16,2.4,'#8b3f5c'),...everyBed(()=>({top:.2,...box(1.3,.2,1.3,'#6c8fb8')})),bell:box(.4,1.7,.4,'#e8b93a'),signpost:box(.25,1.9,.25,'#4fb3bf'),cactus:box(.4,.8,.4,'#5f9a55')}};
+  couch:{top:.5,...box(2.8,.5,1.2,'#8b3f5c')},lowtable:box(1.3,.4,.8,'#b98d5f'),lamp:box(.3,1.6,.3,'#ffd88a'),waitrug:box(4,.16,3,'#a05a3a'),barrel:box(1,1.3,1,'#80552f'),crates:box(1.5,1.6,1.5,'#a87a48'),treasure:box(1.3,1,1,'#e8b93a'),keg:box(2.4,1.5,1.4,'#80552f'),torch:box(.2,.6,.2,'#ff9a3c'),banner:{parts:[{...box(1.2,2,.1,'#c23b3b'),at:[0,1.4,.5]}]},seat:{top:.5,...box(1.4,.5,1.2,'#8b3f5c')},judgeseat:{top:.5,...box(1.4,.5,1.2,'#5c2f7a')},...everyMat(()=>({top:.2,...box(1,.2,2.1,'#3f7f8b')})),matstack:box(1.1,.9,.8,'#3f7f8b'),rug:box(3.6,.16,2.4,'#8b3f5c'),...everyBed(()=>({top:.2,...box(1.3,.2,1.3,'#6c8fb8')})),bell:box(.4,1.7,.4,'#e8b93a'),signpost:box(.25,1.9,.25,'#4fb3bf'),cactus:box(.4,.8,.4,'#5f9a55')}};
 
 export const SETS={brass,kaykit,blocks};
 /** Проверка полноты набора: такая же станет тестом в настоящем проекте. */

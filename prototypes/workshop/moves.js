@@ -15,10 +15,12 @@ export const SPEED={walk:2.8,carry:2.4,run:4.8};
 // clip — имя движения в файле. tools — предметы в руках. hands — ладони, левая и правая: fist (кулак), open (раскрыта), thumb (большой палец вверх), write (держит тремя пальцами, как ручку), turn (держит отвёртку).
 // seated — это же движение для гнома, который сидит на полу у куба. holds — в руках куб. shut — глаза закрыты. after — предмет появляется, когда прошла эта доля движения. rate — во сколько раз быстрее показывать движение.
 const own=(clip,o)=>({clip,hands:['fist','fist'],...o}),work=(clip,o)=>own(clip,{seated:clip+'_Floor',...o});
+/** Отдых гнома в секундах: сколько он сидит без работы, прежде чем пойдёт спать, на сколько это время может вырасти и сколько он сидит на курпешке, прежде чем ляжет и прежде чем встанет. */
+export const NAP={after:45,spread:40,lie:1.1,wake:1};
 export const GNOME={
  idle:work('Idle'),walk:own('Walking_A',{rate:1.4}),run:own('Running_A',{rate:1.15}),carry:own('Carry',{rate:1.2,hands:['open','open'],holds:true}),jump:own('Jump',{once:true}),
  take:own('Take',{tools:['card'],after:.46}),hammer:work('Hammer',{tools:['mallet'],hands:['open','fist']}),screw:work('Screw',{tools:['screwdriver'],hands:['open','turn']}),solder:work('Solder',{tools:['welder'],hands:['open','write']}),
  read:work('Read',{tools:['sheet']}),inspect:work('Inspect',{tools:['loupe']}),judge:own('Judge',{tools:['clipboard','pencil'],hands:['fist','write']}),
- think:own('Think'),call:own('Call',{hands:['fist','open']}),approve:own('Approve',{hands:['fist','thumb']}),refuse:own('Refuse',{hands:['open','open']}),cheer:own('Cheer',{hands:['open','open']}),rest:own('Rest',{hands:['open','open']}),sleep:own('Sleep',{hands:['open','open'],shut:true}),
+ think:own('Think'),call:own('Call',{hands:['fist','open']}),approve:own('Approve',{hands:['fist','thumb']}),refuse:own('Refuse',{hands:['open','open']}),cheer:own('Cheer',{hands:['open','open']}),rest:own('Rest',{hands:['open','open']}),sleep:own('Sleep',{hands:['open','open'],shut:true,lies:{low:0,mid:0}}),
  // Кузнечная работа одна, а инструменты меняются: немного молотком, потом отвёрткой, потом паяльником.
  forge:['hammer','screw','solder']};

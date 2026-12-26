@@ -1,5 +1,5 @@
 // План цеха: сколько верстаков на этапе, где стены, диваны и проходы. Ни моделей, ни Three.js здесь нет.
-import {PLACE} from './moves.js';import {CATBEDS,OUTFITS,laid} from './outfits.js';
+import {PLACE} from './moves.js';import {CATBEDS,MATS,OUTFITS,laid} from './outfits.js';
 const DX=3.2,DZ=3.7,up4=v=>Math.ceil(v/4)*4,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /** Рабочее место: где стоит куб, где работает гном, куда встают судья или арбитр и где ждёт котёнок. На полу всё то же, только без верстака. */
@@ -24,20 +24,20 @@ export function layout(stages,cap){
  const last=zones.at(-1).desks.at(-1);put('treasure',last.x,last.z+1.75,0,[1.5,.9]);
  // Слева живут проверяющие: судьи в креслах, котята на лежанках, арбитры у развилки. Спящий котёнок сворачивается клубком, и лежанка повёрнута так, чтобы с главной камеры была видна мордочка.
  const judges=[],cats=[],arbiters=[];let z=B+3.4;put('crates',L+1.9,B+1.9,.2,[1.8,1.8]);
- for(let i=0;i<nj;i++,z+=2.6){judges.push({x:L+2,z,yaw:Math.PI/2});put('seat',L+2,z,Math.PI/2,[1.6,1.8]);const bed={x:L+5.7,z:z+.2,yaw:.3,role:CATBEDS[i%CATBEDS.length]};cats.push(bed);put(bed.role,bed.x,bed.z,bed.yaw,[1.9,1.9])}
- for(let i=0;i<na;i++,z+=3){arbiters.push({x:L+2.6,z:z+.4,yaw:.9});put('signpost',L+3.9,z+.2,.5,[.4,.4])}
+ for(let i=0;i<nj;i++,z+=2.6){judges.push({x:L+2,z,yaw:Math.PI/2,role:'judgeseat',pose:'rest'});put('judgeseat',L+2,z,Math.PI/2,[1.6,1.8]);const bed={x:L+5.7,z:z+.2,yaw:.3,role:CATBEDS[i%CATBEDS.length],pose:'sleep'};cats.push(bed);put(bed.role,bed.x,bed.z,bed.yaw,[1.9,1.9])}
+ for(let i=0;i<na;i++,z+=3){arbiters.push({x:L+2.6,z:z+.4,yaw:.9,pose:'idle'});put('signpost',L+3.9,z+.2,.5,[.4,.4])}
  const door={x:L+1.4,z:D/2-6};
- // Справа отдыхают: кухня и диваны. Ближе к выходу ждут ответа у колокола.
- const R=W/2,rest=[],wait=[];z=B+6.2;put('keg',R-1.9,B+2,0,[2.6,1.6]);put('barrel',R-4.2,B+1.7,0,[1.3,1.3]);
- for(let i=0;i<nl;i++,z+=7){put('rug',R-4.2,z+1.3,Math.PI/2,null,.02);put('couch',R-1.7,z+1.3,-Math.PI/2,[1.7,3]);put('lowtable',R-4.5,z+1.3,Math.PI/2,[.85,1.35]);put('seat',R-4.7,z-1.5,0,[1.7,1.5]);put('seat',R-4.7,z+4.1,Math.PI,[1.7,1.5]);put('lamp',R-1.4,z-1.2,0,[.6,.6]);
-  rest.push({x:R-1.75,z:z+.75,yaw:-Math.PI/2,role:'couch'},{x:R-4.7,z:z-1.45,yaw:0,role:'seat'},{x:R-1.75,z:z+1.85,yaw:-Math.PI/2,role:'couch'},{x:R-4.7,z:z+4.05,yaw:Math.PI,role:'seat'})}
+ // Справа отдыхают: кухня, диваны и курпешки у стены. Гном на курпешке лежит головой к стене и лицом к главной камере. Ближе к выходу ждут ответа у колокола.
+ const R=W/2,rest=[],mats=[],wait=[];z=B+6.2;put('keg',R-1.9,B+2,0,[2.6,1.6]);put('barrel',R-4.2,B+1.7,0,[1.3,1.3]);put('matstack',R-1.15,B+3.9,-Math.PI/2,[.9,1.2]);
+ for(let i=0;i<nl;i++,z+=7){put('rug',R-4.2,z+1.3,Math.PI/2,null,.02);put('couch',R-1.7,z+1.3,-Math.PI/2,[1.7,3]);put('lowtable',R-4.5,z+1.3,Math.PI/2,[1.3,1.3]);put('seat',R-4.7,z-1.5,0,[1.7,1.8]);put('seat',R-4.7,z+4.1,Math.PI,[1.7,1.8]);put('lamp',R-1.4,z-1.2,0,[.6,.6]);
+  for(const at of [3.72,4.84]){const mat={x:R-2,z:z+at,yaw:-Math.PI/2,role:MATS[mats.length%MATS.length],pose:'sleep',flat:true};mats.push(mat);put(mat.role,mat.x,mat.z,mat.yaw,[1.7,1])}
+  rest.push({x:R-1.7,z:z+.72,yaw:-Math.PI/2,role:'couch',pose:'rest'},{x:R-4.7,z:z-1.5,yaw:0,role:'seat',pose:'rest'},{x:R-1.7,z:z+1.88,yaw:-Math.PI/2,role:'couch',pose:'rest'},{x:R-4.7,z:z+4.1,yaw:Math.PI,role:'seat',pose:'rest'})}
  const wz=D/2-1.4-1.7*nw;put('bell',R-1.6,wz-1,-.5,[1.3,.5]);put('cactus',R-5.4,wz-1,0,[.8,.8]);
  for(let r=0;r<nw;r++)for(let c=0;c<3;c++)wait.push({x:R-1.8-c*2.2,z:wz+.6+r*1.7,yaw:-.5});
  put('waitrug',R-3.5,wz+.6+(nw-1)*.85,0,null,.02);
  // У каждого места для отдыха есть точка перед ним: к ней подходят, а потом садятся.
- for(const s of judges)s.role='seat';
- for(const s of [...rest,...judges,...cats])s.front={x:s.x+Math.sin(s.yaw)*1.3,z:s.z+Math.cos(s.yaw)*1.3};
- return {W,D,gears,zones,items,solids,door,judges,cats,arbiters,rest,wait,board:{x:0,z:B+1.9},nav:nav(W,D,solids,zones.flatMap(z=>z.desks.map(d=>d.gnome)))}}
+ for(const s of [...rest,...mats,...judges,...cats]){const step=s.role==='seat'?1.45:1.3;s.front={x:s.x+Math.sin(s.yaw)*step,z:s.z+Math.cos(s.yaw)*step}}
+ return {W,D,gears,zones,items,solids,door,judges,cats,arbiters,rest,mats,wait,board:{x:0,z:B+1.9},nav:nav(W,D,solids,zones.flatMap(z=>z.desks.map(d=>d.gnome)))}}
 
 /** Сетка проходов и поиск пути. soft — места, где стоят работающие гномы: их обходят, если есть другая дорога. */
 function nav(W,D,solids,soft){
