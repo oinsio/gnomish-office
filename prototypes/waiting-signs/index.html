@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Знаки над ждущими задачами. Макет</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&family=Yanone+Kaffeesatz:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1c2a40;--soft:#4f5f77;--panel:#ffffff;--deep:#dfe9f2;--hot:#ff7a2f;--line:#a9b7c9;--chip:#e6edf5;--on:#1c2a40;--onink:#fff;--halo:#ffffffd0;--tag:#ffffffe6}
+:root[data-theme=dark]{color-scheme:dark;--ink:#fff4e2;--soft:#b9c6da;--panel:#1d2b42;--deep:#0a1424;--line:#3a5274;--chip:#2a3d5c;--on:#fff4e2;--onink:#241832;--halo:#0a1424;--tag:#0a1424d0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{display:flex;background:var(--deep);color:var(--ink);font:16px/1.45 "PT Sans",system-ui,sans-serif;overflow:hidden}
+#stage{position:relative;flex:1;height:100%;overflow:hidden}
+#view{position:absolute;inset:0}
+canvas{display:block;outline:none;touch-action:none}
+h1,h2{font-family:"Yanone Kaffeesatz",sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:34px;text-shadow:0 1px 3px var(--halo),0 0 8px var(--halo)}
+h2{font-size:26px}
+header{position:absolute;left:18px;right:18px;top:12px;pointer-events:none}
+header p{margin:2px 0 0;color:var(--soft);font-size:14px;text-shadow:0 1px 3px var(--halo),0 0 6px var(--halo)}
+#bar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#bar div{display:flex;gap:2px;background:var(--panel);border-radius:8px}
+button{font:inherit;color:inherit;min-height:40px;padding:6px 14px;border:0;border-radius:8px;background:var(--panel);cursor:pointer}
+button:hover{background:var(--chip)}
+button[aria-pressed=true]{background:var(--on);color:var(--onink)}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#tags{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#tags div{position:absolute;left:0;top:0;padding:3px 8px 4px;border-radius:6px;background:var(--tag);text-align:center;font:600 18px/1.05 "Yanone Kaffeesatz",sans-serif;white-space:nowrap}
+#tags small{display:block;font:400 12px/1.2 "PT Sans",sans-serif;color:var(--soft)}
+#tags .row{background:var(--on);color:var(--onink);font-size:20px}
+aside{flex:none;width:400px;height:100%;overflow:auto;padding:16px 20px 24px;background:var(--panel);border-left:1px solid var(--line)}
+aside h3{margin:18px 0 6px;font-size:16px}
+aside p{margin:6px 0}
+aside ul{margin:0;padding:0;list-style:none}
+aside li{padding:7px 10px;border-radius:6px;margin-bottom:4px;background:var(--chip);font-size:15px;line-height:1.35}
+.soft{color:var(--soft);font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="view"></div>
+  <div id="tags"></div>
+  <header>
+    <h1>Знаки над ждущими задачами</h1>
+    <p>Одноразовый макет. Зона ожидания цеха, данные выдуманы. Камеру можно вращать мышью.</p>
+  </header>
+  <div id="bar">
+    <div id="themes"><button data-v="light">Светлый цех</button><button data-v="dark">Тёмный цех</button></div>
+    <div id="modes"><button data-v="face">Знак всегда к камере</button><button data-v="spin">Знак поворачивается</button></div>
+    <div id="cams"><button data-v="all">Общий вид</button><button data-v="top">Сверху, как в цехе</button><button data-v="row">Ряд контрольной точки</button></div>
+  </div>
+</div>
+<aside id="reader">
+  <h2>Что услышит программа чтения с экрана</h2>
+  <p class="soft">Фабрика bakery, 10 этапов. Это обычный текст, чтобы выбрать, как цех описывает себя словами.</p>
+
+  <h3>Вариант 1. Список по участкам и зонам</h3>
+  <ul>
+    <li>Цех фабрики bakery. В работе 4 задачи из 6, человека ждут 3 задачи.</li>
+    <li>Участок 1. triage: пусто.</li>
+    <li>Участок 2. plan: задача 174, гном работает у верстака.</li>
+    <li>Участок 3. implement: задача 170, гном работает у верстака. Задача 171, гном работает на полу.</li>
+    <li>Участок 4. test: пусто.</li>
+    <li>Участок 5. review: пусто.</li>
+    <li>Участок 6. docs: задача 168, гном работает у верстака.</li>
+    <li>Участки с 7 по 10: пусто.</li>
+    <li>Зона ожидания: задача 155 ждёт ответа на вопрос, рядом гном. Задача 141 ждёт после сбоя. Задача 163 ждёт на контрольной точке.</li>
+    <li>Отдыхают 2 гнома.</li>
+  </ul>
+
+  <h3>Вариант 2. Список по задачам</h3>
+  <ul>
+    <li>Цех фабрики bakery. В работе 4 задачи из 6, человека ждут 3 задачи.</li>
+    <li>Задача 155: зона ожидания, ждёт ответа на вопрос. Остановилась на участке 5. review. Рядом гном.</li>
+    <li>Задача 141: зона ожидания, ждёт после сбоя. Остановилась на участке 4. test.</li>
+    <li>Задача 163: зона ожидания, ждёт на контрольной точке. Остановилась на участке 2. plan.</li>
+    <li>Задача 168: участок 6. docs, в работе, гном у верстака.</li>
+    <li>Задача 170: участок 3. implement, в работе, гном у верстака.</li>
+    <li>Задача 171: участок 3. implement, в работе, гном на полу.</li>
+    <li>Задача 174: участок 2. plan, в работе, гном у верстака.</li>
+    <li>Отдыхают 2 гнома.</li>
+  </ul>
+  <p class="soft">В первом варианте пустые участки идут подряд, поэтому соседние пустые можно склеивать в одну строку, как участки с 7 по 10. Во втором варианте сначала идут задачи, которые ждут человека.</p>
+</aside>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
