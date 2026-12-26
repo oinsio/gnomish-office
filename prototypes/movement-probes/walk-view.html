@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Проба уступания: вид сверху</title>
+<style>
+body{margin:0;background:#1d1d1d;color:#eee;font:14px sans-serif}
+#bar{padding:6px 10px;display:flex;gap:12px;align-items:center}
+canvas{display:block}
+.k{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:middle;margin:0 4px 0 10px}
+</style>
+</head>
+<body>
+<div id="bar">
+  <select id="run"></select>
+  <input id="time" type="range" min="0" value="0" style="width:400px">
+  <span id="clock"></span>
+  <span><i class="k" style="background:#4caf50"></i>идёт <i class="k" style="background:#ffb300"></i>ждёт <i class="k" style="background:#e53935"></i>идёт сквозь помеху <i class="k" style="background:#90a4ae"></i>стоит на месте <i class="k" style="background:#7e57c2"></i>работает у верстака; чёрная точка внутри: несёт куб</span>
+</div>
+<canvas id="c"></canvas>
+<script type="module">
+// Одноразовая проба. Показывает записи прогонов из run-walk.ts. Адрес: walk-view.html?run=<название>&t=<секунды>
+const data = await (await fetch("/data/walk-traces.json")).json();
+const q = new URLSearchParams(location.search);
+const select = document.getElementById("run");
+for (const name of Object.keys(data)) select.add(new Option(name, name));
+if (q.get("run")) select.value = q.get("run");
+const slider = document.getElementById("time");
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+
+function draw() {
+  const run = data[select.value];
+  const { hall, obstacles, door } = run.plan;
+  const margin = 8;
+  const scale = Math.min((innerWidth - 20) / (hall.width + margin), (innerHeight - 50) / (hall.depth + 2));
+  canvas.width = innerWidth;
+  canvas.height = innerHeight - 40;
+  const X = (x) => (x + hall.width / 2 + margin - 1) * scale;
+  const Z = (z) => (z + hall.depth / 2 + 1) * scale;
+  ctx.fillStyle = "#3b3026";
+  ctx.fillRect(X(-hall.width / 2), Z(-hall.depth / 2), hall.width * scale, hall.depth * scale);
+  ctx.fillStyle = "#6d6d6d";
+  for (const [a, b, c, d] of obstacles) ctx.fillRect(X(a), Z(b), (c - a) * scale, (d - b) * scale);
+  ctx.strokeStyle = "#fff4";
+  for (const g of run.goals) {
+    ctx.beginPath();
+    ctx.arc(X(g.x), Z(g.z), 0.3 * scale, 0, 2 * Math.PI);
+    ctx.stroke();
+  }
+  slider.max = run.trace.length - 1;
+  const frame = run.trace[Math.min(Number(slider.value), run.trace.length - 1)];
+  for (const [x, z, f] of frame.g) {
+    ctx.fillStyle = f & 2 ? "#e53935" : f & 16 ? "#7e57c2" : f & 4 ? "#4caf50" : f & 8 ? "#ffb300" : "#90a4ae";
+    ctx.beginPath();
+    ctx.arc(X(x), Z(z), 0.3 * scale, 0, 2 * Math.PI);
+    ctx.fill();
+    if (f & 1) {
+      ctx.fillStyle = "#000";
+      ctx.beginPath();
+      ctx.arc(X(x), Z(z), 0.12 * scale, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+  }
+  document.getElementById("clock").textContent = `${frame.t.toFixed(1)} с из ${run.trace.at(-1).t.toFixed(1)}; гномов сквозь помеху за прогон: ${run.result.ghosts}`;
+}
+select.onchange = () => { slider.value = 0; draw(); };
+slider.oninput = draw;
+const run = data[select.value];
+if (q.get("t")) slider.max = run.trace.length - 1, slider.value = Math.round(Number(q.get("t")) * 10);
+draw();
+let playing = q.get("play") === "1";
+setInterval(() => { if (!playing) return; slider.value = (Number(slider.value) + 1) % (Number(slider.max) + 1); draw(); }, 100);
+document.addEventListener("keydown", (e) => { if (e.key === " ") playing = !playing; });
+</script>
+</body>
+</html>
