@@ -4,7 +4,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {performer} from './performers.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {make} from './shapes.js';
-import {WORKERS,CATS} from './catalog.js';import {PLACE} from './moves.js';import {ui} from './i18n.js';import {setBench} from './brass.js';import {Outside} from './outside.js';
+import {WORKERS,CATS} from './catalog.js';import {PLACE} from './moves.js';import {cubeLamps} from './cube.js';import {ui} from './i18n.js';import {setBench} from './brass.js';import {Outside} from './outside.js';
 
 export const COLS=['queue','work','wait','done'];
 const FONT='"Yanone Kaffeesatz",sans-serif',texture=cv=>{const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
@@ -15,7 +15,7 @@ export class Scene{
   const s=this.s=new THREE.Scene();s.background=new THREE.Color('#2b1f3d');this.air=new THREE.HemisphereLight('#fff1de','#6a5a78',1.35);this.out=new Outside();s.add(this.air,this.out.g);
   const d=this.sun=new THREE.DirectionalLight('#ffe2b8',2.7);d.castShadow=true;d.shadow.mapSize.set(4096,4096);d.shadow.bias=-.0006;d.shadow.normalBias=.03;s.add(d,d.target);
   const pm=new THREE.PMREMGenerator(r);s.environment=pm.fromScene(new RoomEnvironment(),.04).texture;s.environmentIntensity=.35;
-  this.lamps=[0,1,2,3].map(()=>{const l=new THREE.PointLight('#ffa25c',9,9,1.7);s.add(l);return l});
+  this.lamps=[0,1,2,3].map(()=>{const l=new THREE.PointLight('#ffa25c',9,9,1.7);s.add(l);return l});this.glow=cubeLamps(s,4);
   this.cam=new THREE.PerspectiveCamera(32,1,.1,600);this.ctl=new OrbitControls(this.cam,r.domElement);Object.assign(this.ctl,{enableDamping:true,maxPolarAngle:1.4,minPolarAngle:.15,minDistance:5,maxDistance:320});
   this.ctl.addEventListener('start',()=>{if(this.mode==='walk')return;this.fly=null;this.mode='free';this.onfree?.()});
   const cv=this.cv=document.createElement('canvas');cv.width=1536;cv.height=560;this.tex=texture(cv);
@@ -68,6 +68,7 @@ export class Scene{
   for(const t of sim.tasks){let o=this.parcels[t.n];const p=t.who&&sim.people[t.who],show=p&&(p.carry||t.cube);if(!show){if(o){this.s.remove(o);delete this.parcels[t.n]}continue}
    if(!o){o=this.parcels[t.n]=(this.set.parcel||make.parcel)(t.color,t.n);this.s.add(o)}
    this.move(o,p.carry?this.inHands(p):t.cube,p.carry?p:t.cube,dt)}
+  this.glow(Object.values(this.parcels).filter(o=>o.userData.glow),this.mode==='walk'?this.cam.position:this.ctl.target,dt);
   for(const e of sim.events.splice(0))this.burst(e);
   this.fx=this.fx.filter(f=>{f.t+=dt;const a=f.o.geometry.attributes.position;f.v.forEach((v,i)=>{v[1]-=5*dt;a.setXYZ(i,a.getX(i)+v[0]*dt,Math.max(.1,a.getY(i)+v[1]*dt),a.getZ(i)+v[2]*dt)});a.needsUpdate=true;f.o.material.opacity=1-f.t/1.6;if(f.t>1.6){this.s.remove(f.o);f.o.geometry.dispose();f.o.material.dispose()}return f.t<=1.6});
   this.gears.forEach(k=>k.rotation.z+=k.userData.v*dt);if(sim.dirty){sim.dirty=false;this.paint(sim);this.onchange?.()}

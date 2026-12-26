@@ -1,7 +1,7 @@
 // Логика макета: кто где стоит, что делает и что говорит. Ни Three.js, ни имён моделей, ни готовых фраз здесь нет: фразы заданы ключами, их переводит i18n.js.
-import {layout,workplace} from './layout.js';import {JUMP,SPEED} from './moves.js';
+import {layout,workplace} from './layout.js';import {JUMP,SPEED,CUBE_COLORS} from './moves.js';
 import {titles} from './factories.js';
-const COLORS=['#ff7a2f','#4fb3bf','#f2c14e','#d95d8b','#8fc065','#9d8df1'],TABLE=.85;
+const TABLE=.85;
 const NAMES=24;
 const KIND={worker:{home:'rest',rest:'rest'},cat:{home:'cats',rest:'sleep',name:['who.cat']},judge:{home:'judges',rest:'rest',name:['who.judge']},arbiter:{home:'arbiters',rest:'idle',name:['who.arbiter']}};
 
@@ -29,7 +29,7 @@ export class Sim{
  spawn(kind,at){const n=this.made[kind]++,id=kind+n,base=KIND[kind].name;let look=n;if(kind==='cat'){const used=new Set(Object.values(this.people).filter(p=>p.kind==='cat').map(p=>p.look));look=0;while(used.has(look))look++}
   const p={id,kind,look,num:n+1,name:base||(n<NAMES?['gnome.'+n]:['who.numbered',{name:['gnome.'+n%NAMES],n:1+n/NAMES|0}]),x:at.x,z:at.z,y:0,yaw:at.yaw||0,cmd:'idle',say:null,path:[],task:null,carry:false,low:false,job:0};return this.people[id]=p}
  settle(p,h){p.home=h;h.taken=p.id;p.x=h.x;p.z=h.z;p.yaw=h.yaw;p.cmd=KIND[p.kind].rest;p.free=true;if(h.front)p.seat=h}
- add(title,body='',o={}){const n=++this.num;const t={comments:[],status:'queue',stage:0,attempt:1,fail:{},phase:'',checks:[],...o,n,title,body,color:COLORS[n%COLORS.length]};this.tasks.push(t);this.dirty=true;return t}
+ add(title,body='',o={}){const n=++this.num;const t={comments:[],status:'queue',stage:0,attempt:1,fail:{},phase:'',checks:[],...o,n,title,body,color:CUBE_COLORS[n%CUBE_COLORS.length]};this.tasks.push(t);this.dirty=true;return t}
  fresh(){const t=this.add(...this.more());if(this.rnd()<.45){const i=this.rnd()*this.stages.length|0,s=this.stages[i];t.fail={[i]:this.rnd()*(s.checks.length+(s.judge?1:0))|0}}
   const r=this.rnd(),at=this.rnd()*this.stages.length|0;if(r<.1)t.fork={at,q:'Доделать старый способ или сделать новый?',options:['Доделать старый','Сделать новый'],choice:r<.06?'Доделать старый':null,why:r<.06?'Так просит замысел: менять как можно меньше.':'В замысле об этом ничего не сказано.'};return t}
  wait(s){return new Promise(r=>this.waits.push({t:this.now+s,r}))}
