@@ -1,4 +1,4 @@
-// Лепка гномов: голова, руки, штаны и сумки. Сменные вещи лежат отдельно: goggles.mjs, shirts.mjs, aprons.mjs и boots.mjs.
+// Лепка гномов: голова, руки, штаны и сумки. Сменные вещи лежат отдельно: goggles.mjs, shirts.mjs, aprons.mjs, gloves.mjs и boots.mjs.
 import {clamp,mix,step,smin,smax,cut,sphere,ellipsoid,capsule,box,disc,tube,shell,gear,noise,fbm,random,Frame,hit,V} from './sdf.mjs';import {socket} from './face.mjs';
 import {rgb,put,over,leather,brass,steel,cloth,stitch,thread,buckle,buckleO,LEATHER,DARK,GLOVE,BRASS} from './paint.mjs';import {NECK,KINDS,BELT as BY,belt as beltOf,crease} from './figure.mjs';import {hem} from './motion.mjs';
 const {abs,min,max,sin,cos,sqrt,atan2,PI,exp,floor}=Math;
@@ -78,8 +78,8 @@ export const sculpt=kind=>{const G=KINDS[kind],boy=kind==='boy',girl=kind==='gir
   P.head.beard=beard;add('основа бороды','Head',{f:beard,g:(x,y,z)=>beard(x,y,z)+.003*sin(atan2(x,z)*70+noise(x*12,y*12,z*12)*5),min:[-.36,O-.22,-.08],max:[.36,O+.3,.4],h:.0105,tris:900,k:.7,soft:true,mat:(x,y,z,c,o)=>{put(o,rgb('#c9ccd8'));const s=noise(atan2(x,z)*24,y*6,1);over(o,rgb('#8f97b0'),clamp(.35-s*.5));o.rough=.7}});
   add('рот','Head',{f:(x,y,z)=>ellipsoid(x,y,z,0,O+.052,.268,.062,.03,.04),min:[-.1,O,.18],max:[.1,O+.11,.34],h:.006,tris:160,k:1,soft:true,mat:(x,y,z,c,o)=>{put(o,rgb('#4a1512'));over(o,rgb('#d8715c'),step(O+.045,O+.033,y));over(o,rgb('#f3e6d2'),step(O+.062,O+.066,y)*.9);o.rough=.35}})}
  // ─── Руки ───
- // Рукав закрывает локоть, поэтому голое только запястье между рукавом и крагой.
- const AY=1.286,CUFF=.604,END=.752,arm=(x,y,z)=>capsule(x,y,z,.5,AY,-.01,.68,AY,0,girl?.058:elder?.074:.066,girl?.052:.058);
+ // Рукав закрывает локоть, поэтому голое только запястье между рукавом и крагой. Сама крага лежит в gloves.mjs.
+ const AY=1.286,arm=(x,y,z)=>capsule(x,y,z,.5,AY,-.01,.68,AY,0,girl?.058:elder?.074:.066,girl?.052:.058);
  add('предплечье','Body',{mirror:true,keep:true,f:arm,min:[.4,1.18,-.11],max:[.77,1.4,.11],h:.01,tris:260,k:.8,soft:true,mat:(x,y,z,c,o)=>{put(o,SK);over(o,blush,.14);over(o,lit,clamp(c.n[1])*.25);o.rough=.58}});
  // Ладонь бывает трёх видов: кулак держит рукоять, раскрытая машет и носит куб, у третьей большой палец смотрит вверх. Движение включает нужную.
  const GS=girl?1.08:1.2,hc=[.775,AY,0],glove0=pose=>(x,y,z)=>{const X=(x-hc[0])/GS+.775,Y=(y-AY)/GS,Z=z/GS;let d=smin(box(X,Y,Z,.848,.002,0,.056,.04,.074,.034),capsule(X,Y,Z,.74,0,0,.8,0,0,.05,.05),.05);
@@ -87,12 +87,8 @@ export const sculpt=kind=>{const G=KINDS[kind],boy=kind==='boy',girl=kind==='gir
    return smin(d,smin(capsule(X,Y,Z,.8,-.008,.052,.845,-.014,.108,.034,.029),capsule(X,Y,Z,.845,-.014,.108,.9,-.016,.146,.029,.0235),.012),.022)*GS}
   for(let i=0;i<4;i++){const q=[.063,.022,-.02,-.06][i],s=[.97,1.04,1,.88][i],a=.9+.006*(i===1);let f=smin(capsule(X,Y,Z,a,.008,q,.952*1,-.016*s,q*1.02,.0265*s,.0265*s),capsule(X,Y,Z,.952,-.016*s,q*1.02,.948,-.066*s,q*1.0,.0265*s,.025*s),.012);f=smin(f,capsule(X,Y,Z,.948,-.066*s,q,.9,-.083*s,q*.98,.025*s,.0225*s),.012);d=smin(d,f,.009)}
   let t=pose==='thumb'?smin(capsule(X,Y,Z,.82,-.006,.05,.842,-.004,.115,.036,.031),capsule(X,Y,Z,.842,-.004,.115,.832,.008,.18,.031,.026),.012):smin(capsule(X,Y,Z,.805,-.012,.052,.852,-.034,.1,.034,.029),capsule(X,Y,Z,.852,-.034,.1,.905,-.058,.088,.029,.0245),.012);return smin(d,t,.022)*GS};
- const GR=girl?.062:elder?.076:.07,spread=x=>.026*step(CUFF+.09,CUFF,x)+.006*step(.71,.745,x),gaunt=(x,y,z)=>{const r=sqrt((y-AY)**2+z*z),R=GR+spread(x);return shell((r-R),0,.009,max(CUFF-x,x-END),.006)};
- const gl=pose=>{const palm=glove0(pose);return (x,y,z)=>min(palm(x,y,z),max(sqrt((y-AY)**2+z*z)-GR+.004,.63-x,x-.8))};
+ const gl=pose=>{const palm=glove0(pose);return (x,y,z)=>min(palm(x,y,z),max(sqrt((y-AY)**2+z*z)-G.wrist+.004,.63-x,x-.8))};
  for(const pose of ['fist','open','thumb']){const f=gl(pose);add('перчатка','Hand-'+pose,{mirror:true,sided:true,set:'hand '+pose,keep:true,f:(x,y,z)=>f(x,y,z)-.0035*crease(x,y,z,13)*step(.74,.79,x)*step(.88,.82,x),min:[.58,1.08,-.19],max:[pose==='open'?1.18:1.06,1.42,.28],h:.0072,tris:pose==='open'?2500:2100,k:1,mat:(x,y,z,c,o)=>{leather(o,x,y,z,c,GLOVE);over(o,GLOVE[2],step(.008,-.01,c.cv)*.1)}})}
- add('краги','Body',{mirror:true,keep:true,f:gaunt,g:(x,y,z)=>{const e=min(x-CUFF,END-x);return gaunt(x,y,z)-.004*step(.016,.011,e)+.0035*exp(-((e-.0175)**2)/.000004)},min:[.57,1.14,-.13],max:[.77,1.43,.13],h:.0068,tris:900,k:1.1,mat:(x,y,z,c,o)=>{leather(o,x,y,z,c,girl?LEATHER.map((v,i)=>v.map((q,e)=>mix(q,BRASS[i][e],.3))):LEATHER);const a=atan2(z,y-AY);over(o,thread,stitch(-(x-CUFF)-.008,a*.09)*.8);if(x<CUFF+.013)over(o,BRASS[0],.55)}});
- const bands=girl?[.638,.684,.73]:[.714],cuffB=(x,y,z)=>{const r=sqrt((y-AY)**2+z*z),a=atan2(z,y-AY);let d=9;for(const b of bands){const R=GR+spread(b)+.011;d=min(d,shell(r-R,0,.007,abs(x-b)-(girl?.011:.017),.004));const n=8,s=PI*2/n,k=(a/s-floor(a/s+.5))*s;d=min(d,sphere(x,r*cos(k),r*sin(k),b,R+.006,0,.0088))}const n=6,s=PI*2/n,k=((a+.3)/s-floor((a+.3)/s+.5))*s;return girl?d:min(d,sphere(x,r*cos(k),r*sin(k),CUFF+.034,GR+spread(CUFF+.034)+.009,0,.0095))};
- add('ремешки краг','Body',{mirror:true,keep:true,f:cuffB,min:[.58,1.16,-.13],max:[.76,1.41,.13],h:.0055,tris:girl?1700:1000,k:1.1,mat:(x,y,z,c,o)=>{const r=sqrt((y-AY)**2+z*z);brass(o,x,y,z,c);if(!girl&&c.cv<.35&&x>.66)leather(o,x,y,z,c,DARK)}});
  // ─── Штаны ───
  const LX=.155,leg=(x,y,z)=>{let d=smin(capsule(x,y,z,.118,.86,-.005,LX,.5,.008,girl?.112:.12,girl?.102:.112),ellipsoid(x,y,z,LX+.004,.415,-.004,girl?.115:.128,.085,girl?.12:.136),.06);return d};
  const trousers=(x,y,z)=>{const a=abs(x);let d=smin(ellipsoid(x,y,z,0,.86,0,G.waist*.98,.13,G.waist*.84),leg(a,y,z),.05);return d-.011*crease(y+a*.35,x*1.5,z*1.5,10)*step(.88,.7,y)-.007*crease(y-a*.5,x,z,17)*step(.56,.44,y)};

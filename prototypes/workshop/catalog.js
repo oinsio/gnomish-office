@@ -2,6 +2,8 @@
 // Чтобы заменить модель, меняют только паспорт здесь. Логика и сцена не меняются.
 //
 // Паспорт предмета:   { model, tint, scale, yaw, at:[x,y,z] } | { parts:[…] } | { make }  (make — предмет рисуется кодом)
+// У кресла и дивана ещё есть top и back. До высоты top опускается самая низкая точка сидящего гнома, до глубины back достаёт его спина.
+// Обивка лежит на высоте .5, а top меньше, потому что гном проминает подушку. Иначе он касается её одной точкой и как будто висит в воздухе.
 // Паспорт персонажа:  { model, clips, height или scale, yaw, hide, hat, head, recolor, dye, wear, moves:{ команда: движение } }
 // Движение: имя в файле, { clip, seated, tools, hands, once, after, rate } или список команд, которые сменяют друг друга. Что значат поля, сказано в moves.js.
 import {make} from './shapes.js';import './brass.js';import {GNOME,SCALE} from './moves.js';
@@ -36,19 +38,19 @@ const kaykit={actors:{workerA:barbarian('#d8452e'),workerB:rogue('#2f8f6b'),work
  props:{floor:{model:'floor_wood_large_dark'},wall:{model:'wall'},window:{model:'wall_window_open'},doorway:{model:'wall_doorway'},bench:{model:'table_medium',scale:.85},
   anvil:{make:make.anvil},books:{parts:[{model:'book_set',scale:.9,at:[.4,0,-.55]},{model:'candle_triple',scale:.6,at:[-.65,0,-.55]}]},papers:{parts:[{model:'book_single',yaw:1.2,scale:.9,at:[.6,0,-.5]},{model:'bottle_A_green',scale:.45,at:[-.65,0,-.5]}]},tools:{model:'keyring',scale:.7,at:[.35,.02,-.5]},
   barrel:{model:'barrel_large',scale:.7},crates:{model:'crates_stacked',scale:.8},treasure:{model:'chest_gold',scale:.9},keg:{model:'keg_decorated',scale:.8},torch:{model:'torch_mounted'},banner:{model:'banner_red'},
-  seat:{top:.5,back:-.2,model:'armchair_pillows'},couch:{top:.5,back:-.2,model:'couch_pillows'},lowtable:{model:'table_low',scale:.55},lamp:{model:'lamp_standing'},rug:{model:'rug_rectangle_A',scale:1.5,tint:'#8a5a78'},waitrug:{model:'rug_oval_A',scale:1.8,tint:'#b0787c'},
+  seat:{top:.42,back:-.3,model:'armchair_pillows'},couch:{top:.42,back:-.3,model:'couch_pillows'},lowtable:{model:'table_low',scale:.55},lamp:{model:'lamp_standing'},rug:{model:'rug_rectangle_A',scale:1.5,tint:'#8a5a78'},waitrug:{model:'rug_oval_A',scale:1.8,tint:'#b0787c'},
   catbed:{top:.22,make:make.catbed},bell:{make:make.bell},signpost:{make:make.signpost},cactus:{model:'cactus_medium_A'}}};
 
 // Набор по рисункам Gnomish Factory: мебель KayKit, а гномы, верстаки и кубы свои.
 /** Гномы и их гардероб лежат отдельными файлами в папке gnomes, их собирает tools/gnomes/build.mjs. */
 export const GNOME_FILES=['boy','girl','elder','wardrobe'];
 // dye перекрашивает волосы, wear меняет вещи, цвет стёкол и цвет глаз (выбор перечислен в dress.js). Без них гном остаётся таким, как на рисунке.
-const gnome=(model,own)=>(dye,wear)=>({model,scale:SCALE,dye,moves:GNOME,wear:{...own,...wear}}),boy=gnome('boy',{goggles:'eyes',glass:'clear',iris:'teal',shirt:'linen',apron:'medal',boots:'brass'}),girl=gnome('girl',{goggles:'head',glass:'blue',iris:'hazel',shirt:'linen',apron:'gear',boots:'brass'}),elder=gnome('elder',{goggles:'eyes',glass:'violet',iris:'blue',shirt:'wrap',apron:'pocket',boots:'leather'});
+const gnome=(model,own)=>(dye,wear)=>({model,scale:SCALE,dye,moves:GNOME,wear:{...own,...wear}}),boy=gnome('boy',{goggles:'eyes',glass:'clear',iris:'teal',shirt:'linen',apron:'medal',gloves:'strap',boots:'brass'}),girl=gnome('girl',{goggles:'head',glass:'blue',iris:'hazel',shirt:'linen',apron:'gear',gloves:'bands',boots:'brass'}),elder=gnome('elder',{goggles:'eyes',glass:'violet',iris:'blue',shirt:'wrap',apron:'pocket',gloves:'strap',boots:'leather'});
 const brass={parcel:make.cube,
- actors:{workerA:boy(),workerB:girl(),workerC:boy('#f07a18',{goggles:'head',glass:'yellow',iris:'green',shirt:'plaid',apron:'denim',boots:'rubber'}),workerD:girl('#8b3ff0',{goggles:'eyes',glass:'violet',iris:'violet',shirt:'vest',apron:'off',boots:'fur'}),workerE:boy('#d0321f',{goggles:'off',iris:'blue',shirt:'work',apron:'short',boots:'leather'}),workerF:girl('#eab308',{goggles:'off',iris:'green',shirt:'plaid',apron:'denim',boots:'rubber'}),workerG:boy('#0fa38a',{glass:'green',iris:'amber',shirt:'knit',apron:'gear',boots:'fur'}),workerH:girl('#f0583f',{glass:'red',iris:'grey',shirt:'work',apron:'short',boots:'leather'}),
-  judge:elder('#c9ced8',{goggles:'head',glass:'yellow',iris:'brown',shirt:'vest',apron:'medal',boots:'fur'}),arbiter:elder(),...Object.fromEntries(CATS.map(k=>[k,kaykit.actors[k]]))},
+ actors:{workerA:boy(),workerB:girl(),workerC:boy('#f07a18',{goggles:'head',glass:'yellow',iris:'green',shirt:'plaid',apron:'denim',gloves:'bands',boots:'rubber'}),workerD:girl('#8b3ff0',{goggles:'eyes',glass:'violet',iris:'violet',shirt:'vest',apron:'off',gloves:'strap',boots:'fur'}),workerE:boy('#d0321f',{goggles:'off',iris:'blue',shirt:'work',apron:'short',gloves:'strap',boots:'leather'}),workerF:girl('#eab308',{goggles:'off',iris:'green',shirt:'plaid',apron:'denim',gloves:'bands',boots:'rubber'}),workerG:boy('#0fa38a',{glass:'green',iris:'amber',shirt:'knit',apron:'gear',gloves:'bands',boots:'fur'}),workerH:girl('#f0583f',{glass:'red',iris:'grey',shirt:'work',apron:'short',gloves:'strap',boots:'leather'}),
+  judge:elder('#c9ced8',{goggles:'head',glass:'yellow',iris:'brown',shirt:'vest',apron:'medal',gloves:'bands',boots:'fur'}),arbiter:elder(),...Object.fromEntries(CATS.map(k=>[k,kaykit.actors[k]]))},
  props:{...kaykit.props,bench:{make:make.bench},anvil:{make:make.laser},books:{make:make.terminal},papers:{make:make.blueprint},tools:{make:make.toolcup},barrel:{make:make.scrolls},crates:{make:make.chest},treasure:{make:make.vitrine},keg:{make:make.machine,scale:.85},lamp:{make:make.lamp},
-  seat:{top:.5,back:-.2,model:'armchair_pillows',tint:'#7d5a48'},couch:{top:.5,back:-.2,model:'couch_pillows',tint:'#7d5a48'},lowtable:{model:'table_low',scale:.55,tint:'#8a6a5a'},rug:{model:'rug_rectangle_A',scale:1.5,paint:'accent'},waitrug:{model:'rug_oval_A',scale:1.8,paint:'accent'},banner:{model:'banner_red',paint:'accent'}}};
+  seat:{top:.42,back:-.3,model:'armchair_pillows',tint:'#7d5a48'},couch:{top:.42,back:-.3,model:'couch_pillows',tint:'#7d5a48'},lowtable:{model:'table_low',scale:.55,tint:'#8a6a5a'},rug:{model:'rug_rectangle_A',scale:1.5,paint:'accent'},waitrug:{model:'rug_oval_A',scale:1.8,paint:'accent'},banner:{model:'banner_red',paint:'accent'}}};
 
 // Третий набор нарочно не похож на первый: он показывает, что цех работает с любыми моделями.
 const box=(w,h,d,c)=>({make:()=>make.box(w,h,d,c)}),pawn=(c,height)=>({make:()=>make.pawn(c),height});

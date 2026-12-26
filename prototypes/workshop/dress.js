@@ -4,12 +4,12 @@
 /** Цвета стёкол и то, как они окрашивают глаз за собой. */
 const GLASS={clear:'#a9d3e2',blue:'#2fa9cc',green:'#58c050',violet:'#8f68e6',yellow:'#f4b636',red:'#ea5c44'};
 /** Из чего можно выбрать. goggles — где сидят очки, glass — цвет стёкол, iris — цвет глаз, off — снять. */
-export const WARDROBE={goggles:['eyes','head','off'],glass:Object.keys(GLASS),iris:['teal','blue','violet','green','hazel','amber','brown','grey'],shirt:['linen','wrap','plaid','work','knit','vest'],apron:['medal','gear','pocket','denim','short','off'],boots:['brass','leather','fur','rubber']};
+export const WARDROBE={goggles:['eyes','head','off'],glass:Object.keys(GLASS),iris:['teal','blue','violet','green','hazel','amber','brown','grey'],shirt:['linen','wrap','plaid','work','knit','vest'],apron:['medal','gear','pocket','denim','short','off'],gloves:['strap','bands'],boots:['brass','leather','fur','rubber']};
 /** Где какой глаз и какое стекло на общих картинках. shut — закрытый глаз. Стёкла в верхнем ряду надеты на глаза, в нижнем подняты на лоб. */
 export const EYE_SHEET={cols:3,rows:3,cells:[...WARDROBE.iris,'shut']},GLASS_SHEET={cols:WARDROBE.glass.length,rows:2,cells:['eyes','head'].flatMap(p=>WARDROBE.glass.map(g=>`${p} ${g}`))};
 
 /** Какие сетки гардероба нужны гному kind в наряде outfit. */
-const chosen=(kind,{goggles,boots,apron,shirt})=>new RegExp(`^(Goggles-${goggles}-${kind}(-eye|-glass)?|Boots-${boots}|Apron-${apron}-${kind}|Shirt-${shirt}-${kind})$`);
+const chosen=(kind,{goggles,boots,apron,shirt,gloves})=>new RegExp(`^(Goggles-${goggles}-${kind}(-eye|-glass)?|Boots-${boots}|Apron-${apron}-${kind}|Gloves-${gloves}-${kind}|Shirt-${shirt}-${kind})$`);
 /** Видна ли при этой посадке очков сетка самого гнома. Имя волос перечисляет посадки, для которых они причёсаны; глаза и ладони включает движение. */
 const shown=(name,goggles)=>{const [part,...when]=name.split('-');return part==='Gnome_Hair'?!when.length||when.includes(goggles):!/^Gnome_(Hand|Eyes|Lashes|Lids)$/.test(part)};
 
