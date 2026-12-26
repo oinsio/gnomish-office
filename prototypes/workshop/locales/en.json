@@ -189,6 +189,10 @@
     "blocks": "Rough blocks",
     "saved": "Your choice is remembered in this browser."
   },
+  "clock": {
+    "utc": "UTC",
+    "here": "Local time"
+  },
   "gnome": {
     "0": "Borin",
     "1": "Ryzha",

@@ -4,7 +4,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {performer} from './performers.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {make} from './shapes.js';
-import {WORKERS,CATS,DECOR} from './catalog.js';import {PLACE} from './moves.js';import {cubeLamps} from './cube.js';import {ui} from './i18n.js';import {setBench} from './brass.js';import {Outside} from './outside.js';import {HOURS,named,outlook} from './daytime.js';import {BAY,DOORWAY,arrowPlate,ceiling,cornerBlock,doorLeaf,foundation,setLamps,setRays,setRoom,windowRays,zoneFloor} from './room.js';import {BOARD,CLOCK,boardFrame,clockHands,stageSign} from './wallware.js';
+import {WORKERS,CATS,CLOCK_PAIR,DECOR} from './catalog.js';import {PLACE} from './moves.js';import {cubeLamps} from './cube.js';import {ui} from './i18n.js';import {setBench} from './brass.js';import {Outside} from './outside.js';import {HOURS,named,outlook} from './daytime.js';import {BAY,DOORWAY,arrowPlate,ceiling,cornerBlock,doorLeaf,foundation,setLamps,setRays,setRoom,windowRays,zoneFloor} from './room.js';import {BOARD,boardFrame,stageSign} from './wallware.js';
 
 export const COLS=['queue','work','wait','done'];
 const FONT='"Yanone Kaffeesatz",sans-serif',texture=cv=>{const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
@@ -27,8 +27,7 @@ export class Scene{
  /** Ставит время суток: название из HOURS или час по часам. Небо темнеет и светлеет плавно, а время всегда идёт только вперёд. */
  clock(time,now){const to=HOURS[named(time)]??+time;if(now||this.hour==null||this.calm){this.hour=this.till=to;this.shine();return}this.till=this.hour+((to-this.hour)%24+24)%24;if(this.till-this.hour>23.5)this.till-=24}
  /** Свет в цехе и вид за окном в этот час. */
- shine(){const o=outlook(this.hour),q=this.theme.light,[c,p,at]=o.sun,[up,down,air]=o.air;this.out.set(o);this.sun.color.copy(c);this.sun.intensity=p*q.sun;this.sun.position.set(...at).setLength(this.far);this.air.color.copy(up);this.air.groundColor.copy(down);this.air.intensity=air*q.air;this.s.environmentIntensity=q.shine;this.lamps.forEach(l=>l.intensity=26*o.lamps*q.lamp);setLamps(o.lamps,q.lamp);setRays(o.sunAt.y>-.08?o.sunAt:o.moonAt,o.ray[0],o.ray[1]*q.ray);
-  this.hands?.forEach((h,i)=>h.rotation.z=-(i?o.hour%1:o.hour%12/12)*Math.PI*2)}
+ shine(){const o=outlook(this.hour),q=this.theme.light,[c,p,at]=o.sun,[up,down,air]=o.air;this.out.set(o);this.sun.color.copy(c);this.sun.intensity=p*q.sun;this.sun.position.set(...at).setLength(this.far);this.air.color.copy(up);this.air.groundColor.copy(down);this.air.intensity=air*q.air;this.s.environmentIntensity=q.shine;this.lamps.forEach(l=>l.intensity=26*o.lamps*q.lamp);setLamps(o.lamps,q.lamp);setRays(o.sunAt.y>-.08?o.sunAt:o.moonAt,o.ray[0],o.ray[1]*q.ray)}
  size(){const w=this.el.clientWidth,h=this.el.clientHeight;this.r.setSize(w,h);this.cam.aspect=w/h;this.cam.updateProjectionMatrix();if(this.mode==='all')this.overview(true)}
  lens(f){if(this.cam.fov!==f||this.cam.near!==.5){this.cam.fov=f;this.cam.near=.5;this.cam.updateProjectionMatrix()}}
  /** Как далеко отходит камера, чтобы зал поместился в кадр целиком. */
@@ -46,6 +45,8 @@ export class Scene{
   const place=(into,items,casts=true)=>{const batch=new Map(),at=new THREE.Object3D();for(const i of items){at.position.set(i.x,i.y||0,i.z);at.rotation.y=i.yaw||0;at.updateMatrix();for(const m of kit(i.role)){const k=m.uuid;if(!batch.has(k))batch.set(k,{m,role:i.role,list:[]});batch.get(k).list.push(at.matrix.clone().multiply(m.matrixWorld))}}
    for(const {m,role,list} of batch.values()){const o=new THREE.InstancedMesh(m.geometry,m.material,list.length);list.forEach((x,k)=>o.setMatrixAt(k,x));o.castShadow=casts&&role!=='floor';o.receiveShadow=true;into.add(o)}};
   const nx=W/4,nz=D/4,floor=[];for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)floor.push({role:'floor',x:-W/2+2+i*4,z:-D/2+2+j*4});place(room,[...floor,...L.items]);
+  // Подвижные части колокола, указателей, машины, шестерёнок и часов.
+  this.alive=[];const placeLive=(items,into,casts)=>{for(const i of items){const {live}=set.props[i.role];if(!live)continue;const o=add(live(),into);o.traverse(q=>q.castShadow=casts&&q.isMesh&&!q.material.transparent);o.position.set(i.x,i.y||0,i.z);o.rotation.y=i.yaw||0;this.alive.push({o,role:i.role})}};placeLive(L.items,room,true);
   add(foundation(L));
   // Четыре стены. Та, что загораживает обзор снаружи, прячется; изнутри видны все. Тени стены не бросают, иначе свет в цехе менялся бы от поворота камеры.
   const windows=[];this.walls=[['back',0,-1,nx,0],['front',0,1,nx,Math.PI],['left',-1,0,nz,Math.PI/2],['right',1,0,nz,-Math.PI/2]].map(([side,sx,sz,n,yaw])=>{const g=new THREE.Group(),it=[],blind=[];room.add(g);
@@ -53,8 +54,8 @@ export class Scene{
     it.push({role:door?'doorway':glass?'window':'wall',...at});if(glass){windows.push([x,z,yaw]);if((i+(side==='back'))%3===1)it.push({role:'pots',...at})}else if(free&&!door)blind.push(at);
     // Лампа висит на каждом столбе между кусками стены, кроме углов и места под доской.
     const px=x-Math.cos(yaw)*BAY/2,pz=z+Math.sin(yaw)*BAY/2;if(Math.abs(sx?pz:px)<(sx?D:W)/2-1&&(side!=='back'||Math.abs(px)>5.2))it.push({role:'sconce',x:px,z:pz,yaw})}
-   // Украшения идут от середины стены к углам, чтобы самые заметные висели рядом с доской.
-   blind.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z)).forEach((at,k)=>{const role=DECOR[side][k%DECOR[side].length],once=role==='clock'&&k?'banner':role;it.push({role:once,...at});if(once==='clock'&&set.own)this.hands=clockHands().map((h,i)=>{h.position.set(at.x,CLOCK.y,at.z+CLOCK.z+.005+i*.022);return add(h,g)})});
+   // Украшения идут от середины стены к углам, чтобы самые заметные висели рядом с доской. Ближе всех к ней висят часы, и других часов в цехе нет.
+   const near=side==='back'?CLOCK_PAIR:[];blind.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z)).forEach((at,k)=>it.push({role:near[k]??DECOR[side][(k-near.length)%DECOR[side].length],...at}));placeLive(it,g,false);
    if(side==='back'){const f=add(boardFrame(),g);f.position.z=-D/2+.2;this.board.position.set(0,BOARD.y,-D/2+.2+BOARD.z+.012);g.add(this.board)}
    place(g,it,false);return {g,sx,sz}});
   this.corners=set.own?[[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b])=>{const o=add(cornerBlock());o.position.set(a*(W/2-.2),0,b*(D/2-.2));return {o,a,b}}):[];
@@ -66,8 +67,6 @@ export class Scene{
   add(zoneFloor(L.zones)).position.y=lift;sim.stages.forEach((s,i)=>{const z=L.zones[i],o=add(stageSign(i+1,s.name),roof);o.traverse(q=>q.userData.once=q.isMesh&&!!q.material.emissiveMap);o.position.set(z.x+z.w/2,.42,z.z+.15)});
   // Стрелки показывают, куда задача идёт дальше.
   for(let i=1;i<L.zones.length;i++){const a=L.zones[i-1],b=L.zones[i],same=Math.abs(a.z-b.z)<1,m=add(arrowPlate());m.position.set(same?(a.x<b.x?b.x-.4:a.x-.4):Math.max(b.x,a.x)+Math.min(a.w,b.w)/2,lift+.002,same?a.z+a.d*.5:b.z-.65);m.rotation.y=same?(a.x<b.x?0:Math.PI):-Math.PI/2}
-  // Подвижные части колокола, указателей, машины и шестерёнок.
-  this.alive=L.items.filter(i=>set.props[i.role].live).map(i=>{const o=add(set.props[i.role].live());o.traverse(q=>q.castShadow=q.isMesh&&!q.material.transparent);o.position.set(i.x,i.y||0,i.z);o.rotation.y=i.yaw||0;return {o,role:i.role}});
   const R=Math.hypot(W,D)/2+3;this.far=2*R;Object.assign(this.sun.shadow.camera,{left:-R,right:R,top:R,bottom:-R,far:4*R});this.sun.shadow.camera.updateProjectionMatrix();
   this.lamps.forEach((l,i)=>{l.position.set((i<2?-1:1)*(W/2-4.5),3.2,i%2?L.door.z:-D*.2);l.distance=15});
   this.cam.far=this.out.fit(L,this.reach());this.cam.updateProjectionMatrix();
@@ -87,8 +86,8 @@ export class Scene{
   this.fx=this.fx.filter(f=>{f.t+=dt;const a=f.o.geometry.attributes.position;f.v.forEach((v,i)=>{v[1]-=5*dt;a.setXYZ(i,a.getX(i)+v[0]*dt,Math.max(.1,a.getY(i)+v[1]*dt),a.getZ(i)+v[2]*dt)});a.needsUpdate=true;f.o.material.opacity=1-f.t/1.6;if(f.t>1.6){this.s.remove(f.o);f.o.geometry.dispose();f.o.material.dispose()}return f.t<=1.6});
   this.enliven(sim,dt);this.openDoor(sim,dt);if(sim.dirty){sim.dirty=false;this.paint(sim);this.onchange?.()}
  }
- /** Колокол звонит, пока кто-то ждёт ответа. Шестерёнки крутятся, пока куют код, а флюгер мечется, пока арбитр выбирает. */
- enliven(sim,dt){const folk=Object.values(sim.people),busy={bell:folk.some(p=>p.waiting),gears:folk.some(p=>p.cmd==='forge'),signpost:folk.some(p=>p.kind==='arbiter'&&p.task),machine:true};for(const q of this.alive){const to=busy[q.role]?1:0;q.k=q.k==null?to:q.k+(to-q.k)*(1-Math.exp(-2.5*dt));q.o.userData.live(q.k,this.calm?0:dt)}}
+ /** Колокол звонит, пока кто-то ждёт ответа. Шестерёнки крутятся, пока куют код, а флюгер мечется, пока арбитр выбирает. Часы идут всегда, даже на паузе, потому что время на них настоящее. */
+ enliven(sim,dt){const folk=Object.values(sim.people),busy={bell:folk.some(p=>p.waiting),gears:folk.some(p=>p.cmd==='forge'),signpost:folk.some(p=>p.kind==='arbiter'&&p.task),machine:true};for(const q of this.alive){const to=busy[q.role]?1:0;q.k=q.k==null?to:q.k+(to-q.k)*(1-Math.exp(-2.5*dt));q.o.userData.live(q.k,this.calm?0:dt,this.calm)}}
  /** Дверь ждёт гостя: открывается, когда к ней подходят, и закрывается следом. */
  openDoor(sim,dt){if(!this.leaves.length)return;const {W}=this.L,z=this.L.door.z,near=(x,q)=>Math.hypot(x+W/2,q-z)<2.7,open=Object.values(sim.people).some(p=>near(p.x,p.z))||this.mode==='walk'&&near(this.cam.position.x,this.cam.position.z);this.ajar+=((open?1:0)-this.ajar)*(1-Math.exp(-5*dt));this.leaves.forEach(o=>o.userData.turn(this.ajar*1.75))}
  /** Где сейчас куб, который гном держит в руках: место его дна и поворот. */
