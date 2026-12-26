@@ -1,9 +1,6 @@
 // План цеха: сколько верстаков на этапе, где стены, диваны и проходы. Ни моделей, ни Three.js здесь нет.
-import {PLACE} from './moves.js';
+import {PLACE} from './moves.js';import {OUTFITS,laid} from './outfits.js';
 const DX=3.2,DZ=3.7,up4=v=>Math.ceil(v/4)*4,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-
-/** Предметы, которые стоят на верстаках каждого вида. Если их несколько, верстаки берут их по очереди. На верстаке для отгрузки уже всё занято. */
-const EXTRAS={benchCode:[{role:'anvil',x:.35,z:.45}],benchSpec:[{role:'papers'}],benchCheck:[{role:'books'},{role:'tools'}]};
 
 /** Рабочее место: где стоит куб, где работает гном, куда встают судья или арбитр и где ждёт котёнок. На полу всё то же, только без верстака. */
 export const workplace=(x,z,floor=false)=>{const cube={x:x-.2,y:floor?PLACE.floor:PLACE.top,z:floor?z+.08:z-.46},stand=cube.z-PLACE.reach;return {x,z,floor,cube,gnome:{x:cube.x,z:stand},guest:{x:x+.8,z:stand},cat:floor?{x:x+.95,z:stand+.3}:{x:x+1.6,z:z+.35}}};
@@ -19,10 +16,10 @@ export function layout(stages,cap){
   const w=Math.max(...rows.map(q=>q.reduce((a,z)=>a+z.w+.8,0))),score=Math.max(w+16,Math.max(rows.length*depth+6,need)*1.5);if(!best||score<best.score)best={rows,w,score}}
  const W=up4(best.w+16),D=up4(Math.max(best.rows.length*depth+6,need)),L=-W/2,B=-D/2;
  const items=[],solids=[],put=(role,x,z,yaw=0,size,y=0)=>{items.push({role,x,z,yaw,y});if(size)solids.push([x-size[0]/2,z-size[1]/2,x+size[0]/2,z+size[1]/2])};
- const spare=(D-6-best.rows.length*depth)/best.rows.length;
+ let benches=0;const spare=(D-6-best.rows.length*depth)/best.rows.length;
  best.rows.forEach((row,r)=>{const wide=row.reduce((a,z)=>a+z.w+.8,-.8);let x=-wide/2;for(const z of r%2?[...row].reverse():row){z.x=x;z.z=B+3.4+spare/2+r*(depth+spare);x+=z.w+.8;
   const {bench}=stages[z.i];for(let k=0;k<z.n;k++){const c=k%z.cols,q=Math.floor(k/z.cols),d=workplace(z.x+.5+DX*(c+.5),z.z+2.3+q*DZ);z.desks.push(d);put(bench,d.x,d.z,0,[1.7,1.7]);
-   const extra=EXTRAS[bench]?.[k%EXTRAS[bench].length];if(extra)put(extra.role,d.x+(extra.x||0),d.z+(extra.z||0),Math.PI,null,.87)}}});
+   for(const i of laid(bench,OUTFITS[bench][benches++%OUTFITS[bench].length]))put(i.role,d.x+i.x,d.z+i.z,i.yaw,null,i.y)}}});
  const forge=zones[stages.findIndex(s=>s.cmd==='forge')],gears=forge&&{x:forge.x+forge.w+.3,z:forge.z+.2};if(gears)solids.push([gears.x-.8,gears.z-.3,gears.x+.8,gears.z+.2]);
  const last=zones.at(-1).desks.at(-1);put('treasure',last.x,last.z+1.75,0,[1.5,.9]);
  // Слева живут проверяющие: судьи в креслах, котята на лежанках, арбитры у развилки.

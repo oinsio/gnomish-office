@@ -1,5 +1,5 @@
 // Верстак для проверки: поворотный круг с делениями под кубом, лупа на складном кронштейне, приборы со стрелками и мерный инструмент.
-import {block,bolt,canvas,collar,face,gear,hose,picture,pipe,put,sheet,turn,turned} from './metal.js';
+import {block,bolt,canvas,collar,face,gear,hose,link,picture,pipe,put,sheet,turn,turned} from './metal.js';
 import {BOTH,LEG,TOP,atCorners,beams,bench,body,corners,lantern,leg,plates,rims,ring} from './bench.js';
 
 const top=()=>[...plates([[-.65,-.59,-.05,-.2,'iron'],[-.05,-.59,.65,-.2,'iron'],[-.65,-.2,-.15,.22,'iron'],[-.15,-.2,.65,.22,'iron'],[-.65,.22,.12,.59,'iron'],[.12,.22,.65,.59,'iron']]),
@@ -8,7 +8,7 @@ const top=()=>[...plates([[-.65,-.59,-.05,-.2,'iron'],[-.05,-.59,.65,-.2,'iron']
 const turntable=()=>{const r=.385;return put([...turned('steel',[[.3,-.1],[r+.012,-.075],[r+.012,-.03],[0,-.03]],{n:36,tone:.8}),...turned('brass',[[r+.02,-.034],[r+.02,.012],[r+.012,.02],[r-.028,.02],[r-.034,.012],[r-.034,-.004],[0,-.004]],{n:36}),
  ...Array.from({length:48},(_,i)=>turn(block('steel',[i%4?.012:.022,.002,.004],[r-(i%4?.004:.009),.0205,0],{tone:.1,edge:1}),0,i*Math.PI/24)).flat()],-.2,TOP,-.46)};
 /** Лупа смотрит на куб слева. Гнома и число на кубе она не закрывает. */
-const magnifier=()=>{const joints=[[-.68,.99,.1],[-.73,1.22,.13],[-.7,1.43,.03]],lens=[-.6,1.5,-.1],r=.13,arm=([a,b,c],[x,y,z])=>{const d=[x-a,y-b,z-c],l=Math.hypot(...d);return BOTH.flatMap(s=>put(turn(put(collar('brass',.011,l,{n:8,b:.003}),0,l/2,s*.018),Math.acos(d[1]/l),Math.atan2(d[0],d[2])),a,b,c))};
+const magnifier=()=>{const joints=[[-.68,.99,.1],[-.73,1.22,.13],[-.7,1.43,.03]],lens=[-.6,1.5,-.1],r=.13,arm=(a,b)=>BOTH.flatMap(s=>link('brass',a,b,.011,[s*.018,0,0],{n:8,b:.003}));
  return [...put(turned('brass',[[.085,0],[.085,.02],[.07,.035],[.05,.035],[.05,.055],[.036,.06],[.03,.1],[.024,.11],[0,.11]]),-.68,TOP,.1),...joints.flatMap(p=>[...face(collar('brass',.034,.07,{n:12}),'x',p),...BOTH.flatMap(s=>bolt('steel',.014,[p[0]+s*.035,p[1],p[2]],s>0?'x':'-x'))]),...arm(joints[0],joints[1]),...arm(joints[1],joints[2]),...arm(joints[2],lens),
   ...put(turn([...turned('brass',[[r,-.022],[r+.022,-.022],[r+.028,-.014],[r+.028,.014],[r+.022,.022],[r,.022],[r,-.022]],{n:24}),...turned('glass',[[r,0],[r*.7,.016],[0,.024]],{n:24}),...turned('glass',[[0,-.024],[r*.7,-.016],[r,0]],{n:24}),...[0,1,2,3,4,5].flatMap(i=>bolt('brass',.009,[Math.cos(i*Math.PI/3)*(r+.012),.022,Math.sin(i*Math.PI/3)*(r+.012)],'y',{n:6}))],-.72,.75),...lens)]};
 /** Штангенциркуль и гирьки на подставке. */

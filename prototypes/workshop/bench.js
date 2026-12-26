@@ -1,6 +1,6 @@
 // Общие части верстаков по рисункам Gnomish Factory: мерки, крышка с латунными углами, ноги, инструменты и колба. Из них собраны верстаки в файлах bench-*.js.
 // Лицо верстака смотрит на зрителя, по Z. Гном стоит сзади и ставит куб у дальнего края, в точку (-.2, -.46). Справа от куба, в точке (.5, -.1), стоит котёнок, который запрыгивает на стол с проверкой. Эти два места должны быть свободны.
-import {assemble,block,bolt,collar,face,gear,put,sheet,turn,turned} from './metal.js';
+import {block,bolt,collar,face,gear,item,put,sheet,turn,turned} from './metal.js';
 
 // ─── Мерки ───
 /** Верх крышки чуть ниже .86, где стоит куб. Предметы ставят на .87, поэтому углы не выше .875. Крышка с углами занимает 1.7 на 1.58. */
@@ -33,6 +33,8 @@ export const body=()=>[...block('steel',[1.14,.56,.68],[0,.43,.08],{tone:.6}),..
 export const wrench=(l=.3)=>{const a=l/2,o=[[a+.035,.045],[a+.005,.017],[a-.028,.017],[a-.028,-.017],[a+.005,-.017],[a+.035,-.045],[a-.02,-.055],[a-.07,-.035],[a-.09,-.016],[-a+.06,-.013],[-a+.03,-.03],[-a-.01,-.03],[-a-.03,0],[-a-.01,.03],[-a+.03,.03],[-a+.06,.013],[a-.09,.016],[a-.07,.035],[a-.02,.055]];return sheet('iron',o.reverse(),.026,[[-a+.01,0,.014]])};
 export const handle=(paint,l=.2)=>[...turned(paint,[[0,0],[.022,0],[.03,.012],[.024,l*.4],[.03,l-.02],[.022,l],[0,l]],{n:8}),...put(collar('brass',.026,.03,{n:8}),0,-.01,0),...put(collar('iron',.011,.16,{n:6,b:.003}),0,-.09,0)];
 export const screwBolt=l=>face([...put(collar('iron',.022,.022,{n:6,b:.005}),0,l/2,0),...collar('iron',.011,l,{n:6,b:.002}),...put(collar('iron',.017,.016,{n:6,b:.004}),0,-l/3,0)],'x',[0,.022,0]);
+/** Карандаш стоит остриём вниз. */
+export const pencil=(paint='red')=>[...turned(paint,[[.013,.03],[.013,.2],[0,.2]],{n:6}),...turned('paper',[[.003,.008],[.013,.03]],{n:6}),...turned('steel',[[0,0],[.004,.01]],{n:6,tone:.4}),...put(collar('brass',.0145,.02,{n:6,b:.003}),0,.2,0)];
 /** Свиток стоит торчком. */
 export const scroll=(r=.045,l=.3)=>[...turned('paper',[[r,0],[r,l],[r*.8,l],[r*.8,l-.05],[0,l-.05]],{n:12}),...turned('paper',[[r*.533,l-.1],[r*.533,l-.006],[r*.289,l-.006],[r*.289,l-.05],[0,l-.05]],{n:10}),...put(collar('copper',r+.004,.03,{n:10}),0,l/2,0)];
 /** Колба с двумя кристаллами. */
@@ -42,5 +44,5 @@ export const lantern=()=>[...collar('brass',.088,.05),...put(turned('brass',[[.0
 const smooth=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)};
 /** Под крышкой темно, и чем глубже, тем темнее. У пола детали тоже темнее. */
 const dusk=(x,y,z)=>{const low=.72+.28*smooth(0,.16,y);if(y>.7)return low;const deep=Math.min(.85-Math.abs(x),.79-Math.abs(z)),under=smooth(.4,.7,y)*smooth(.03,.16,deep);return low*(1-.62*smooth(.06,.5,deep))*(1-.35*under)};
-/** Готовый верстак. parts складывает детали один раз, все верстаки этого вида делят их между собой. */
-export const bench=(parts,pictures)=>{let built;return ()=>(built??=assemble(parts(),dusk,pictures))()};
+/** Готовый верстак. */
+export const bench=(parts,pictures)=>item(parts,dusk,pictures);

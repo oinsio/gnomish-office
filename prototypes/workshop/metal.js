@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ─── Краски ───
+/** Эти краски светятся сами: полумрак их не темнит, и тени они не бросают. */
+const GLOWING=['cyan','warm','warmGlass','violet','light'];
 /** Пятна ржавчины и патины. Они зависят от места на предмете, а у каждого стоящего в цехе предмета свои. */
 const STAINS=`uniform vec3 stain;uniform float much;varying vec3 vSpot;
 float grain(vec3 p){p=fract(p*.3183099+.1)*17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -22,7 +24,8 @@ const gem=color=>new THREE.MeshStandardMaterial({color,vertexColors:true,roughne
 const PAINTS={
  steel:worn('#50413e',{stain:'#7a4722',much:.34}),brass:worn('#aa6a20',{stain:'#4a2c14',much:.4}),bronze:worn('#84501f',{stain:'#3d2a22',much:.46}),copper:worn('#b4562a',{stain:'#5f2f1e',much:.3,roughness:.3}),iron:worn('#7f7d86',{stain:'#4a4446',much:.3,roughness:.3,metalness:.6}),
  rubber:worn('#3b3338',{stain:'#2a2428',much:.2,roughness:.5,metalness:.25}),wood:worn('#8a5630',{stain:'#5d3a20',much:.4,roughness:.7,metalness:0}),paper:worn('#d3ae6e',{stain:'#a67c42',much:.3,roughness:.9,metalness:0,side:THREE.DoubleSide}),red:worn('#c8321f',{stain:'#8e2417',much:.2,metalness:0}),
- ruby:gem('#a3170d'),emerald:gem('#0f7d3c'),cyan:shining('#01315f','#17b6ff'),glass:new THREE.MeshStandardMaterial({color:'#9fe8ff',vertexColors:true,transparent:true,opacity:.2,roughness:.08,metalness:.1,depthWrite:false})};
+ ruby:gem('#a3170d'),emerald:gem('#0f7d3c'),cyan:shining('#01315f','#17b6ff'),warm:shining('#e06400','#ffc42e'),light:new THREE.MeshBasicMaterial({color:'#ff9a3c',vertexColors:true,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false}),violet:shining('#35108a','#b57bff'),cyanPaint:worn('#1f8fb8',{stain:'#125a78',much:.2,metalness:0}),glass:new THREE.MeshStandardMaterial({color:'#9fe8ff',vertexColors:true,transparent:true,opacity:.2,roughness:.08,metalness:.1,depthWrite:false}),
+ warmGlass:new THREE.MeshStandardMaterial({color:'#ffb02e',vertexColors:true,transparent:true,opacity:.7,roughness:.1,metalness:0,emissive:'#ff6200',emissiveIntensity:1.3,depthWrite:false})};
 
 // ─── Формы ───
 const Y=new THREE.Vector3(0,1,0),v3=a=>new THREE.Vector3(...a);
@@ -48,6 +51,8 @@ export const turn=(part,x=0,y=0,z=0)=>(part.forEach(([,g])=>{if(x)g.rotateX(x);i
 /** Поворачивает деталь, у которой верх смотрит по Y, в сторону side и ставит в точку at. */
 const SIDE={x:[0,0,-Math.PI/2],'-x':[0,0,Math.PI/2],y:[],'-y':[Math.PI],z:[Math.PI/2],'-z':[-Math.PI/2]};
 export const face=(part,side,at=[0,0,0])=>put(turn(part,...SIDE[side]),...at);
+/** Стержень от точки a до точки b. offset сдвигает его вбок. */
+export const link=(paint,a,b,r,offset=[0,0,0],o)=>{const d=b.map((v,i)=>v-a[i]),l=Math.hypot(...d);return put(turn(put(collar(paint,r,l,o),0,l/2,0),Math.acos(d[1]/l),Math.atan2(d[0],d[2])),...a.map((v,i)=>v+offset[i]))};
 /** Болт с тёмным ободком: на рисунках детали обведены. */
 export const bolt=(paint,r,at,side='y',{n=8,tone=1.25}={})=>face([...turned(paint,[[r*1.32,.0015],[0,.0015]],{n:Math.max(n,10),tone:.07}),...turned(paint,[[r,0],[r*.94,r*.3],[r*.66,r*.56],[0,r*.7]],{n,tone,edge:1.25})],side,at);
 /** Вырезает деталь по контуру, лицом к Z, середина толщины в нуле. Фаски яркие, а торцы тёмные. */
@@ -77,13 +82,17 @@ export const pipe=(paint,points,{r=.035,bend=.08,n=10,rings='brass'}={})=>{const
 export const wheel=(paint,r,{thick=r*.13,spokes=5,n=18}={})=>[...turned(paint,Array.from({length:9},(_,i)=>{const a=-i/4*Math.PI;return [r+Math.cos(a)*thick,-Math.sin(a)*thick]}).reverse(),{n,edge:1}),...Array.from({length:spokes},(_,i)=>turn(face(collar(paint,thick*.6,r,{n:6,b:.002}),'x',[r/2,0,0]),0,i*Math.PI*2/spokes)).flat(),...collar(paint,r*.26,thick*2.6),...bolt(paint,r*.13,[0,thick*1.3,0])];
 /** Плоская деталь по контуру, лежит лицом вверх. Отверстие — круг [x, y, радиус] или контур из точек. */
 export const sheet=(paint,outline,depth,holes=[])=>{const s=new THREE.Shape(outline.map(p=>new THREE.Vector2(...p)));s.holes=holes.map(h=>h[0].length?new THREE.Path(h.map(p=>new THREE.Vector2(...p))):new THREE.Path().absarc(...h,0,Math.PI*2,true));return [[paint,cutOut(s,depth,.004).rotateX(-Math.PI/2).translate(0,depth/2,0)]]};
+/** Пятно света на столе: в середине яркое, к краю гаснет. */
+export const pool=r=>{const g=new THREE.RingGeometry(0,r,28,5).rotateX(-Math.PI/2).toNonIndexed(),p=g.attributes.position;g.deleteAttribute('uv');g.setAttribute('color',new THREE.Float32BufferAttribute(Array.from({length:p.count},(_,i)=>{const k=(1-Math.min(1,Math.hypot(p.getX(i),p.getZ(i))/r))**1.5;return [k,k,k]}).flat(),3));return [['light',g]]};
 // ─── Рисунки ───
-/** Краска с рисунком: draw рисует на холсте w на h. Прозрачные места рисунка вырезаны. */
-export const picture=(w,h,draw,o={})=>()=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=8;return new THREE.MeshStandardMaterial({map,vertexColors:true,alphaTest:.5,side:THREE.DoubleSide,roughness:.85,metalness:0,...o})};
+/** Краска с рисунком: draw рисует на холсте w на h. Прозрачные места рисунка вырезаны. glow говорит, как ярко рисунок светится. */
+export const picture=(w,h,draw,{glow=0,...o}={})=>()=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=8;return new THREE.MeshStandardMaterial({map,vertexColors:true,alphaTest:.5,side:THREE.DoubleSide,roughness:.85,metalness:0,...glow&&{emissive:'#ffffff',emissiveMap:map,emissiveIntensity:glow},...o})};
 /** Тонкий лист с рисунком или обычной краской. bend(x, z) возвращает место точки листа, который лежит плашмя и занимает w на d. */
 export const canvas=(paint,w,d,bend=(x,z)=>[x,0,z],[nx,nz]=[1,1])=>{const g=new THREE.PlaneGeometry(w,d,nx,nz).rotateX(-Math.PI/2),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setXYZ(i,...bend(p.getX(i),p.getZ(i)));g.computeVertexNormals();const q=g.toNonIndexed();if(paint in PAINTS)q.deleteAttribute('uv');q.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count*3).fill(1),3));return [[paint,q]]};
 // ─── Сборка ───
 /** Складывает детали в предмет. dusk(x,y,z) говорит, сколько света доходит до точки: под крышкой и у пола темнее. pictures добавляет к краскам рисунки, которые нужны только этому предмету. */
 export const assemble=(parts,dusk,pictures={})=>{const bins=new Map();for(const [paint,g] of parts){if(!bins.has(paint))bins.set(paint,[]);bins.get(paint).push(g)}
- const made=[...bins].map(([paint,list])=>{const g=mergeGeometries(list);if(dusk&&paint!=='cyan'){const p=g.attributes.position,c=g.attributes.color;for(let i=0;i<p.count;i++){const k=dusk(p.getX(i),p.getY(i),p.getZ(i));c.setXYZ(i,c.getX(i)*k,c.getY(i)*k,c.getZ(i)*k)}}return [g,PAINTS[paint]??pictures[paint](),paint]});
- return ()=>{const o=new THREE.Group();for(const [g,m,paint] of made){const q=new THREE.Mesh(g,m);q.castShadow=!['cyan','glass'].includes(paint);q.receiveShadow=true;o.add(q)}return o}};
+ const made=[...bins].map(([paint,list])=>{const g=mergeGeometries(list);if(dusk&&!GLOWING.includes(paint)){const p=g.attributes.position,c=g.attributes.color;for(let i=0;i<p.count;i++){const k=dusk(p.getX(i),p.getY(i),p.getZ(i));c.setXYZ(i,c.getX(i)*k,c.getY(i)*k,c.getZ(i)*k)}}return [g,PAINTS[paint]??pictures[paint](),paint]});
+ return ()=>{const o=new THREE.Group();for(const [g,m,paint] of made){const q=new THREE.Mesh(g,m);q.castShadow=![...GLOWING,'glass'].includes(paint);q.receiveShadow=true;o.add(q)}return o}};
+/** Готовый предмет. parts складывает детали один раз, все одинаковые предметы делят их между собой. */
+export const item=(parts,dusk,pictures)=>{let built;return ()=>(built??=assemble(parts(),dusk,pictures))()};

@@ -1,6 +1,6 @@
 // Верстак для спецификаций: деревянный чертёжный стол с большим чертежом, ящиками для листов и ячейками для свитков.
 import {block,bolt,canvas,collar,face,gear,hose,picture,pipe,put,sheet,turn,turned,wheel} from './metal.js';
-import {BOTH,EDGE,LEG,TOP,atCorners,beams,bench,body,corners,leg,plates,rims,ring,scroll} from './bench.js';
+import {BOTH,EDGE,LEG,TOP,atCorners,beams,bench,body,corners,leg,pencil,plates,rims,ring,scroll} from './bench.js';
 
 // ─── Чертёж ───
 const INK='#2b5da6',line=(x,points)=>{x.beginPath();points.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.stroke()};
@@ -26,8 +26,7 @@ const plan=()=>{const w=.86,d=.74,a=-.07,over=EDGE.z+.012,curl=(x,z)=>{const k=M
 // ─── Чертёжные инструменты ───
 const square=()=>{const o=[[0,0],[.34,0],[0,.22]],hole=[[.05,.045],[.05,.125],[.17,.045]];return [...sheet('brass',o,.014,[hole]),...Array.from({length:11},(_,i)=>block('steel',[.004,.002,i%5?.014:.024],[.03+i*.026,.0145,-(i%5?.007:.012)],{tone:.15,edge:1})).flat()]};
 const dividers=()=>[...BOTH.flatMap(s=>turn(put(face(turned('iron',[[.003,0],[.011,.05],[.011,.24],[0,.24]],{n:6}),'-x',[.24,.014,0])),0,s*.17)),...put(collar('brass',.024,.03,{n:10}),.012,.015,0),...face(collar('brass',.009,.06,{n:8,b:.003}),'x',[-.03,.015,0])];
-const pencil=()=>face([...turned('red',[[.013,.03],[.013,.2],[0,.2]],{n:6}),...turned('paper',[[.003,.008],[.013,.03]],{n:6}),...turned('steel',[[0,0],[.004,.01]],{n:6,tone:.4}),...put(collar('brass',.0145,.02,{n:6,b:.003}),0,.2,0)],'x',[0,.013,0]);
-const onTop=()=>[...plan(),...put(turn(square(),0,.25),-.02,TOP+.008,.66),...put(turn(dividers(),0,-1.4),-.53,TOP,.36),...put(turn(pencil(),0,-.5),.08,TOP+.008,.13)];
+const onTop=()=>[...plan(),...put(turn(square(),0,.25),-.02,TOP+.008,.66),...put(turn(dividers(),0,-1.4),-.53,TOP,.36),...put(turn(face(pencil(),'x',[0,.013,0]),0,-.5),.08,TOP+.008,.13)];
 // ─── Крышка и рама ───
 const top=()=>[...plates([[-.65,-.59,.18,-.3,'wood'],[.18,-.59,.65,-.3,'wood'],[-.65,-.3,-.22,0,'wood'],[-.22,-.3,.65,0,'wood'],[-.65,0,.3,.3,'wood'],[.3,0,.65,.3,'wood'],[-.65,.3,-.1,.59,'wood'],[-.1,.3,.65,.59,'wood']]),
  ...rims([[['brass',.16,1],['steel',.88,4],['brass',.16,1]],[['brass',.24,1],['steel',.6,3],['brass',.24,1]],[['steel',.6,3],['steel',.6,3]],[['brass',.24,1],['steel',.6,3],['brass',.24,1]]]),...corners()];
