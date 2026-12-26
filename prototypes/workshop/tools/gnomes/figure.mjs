@@ -9,12 +9,14 @@ const TAIL=[[-.02,.645,-.235],[-.075,.815,-.315],[-.165,.915,-.41],[-.28,.88,-.5
 export const tailLine=curve(TAIL);
 export const KINDS={
  boy:{name:'Зелёный гном',hand:1.2,trousers:'#3d4766',hair:['#183a02','#4f8c02','#b2dc12','#2fc48c'],arm:.1,belly:0,jaw:.24,nose:.051,shoulder:.15,wrist:.07,waist:.222,skin:'#d98a5e'},
- girl:{name:'Розовая гномиха',hand:1.08,trousers:'#5f5742',hair:['#46052c','#bb1160','#f24fa0','#b43ae6'],arm:.088,belly:0,jaw:.222,nose:.041,shoulder:.135,wrist:.062,waist:.2,bust:.074,skin:'#dc875b',tail:[0,.25,.5,.75,1].map(tailLine)},
+ girl:{name:'Розовая гномиха',hand:1.08,trousers:'#5f5742',hair:['#46052c','#bb1160','#f24fa0','#b43ae6'],arm:.088,belly:0,jaw:.222,nose:.041,shoulder:.135,wrist:.062,waist:.2,bust:.06,spread:1,skin:'#dc875b',tail:[0,.25,.5,.75,1].map(tailLine)},
  elder:{name:'Синий гном с бородой',hand:1.2,trousers:'#38405a',hair:['#031250','#0640d6','#3a92ff','#30bcff'],arm:.108,belly:.06,jaw:.272,nose:.072,shoulder:.165,wrist:.076,waist:.24,skin:'#cf7e55'}};
-/** Женская грудь под одеждой: на сколько в точке (x, y) она выдвигает ткань вперёд. bust — на сколько всего. Ложбинка мелкая, потому что ткань и кожа фартука натянуты и в неё не проваливаются. */
-const swell=({bust},x,y)=>{const dome=s=>{const u=max(0,1-((x-s*.083)/.13)**2-((y-1.11)/(y>1.11?.14:.115))**2);return u*u*(2-u)};return bust*(1-(1-dome(1))*(1-dome(-1)))},ahead=z=>step(-.06,.1,z);
-/** Добавляет фигуре f грудь. Точки уходят только вперёд, поэтому лямки и карманы на груди не растягиваются вширь, а спина остаётся прежней. */
-const busty=(G,f)=>G.bust?(x,y,z)=>f(x,y,z-swell(G,x,y)*ahead(z)):f;
+/** Женская грудь под одеждой: на сколько в точке (x, y) она выдвигает ткань вперёд. bust — на сколько всего, spread — во сколько раз дальше она отводит бок в сторону. Ложбинка мелкая, потому что ткань и кожа фартука натянуты и в неё не проваливаются. Низ груди заметно выше пояса, иначе она сливается с животом. */
+const swell=({bust},x,y)=>{const dome=s=>{const u=max(0,1-((x-s*.1)/.152)**2-((y-1.155)/(y>1.155?.11:.092))**2);return u*u*(2-u)};return bust*(1-(1-dome(1))*(1-dome(-1)))},ahead=z=>step(-.06,.1,z);
+/** Сдвиг точки, которая оказалась в (x, y, z): откуда грудь её выдвинула. Бока уходят ещё и в стороны, иначе спереди грудь не видна. Ближе к середине этот сдвиг почти пропадает, поэтому лямки и карманы остаются ровными. Спина не меняется. */
+const push=(G,[x,y,z])=>{const h=swell(G,x,y)*ahead(z);return [h*G.spread*(x/G.waist)**3,0,h]};
+/** Добавляет фигуре f грудь. */
+const busty=(G,f)=>G.bust?(...p)=>f(...V.sub(p,push(G,p))):f;
 /** Туловище в рубашке без складок и без груди. */
 const trim=G=>(x,y,z)=>{const Z=z*1.2,r=G.waist;let d=capsule(x,y,Z,0,.86,0,0,1.16,0,r,r*.95);if(G.belly)d=smin(d,ellipsoid(x,y,z,0,1.0,.045,.262,.2,.235),.1);d=smin(d,capsule(abs(x),y,z,0,1.235,-.015,G.shoulder,1.232,-.015,.094),.11);return smin(d,capsule(x,y,z,0,1.2,-.02,0,NECK-.07,-.02,.105,.1),.07)};
 /** Туловище в рубашке без складок. */
@@ -35,7 +37,7 @@ export const crease=(u,v,w,k)=>{const q=noise(u*k,v*3.2,w*3.2)+.5*noise(u*k*1.9+
 export const fit=(from,to)=>q=>{const d=from(...q);let p=q;for(let i=0;i<14;i++){const e=to(...p)-d;if(abs(e)<.0002)break;p=V.sub(p,V.mul(grad(to,...p,.004),e))}return p};
 /** Переносит вещь с зелёного гнома на гнома G: on туда, back обратно. shape строит фигуру по меркам. */
 export const fitting=(shape,G)=>{const body=shape(KINDS.boy),flat=shape({...G,bust:0}),on=fit(body,flat),back=fit(flat,body);if(!G.bust)return {on,back};
- return {on:q=>{const [x,y,z]=on(q),h=swell(G,x,y);let Z=z;for(let i=0;i<16;i++)Z=z+h*ahead(Z);return [x,y,Z]},back:([x,y,z])=>back([x,y,z-swell(G,x,y)*ahead(z)])}};
+ return {on:q=>{const flat=on(q);let p=flat;for(let i=0;i<24;i++)p=V.add(flat,push(G,p));return p},back:p=>back(V.sub(p,push(G,p)))}};
 export const BELT=.935;
 /** Пояс: полоса вокруг таза. */
 export const belt=G=>{const body=torso(G),hip=(x,y,z)=>min(body(x,y,z),ellipsoid(x,y,z,0,.86,0,G.waist*.98,.13,G.waist*.84));return (x,y,z)=>shell(hip(x,mix(BELT,y,.25),z),.034,.011,abs(y-BELT-z*.05)-.037,.006)};
