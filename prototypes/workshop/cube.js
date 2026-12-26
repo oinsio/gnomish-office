@@ -87,9 +87,9 @@ const overGlow=m=>(m.transparent=true,m),GLOW=1,CUBE=2;
 /** Куб задачи с номером. Пятно света под ним лежит в userData.pool: пока куб несут, стола под ним нет, и пятно надо спрятать. */
 export const taskCube=(color,text)=>{const g=new THREE.Group(),add=(geo,m,order)=>{const o=new THREE.Mesh(geo,m);o.renderOrder=order;g.add(o);return o},part=(geo,m)=>add(geo,overGlow(m),CUBE),body=part(frame(),metal(color));body.castShadow=body.receiveShadow=true;part(walls(),shining(color)).castShadow=true;part(labels(),number(color,text));
  const light=(geo,m,y)=>{const o=add(geo,m,GLOW);o.position.y=y;o.onBeforeRender=()=>{m.uniforms.time.value=performance.now()/1000};return o};light(sheetGeo(),sheet(color),HALF);g.userData.pool=light(poolGeo(),pool(color),POOL);g.userData.glow=color;return g};
-const plain=once(c=>[metal(c),shining(c)].map(m=>{const q=m.clone();q.transparent=false;return q}));
-/** Кубы без номера, которые лежат в сундуке или стоят за стеклом: части для сборки предмета. Место куба — [размер, x, y середины, z]. */
-export const spareCubes=(color,...places)=>{const put=g=>places.map(([s,x,y,z])=>g.clone().translate(0,-HALF,0).scale(s/.5,s/.5,s/.5).translate(x,y,z)),full=mergeGeometries([walls(),lid()]),[steel,glass]=plain(color);return [[steel,...put(frame())],[glass,...put(full)]]};
+const plain=(c,light)=>[metal(c),shining(c)].map((m,i)=>{const q=m.clone();q.transparent=false;if(i)q.color.setScalar(light);return q});
+/** Кубы без номера, которые лежат в сундуке или стоят за стеклом: части для сборки предмета. Место куба — [размер, x, y середины, z, поворот]. light говорит, насколько ярко куб светится: 1, как у задачи, а меньше, если задачи в нём ещё нет. */
+export const spareCubes=(color,places,light=1)=>{const put=g=>places.map(([s,x,y,z,yaw=0])=>g.clone().translate(0,-HALF,0).scale(s/.5,s/.5,s/.5).rotateY(yaw).translate(x,y,z)),full=mergeGeometries([walls(),lid()]),[steel,glass]=plain(color,light);return [[steel,...put(frame())],[glass,...put(full)]]};
 /** Настоящий свет дорог, поэтому ламп несколько на весь цех, и они светят из кубов, ближайших к точке near. Уходя к другому кубу, лампа плавно гаснет. */
 export const cubeLamps=(scene,count)=>{const lamps=Array.from({length:count},()=>{const l=new THREE.PointLight('#ffffff',0,1.5,1);scene.add(l);return l}),POWER=.22,at=new THREE.Vector3(),owner=new Map();
  return (cubes,near,dt)=>{const far=o=>o.getWorldPosition(at).distanceToSquared(near),best=cubes.map(o=>[far(o),o]).sort((a,b)=>a[0]-b[0]).slice(0,count).map(q=>q[1]);

@@ -17,6 +17,7 @@ export class Walk{
  /** Что перед посетителем: задача, персонаж, доска или свободное место для отдыха. */
  near(sim){if(this.seat)return {text:ui('walk.stand'),act:'stand'};let best=null,bs=1e9;const s=Math.sin(this.yaw),c=Math.cos(this.yaw),look=(x,z,r,o)=>{const dx=x-this.x,dz=z-this.z,d=Math.hypot(dx,dz);if(d>r)return;const a=(dx*s+dz*c)/(d||1);if(a<.75)return;const k=d*(2.2-a);if(k<bs){bs=k;best=o}};
   for(const t of sim.tasks)if(t.desk&&!t.moving&&t.status==='work')look(t.desk.x,t.desk.z,3,{text:ui('walk.task',{n:t.n}),task:t});
+  for(const t of sim.shown)if(t.cube)look(t.cube.x,t.cube.z,2.2,{text:ui('walk.task',{n:t.n}),task:t});
   for(const p of Object.values(sim.people))if(p.waiting)look(p.x,p.z,3.2,{text:ui('walk.answer',{name:p.name}),task:p.task});else if(!p.task)look(p.x,p.z,2.4,{text:ui('walk.meet',{name:p.name}),person:p.id});
   for(const h of sim.L.rest)if(!h.taken)look(h.x,h.z,2.6,{text:ui(h.role==='couch'?'walk.sitCouch':'walk.sitSeat'),seat:h});
   if(Math.abs(this.x)<5.5&&this.z<sim.L.board.z+3&&c<-.6)look(this.x+s,this.z+c,9,{text:ui('walk.board'),board:true});return best}

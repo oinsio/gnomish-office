@@ -1,5 +1,5 @@
 // План цеха: сколько верстаков на этапе, где стены, диваны и проходы. Ни моделей, ни Three.js здесь нет.
-import {PLACE} from './moves.js';import {CATBEDS,MATS,OUTFITS,laid} from './outfits.js';
+import {PLACE,SHOWCASE} from './moves.js';import {CATBEDS,MATS,OUTFITS,laid} from './outfits.js';
 const DX=3.2,DZ=3.7,up4=v=>Math.ceil(v/4)*4,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /** Рабочее место: где стоит куб, где работает гном, куда встают судья или арбитр и где ждёт котёнок. На полу всё то же, только без верстака. */
@@ -10,7 +10,7 @@ export function layout(stages,cap){
  const sum=stages.reduce((a,s)=>a+s.sec,0),deep=cap<=10?1:cap<=40?2:3,depth=deep*DZ+2.6;
  // Чем дольше этап, тем больше задач на нём скапливается, поэтому верстаков там больше.
  const zones=stages.map((s,i)=>{const n=Math.max(1,Math.ceil(cap*s.sec/sum*1.25)),cols=Math.ceil(n/deep);return {i,n,cols,w:cols*DX+1,d:depth-1.3,desks:[]}});
- const nj=clamp(Math.ceil(cap/7),1,5),na=clamp(Math.ceil(cap/15),1,3),nl=clamp(Math.ceil(cap/8),1,3),nw=clamp(Math.ceil(cap/8)+1,2,4),need=Math.max(3.5+2.6*nj+3*na+6,5.6+7*nl+3.4+1.7*nw);
+ const nj=clamp(Math.ceil(cap/7),1,5),na=clamp(Math.ceil(cap/15),1,3),nl=clamp(Math.ceil(cap/8),1,3),nw=clamp(Math.ceil(cap/8)+1,2,4),need=Math.max(3.5+2.6*nj+3*na+6,5.6+7*nl+4.4+1.7*nw);
  const total=zones.reduce((a,z)=>a+z.w,0);let best;
  for(let r=1;r<=6;r++){const rows=[[]];let acc=0;for(const z of zones){if(rows.length<r&&acc+z.w/2>total/r*rows.length)rows.push([]);rows.at(-1).push(z);acc+=z.w}
   const w=Math.max(...rows.map(q=>q.reduce((a,z)=>a+z.w+.8,0))),score=Math.max(w+16,Math.max(rows.length*depth+6,need)*1.5);if(!best||score<best.score)best={rows,w,score}}
@@ -20,24 +20,29 @@ export function layout(stages,cap){
  best.rows.forEach((row,r)=>{const wide=row.reduce((a,z)=>a+z.w+.8,-.8);let x=-wide/2;for(const z of r%2?[...row].reverse():row){z.x=x;z.z=B+3.4+spare/2+r*(depth+spare);x+=z.w+.8;
   const {bench}=stages[z.i];for(let k=0;k<z.n;k++){const c=k%z.cols,q=Math.floor(k/z.cols),d=workplace(z.x+.5+DX*(c+.5),z.z+2.3+q*DZ);z.desks.push(d);put(bench,d.x,d.z,0,[1.7,1.7]);
    for(const i of laid(bench,OUTFITS[bench][benches++%OUTFITS[bench].length]))put(i.role,d.x+i.x,d.z+i.z,i.yaw,null,i.y)}}});
- const forge=zones[stages.findIndex(s=>s.cmd==='forge')],gears=forge&&{x:forge.x+forge.w+.3,z:forge.z+.2};if(gears)solids.push([gears.x-.8,gears.z-.3,gears.x+.8,gears.z+.2]);
- const last=zones.at(-1).desks.at(-1);put('treasure',last.x,last.z+1.75,0,[1.5,.9]);
+ const forge=zones[stages.findIndex(s=>s.cmd==='forge')];if(forge)put('gears',forge.x+forge.w+.4,forge.z-.2,0,[1.9,.7]);
+ // Готовую задачу гном ставит в витрину у последнего этапа. Подпись этапа стоит перед витриной, чтобы её не закрывать.
+ const end=zones.at(-1),last=end.desks.at(-1),vx=last.x,vz=last.z+1.8;put('vitrine',vx,vz,0,[2,1.15]);end.label=vz+1.75;
+ const vitrine=SHOWCASE.slots.map(([x,y,z])=>({x:vx+x,y,z:vz+z,size:SHOWCASE.size,front:{x:vx+x,z:vz+1.1}}));
+ // У доски стоят корзина со свитками и сундук, из которого гном берёт куб для новой задачи.
+ const chest={cube:{x:6.1,y:.72,z:B+1.75},front:{x:6.1,z:B+2.75}};put('chest',6.2,B+1.55,-.1,[1.95,1.3]);put('scrolls',-6.2,B+1.2,0,[.9,.9]);
  // Слева живут проверяющие: судьи в креслах, котята на лежанках, арбитры у развилки. Спящий котёнок сворачивается клубком, и лежанка повёрнута так, чтобы с главной камеры была видна мордочка.
- const judges=[],cats=[],arbiters=[];let z=B+3.4;put('crates',L+1.9,B+1.9,.2,[1.8,1.8]);
+ const judges=[],cats=[],arbiters=[];let z=B+3.4;put('plant',L+1.6,B+1.6,.4,[1.2,1.2]);put('scrolls',L+3.2,B+1.2,1,[.9,.9]);
  for(let i=0;i<nj;i++,z+=2.6){judges.push({x:L+2,z,yaw:Math.PI/2,role:'judgeseat',pose:'rest'});put('judgeseat',L+2,z,Math.PI/2,[1.6,1.8]);const bed={x:L+5.7,z:z+.2,yaw:.3,role:CATBEDS[i%CATBEDS.length],pose:'sleep'};cats.push(bed);put(bed.role,bed.x,bed.z,bed.yaw,[1.9,1.9])}
- for(let i=0;i<na;i++,z+=3){arbiters.push({x:L+2.6,z:z+.4,yaw:.9,pose:'idle'});put('signpost',L+3.9,z+.2,.5,[.4,.4])}
+ for(let i=0;i<na;i++,z+=3){arbiters.push({x:L+2.6,z:z+.4,yaw:.9,pose:'idle'});put('signpost',L+4.2,z+.1,.5,[.9,.9])}
  const door={x:L+1.4,z:D/2-6,out:{x:L-9,z:D/2-6}};
  // Справа отдыхают: кухня, диваны и курпешки у стены. Гном на курпешке лежит головой к стене и лицом к главной камере. Ближе к выходу ждут ответа у колокола.
- const R=W/2,rest=[],mats=[],wait=[];z=B+6.2;put('keg',R-1.9,B+2,0,[2.6,1.6]);put('barrel',R-4.2,B+1.7,0,[1.3,1.3]);put('matstack',R-1.15,B+3.9,-Math.PI/2,[.9,1.2]);
+ const R=W/2,rest=[],mats=[],wait=[];z=B+6.2;put('machine',R-2,B+1.75,0,[2.5,1.5]);put('scrolls',R-4,B+1.3,2,[.9,.9]);put('matstack',R-1.15,B+3.9,-Math.PI/2,[.9,1.2]);
  for(let i=0;i<nl;i++,z+=7){put('rug',R-4.2,z+1.3,Math.PI/2,null,.02);put('couch',R-1.7,z+1.3,-Math.PI/2,[1.7,3]);put('lowtable',R-4.5,z+1.3,Math.PI/2,[1.3,1.3]);put('seat',R-4.7,z-1.5,0,[1.7,1.8]);put('seat',R-4.7,z+4.1,Math.PI,[1.7,1.8]);put('lamp',R-1.4,z-1.2,0,[.6,.6]);
   for(const at of [3.72,4.84]){const mat={x:R-2,z:z+at,yaw:-Math.PI/2,role:MATS[mats.length%MATS.length],pose:'sleep',flat:true};mats.push(mat);put(mat.role,mat.x,mat.z,mat.yaw,[1.7,1])}
   rest.push({x:R-1.7,z:z+.72,yaw:-Math.PI/2,role:'couch',pose:'rest'},{x:R-4.7,z:z-1.5,yaw:0,role:'seat',pose:'rest'},{x:R-1.7,z:z+1.88,yaw:-Math.PI/2,role:'couch',pose:'rest'},{x:R-4.7,z:z+4.1,yaw:Math.PI,role:'seat',pose:'rest'})}
- const wz=D/2-1.4-1.7*nw;put('bell',R-1.6,wz-1,-.5,[1.3,.5]);put('cactus',R-5.4,wz-1,0,[.8,.8]);
+ // Колокол стоит в стороне от ждущих, иначе с главной камеры его закроют их подписи.
+ const wz=D/2-1.4-1.7*nw;put('bell',R-3.6,wz-2.4,0,[2.5,.95]);put('plant',R-1.3,wz-2,0,[1.2,1.2]);put('plant',R-5.9,wz-2,2,[1.2,1.2]);
  for(let r=0;r<nw;r++)for(let c=0;c<3;c++)wait.push({x:R-1.8-c*2.2,z:wz+.6+r*1.7,yaw:-.5});
  put('waitrug',R-3.5,wz+.6+(nw-1)*.85,0,null,.02);
  // У каждого места для отдыха есть точка перед ним: к ней подходят, а потом садятся.
  for(const s of [...rest,...mats,...judges,...cats]){const step=s.role==='seat'?1.45:1.3;s.front={x:s.x+Math.sin(s.yaw)*step,z:s.z+Math.cos(s.yaw)*step}}
- return {W,D,gears,zones,items,solids,door,judges,cats,arbiters,rest,mats,wait,board:{x:0,z:B+1.9},nav:nav(W,D,solids,zones.flatMap(z=>z.desks.map(d=>d.gnome)))}}
+ return {W,D,vitrine,chest,zones,items,solids,door,judges,cats,arbiters,rest,mats,wait,board:{x:0,z:B+1.9},nav:nav(W,D,solids,zones.flatMap(z=>z.desks.map(d=>d.gnome)))}}
 
 /** Сетка проходов и поиск пути. soft — места, где стоят работающие гномы: их обходят, если есть другая дорога. */
 function nav(W,D,solids,soft){

@@ -35,7 +35,7 @@ const stones=(x,s)=>{const r=dice(8),n=3,h=s/n;x.fillStyle=gray(.5);x.fillRect(0
 // ─── Краски ───
 const surface=(size,draw,o)=>()=>new THREE.MeshStandardMaterial({vertexColors:true,metalness:0,roughness:.8,map:drawn(size,draw),...o});
 /** Свечение вокруг лампы: шар, у которого середина ярче, а край прозрачный. Он одинаковый с любой стороны. */
-const haloPaint=()=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{tone:{value:new THREE.Color('#ff9a3c')},power:{value:1}},
+export const haloPaint=()=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{tone:{value:new THREE.Color('#ff9a3c')},power:{value:1}},
  vertexShader:`varying vec3 vN,vV;void main(){vec4 p=vec4(position,1.);vec3 n=normal;
 #ifdef USE_INSTANCING
 p=instanceMatrix*p;n=mat3(instanceMatrix)*n;
@@ -52,15 +52,17 @@ const MAKERS={plaster:surface(512,paper,{roughness:.95}),panel:surface(512,board
  bulb:()=>new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}),halo:haloPaint,
  spill:()=>new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}),
  shine:metal('#d99a3e',.3,.62),plate:metal('#5d6270',.42,.55),coppery:metal('#c4683a',.32,.6),chrome:metal('#b9bcc8',.28,.7),
- trail:()=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:.35,metalness:0})};
+ trail:()=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:.35,metalness:0}),enamel:()=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.1})};
 const made={},paint=name=>made[name]??=MAKERS[name]();
 /** Краски комнаты для сборки предмета. */
 export const paints=(...names)=>Object.fromEntries(names.map(n=>[n,()=>paint(n)]));
 const lampTone=new THREE.Color('#ff9a3c');
+/** Цвет акцента. Им горит маяк над колоколом. */
+export const ACCENT=new THREE.Color('#ff7a2f');
 /** Перекрашивает комнату под тему и цвет акцента. */
 export const setRoom=(room,accent)=>{for(const [name,c] of Object.entries(room))if(MAKERS[name])paint(name).color.set(c);paint('trim').color.set(room.panel);paint('lidbeam').color.set(room.beam);paint('mat').color.set(accent);
  // Потолок смотрит вниз, туда почти не попадает свет, поэтому он слегка светится своим цветом.
- for(const name of ['lidwood','lidbeam']){const m=paint(name);m.emissive.copy(m.color);m.emissiveMap=m.map;m.emissiveIntensity=.42}paint('flag').color.set(accent);paint('trail').color.set(accent);paint('trail').emissive.set(accent)};
+ for(const name of ['lidwood','lidbeam']){const m=paint(name);m.emissive.copy(m.color);m.emissiveMap=m.map;m.emissiveIntensity=.42}paint('flag').color.set(accent);for(const name of ['trail','enamel'])paint(name).color.set(accent);paint('trail').emissive.set(accent);ACCENT.set(accent)};
 /** Как ярко горят лампы: от 0 до 1. */
 export const setLamps=(k,q=1)=>{paint('bulb').color.set('#ffb65c').multiplyScalar(mix(.62,1.25,k));paint('halo').uniforms.tone.value.copy(lampTone);paint('halo').uniforms.power.value=k*k*.8+.03;paint('spill').color.copy(lampTone).multiplyScalar(k*mix(.5,1,q)*1.1);paint('trail').emissiveIntensity=mix(.55,.9,k)};
 

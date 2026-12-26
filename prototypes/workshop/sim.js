@@ -11,17 +11,19 @@ const COATS=15;
 const toward=(p,to)=>Math.atan2(to.x-p.x,to.z-p.z);
 const short=s=>typeof s==='string'&&s.length>60?s.slice(0,59).replace(/\s+\S*$/,'')+'…':s;
 export class Sim{
- now=0;waits=[];people={};tasks=[];events=[];num=140;made={worker:0,cat:0,judge:0,arbiter:0};nextStart=0;seed=7;
+ now=0;waits=[];people={};tasks=[];events=[];shown=[];num=136;shelf=0;made={worker:0,cat:0,judge:0,arbiter:0};nextStart=0;seed=7;
  constructor(f){
   this.factory=f;this.stages=f.stages;this.cap=f.cap;const L=this.L=layout(f.stages,f.cap);this.more=titles();
   for(const k of ['cat','judge','arbiter'])for(const h of L[KIND[k].home])this.settle(this.spawn(k,h),h);
-  if(f.stopped){f.tasks.forEach(t=>this.add(t.title,t.body,{...t}));return}
+  if(f.stopped){f.tasks.forEach(t=>this.add(t.title,t.body,{...t}));this.fill();return}
+  // К началу показа фабрика уже кое-что сдала.
+  for(let i=0;i<4;i++)this.add(...this.more()).status='done';
   // Начинаем с середины смены: задачи уже разошлись по этапам.
   const sum=f.stages.reduce((a,s)=>a+s.sec,0),pick=()=>{let r=this.rnd()*sum;return f.stages.findIndex(s=>(r-=s.sec)<0)};let left=f.cap;
   for(const {at,...o} of f.tasks){const t=this.add(o.title,o.body,{...o,ask:o.ask&&{...o.ask},fork:o.fork&&{...o.fork}});
    if(t.status==='wait'){t.status='work';t.stage=at;const p=this.spawn('worker',L.door);this.run(t,p,at,0,true);[p.x,p.z]=[p.spot.x,p.spot.z]}else if(at!=null&&left>0){left--;this.start(t,at)}}
   while(left-->0)this.start(this.fresh(),pick());
-  for(let i=0;i<Math.max(3,f.cap/5);i++)this.fresh();
+  this.fill();for(let i=0;i<Math.max(3,f.cap/5);i++)this.fresh();
   for(const spots of [L.rest,L.mats])spots.slice(0,Math.ceil(spots.length/3)).forEach(h=>this.settle(this.spawn('worker',h),h));
  }
  rnd(){this.seed=(this.seed*16807)%2147483647;return this.seed/2147483647}
@@ -32,6 +34,12 @@ export class Sim{
  /** Персонаж занял своё место и отдыхает. Гном, который просидит без работы слишком долго, захочет спать. */
  relax(p,h){p.yaw=h.yaw;p.low=false;p.cmd=h.pose;p.sleepAt=p.kind==='worker'&&h.pose==='rest'?this.now+NAP.after+this.rnd()*NAP.spread:Infinity;this.dirty=true}
  add(title,body='',o={}){const n=++this.num;const t={comments:[],status:'queue',stage:0,attempt:1,fail:{},phase:'',checks:[],...o,n,title,body,color:CUBE_COLORS[n%CUBE_COLORS.length]};this.tasks.push(t);this.dirty=true;return t}
+ /** Выставляет задачи, которые готовы с самого начала. */
+ fill(){for(const t of this.tasks)if(t.status==='done')this.show(t,this.niche())}
+ /** Место в витрине для следующей готовой задачи. */
+ niche(){const {vitrine}=this.L;return vitrine[this.shelf++%vitrine.length]}
+ /** Ставит куб в витрину. Мест мало, поэтому он занимает место самого старого. */
+ show(t,at){const old=this.shown.find(q=>q.cube===at);if(old)old.cube=null;this.shown=[...this.shown.filter(q=>q!==old),t];t.cube=at}
  fresh(){const t=this.add(...this.more());if(this.rnd()<.45){const i=this.rnd()*this.stages.length|0,s=this.stages[i];t.fail={[i]:this.rnd()*(s.checks.length+(s.judge?1:0))|0}}
   const r=this.rnd(),at=this.rnd()*this.stages.length|0;if(r<.1)t.fork={at,q:'Доделать старый способ или сделать новый?',options:['Доделать старый','Сделать новый'],choice:r<.06?'Доделать старый':null,why:r<.06?'Так просит замысел: менять как можно меньше.':'В замысле об этом ничего не сказано.'};return t}
  wait(s){return new Promise(r=>this.waits.push({t:this.now+s,r}))}
@@ -95,7 +103,8 @@ export class Sim{
     p.cmd='idle';this.say(p,null);
     if(await this.check(t,t.desk)&&(!st.judge||await this.trial(t,t.desk)))break;
     t.attempt++}}
-  t.desk.t=null;t.desk=null;t.cube=null;p.low=false;p.cmd='cheer';t.status='done';t.doneAt=this.now;t.phase=['phase.done'];this.say(p,['say.done'],'ok');this.events.push({type:'party',x:p.x,z:p.z});this.touch(t);await this.wait(3);
+  t.desk.t=null;t.desk=null;p.low=false;this.say(p,null);this.lift(t,p);t.moving=true;t.phase=['phase.store'];this.touch(t);const at=this.niche();await this.walk(p,at.front);p.yaw=Math.PI;p.cmd='idle';p.carry=false;this.show(t,at);t.moving=false;await this.wait(.6);
+  p.yaw=0;p.cmd='cheer';t.status='done';t.doneAt=this.now;t.phase=['phase.done'];this.say(p,['say.done'],'ok');this.events.push({type:'party',x:p.x,z:p.z});this.touch(t);await this.wait(3);
   t.who=null;this.leave(p)}
  // Задача с вопросом отложена и не занимает место в работе: вместо неё фабрика берёт следующую.
  async park(t,p,already){
@@ -108,5 +117,7 @@ export class Sim{
  feed(){if(this.now<this.nextStart)return;let busy=0,queue=[];for(const t of this.tasks)if(t.status==='work')busy++;else if(t.status==='queue')queue.push(t);
   if(queue.length<3)this.fresh();if(busy>=this.cap)return;this.nextStart=this.now+.8;const back=queue.find(t=>t.resume);if(back){back.status='work';back.resume();return}
   const t=queue.find(t=>!t.ask?.answer);if(!t)return;t.status='work';t.phase=['phase.takes'];const b={x:this.L.board.x+(t.n%7-3)*1.2,z:this.L.board.z},p=this.call('worker',b);p.task=t;t.who=p.id;this.touch(t);
-  this.walk(p,b).then(async()=>{p.yaw=Math.PI;p.cmd='take';this.say(p,['say.takes']);await this.wait(1.7);this.run(t,p)})}
+  this.walk(p,b).then(async()=>{p.yaw=Math.PI;p.cmd='take';this.say(p,['say.takes']);await this.wait(1.7);
+   // Куб для новой задачи лежит в сундуке у доски. В руках у гнома он загорается и получает номер.
+   const {front,cube}=this.L.chest;this.say(p,null);t.phase=['phase.cube'];this.touch(t);await this.walk(p,{x:front.x+(t.n%3-1)*.55,z:front.z});p.yaw=Math.PI;p.cmd='idle';t.cube=cube;await this.wait(.7);this.run(t,p)})}
 }

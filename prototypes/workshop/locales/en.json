@@ -145,7 +145,9 @@
     "wait": "Needs answer",
     "answered": "Answered, waiting for a free slot",
     "back": "Returning to the stage",
-    "takes": "Taking it from the board"
+    "takes": "Taking it from the board",
+    "cube": "Taking a cube from the chest",
+    "store": "Carrying it to the showcase"
   },
   "say": {
     "passed": "Checks passed",

@@ -70,7 +70,7 @@ try{
  const at=(e,x,y,z)=>{const [a,b,ok]=sc.screen(x,y,z);e.style.transform=`translate(${a|0}px,${b|0}px) translate(-50%,-100%)`;e.hidden=!ok||a<-80||b<-20||a>innerWidth+80||b>innerHeight+60};
  /** Издалека виден только номер задачи. Вблизи, под мышью и при важных событиях видно, что происходит. */
  function tags(){const c=sc.cam.position,walking=sc.mode==='walk',few=Object.values(sim.people).filter(p=>p.task).length<=7;
-  sim.L.zones.forEach((z,i)=>{const n=sim.tasks.filter(t=>t.status==='work'&&t.stage===i&&(t.desk||t.moving)).length,s=`${i+1}. ${sim.stages[i].name}${n?': '+n:''}`;if(zone[i].textContent!==s)zone[i].textContent=s;if(walking)zone[i].hidden=true;else at(zone[i],z.x+z.w/2,.1,z.z+z.d+.2)});
+  sim.L.zones.forEach((z,i)=>{const n=sim.tasks.filter(t=>t.status==='work'&&t.stage===i&&(t.desk||t.moving)).length,s=`${i+1}. ${sim.stages[i].name}${n?': '+n:''}`;if(zone[i].textContent!==s)zone[i].textContent=s;if(walking)zone[i].hidden=true;else at(zone[i],z.x+z.w/2,.1,z.label??z.z+z.d+.2)});
   for(const id in say)if(!sim.people[id]){say[id].remove();delete say[id]}
   for(const p of Object.values(sim.people)){const t=p.task,d=Math.hypot(p.x-c.x,p.z-c.z,p.y-c.y),near=d<(walking?7:17)||few||hover&&(hover.person===p.id||t&&hover.task===t.n&&p.kind==='worker'),hot=p.waiting&&!t.ask.answer;
    let text='',tone='pill';if(p.kind==='worker'&&t)text=hot?ui('say.waitsShort',{n:t.n}):near&&p.say?`${t.n}. ${tr(p.say.text)}`:near?`${t.n}. ${t.title}`:t.n+'';else if(p.say&&near)text=tr(p.say.text);if(near&&p.say||hot)tone=p.say?.tone||'ask';if(p.say?.tone==='bad'&&p.kind==='cat'&&!walking)[text,tone]=[ui('say.failedShort',{n:t?.n}),'bad'];
