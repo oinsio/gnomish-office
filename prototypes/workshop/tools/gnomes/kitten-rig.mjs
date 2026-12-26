@@ -2,7 +2,7 @@
 import fs from 'node:fs';import {readGlb,values} from './rig.mjs';import {JOINTS,HEAD,BENDS,eye} from './kitten.mjs';import {add,sub,mul,dot,cross,turn,conj,qmul,around,size,unit,between,facing,clamp,mix,pose} from './motion.mjs';
 const D=Math.PI/180,OPEN=118*D;
 /** Во сколько раз веко больше, когда оно открыто и когда закрыто. */
-const HIDDEN=.88,SHUT=1.085;
+const HIDDEN=.88,SHUT=1.1;
 /** Часть k поворота q. */
 const portion=([x,y,z,w],k)=>{if(w<0){x=-x;y=-y;z=-z;w=-w}const a=2*Math.acos(Math.min(1,w));return a<1e-5?[0,0,0,1]:around([x,y,z],a*k)};
 // ─── Сон клубком ───

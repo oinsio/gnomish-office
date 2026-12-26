@@ -111,6 +111,10 @@ export const marks=(part,x,y,z)=>{const a=abs(x),j=.055*noise(x*22,y*22,z*22),W=
  const clean=part==='голова'?step(.52,.47,y)*step(-.06,.04,z):step(.08,.16,z)*step(.17,.24,y),spot=(seed,size,less)=>clamp(.5+(blob(x,y,z,seed,size)-less)*2.2+j-clean);
  const one=spot(7.3,3.6,.1),two=spot(31.7,3.9,.12);return [stripe*(1-clean),clamp(white+j*.6),point,one,two,skin,...portraits(part,x,y,z),...tabby(part,x,y,z)].map(v=>clamp(v))};
 // ─── Краска ───
+/** Край разреза глаза: точки на лучах из его середины. */
+const EDGE=Array.from({length:72},(_,q)=>{const a=q/72*2*PI;let lo=0,hi=eye.r;for(let i=0;i<24;i++){const d=(lo+hi)/2;eye.slit(d*cos(a),d*sin(a))<0?lo=d:hi=d}return [lo*cos(a),lo*sin(a)]});
+/** Настоящее расстояние от точки до края разреза, внутри глаза меньше нуля. Число из eye.slit у крутых краёв больше настоящего, поэтому кайма по нему выходит неровной. */
+const fromEdge=(u,v)=>{let d=9;EDGE.forEach(([a,b],q)=>{const [c,e]=EDGE[(q+1)%72],x=c-a,y=e-b,t=clamp(((u-a)*x+(v-b)*y)/(x*x+y*y));d=min(d,(u-a-t*x)**2+(v-b-t*y)**2)});return sqrt(d)*(eye.slit(u,v)<0?-1:1)};
 const PINK=rgb('#e58f86'),DEEP=rgb('#8a3a3c'),LIP=rgb('#4a2226');
 /** Шерсть красим серым: окрас ляжет поверх. Своего цвета здесь только нос, уши, подушечки, губы и тёмный ободок глаз. */
 const pelt=part=>(x,y,z,c,o)=>{const a=abs(x),s=hairs(part,x,y,z),k=clamp(.8+s*(part==='голова'?.21:.28)+clamp(c.cw)*.12-clamp(-c.cw)*.2);put(o,[k,k,k]);o.rough=.86;o.metal=0;const skin=marks(part,x,y,z)[5];
@@ -118,25 +122,31 @@ const pelt=part=>(x,y,z,c,o)=>{const a=abs(x),s=hairs(part,x,y,z),k=clamp(.8+s*(
  if(part==='голова'&&z>.1){if(y<.6){const m=mouth(x,y);over(o,LIP,exp(-m*m/.000014)*step(.33,.36,z)*.95);
    // Тёмные точки, откуда растут усы.
    for(const [u,v] of [[.05,.541],[.066,.535],[.057,.527],[.074,.521],[.047,.522]])over(o,LIP,step(.0045,.002,sqrt((a-u)**2+(y-v)**2))*.55)}
-  const L=eye.E.at(a,y,z),sl=eye.slit(L.X,L.Y),near=step(-.01,.03,L.Z)*step(eye.w+.006,eye.w-.004,abs(L.X));over(o,LIP.map(v=>v*.4),step(.0085,.0015,sl)*near*.96);over(o,[1,1,1],step(.026,.012,sl)*step(.009,.014,sl)*near*.35)}
+  const L=eye.E.at(a,y,z),near=step(-.01,.03,L.Z);if(near&&eye.slit(L.X,L.Y)<.06){const d=fromEdge(L.X,L.Y);over(o,LIP.map(v=>v*.4),step(.0125,.0055,d)*near*.97);over(o,[1,1,1],step(.036,.018,d)*step(.0125,.019,d)*near*.35)}}
  if(part==='туловище'){if(y<.05){const s=z>0?.155:-.178,cx=s>0?.102:.116;for(const u of [-.024,0,.024])over(o,[.42,.38,.38],exp(-((a-cx-u)**2)/.000008)*step(s+.035,s+.055,z)*step(.045,.03,y)*.7)}}};
 /** Рельеф шерсти: виден только вблизи и в бликах. */
 const relief=(part,f,deep)=>(x,y,z)=>{const d=f(x,y,z);return d>.03||d<-.03?d:d-deep*hairs(part,x,y,z)};
 // ─── Веки ───
 /** Точка на глазу: u — поперёк, v — вверх, h — высота над яблоком. */
 const onEye=(u,v,h)=>eye.E.out(u,v,sqrt(max(0,(eye.r+h)**2-u*u-v*v)));
-/** Веко. Оно вылеплено опущенным и накрывает весь разрез вместе с тёмным ободком. Открывает его кость: она поворачивает веко вверх, под бровь, и чуть сжимает, чтобы оно не вылезало из-под кожи. */
-const LID=.0075,lidMesh=side=>{const nu=26,nv=20,P=[],F=[],W=eye.w+.027;for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const u=mix(-W,W,i/nu),v=mix(eye.bottom(u)-.03,eye.top(u)+.032,j/nv),e=min(i,nu-i,j,nv-j);const [x,y,z]=onEye(u,v,e?e>1?LID:LID*.7:-.008);P.push(side*x,y,z)}
- for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*(nu+1)+i,b=a+nu+1;F.push(...side>0?[a,a+1,b+1,a,b+1,b]:[a,b+1,a+1,a,b,b+1])}return {P:Float64Array.from(P),F:Int32Array.from(F)}};
+/** Точка в стороне от края разреза: q — номер точки края, d — отступ наружу. */
+const besideEdge=(q,d)=>{const n=EDGE.length,[u,v]=EDGE[(q+n)%n],[a,b]=EDGE[(q+n-1)%n],[c,e]=EDGE[(q+1)%n],k=d/sqrt((c-a)**2+(e-b)**2);return [u+(e-b)*k,v-(c-a)*k]};
+/** Веко. Оно вылеплено опущенным и накрывает весь разрез вместе с ободком и тёмной каймой, с одинаковым запасом по всему кругу. Открывает его кость: она поворачивает веко вверх, под бровь, и чуть сжимает, чтобы оно не вылезало из-под кожи.
+ * DOME — кольца века от середины к краю: доля пути и высота над яблоком. Последнее кольцо уходит под кожу. */
+const LID=.0075,DOME=[...[.15,.3,.45,.6,.72,.82,.9].map(t=>[t,LID]),[.955,.005],[1,-.008]],lidMesh=side=>{const n=EDGE.length/2,P=[...onEye(0,0,LID)],F=[],turn=(a,b,c)=>side>0?F.push(a,b,c):F.push(a,c,b);P[0]*=side;
+ for(const [t,h] of DOME)for(let q=0;q<n;q++){const [a,b]=besideEdge(q*2,.027),k=min(t,.97*(eye.r+h)/sqrt(a*a+b*b)),[x,y,z]=onEye(a*k,b*k,h);P.push(side*x,y,z)}
+ for(let q=0;q<n;q++){const r=(q+1)%n;turn(0,1+q,1+r);for(let j=0;j<DOME.length-1;j++){const a=1+j*n+q,b=1+j*n+r;turn(a,a+n,b+n);turn(a,b+n,b)}}return {P:Float64Array.from(P),F:Int32Array.from(F)}};
 /** Где сходятся закрытые веки: дуга провисает вниз. */
 const seam=u=>eye.bottom(u)*.72+.004;
-/** Тёмный ободок вокруг глаза: гладкая трубочка по краю разреза, у внешнего уголка она толще. */
-export const rims=()=>{const M={P:[],N:[],uv:[],F:[]},n=56,m=6,{w,top,bottom}=eye,at=q=>{const a=q/n*2*PI,u=(w+.001)*cos(a),t=sin(a);return onEye(u,mix(bottom(u)-.0015,top(u)+.0015,t*.5+.5),.0072)},ring=Array.from({length:n},(_,q)=>at(q));
- for(const s of [1,-1]){const V0=M.P.length/3;ring.forEach((p,q)=>{const T=V.unit(V.sub(ring[(q+1)%n],ring[(q+n-1)%n])),out=V.unit(V.sub(p,[eye.E.ox,eye.E.oy,eye.E.oz])),B=V.cross(T,out),a=q/n*2*PI,r=.0036+.0018*step(-.2,1,sin(a))+.001*step(.4,1,cos(a));for(let j=0;j<m;j++){const b=j/m*2*PI,d=V.add(V.mul(out,cos(b)*.8),V.mul(B,sin(b))),c=V.add(p,V.mul(d,r)),k=V.unit(d);M.P.push(s*c[0],c[1],c[2]);M.N.push(s*k[0],k[1],k[2]);M.uv.push(.5,.5)}});
-  for(let q=0;q<n;q++)for(let j=0;j<m;j++){const a=V0+q*m+j,b=V0+q*m+(j+1)%m,c=V0+(q+1)%n*m+j,d=V0+(q+1)%n*m+(j+1)%m;s>0?M.F.push(a,c,d,a,d,b):M.F.push(a,d,c,a,b,d)}}return M};
+/** Тёмный ободок вокруг глаза: лента точно по краю разреза. Внутренний край ленты утоплен в глаз, а внешний накрывает неровный край кожи и уходит под неё, поэтому между ободком и шерстью не бывает щели. Сверху и у внешнего уголка лента шире.
+ * RIM — поперечный срез ленты: отступ от края разреза наружу и высота над яблоком. */
+const RIM=[[-.0036,-.002],[-.0034,.004],[-.0014,.0092],[.0028,.0112],[.0078,.0105],[.0125,.002]];
+export const rims=()=>{const M={P:[],N:[],uv:[],F:[]},n=EDGE.length,m=RIM.length,{cross,sub,unit}=V,at=(q,j)=>{const t=q/n*2*PI,[out,h]=RIM[clamp(j,0,m-1)],o=out<0?out*(1+.6*step(-.2,1,sin(t))+.3*step(.4,1,cos(t))):out;return onEye(...besideEdge(q,o),h)};
+ for(const s of [1,-1]){const V0=M.P.length/3;for(let q=0;q<n;q++)for(let j=0;j<m;j++){const p=at(q,j),k=unit(cross(sub(at(q,j+1),at(q,j-1)),sub(at(q+1,j),at(q-1,j))));M.P.push(s*p[0],p[1],p[2]);M.N.push(s*k[0],k[1],k[2]);M.uv.push(.5,.5)}
+  for(let q=0;q<n;q++)for(let j=0;j<m-1;j++){const a=V0+q*m+j,b=a+1,c=V0+(q+1)%n*m+j,d=c+1;s>0?M.F.push(a,b,d,a,d,c):M.F.push(a,d,b,a,c,d)}}return M};
 /** k — насколько подробна картинка в этом месте: под прядями краску не видно, поэтому место на картинке отдано мордочке, ушам и лапам. */
 export const kitten=()=>{const P=[],add=(name,node,o)=>P.push({name,node,h:.008,limit:.6,dim:.66,keep:true,mat:pelt(name),marks:(x,y,z)=>marks(name,x,y,z),...o});
- add('голова','Head',{f:(x,y,z)=>head0(x,y,z),g:relief('голова',(x,y,z)=>head0(x,y,z,true),.0016),min:[-.42,.38,-.12],max:[.42,1.1,.5],h:.0052,tris:7600,k:(x,y,z)=>y>.8?1.5:z>.2?3:.6,e:.0016,apart:['веко']});
+ add('голова','Head',{f:(x,y,z)=>head0(x,y,z),g:relief('голова',(x,y,z)=>head0(x,y,z,true),.0016),min:[-.42,.38,-.12],max:[.42,1.1,.5],h:.0052,tris:7600,k:(x,y,z)=>y>.8?1.5:z>.17?3:.6,e:.0016,apart:['веко']});
  add('туловище','Body',{f:body0,g:relief('туловище',body0,.0018),min:[-.24,-.02,-.62],max:[.24,.92,.29],h:.0072,tris:5200,k:(x,y)=>y<.2?1.7:.55});
  // Веко рисуем шерстью, а там, где веки сходятся, идёт тёмная дуга ресниц.
  // Краска у каждого века своя, потому что пятно может лежать только на одной стороне мордочки.
