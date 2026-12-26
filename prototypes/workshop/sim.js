@@ -40,7 +40,9 @@ export class Sim{
   for(const p of Object.values(this.people)){if(p.sleepAt<=this.now)this.nap(p);const o=p.hop;if(o){o.t=Math.min(1,o.t+dt/JUMP.fly);const t=Math.max(0,o.t);p.x=o.x0+(o.x-o.x0)*t;p.z=o.z0+(o.z-o.z0)*t;p.y=o.y0+(o.y-o.y0)*t+Math.sin(t*Math.PI)*.55;if(t===1){p.y=o.y;p.hop=null;if(o.then)p.cmd=o.then}else continue}
    let left=(p.kind==='cat'?5:SPEED[p.cmd]??SPEED.walk)*dt;
    while(p.path.length&&left>0){const [x,z]=p.path[0],dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);if(d>.01)p.yaw=Math.atan2(dx,dz);
-    if(d<=left){p.x=x;p.z=z;left-=d;p.path.shift();if(!p.path.length){const f=p.arrive;p.arrive=null;f?.()}}else{p.x+=dx/d*left;p.z+=dz/d*left;left=0}}}
+    if(d<=left){p.x=x;p.z=z;left-=d;p.path.shift();if(!p.path.length){const f=p.arrive;p.arrive=null;f?.()}}else{p.x+=dx/d*left;p.z+=dz/d*left;left=0}}
+   // Земля ниже пола цеха, поэтому за крыльцом персонаж спускается по ступеням.
+   const down=-this.L.W/2-1.2-p.x;if(down>-.3)p.y=-.9*Math.max(0,Math.min(1,down/1.3))}
   if(!this.factory.stopped)this.feed();
  }
  walk(p,to,cmd='walk'){p.arrive?.();return new Promise(r=>{p.arrive=r;if(p.cmd!=='sleep'||p.kind==='cat')return this.setOff(p,to,cmd);p.cmd='idle';p.low=true;p.path=[];this.wait(NAP.wake).then(()=>{if(p.arrive===r)this.setOff(p,to,cmd)})})}
@@ -52,9 +54,11 @@ export class Sim{
  say(p,text,tone='work'){p.say=text?{text,tone}:null}
  /** Свободный персонаж ближе всего к месту. Гнома на курпешке будят последним. Если все заняты, в дверь входит ещё один. */
  call(kind,at){let best,bd=1e9;for(const p of Object.values(this.people))if(p.kind===kind&&p.free){const d=Math.hypot(p.x-at.x,p.z-at.z)+(p.home?.flat?1e4:0);if(d<bd){bd=d;best=p}}
-  const p=best||this.spawn(kind,this.L.door);p.free=false;p.sleepAt=Infinity;p.job++;if(p.home){p.home.taken=null;p.home=null}return p}
+  const p=best||this.spawn(kind,this.L.door.out);p.free=false;p.sleepAt=Infinity;p.job++;if(p.home){p.home.taken=null;p.home=null}return p}
  async leave(p){this.say(p,null);p.task=null;p.free=true;p.cmd='idle';const job=++p.job,twin=p.kind==='cat'&&Object.values(this.people).some(q=>q!==p&&q.kind==='cat'&&q.home&&q.look%COATS===p.look%COATS),h=!twin&&this.L[KIND[p.kind].home].find(h=>!h.taken);
-  if(h)return this.occupy(p,h,job);await this.walk(p,this.L.door);if(p.job===job)delete this.people[p.id]}
+  if(h)return this.occupy(p,h,job);await this.walk(p,this.L.door);if(p.job!==job)return;
+  // За дверью крыльцо и дорожка: гном уходит по ней домой.
+  p.path=[[this.L.door.out.x,this.L.door.out.z]];p.cmd='walk';await new Promise(r=>p.arrive=r);if(p.job===job)delete this.people[p.id]}
  /** Идёт на своё место и отдыхает там. На диван гном запрыгивает, а на курпешку садится и потом ложится. */
  async occupy(p,h,job){p.home=h;h.taken=p.id;await this.walk(p,h);if(p.job!==job)return;
   if(h.front){p.seat=h;let ready;if(h.flat){p.cmd='idle';p.low=true;ready=this.wait(NAP.lie)}else ready=this.hop(p,h.x,h.z,0);if(p.kind!=='cat')p.yaw=h.yaw;await ready;if(p.job!==job)return}this.relax(p,h)}

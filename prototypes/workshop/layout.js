@@ -26,7 +26,7 @@ export function layout(stages,cap){
  const judges=[],cats=[],arbiters=[];let z=B+3.4;put('crates',L+1.9,B+1.9,.2,[1.8,1.8]);
  for(let i=0;i<nj;i++,z+=2.6){judges.push({x:L+2,z,yaw:Math.PI/2,role:'judgeseat',pose:'rest'});put('judgeseat',L+2,z,Math.PI/2,[1.6,1.8]);const bed={x:L+5.7,z:z+.2,yaw:.3,role:CATBEDS[i%CATBEDS.length],pose:'sleep'};cats.push(bed);put(bed.role,bed.x,bed.z,bed.yaw,[1.9,1.9])}
  for(let i=0;i<na;i++,z+=3){arbiters.push({x:L+2.6,z:z+.4,yaw:.9,pose:'idle'});put('signpost',L+3.9,z+.2,.5,[.4,.4])}
- const door={x:L+1.4,z:D/2-6};
+ const door={x:L+1.4,z:D/2-6,out:{x:L-9,z:D/2-6}};
  // Справа отдыхают: кухня, диваны и курпешки у стены. Гном на курпешке лежит головой к стене и лицом к главной камере. Ближе к выходу ждут ответа у колокола.
  const R=W/2,rest=[],mats=[],wait=[];z=B+6.2;put('keg',R-1.9,B+2,0,[2.6,1.6]);put('barrel',R-4.2,B+1.7,0,[1.3,1.3]);put('matstack',R-1.15,B+3.9,-Math.PI/2,[.9,1.2]);
  for(let i=0;i<nl;i++,z+=7){put('rug',R-4.2,z+1.3,Math.PI/2,null,.02);put('couch',R-1.7,z+1.3,-Math.PI/2,[1.7,3]);put('lowtable',R-4.5,z+1.3,Math.PI/2,[1.3,1.3]);put('seat',R-4.7,z-1.5,0,[1.7,1.8]);put('seat',R-4.7,z+4.1,Math.PI,[1.7,1.8]);put('lamp',R-1.4,z-1.2,0,[.6,.6]);

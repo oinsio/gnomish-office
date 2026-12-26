@@ -1,5 +1,5 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {Sim} from './sim.js';import {FACTORIES} from './factories.js';import {Scene,COLS} from './scene.js';import {Walk} from './walk.js';import {SETS,GNOME_FILES,gaps} from './catalog.js';import {THEMES,ACCENTS,look,save,theme,dress,onSystem} from './themes.js';import {LANGS,lang,ui,tr,translatePage} from './i18n.js';dress();translatePage();
+import {Sim} from './sim.js';import {FACTORIES} from './factories.js';import {Scene,COLS} from './scene.js';import {Walk} from './walk.js';import {SETS,GNOME_FILES,gaps} from './catalog.js';import {HOURS,named} from './daytime.js';import {THEMES,ACCENTS,look,save,theme,dress,onSystem} from './themes.js';import {LANGS,lang,ui,tr,translatePage} from './i18n.js';dress();translatePage();
 const $=i=>document.getElementById(i),h=(t,a={},...k)=>{const e=document.createElement(t);for(const [n,v] of Object.entries(a))n in e?e[n]=v:e.setAttribute(n,v);e.append(...k.filter(x=>x!=null&&x!==false));return e};
 try{
  await document.fonts.load('700 44px "Yanone Kaffeesatz"','Готово').catch(()=>{});
@@ -46,14 +46,14 @@ try{
  const typing=()=>open?.task&&$('panel').contains(document.activeElement)&&/TEXTAREA|INPUT/.test(document.activeElement.tagName);
  sc.onchange=()=>{const w=waiting();$('ask').hidden=!w.length;$('ask').textContent=w.length===1?ui('app.oneWaits',{name:where(w[0])?.name}):ui('app.manyWait',{n:w.length});$('load2').textContent=ui('app.inWork',{n:sim.tasks.filter(t=>t.status==='work').length,cap:sim.cap});$('state').textContent=sim.factory.stopped?ui('app.stopped'):ui('app.stages',{n:sim.stages.length});
   if(open==='board')showBoard();else if(open?.task&&open.v!==open.task.v&&!typing()&&!$('panel').querySelector('input:checked')){showTask(open.task);open.v=open.task.v}};
- const clock=()=>{const d=new Date();sc.clock(look.time?+look.time:d.getHours()+d.getMinutes()/60)};setInterval(clock,60000);
+ const clock=now=>{const d=new Date();sc.clock(look.time||d.getHours()+d.getMinutes()/60,now===true)};setInterval(()=>clock(),60000);
  /** Меняет оформление, не сбрасывая задачи и место, где стоит посетитель. */
  const redo=()=>{save();dress();sc.build(SETS[look.set]||SETS.brass,sim,theme());clock();sim.dirty=true};onSystem(redo);
  /** Меняет язык на ходу: логика хранит ключи, поэтому задачи и персонажи не сбрасываются. */
  const speak=()=>{translatePage();pause(paused);sim.dirty=true;label()};
  function showSettings(){const pick=(title,key,opts,after=redo)=>[h('h3',{},title),h('div',{className:'opts'},...opts.map(([v,t,c])=>h('button',{'aria-pressed':(key==='lang'?lang():look[key])===v,onclick:()=>{look[key]=v;after();save();showSettings()}},c&&h('i',{style:'background:'+c}),t)))];
-  panel('set',false,h('h2',{},ui('bar.settings')),...pick(ui('settings.language'),'lang',LANGS.map(({_meta:m})=>[m.code,h('span',{},h('span',{'aria-hidden':'true'},m.emoji+' '),h('span',{lang:m.code},m.nativeName))]),speak),...pick(ui('settings.theme'),'theme',[...Object.keys(THEMES),'auto'].map(k=>[k,ui('settings.'+k)])),...pick(ui('settings.accent'),'accent',Object.entries(ACCENTS).map(([c,k])=>[c,ui('settings.'+k),c])),...pick(ui('settings.time'),'time',[['','clock'],['6.4','dawn'],['13','day'],['17.6','sunset'],['23','night']].map(([v,k])=>[v,ui('settings.'+k)]),clock),...pick(ui('settings.models'),'set',Object.keys(SETS).map(k=>[k,ui('settings.'+k)])),h('p',{className:'soft'},ui('settings.saved')))}
- function build(){close();$('tags').replaceChildren();say={};zone=sim.stages.map(()=>$('tags').appendChild(h('div',{className:'stage'})));sc.build(SETS[look.set]||SETS.brass,sim,theme());clock();sim.dirty=true;$('slots').value=sim.cap;if(sc.mode==='walk')walk.enter(sim.L);else cam('')}
+  panel('set',false,h('h2',{},ui('bar.settings')),...pick(ui('settings.language'),'lang',LANGS.map(({_meta:m})=>[m.code,h('span',{},h('span',{'aria-hidden':'true'},m.emoji+' '),h('span',{lang:m.code},m.nativeName))]),speak),...pick(ui('settings.theme'),'theme',[...Object.keys(THEMES),'auto'].map(k=>[k,ui('settings.'+k)])),...pick(ui('settings.accent'),'accent',Object.entries(ACCENTS).map(([c,k])=>[c,ui('settings.'+k),c])),...pick(ui('settings.time'),'time',[['','clock'],...Object.keys(HOURS).map(k=>[k,k])].map(([v,k])=>[v,ui('settings.'+k)]),()=>clock()),...pick(ui('settings.models'),'set',Object.keys(SETS).map(k=>[k,ui('settings.'+k)])),h('p',{className:'soft'},ui('settings.saved')))}
+ function build(){close();$('tags').replaceChildren();say={};zone=sim.stages.map(()=>$('tags').appendChild(h('div',{className:'stage'})));sc.build(SETS[look.set]||SETS.brass,sim,theme());clock(true);sim.dirty=true;$('slots').value=sim.cap;if(sc.mode==='walk')walk.enter(sim.L);else cam('')}
  let zone=[],say={};
  $('factory').replaceChildren(...sims.map((s,i)=>h('option',{value:i})));$('factory').onchange=e=>{sim=sims[cur=+e.target.value];build()};
  $('slots').onchange=e=>{FACTORIES[cur].cap=+e.target.value;sim=sims[cur]=new Sim(FACTORIES[cur]);build()};
@@ -75,7 +75,7 @@ try{
   for(const p of Object.values(sim.people)){const t=p.task,d=Math.hypot(p.x-c.x,p.z-c.z,p.y-c.y),near=d<(walking?7:17)||few||hover&&(hover.person===p.id||t&&hover.task===t.n&&p.kind==='worker'),hot=p.waiting&&!t.ask.answer;
    let text='',tone='pill';if(p.kind==='worker'&&t)text=hot?ui('say.waitsShort',{n:t.n}):near&&p.say?`${t.n}. ${tr(p.say.text)}`:near?`${t.n}. ${t.title}`:t.n+'';else if(p.say&&near)text=tr(p.say.text);if(near&&p.say||hot)tone=p.say?.tone||'ask';if(p.say?.tone==='bad'&&p.kind==='cat'&&!walking)[text,tone]=[ui('say.failedShort',{n:t?.n}),'bad'];
    let e=say[p.id];if(!text||walking&&d>13){if(e)e.hidden=true;continue}e??=say[p.id]=$('tags').appendChild(h('div',{onclick:()=>showPerson(p.id)}));if(e.textContent!==text)e.textContent=text;const cl='say '+tone;if(e.className!==cl)e.className=cl;e.style.zIndex=hot?3:near?2:1;if(tone==='pill')e.style.background=t.color;else e.style.background='';at(e,p.x,p.y+(p.kind==='cat'?1.75:p.kind==='worker'?(p.low||p.cmd==='rest'?2:2.3):2.15),p.z)}}
- let last=performance.now(),slow=0;build();window.lab={sims,sc,walk,cam,get sim(){return sim}};
+ look.time=named(look.time);let last=performance.now(),slow=0;build();window.lab={look,redo,sims,sc,walk,cam,get sim(){return sim}};
  function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(!paused)sims.forEach(x=>x.tick(dt));sc.sync(sim,paused?0:dt);
   if(sc.mode==='walk'){if(!open||open.task||open==='p')walk.update(dt);aim=walk.near(sim);$('use').hidden=!aim;if(aim){const s=(matchMedia('(pointer:coarse)').matches?'':'E: ')+aim.text;if($('use').textContent!==s)$('use').textContent=s}}
   sc.render(dt,walk);if(slow++%30===0){label();if(open==='who'&&!paused)wholist()}strip();tags();requestAnimationFrame(frame)}

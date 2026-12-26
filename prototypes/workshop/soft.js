@@ -41,7 +41,8 @@ const OPAQUE={blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:TH
 let woolly;
 /** Овчина рисуется и с изнанки: на кромке бортика её видно сзади, и иначе сквозь неё просвечивал бы котёнок. */
 export const fleece=color=>()=>fabric(color,{side:THREE.DoubleSide,map:woolly??=curls(),alphaTest:.5,alphaToCoverage:true,...OPAQUE,sheen:.3,sheenRoughness:.9,sheenColor:new THREE.Color(color)});
-const drawn=(size,draw)=>{const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d'),size);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
+/** Картинка, которая повторяется без швов. draw рисует её на квадрате со стороной size. */
+export const drawn=(size,draw)=>{const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d'),size);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
 /** Войлок: в нём видны короткие перепутанные волокна. */
 export const felt=color=>()=>fabric('#ffffff',{map:drawn(256,(x,s)=>{const r=dice(5),c=new THREE.Color(color),k=new THREE.Color();x.fillStyle=color;x.fillRect(0,0,s,s);for(let i=0;i<2600;i++){k.copy(c).multiplyScalar(mix(.72,1.35,r()));x.strokeStyle='#'+k.getHexString()+'70';x.lineWidth=mix(.6,1.8,r());const a=r()*s,b=r()*s,w=r()*2*PI,l=mix(5,16,r());for(const p of [0,s,-s]){x.beginPath();x.moveTo(a+p,b);x.quadraticCurveTo(a+p+cos(w)*l,b+sin(w)*l,a+p+cos(w+.9)*l*1.4,b+sin(w+.9)*l*1.4);x.stroke()}}}),sheen:.4,sheenRoughness:.8,sheenColor:new THREE.Color(color)});
 /** Гладкая доска: волокна идут вдоль рисунка, по X. */
