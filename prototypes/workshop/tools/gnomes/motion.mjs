@@ -7,6 +7,8 @@ export const qmul=([x,y,z,w],[a,b,c,d])=>[w*a+x*d+y*c-z*b,w*b-x*c+y*d+z*a,w*c+x*
 export const conj=([x,y,z,w])=>[-x,-y,-z,w],turn=(q,v)=>{const t=mul(cross(q,v),2);return add(add(v,mul(t,q[3])),cross(q,t))},around=(axis,a)=>[...mul(unit(axis),sin(a/2)),cos(a/2)];
 /** Самый короткий поворот от направления a к направлению b. */
 export const between=(a,b)=>{const c=cross(a,b),w=1+dot(a,b);if(w<1e-6)return around(abs(a[0])<.9?cross(a,[1,0,0]):cross(a,[0,1,0]),PI);const l=hypot(...c,w);return [...mul(c,1/l),w/l]};
+/** Поворот, который ставит оси X, Y и Z вдоль названных направлений. */
+export const facing=(x,y,z)=>{const t=x[0]+y[1]+z[2];let q;if(t>0){const s=sqrt(t+1)*2;q=[(y[2]-z[1])/s,(z[0]-x[2])/s,(x[1]-y[0])/s,s/4]}else if(x[0]>y[1]&&x[0]>z[2]){const s=sqrt(1+x[0]-y[1]-z[2])*2;q=[s/4,(y[0]+x[1])/s,(z[0]+x[2])/s,(y[2]-z[1])/s]}else if(y[1]>z[2]){const s=sqrt(1+y[1]-x[0]-z[2])*2;q=[(y[0]+x[1])/s,s/4,(z[1]+y[2])/s,(z[0]-x[2])/s]}else{const s=sqrt(1+z[2]-x[0]-y[1])*2;q=[(z[0]+x[2])/s,(z[1]+y[2])/s,s/4,(x[1]-y[0])/s]}return q};
 /** Значение дорожки в момент time. */
 const read=(t,time)=>{const w=t.path==='rotation'?4:3,T=t.time,n=T.length;let i=0;while(i<n-1&&T[i+1]<=time)i++;const j=min(n-1,i+1),u=j===i?0:clamp((time-T[i])/(T[j]-T[i]),0,1),a=[...t.v.slice(i*w,i*w+w)];let b=[...t.v.slice(j*w,j*w+w)];if(w===4&&a.reduce((s,v,k)=>s+v*b[k],0)<0)b=mul(b,-1);const q=a.map((v,k)=>v+(b[k]-v)*u);return w===4?mul(q,1/hypot(...q)):q};
 /** Где стоят и как повёрнуты все кости в этот момент. */

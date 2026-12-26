@@ -36,11 +36,12 @@ export const brassMake={
  // Предметы, которые гном держит в руках. Рукоять идёт вдоль Y и проходит через начало координат, а X смотрит туда же, куда пальцы.
  sheet:()=>build([plan(),new THREE.PlaneGeometry(.56,.42),new THREE.PlaneGeometry(.56,.42).rotateY(Math.PI)],[brass,...[.3,-.3].flatMap(x=>[cyl(.024,.024,.5,x,0,0),cyl(.036,.036,.03,x,.255,0),cyl(.036,.036,.03,x,-.255,0)])]),
  mallet:()=>build([wood,cyl(.026,.032,.5,0,.13,0)],[leather,cyl(.036,.038,.17,0,-.02,0)],[brass,cyl(.075,.075,.2,0,0,0).rotateZ(Math.PI/2).translate(0,.36,0),cyl(.04,.04,.03,0,.44,0)],[steel,...[.105,-.105].map(x=>cyl(.086,.086,.05,0,0,0).rotateZ(Math.PI/2).translate(x,.36,0))]),
- screwdriver:()=>build([amber,cyl(.044,.036,.2,0,.02,0,8),cyl(.03,.044,.04,0,-.1,0,8)],[brass,cyl(.03,.044,.05,0,.145,0)],[steel,cyl(.014,.014,.14,0,.235,0),box(.04,.06,.012,0,.33,0)]),
+ screwdriver:()=>build([amber,cyl(.036,.043,.2,0,.02,0,8),cyl(.043,.027,.03,0,-.095,0,8)],[brass,cyl(.03,.044,.05,0,.145,0)],[steel,cyl(.014,.014,.14,0,.235,0),box(.04,.06,.012,0,.33,0)]),
  loupe:()=>build([wood,cyl(.026,.034,.22,0,.0,0)],[brass,cyl(.022,.03,.05,0,.13,0),new THREE.TorusGeometry(.125,.02,10,32).rotateY(Math.PI/2).translate(0,.28,0)],[lens,cyl(.118,.118,.012,0,0,0,28).rotateZ(Math.PI/2).translate(0,.28,0)]),
  clipboard:()=>build([wood,box(.38,.46,.024,0,0,.015)],[list(),new THREE.PlaneGeometry(.32,.375).rotateY(Math.PI).translate(0,-.015,0)],[brass,box(.14,.05,.045,0,.208,.01)]),
- pencil:()=>build([amber,cyl(.017,.017,.22,0,.03,0,6)],[paper,cyl(.004,.017,.05,0,.165,0,6)],[copper,cyl(.018,.018,.035,0,-.095,0,8)]),
+ // Карандаш и паяльник держат, как ручку, поэтому начало координат у них там, где их сжимают пальцы.
+ pencil:()=>build([amber,cyl(.021,.021,.28,0,-.105,0,6)],[paper,cyl(.006,.021,.06,0,.065,0,6)],[dark,cyl(.001,.006,.02,0,.105,0,6)],[copper,cyl(.022,.022,.03,0,-.252,0,8)],[leather,cyl(.019,.021,.026,0,-.28,0,8)]),
  card:()=>build([amber,box(.012,.32,.25,0,.2,0)],[note(),new THREE.PlaneGeometry(.22,.28).rotateY(Math.PI/2).translate(.0075,.2,0),new THREE.PlaneGeometry(.22,.28).rotateY(-Math.PI/2).translate(-.0075,.2,0)]),
- welder:()=>build([leather,cyl(.034,.04,.2,0,.04,0)],[brass,cyl(.026,.046,.05,0,-.08,0),cyl(.046,.046,.025,0,.15,0),cyl(.03,.036,.12,0,.22,0),cyl(.042,.042,.02,0,.265,0),cyl(.012,.028,.08,0,.315,0)],[steel,cyl(.006,.01,.11,0,.4,0)],[cyan,cyl(.037,.037,.03,0,.205,0),new THREE.SphereGeometry(.02,10,8).translate(0,.46,0)])
+ welder:()=>build([leather,cyl(.027,.033,.12,0,-.02,0),cyl(.04,.036,.1,0,-.185,0)],[brass,cyl(.034,.034,.02,0,.045,0),cyl(.016,.03,.07,0,.09,0),cyl(.043,.043,.025,0,-.125,0),cyl(.034,.042,.03,0,-.25,0),cyl(.018,.026,.022,0,-.274,0)],[steel,cyl(.005,.01,.1,0,.17,0)],[cyan,cyl(.037,.037,.025,0,-.093,0),new THREE.SphereGeometry(.018,10,8).translate(0,.222,0)])
 };
 Object.assign(make,brassMake);

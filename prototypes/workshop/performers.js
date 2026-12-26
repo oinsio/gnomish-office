@@ -5,8 +5,8 @@ import {make} from './shapes.js';import {dress,fold,setEyes} from './dress.js';
 
 /** Описание движения из паспорта. Короткая запись — это просто имя движения в файле. */
 const described=m=>typeof m==='string'?{clip:m}:m;
-/** Чертёж и планшет держат двумя руками, остальные предметы — правой. */
-const HELD_BY={sheet:'hold',clipboard:'hold'};
+/** На какой кости лежит предмет. Чертёж и планшет держат двумя руками, карандаш, паяльник и отвёртку особым хватом правой, а остальное в правом кулаке. */
+const HELD_BY={sheet:'hold',clipboard:'hold',pencil:'penr',welder:'penr',screwdriver:'driverr'};
 /** Сколько секунд гном работает одним инструментом, прежде чем взять следующий. */
 const TOOL_TIME=7.5;
 const top=(root,test)=>{const b=new THREE.Box3();root.traverse(m=>{if(m.isMesh&&m.visible&&test(m))b.expandByObject(m,true)});return b};

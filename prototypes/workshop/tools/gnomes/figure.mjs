@@ -8,11 +8,17 @@ export const NECK=1.4;
 const TAIL=[[-.02,.645,-.235],[-.075,.815,-.315],[-.165,.915,-.41],[-.28,.88,-.5],[-.365,.71,-.555],[-.41,.49,-.57],[-.47,.265,-.585]].map(([x,y,z])=>[x,NECK+y,z]);
 export const tailLine=curve(TAIL);
 export const KINDS={
- boy:{name:'Зелёный гном',trousers:'#3d4766',hair:['#183a02','#4f8c02','#b2dc12','#2fc48c'],arm:.1,belly:0,jaw:.24,nose:.051,shoulder:.15,wrist:.07,waist:.222,skin:'#d98a5e'},
- girl:{name:'Розовая гномиха',trousers:'#5f5742',hair:['#46052c','#bb1160','#f24fa0','#b43ae6'],arm:.088,belly:0,jaw:.222,nose:.041,shoulder:.135,wrist:.062,waist:.2,skin:'#dc875b',tail:[0,.25,.5,.75,1].map(tailLine)},
- elder:{name:'Синий гном с бородой',trousers:'#38405a',hair:['#031250','#0640d6','#3a92ff','#30bcff'],arm:.108,belly:.06,jaw:.272,nose:.072,shoulder:.165,wrist:.076,waist:.24,skin:'#cf7e55'}};
+ boy:{name:'Зелёный гном',hand:1.2,trousers:'#3d4766',hair:['#183a02','#4f8c02','#b2dc12','#2fc48c'],arm:.1,belly:0,jaw:.24,nose:.051,shoulder:.15,wrist:.07,waist:.222,skin:'#d98a5e'},
+ girl:{name:'Розовая гномиха',hand:1.08,trousers:'#5f5742',hair:['#46052c','#bb1160','#f24fa0','#b43ae6'],arm:.088,belly:0,jaw:.222,nose:.041,shoulder:.135,wrist:.062,waist:.2,skin:'#dc875b',tail:[0,.25,.5,.75,1].map(tailLine)},
+ elder:{name:'Синий гном с бородой',hand:1.2,trousers:'#38405a',hair:['#031250','#0640d6','#3a92ff','#30bcff'],arm:.108,belly:.06,jaw:.272,nose:.072,shoulder:.165,wrist:.076,waist:.24,skin:'#cf7e55'}};
 /** Туловище в рубашке без складок. */
 export const torso=G=>(x,y,z)=>{const Z=z*1.2,r=G.waist;let d=capsule(x,y,Z,0,.86,0,0,1.16,0,r,r*.95);if(G.belly)d=smin(d,ellipsoid(x,y,z,0,1.0,.045,.262,.2,.235),.1);d=smin(d,capsule(abs(x),y,z,0,1.235,-.015,G.shoulder,1.232,-.015,.094),.11);return smin(d,capsule(x,y,z,0,1.2,-.02,0,NECK-.07,-.02,.105,.1),.07)};
+/** Хват на левой ладони: через какую точку проходит предмет (at), куда смотрит его рабочий конец (along), с какой стороны большой палец (side) и где тыльная сторона ладони (top). Мерки даны для ладони размером 1, а во сколько раз она больше, говорит hand у гнома. */
+const hold=(at,way)=>{const along=V.unit(way),side=V.unit(V.sub([0,0,1],V.mul(along,along[2])));return {at,along,side,top:V.cross(side,along)}};
+/** pen — карандаш и паяльник в трёх пальцах, как ручка. driver — отвёртка: рукоять лежит в ладони наискосок и упирается торцом в её основание. */
+export const HOLDS={pen:hold([1,-.072,.083],[.78,-.605,-.15]),driver:hold([.875,-.068,.01],[.79,-.1,.6])};
+/** Где ладонь прикреплена к руке. */
+export const PALM=[.775,1.286,0];
 /** Локтевой сустав. */
 export const ELBOW=[.454,1.286,-.014];
 /** Туловище с рукавами. arm — толщина рукава, end — где рукав кончается: у локтя или дальше, на предплечье. */

@@ -1,12 +1,10 @@
 // Движения, которых у KayKit нет или которые гномам не подошли: работа за верстаком и на полу, жесты и отдых.
 // Каждое движение — это функция: по доле времени она говорит, где таз, куда наклонён корпус и что держат руки. Повороты рук и ног считаются по этим точкам, поэтому инструмент попадает точно в куб.
 // Мерки в единицах лепки: X — влево от гнома, Y — вверх, Z — вперёд. Повороты [наклон вперёд, поворот влево, крен вправо] в градусах.
-import {D,clamp,add,sub,mul,dot,cross,size,unit,qmul,conj,turn,around,between,pose,length} from './motion.mjs';import {SCALE,PLACE,JUMP} from '../../moves.js';
+import {D,clamp,add,sub,mul,dot,cross,size,unit,qmul,conj,turn,around,between,facing,pose,length} from './motion.mjs';import {SCALE,PLACE,JUMP} from '../../moves.js';
 const {sin,sqrt,atan2,abs,max,min,ceil,PI}=Math;
 const RATE=24,UP=[0,1,0],AHEAD=[0,0,1],SIDES=[['l',1],['r',-1]];
 const mirror=([x,y,z])=>[-x,y,z],spin=([p,y,r])=>qmul(around(UP,y*D),qmul(around([1,0,0],p*D),around(AHEAD,r*D)));
-/** Поворот, который ставит оси X, Y и Z вдоль названных направлений. */
-const facing=(x,y,z)=>{const t=x[0]+y[1]+z[2];let q;if(t>0){const s=sqrt(t+1)*2;q=[(y[2]-z[1])/s,(z[0]-x[2])/s,(x[1]-y[0])/s,s/4]}else if(x[0]>y[1]&&x[0]>z[2]){const s=sqrt(1+x[0]-y[1]-z[2])*2;q=[s/4,(y[0]+x[1])/s,(z[0]+x[2])/s,(y[2]-z[1])/s]}else if(y[1]>z[2]){const s=sqrt(1+y[1]-x[0]-z[2])*2;q=[(y[0]+x[1])/s,s/4,(z[1]+y[2])/s,(z[0]-x[2])/s]}else{const s=sqrt(1+z[2]-x[0]-y[1])*2;q=[(z[0]+x[2])/s,(z[1]+y[2])/s,s/4,(x[1]-y[0])/s]}return q};
 /** Часть направления a, перпендикулярная b. */
 const across=(a,b)=>unit(sub(a,mul(b,dot(a,b))));
 // ─── Время ───
@@ -20,7 +18,7 @@ const blend=(a,b,w)=>{const k=a.reduce((n,v,i)=>n+v*b[i],0)<0?-1:1,q=a.map((v,i)
 /** Сгибает руку или ногу так, чтобы конец встал в точку to. bend — куда смотрит локоть или колено. Отдаёт направления двух костей и то, сколько не хватило. */
 const reach=(from,to,a,b,bend)=>{const v=sub(to,from),far=size(v),d=clamp(far,abs(a-b)+.02,(a+b)*.998),dir=unit(v),x=(a*a-b*b+d*d)/(2*d),h=sqrt(max(0,a*a-x*x)),mid=add(mul(dir,x),mul(across(bend,dir),h));return {first:unit(mid),second:unit(sub(mul(dir,d),mid)),short:max(0,far-(a+b)*.998)}};
 /** Собирает движение. shot(u) описывает кадр, base — исходное движение, из которого берутся ноги и таз. В кадре stand говорит, на какую долю корпус, руки и ноги стоят так, как у гнома, который просто стоит. */
-const film=({bones,clips},G)=>{const id=Object.fromEntries(bones.map((b,i)=>[b.name,i])),bind=pose(bones),STAND=pose(bones,clips.find(c=>c.name==='Idle'),0),
+const film=({bones,clips,seats},G)=>{const id=Object.fromEntries(bones.map((b,i)=>[b.name,i])),bind=pose(bones),STAND=pose(bones,clips.find(c=>c.name==='Idle'),0),
  standing=n=>qmul(conj(STAND[bones[id[n]].parent].r),STAND[id[n]].r),rest=n=>bones[id[n]],long=n=>size(rest(n).t);
  return (name,seconds,shot,{base,once=false}={})=>{const from=base&&clips.find(c=>c.name===base),n=ceil(seconds*RATE),time=Float32Array.from({length:n+1},(_,i)=>seconds*i/n),tracks={},miss={};
   const put=(bone,path,v)=>{const t=tracks[bone+path]??={name:bone,path,time,v:[],mode:'LINEAR'},w=path==='rotation'?4:3;if(w===4&&t.v.length&&dot(t.v.slice(-4,-1),v)+t.v.at(-1)*v[3]<0)v=mul(v,-1);t.v.push(...v)};
@@ -37,10 +35,12 @@ const film=({bones,clips},G)=>{const id=Object.fromEntries(bones.map((b,i)=>[b.n
    for(const [q,k] of SIDES){const arm=s[q==='l'?'left':'right'];const on=arm.on&&W[id[arm.on]],home=arm.on&&bind[id[arm.on]],held=arm.on==='hold',at=v=>on?add(on.t,turn(on.r,held?v:sub(v,home.t))):v,way=v=>unit(on?turn(on.r,v):v),up=`upperarm.${q}`,low=`lowerarm.${q}`,hand=`hand.${q}`,top=W[id.chest],S=add(top.t,turn(top.r,rest(up).t));
     const bend=way(arm.elbow||[k*.8,-.75,-.35]),L=long(low),fore=add(rest(`wrist.${q}`).t,turn(rest(`wrist.${q}`).r,rest(hand).t)),M=size(fore);let f=arm.fingers&&way(arm.fingers),t=arm.thumb&&way(arm.thumb),H=arm.wrist&&at(arm.wrist),limb;
     /** Кисть: пальцы вдоль f, большой палец вдоль t. У правой руки те же оси смотрят в другую сторону. */
-    const palm=()=>facing(mul(t,k),f,mul(cross(t,f),k));
-    if(H){t=t?across(t,f):across(cross(f,way(arm.back)),f);if(!arm.thumb&&k<0)t=mul(t,-1);limb=reach(S,H,L,M,bend)}
+    let palm=()=>facing(mul(t,k),f,mul(cross(t,f),k));
+    // Предмет лежит в ладони на своей кости held: известно, где эта точка, куда смотрит рабочий конец, а thumb говорит, с какой стороны большой палец.
+    if(arm.held){const seat=seats[arm.held],y=way(arm.point),x=across(t,y),P=qmul(facing(x,y,cross(x,y)),conj(seat.r));palm=()=>P;H=sub(at(arm.grip),turn(P,seat.t));limb=reach(S,H,L,M,bend)}
+    else if(H){t=t?across(t,f):across(cross(f,way(arm.back)),f);if(!arm.thumb&&k<0)t=mul(t,-1);limb=reach(S,H,L,M,bend)}
     else{// Известно, где рукоять и куда она смотрит. Пальцы продолжают предплечье, насколько позволяет рукоять, поэтому запястье почти не гнётся.
-     const grip=at(arm.grip),slot=rest(`handslot.${q}`).t;f=across(sub(grip,S),t);for(let n=0;n<8;n++){H=sub(grip,turn(palm(),slot));limb=reach(S,H,L,M,bend);f=across(limb.second,t)}if(arm.twist){f=turn(around(t,arm.twist*D),f);H=sub(grip,turn(palm(),slot));limb=reach(S,H,L,M,bend)}}
+     const grip=at(arm.grip),slot=rest(`handslot.${q}`).t;f=across(sub(grip,S),t);for(let n=0;n<8;n++){H=sub(grip,turn(palm(),slot));limb=reach(S,H,L,M,bend);f=across(limb.second,t)}}
     miss[q]=max(miss[q]||0,limb.short);
     const aim=(bone,along,dir)=>{const b=rest(bone),r0=qmul(W[b.parent].r,b.r);return qmul(between(unit(turn(r0,along)),dir),r0)};set(up,aim(up,UP,limb.first));let r=aim(low,fore,limb.second);set(low,r);follow(`wrist.${q}`);
     // Скручивание делят предплечье и кисть, иначе запястье сминается.
@@ -55,8 +55,8 @@ const film=({bones,clips},G)=>{const id=Object.fromEntries(bones.map((b,i)=>[b.n
   const bad=Object.entries(miss).filter(([,v])=>v>.03).map(([q,v])=>q+' '+v.toFixed(2));if(bad.length)console.warn(`${G.name}, движение ${name}: не дотягивается ${bad.join(', ')}`);
   return {name,once,tracks:Object.values(tracks).map(t=>({...t,v:Float32Array.from(t.v)}))}}};
 // ─── Движения ───
-/** Куб перед гномом: где ближняя грань и половина стороны. SEAT — насколько ниже таз, когда гном сидит, PENCIL — сколько от кулака до острия карандаша. */
-const FRONT=(PLACE.reach-PLACE.cube/2)/SCALE,HALF=PLACE.cube/2/SCALE,SEAT=.67,PENCIL=.19;
+/** Куб перед гномом: где ближняя грань и половина стороны. SEAT — насколько ниже таз, когда гном сидит, PENCIL и IRON — сколько от пальцев до острия карандаша и до жала паяльника. */
+const FRONT=(PLACE.reach-PLACE.cube/2)/SCALE,HALF=PLACE.cube/2/SCALE,SEAT=.67,PENCIL=.115,IRON=.23;
 /** Рука, которая упёрлась в пояс. */
 const hip=k=>({on:'hips',wrist:[k*.32,1.02,.03],fingers:[-k*.5,-.75,.35],back:[k*.8,-.45,.2],elbow:[k,-.1,-.6]});
 /** far — насколько дальше от себя и от середины дед держит руки: впереди у него живот и борода. */
@@ -72,10 +72,12 @@ export const acts=(rig,G)=>{const make=film(rig,G),far=G.belly?.1:0,list=[];
  work('Hammer',1.7,(u,at)=>{const {Y}=at,up=[-.53-far*.5,Y(1.45),.2],way=[-.44-far*.5,Y(1.2),.42],hit=[-.15-far*.6,Y(1.1),FRONT-.29],back=[-.5,.74,-.45],down=[.06,.88,.47];
   return {body:key(u,[0,[13,5,0]],[.12,[10,2,0]],[.34,[3,-13,-2]],[.5,[14,5,0],2.2],[.6,[10,1,0]],[.86,[0,-17,-3]],[1,[13,5,0],2.2]),head:[17+2*wave(u,2,.1),3,-3],
    right:{grip:key(u,[0,hit],[.17,way,.8],[.34,up],[.5,hit,2.4],[.68,way,.8],[.86,add(up,[-.02,.05,-.02])],[1,hit,2.4]),thumb:key(u,[0,down],[.1,[-.02,.97,.2]],[.34,back],[.5,down,2.6],[.6,[-.02,.97,.2]],[.86,[-.52,.6,-.6]],[1,down,2.6]),elbow:[-.9,-.5,-.3]},left:steady(at)}});
- work('Screw',1.8,(u,at)=>{const {Y}=at,a=unit([.46+far*1.6,.4,.8]),tip=[-.05-far,Y(1.34-far*.4),FRONT-.004],turned=key(u,[0,-6],[.32,52],[.5,-6],[.82,52],[1,-6]),push=key(u,[0,0],[.08,.012],[.32,.012],[.42,0],[.5,0],[.58,.012],[.82,.012],[.92,0]);
-  return {body:[11+push*220,-4+turned*.05,turned*.03],head:[17,3,-7],right:{grip:sub(tip,mul(a,.36-push)),thumb:a,twist:-turned,elbow:[-1,-.35+turned*.008,-.1]},left:steady(at)}});
- work('Solder',4.2,(u,at)=>{const {Y}=at,x=key(u,[.04,-.1],[.42,.1,1],[.54,.1],[.94,-.1,1]),off=key(u,[.04,0],[.42,0],[.48,.06],[.54,0],[.94,0],[1,.05]),a=unit([.53,.7,.48]),tip=[x-far*1.2,Y(1.4)+.012*wave(u,3),FRONT-.006-off];
-  return {body:[14,-6+x*22,-3],head:[17,2+x*50,9],right:{grip:sub(tip,mul(a,.46)),thumb:a,elbow:[-.9,-.7,-.1]},left:steady(at)}});
+ // Отвёртку крутит не кисть, а предплечье: большой палец лежит вдоль рукояти сверху и вместе с ней уходит вправо, по часовой стрелке.
+ work('Screw',1.8,(u,at)=>{const {Y}=at,a=unit([.42+far*.5,.3,.85]),tip=[-.05-far*.8,Y(1.32-far*.4),FRONT-.004],turned=key(u,[0,-6],[.32,52],[.5,-6],[.82,52],[1,-6]),push=key(u,[0,0],[.08,.012],[.32,.012],[.42,0],[.5,0],[.58,.012],[.82,.012],[.92,0]);
+  return {body:[11+push*220,-4-turned*.05,-turned*.03],head:[17,3,-7],right:{held:'driver',grip:sub(tip,mul(a,.36-push)),point:a,thumb:turn(around(a,(turned-far*300)*D),UP),elbow:[-1,-.35,-.1]},left:steady(at)}});
+ // Паяльник держит, как ручку: жало смотрит вниз и от себя, как на рисунках, и идёт вдоль нижней рамки куба.
+ work('Solder',4.2,(u,at)=>{const {Y}=at,x=key(u,[.04,-.17],[.42,.01,1],[.54,.01],[.94,-.17,1]),off=key(u,[.04,0],[.42,0],[.48,.06],[.54,0],[.94,0],[1,.05]),iron=unit([.62,-.42,.66]),tip=[x-far*1.2,Y(1.2)+.012*wave(u,3),FRONT-.006-off];
+  return {body:[14,-6+x*22,-3],head:[17,5+x*50,-6],right:{held:'pen',grip:sub(tip,mul(iron,IRON)),point:iron,thumb:[.6,.75,0],elbow:[-.9,-.7,-.1]},left:steady(at)}});
  // Чертёж держит на вытянутых руках у пояса: гном не близорукий, а очки у него защитные. От куба он отступает, чтобы листу хватило места.
  work('Read',5,(u,{Y,low})=>{const lift=low?.13:0,off=low?0:.07+far*.5,scan=key(u,[0,8],[.27,-8,1],[.34,8],[.6,-8,1],[.67,8],[.93,-8,1],[1,8]),near=key(u,[0,0],[.6,0],[.74,1],[.9,1],[1,0]),grip=k=>({on:'hold',grip:[k*.3,-.07,0],thumb:[0,1,0],elbow:[k*.9,-.7,-.2]}),foot=q=>({...stand[q],p:add(stand[q].p,[0,0,-off])});
   return {body:[(low?-11:-3)+near*3,scan*.12,0],head:[(low?15:23)+u*2,scan,0],hips:[0,-.03,-off],feet:{l:foot('l'),r:foot('r')},hold:{p:[0,Y(1)+lift+near*.03+.006*wave(u,2),FRONT-.24],r:[48-near*4,scan*.1,0]},left:grip(1),right:grip(-1)}});
@@ -97,9 +99,12 @@ export const acts=(rig,G)=>{const make=film(rig,G),far=G.belly?.1:0,list=[];
     hips:[0,key(u,[0,0],[a,-.2],[m(.15),.0],[m(.5),.0],[b,-.03],[soft,-.17],[1,0]),0],body:key(u,[0,[4,0,0]],[a,[24,0,0]],[m(.2),[-2,0,0]],[m(.6),[8,0,0]],[b,[6,0,0]],[soft,[14,0,0]],[1,[2,0,0]]),head:key(u,[0,[0,0,0]],[a,[4,0,0]],[m(.2),[-10,0,0]],[m(.7),[6,0,0]],[soft,[6,0,0]],[1,[0,0,0]]),feet:{l:foot(1,p,r),r:foot(-1,p,r)},left:arm(1),right:arm(-1)}},{once:true}))}
  // Берёт карточку с доски: тянется на носках, снимает и рассматривает.
  list.push(make('Take',1.7,u=>{const up=key(u,[.06,0],[.34,1],[.48,1],[.68,0]),G0=key(u,[.06,[-.3,.98,.28]],[.2,[-.42,1.36,.44]],[.34,[-.34,1.74,.34]],[.48,[-.34,1.72,.36]],[.72,[-.14-far,.95,.56+far*.1]],[.94,[-.14-far,.95,.56+far*.1]]);return {hips:[0,-.03+.05*up,.02*up],body:[4-7*up,-6*up,0],head:key(u,[.06,[2,0,0]],[.3,[-20,-6+far*140,-far*60]],[.48,[-18,-6+far*140,-far*60]],[.7,[23,-3,4]],[.94,[23,-3,4]]),feet:{l:{p:[.17,.247+.06*up,-.02],r:[24*up,8,0]},r:{p:[-.17,.247+.06*up,-.04],r:[24*up,-8,0]}},right:{grip:G0,thumb:key(u,[.06,[.2,.6,.8]],[.34,[.1,1,.15]],[.48,[.1,1,.1]],[.72,[.24,.8,.42]],[.94,[.24,.8,.42]])},left:hip(1)}}));
- // Судья ставит отметки в списке, потом смотрит на работу справа от себя. Доска лежит на левой руке, а правая приходит к ней сверху, со своей стороны. Остриё карандаша касается квадратиков, нарисованных на листе.
- list.push(make('Judge',5,u=>{const look=key(u,[0,0],[.5,0],[.58,1],[.88,1],[.96,0]),touch=key(u,[0,0],[.06,1],[.13,1],[.17,0],[.22,1],[.29,1],[.33,0],[.38,1],[.45,1],[.5,0]),row=key(u,[0,.121],[.13,.121],[.22,.058],[.29,.058],[.38,-.005],[.96,-.005],[1,.121]),tick=.012*wave(u,12)*touch,pen=unit([.6,-.2,.75]),tip=[.11+tick-look*(.09+far*.6),row+abs(tick)-look*.03,-.004-.03*(1-touch)-look*(.05-far*.3)];
-  return {body:[5-look*2,-(7+far*80)*look+2,0],head:key(u,[0,[22,4,3]],[.5,[23,4,3]],[.58,[8,-38+far*130,-3]],[.72,[13,-34+far*130,4]],[.88,[8,-38+far*130,-3]],[.96,[22,4,3]]),feet:stand,hold:{p:[.04-far*.8,.97,.52+far*.9],r:[54,3,-3]},left:{on:'hold',grip:[.175,-.05,.0],thumb:[0,1,0],elbow:[.9,-.7,-.2]},right:{on:'hold',grip:sub(tip,mul(pen,PENCIL)),thumb:pen,elbow:[-.8,-.9,-.1]}}}));
+ // Судья ставит отметки в списке, потом смотрит на работу справа от себя. Доска лежит на левой руке, а правая пишет на ней. Карандаш обводит галочки, нарисованные на листе: коротко вниз, потом длиннее вверх. Ведут его пальцы, поэтому сама ладонь почти стоит.
+ {const BOX=.112,LINES=[.136,.073,.01],away=.035,line=[[.13,LINES[0]],[.2,LINES[1]],[.3,LINES[1]],[.37,LINES[2]],[.84,LINES[2]],[1,LINES[0]]],
+   /** Галочка: на сколько остриё ушло от середины квадратика влево и вверх и насколько поднято над листом. */
+   mark=[.07,.23,.4].flatMap(t=>[[t-.025,[.018,.004,away]],[t,[.016,0,0]],[t+.022,[.002,-.016,0]],[t+.075,[-.024,.024,0]],[t+.1,[-.03,.03,away]]]);
+  list.push(make('Judge',5,u=>{const look=key(u,[0,0],[.5,0],[.58,1],[.88,1],[.96,0]),[x,y,off]=key(u,...mark),pen=unit([.5+x*3,.25+y*3,.83]),tip=[BOX+x-look*(.1+far*.6),key(u,...line)+y+look*.03,-.004-off-look*(.05-far*.3)];
+   return {body:[5-look*2,-(7+far*80)*look+2,0],head:key(u,[0,[21,4,3]],[.2,[22,4,3]],[.5,[24,4,3]],[.58,[8,-38+far*130,-3]],[.72,[13,-34+far*130,4]],[.88,[8,-38+far*130,-3]],[.96,[21,4,3]]),feet:stand,hold:{p:[.04-far*.8,.97,.56+far*.7],r:[54,3,-3]},left:{on:'hold',grip:[.175,-.05,.0],thumb:[0,1,0],elbow:[.9,-.7,-.2]},right:{on:'hold',held:'pen',grip:sub(tip,mul(pen,PENCIL)),point:pen,thumb:[.75,.35,-.55],elbow:[-.8,-.9,-.1]}}}))}
  // Думает: кулак у подбородка, вторая рука поддерживает локоть.
  list.push(make('Think',4.4,u=>{const h=key(u,[0,[2,-12,8]],[.4,[-6,-14,9]],[.52,[4,13,-4]],[.86,[-4,14,-6]],[1,[2,-12,8]]),tap=max(0,wave(u,4))*(u<.5?1:0);return {hips:[-.03,-.035,0],body:[1,h[1]*.25,2],head:h,feet:{l:{p:[.19,.247,.05],r:[0,18,0]},r:{p:[-.17,.247,-.03],r:[-14*tap,-12,0]}},right:{on:'chest',wrist:[-.13-far*.3,1.235+.008*wave(u,2),.35+far*1.3],fingers:[.45,.85,-.1],back:[-.35,.1,.95],elbow:[-.5,-1,.1]},left:{on:'chest',wrist:[-.02,1.06,.29+far],fingers:[-1,.12,.05],back:[0,.15,1],elbow:[.8,-.7,.1]}}}));
  // Зовёт: машет раскрытой ладонью над головой.
