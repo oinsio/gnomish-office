@@ -1,4 +1,4 @@
-// Собирает гномов, их гардероб и котёнка: node build.mjs <папка> [--draft] [boy girl elder wardrobe kitten]
+// Собирает гномов, их гардероб и котёнка: node build.mjs <папка> [--draft] [boy girl elder sage jolly wardrobe kitten]
 import {Worker} from 'node:worker_threads';import fs from 'node:fs';import path from 'node:path';import {createRequire} from 'node:module';import os from 'node:os';import zlib from 'node:zlib';
 import {skeleton as bones} from './rig.mjs';import {writeGlb} from './glb.mjs';import {pack,normals} from './mesh.mjs';import {KINDS} from './figure.mjs';import {beardBones} from './motion.mjs';import {weigh} from './sculpt.mjs';import {pieces,fittings} from './wardrobe.mjs';import {seats} from './goggles.mjs';import {hair,hairPaint,under} from './hair.mjs';import {lens,depth,balls,eyeSheet,glassSheet,kittenEyes} from './eyes.mjs';import {EYE_SHEET,GLASS_SHEET} from '../../dress.js';import {eye,rims,weighKitten} from './kitten.mjs';import {kittenRig} from './kitten-rig.mjs';import {pelt,tufts,plume,whiskers} from './pelt.mjs';import {KITTEN_EYES} from '../../coat.js';
 const [out,...rest]=process.argv.slice(2),draft=rest.includes('--draft'),ALL=[...Object.keys(KINDS),'wardrobe','kitten'],named=rest.filter(k=>ALL.includes(k));
@@ -31,12 +31,12 @@ const save=(kind,title,skeleton,list,materials,images,note,t0,license=credits)=>
 /** Какие кости хвоста ведут прядь в доле t его длины. */
 const tailBones=t=>{if(t<0)return [['head',1]];const x=t*4,i=Math.min(3,Math.floor(x)),f=x-i,near=f<.25?i-1:f>.75?i+1:i,w=f<.25?.5-2*f:f>.75?2*f-1.5:0;return near<0||near>3?[[`tail.${i+1}`,1]]:[[`tail.${i+1}`,1-w],[`tail.${near+1}`,w]]};
 /** Точки белых прядей: по ним движения узнают, где борода. Белая половина краски лежит в нижней части картинки. */
-const beardOf=bags=>Object.values(bags).flatMap(({P,uv})=>Array.from({length:P.length/3},(_,i)=>i).filter(i=>uv[i*2+1]>=.5&&i%8===2).map(i=>P.slice(i*3,i*3+3))).filter((_,i)=>i%9===0);
+const beardOf=bags=>Object.values(bags).flatMap(({P,uv})=>Array.from({length:P.length/3},(_,i)=>i).filter(i=>uv[i*2+1]>=.5&&i%8===2).map(i=>P.slice(i*3,i*3+3))).filter((_,i,l)=>i%Math.max(9,Math.round(l.length/110))===0);
 /** Гном без сменных вещей: голова, причёска, руки, штаны и сумки. Глаза красит dress.js. */
-const gnome=async kind=>{const t0=Date.now(),K=KINDS[kind],{list}=pieces(kind),H=list.head,{made,images,note}=await bake(kind,list),bags=hair(kind,H,seats(kind,H)),skeleton=bones(kind==='elder'?{...K,beard:beardOf(bags)}:K),g=meshes(skeleton);
+const gnome=async kind=>{const t0=Date.now(),K=KINDS[kind],{list}=pieces(kind),H=list.head,{made,images,note}=await bake(kind,list),bags=hair(kind,H,seats(kind,H)),long=/wide|tied/.test(K.chin),skeleton=bones(long?{...K,beard:beardOf(bags)}:K),g=meshes(skeleton);
  for(const m of made)if(!list[m.i].under)g.add(list[m.i],m,m.P,m.N,'Gnome_'+list[m.i].node);
- for(const m of made)if(list[m.i].under)under(bags[''],m,[0,H.O,0],kind==='girl'?.84:.56);for(const [when,b] of Object.entries(bags)){const {T:tail,...m}=b;g.onHead('Gnome_Hair'+(when&&'-'+when),1,m,i=>kind==='elder'?beardBones(...m.P.slice(i*3,i*3+3)):tailBones(tail[i]))}
- g.onHead('Gnome_Eyes',2,balls(H.eye));const hp=hairPaint(K.hair,draft?512:1024);
+ for(const m of made)if(list[m.i].under)under(bags[''],m,[0,H.O,0],kind==='girl'?.84:.56);for(const [when,b] of Object.entries(bags)){const {T:tail,...m}=b;g.onHead('Gnome_Hair'+(when&&'-'+when),1,m,i=>K.chin?beardBones(...m.P.slice(i*3,i*3+3),K.chin):tailBones(tail[i]))}
+ g.onHead('Gnome_Eyes',2,balls(H.eye));const hp=hairPaint(K.hair,draft?512:1024,K.beardHair);
  save(kind,K.name,skeleton,g.list(),[skin('Gnome'),{name:'Hair',doubleSided:true,pbrMetallicRoughness:{baseColorTexture:T(3),metallicFactor:0,roughnessFactor:.62},normalTexture:{index:4,scale:.7},extensions:{KHR_materials_specular:{specularFactor:.3}}},{name:'Eye'}],[...images,await webp(hp.color,hp.S,3,.9),await webp(hp.normal,hp.S,3,.9)],note,t0)};
 /** Жёсткие детали сдвигаем целиком, поэтому пряжка на большом животе не гнётся. */
 const shift=({P,F},map)=>{const up=Int32Array.from({length:P.length/3},(_,i)=>i),root=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i};for(let t=0;t<F.length;t+=3){up[root(F[t+1])]=root(F[t]);up[root(F[t+2])]=root(F[t])}const mid=new Map;for(let i=0;i<up.length;i++){const k=root(i),c=mid.get(k)??[0,0,0,0];for(let e=0;e<3;e++)c[e]+=P[i*3+e];c[3]++;mid.set(k,c)}for(const [k,c] of mid){const q=c.slice(0,3).map(v=>v/c[3]),to=map(q);mid.set(k,to.map((v,e)=>v-q[e]))}return P.map((v,i)=>v+mid.get(root(i/3|0))[i%3])};

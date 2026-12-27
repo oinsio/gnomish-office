@@ -1,7 +1,7 @@
 // Движения, которых у KayKit нет или которые гномам не подошли: работа за верстаком и на полу, жесты и отдых.
 // Каждое движение — это функция: по доле времени она говорит, где таз, куда наклонён корпус и что держат руки. Повороты рук и ног считаются по этим точкам, поэтому инструмент попадает точно в куб.
 // Мерки в единицах лепки: X — влево от гнома, Y — вверх, Z — вперёд. Повороты [наклон вперёд, поворот влево, крен вправо] в градусах.
-import {D,clamp,add,sub,mul,dot,cross,size,unit,qmul,conj,turn,around,between,facing,pose,length} from './motion.mjs';import {SCALE,PLACE,JUMP} from '../../moves.js';
+import {D,clamp,add,sub,mul,dot,cross,size,unit,qmul,conj,turn,around,between,facing,pose,length} from './motion.mjs';import {SCALE,PLACE,JUMP,SCROLL} from '../../moves.js';
 const {sin,sqrt,atan2,abs,max,min,ceil,PI}=Math;
 const RATE=24,UP=[0,1,0],AHEAD=[0,0,1],SIDES=[['l',1],['r',-1]];
 const mirror=([x,y,z])=>[-x,y,z],spin=([p,y,r])=>qmul(around(UP,y*D),qmul(around([1,0,0],p*D),around(AHEAD,r*D)));
@@ -105,6 +105,11 @@ export const acts=(rig,G)=>{const make=film(rig,G),far=G.belly?.1:0,bust=G.bust?
    mark=[.07,.23,.4].flatMap(t=>[[t-.025,[.018,.004,away]],[t,[.016,0,0]],[t+.022,[.002,-.016,0]],[t+.075,[-.024,.024,0]],[t+.1,[-.03,.03,away]]]);
   list.push(make('Judge',5,u=>{const look=key(u,[0,0],[.5,0],[.58,1],[.88,1],[.96,0]),[x,y,off]=key(u,...mark),pen=unit([.5+x*3,.25+y*3,.83]),tip=[BOX+x-look*(.1+far*.6),key(u,...line)+y+look*.03,-.004-off-look*(.05-far*.3)];
    return {body:[5-look*2,-(7+far*80)*look+2,0],head:key(u,[0,[21,4,3]],[.2,[22,4,3]],[.5,[24,4,3]],[.58,[8,-38+far*130,-3]],[.72,[13,-34+far*130,4]],[.88,[8,-38+far*130,-3]],[.96,[21,4,3]]),feet:stand,hold:{p:[.04-far*.8,.97,.56+far*.7+bust],r:[54,3,-3]},left:{on:'hold',grip:[.175,-.05,.0],thumb:[0,1,0],elbow:[.9,-.7,-.2]},right:{on:'hold',held:'pen',grip:sub(tip,mul(pen,PENCIL)),point:pen,thumb:[.75,.35,-.55],elbow:[-.8,-.9,-.1]}}}))}
+ // Сверяется со свитком: берёт его за два края, разворачивает, читает, поднимает глаза на работу, дочитывает и сворачивает. Пока свиток свёрнут, один кулак держит его снизу, а другой сверху.
+ list.push(make('Consult',6.4,u=>{const k=SCROLL.parted(u),x=.016+(SCROLL.half-.016)*k,scan=k*key(u,[.2,9],[.29,-9,1],[.33,9],[.42,-9,1],[.6,9],[.68,-9,1],[.72,0],[1,0]),up=key(u,[0,.5],[.12,0],[.44,0],[.49,1],[.55,1],[.6,0],[.86,0],[1,.5]),nod=key(u,[.7,0],[.74,1],[.78,0],[.82,1],[.86,0]),grip=s=>({on:'hold',grip:[s*x,s*.125*(1-k)-.07*k,0],thumb:[s*.12*k,1,0],elbow:[s*.9,-.7,-.2]});
+  return {body:[-3+2*nod,scan*.12-up*3,0],head:[24-up*20+nod*7,scan-up*10,up*3],hips:[0,-.03,-.03-far*.4],feet:stand,hold:{p:[0,1.0+.03*k+.005*wave(u,3),FRONT-.27+far*.3],r:[20+28*k,scan*.1,(1-k)*12]},left:grip(1),right:grip(-1)}}));
+ // Стоит со свитком: правая рука держит его перед собой, как жезл, а левая упёрлась в пояс.
+ list.push(make('Keep',5,u=>{const b=wave(u,2),turned=key(u,[0,-8],[.35,-8],[.48,14],[.82,14],[.95,-8]);return {hips:[.015,-.03,0],body:[-1+.6*b,turned*.2,0],head:[2+b,turned,2],feet:stand,right:{on:'chest',grip:[-.235-far*.35,1.03+.006*b,.34+far*.8+bust],thumb:[-.42,.88,.16],elbow:[-.9,-.75,-.15]},left:hip(1)}}));
  // Думает: кулак у подбородка, вторая рука поддерживает локоть.
  list.push(make('Think',4.4,u=>{const h=key(u,[0,[2,-12,8]],[.4,[-6,-14,9]],[.52,[4,13,-4]],[.86,[-4,14,-6]],[1,[2,-12,8]]),tap=max(0,wave(u,4))*(u<.5?1:0);return {hips:[-.03,-.035,0],body:[1,h[1]*.25,2],head:h,feet:{l:{p:[.19,.247,.05],r:[0,18,0]},r:{p:[-.17,.247,-.03],r:[-14*tap,-12,0]}},right:{on:'chest',wrist:[-.13-far*.3,1.235+.008*wave(u,2),.35+far*1.3],fingers:[.45,.85,-.1],back:[-.35,.1,.95],elbow:[-.5,-1,.1]},left:{on:'chest',wrist:[-.02+bust*.4,1.06-bust*.8,.29+far+bust*1.4],fingers:[-1,.12,.05],back:[0,.15,1],elbow:[.8+bust*4,-.7+bust*6,.1-bust*4]}}}));
  // Зовёт: машет раскрытой ладонью над головой.

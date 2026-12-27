@@ -82,7 +82,7 @@ export class Sim{
   const ok=t.attempt>1||t.fail[t.stage]!==t.checks.length-1;q.state=ok?'ok':'bad';this.say(j,ok?['say.accepted']:['say.failed',{name:short(q.name)}],ok?'ok':'bad');j.cmd=ok?'approve':'refuse';this.events.push({type:ok?'ok':'bad',x:d.x,z:d.z});this.touch(t);await this.wait(ok?1.6:2.6);this.leave(j);return ok}
  // Развилка: арбитр выбирает один из вариантов гнома до продолжения работы. Не смог выбрать, значит решает человек.
  async consult(t,p,d,st){const f=t.fork;p.cmd='call';t.phase=['phase.fork'];this.say(p,['say.fork'],'fork');this.touch(t);
-  const a=this.call('arbiter',d);await this.walk(a,d.guest,'run');a.task=t;a.yaw=-.3;a.cmd='read';p.cmd='think';t.phase=['phase.arbiter'];this.say(a,['say.compare'],'fork');this.touch(t);await this.wait(6);
+  const a=this.call('arbiter',d);await this.walk(a,d.guest,'run');a.task=t;a.yaw=-.3;a.cmd='consult';p.cmd='think';t.phase=['phase.arbiter'];this.say(a,['say.compare'],'fork');this.touch(t);await this.wait(6);
   f.done=true;a.cmd=f.choice?'approve':'refuse';this.say(a,f.choice?['say.choice',{choice:f.choice}]:['say.noChoice'],f.choice?'fork':'bad');this.touch(t);await this.wait(3);this.leave(a);
   t.comments.push({who:['who.arbiter'],text:f.choice?['say.chose',{choice:f.choice,why:f.why}]:['say.didNotChoose',{why:f.why}]});if(!f.choice)t.ask={at:t.stage,q:f.q,options:f.options,why:f.why};else{this.work(t,p,st);await this.wait(st.sec*.6)}}
  work(t,p,st){this.put(t,p,t.desk.cube);p.yaw=0;p.low=t.desk.floor;p.cmd=st.cmd;t.phase=['action.'+st.cmd];this.say(p,t.phase);this.touch(t)}

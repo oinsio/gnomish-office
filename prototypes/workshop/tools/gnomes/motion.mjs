@@ -71,12 +71,13 @@ const swing=(bones,clip,rest,loop)=>{const chain=bones.filter(b=>/^tail/.test(b.
  const time=Float32Array.from({length:n+1},(_,i)=>i*dt);chain.forEach((b,i)=>{const v=keys[i];if(loop)for(let e=0;e<4;e++)v[n*4+e]=v[e];clip.tracks.push({name:b.name,path:'rotation',time,v:Float32Array.from(v),mode:'LINEAR'})})};
 // ─── Борода ───
 const LOBES=['beard.l','beard.m','beard.r'];
-/** Какие кости ведут точку бороды. Она растёт из подбородка, а кончиками лежит на груди, поэтому не крутится вместе с головой. Низ поделён на левую, среднюю и правую пряди. */
-export const beardBones=(x,y,z)=>{const c=step(1.46,1.24,y)*step(-.04,.08,z),l=step(0,.14,x),r=step(0,.14,-x);return [['head',1-c],['beard.l',c*l],['beard.m',c*(1-l-r)],['beard.r',c*r]]};
+/** Какие кости ведут точку бороды. Она растёт из подбородка, а кончиками лежит на груди, поэтому не крутится вместе с головой. Низ поделён на левую, среднюю и правую пряди.
+    chin — какая борода. Собранную в кольцо у кольца и ниже ведёт одна средняя кость, иначе пряди из кольца вылезут. Короткая сверху держится за голову, а кончик лежит на груди, поэтому пряжки лямок сквозь неё не проходят. */
+export const beardBones=(x,y,z,chin='wide')=>{const c=step(1.46,1.24,y)*step(-.04,.08,z);if(chin==='short')return [['head',1-c*.85],['chest',c*.85]];const free=chin==='tied'?step(1.21,1.34,y):1,l=step(0,.14,x)*free,r=step(0,.14,-x)*free;return [['head',1-c],['beard.l',c*l],['beard.m',c*(1-l-r)],['beard.r',c*r]]};
 /** Отводит бороду от рук. Для каждого кадра ищет наименьший сдвиг прядей, при котором ни одна не проходит сквозь руку. G.beard — точки бороды. */
 const comb=(bones,clip,bind,G,loop)=>{const id=n=>bones.findIndex(b=>b.name===n),head=id('head'),chest=id('chest'),limbs=['.l','.r'].flatMap(q=>[['upperarm'+q,'lowerarm'+q,.35,1,.118],['lowerarm'+q,'wrist'+q,0,1,.105],['hand'+q,'handslot'+q,-.2,.8,.105]].map(([a,b,s,e,r])=>[id(a),id(b),s,e,r]));
  // Верх бороды почти целиком держится за подбородок, его пряди не отвести.
- const points=G.beard.map(p=>{const [h,...w]=beardBones(...p).map(q=>q[1]);return {w,c:1-h,top:sub(p,bind[head].t),low:sub(p,bind[chest].t)}}).filter(p=>p.c>.3);
+ const points=G.beard.map(p=>{const [h,...w]=beardBones(...p,G.chin).map(q=>q[1]);return {w,c:1-h,top:sub(p,bind[head].t),low:sub(p,bind[chest].t)}}).filter(p=>p.c>.3);
  const T=length(clip),n=max(2,ceil(T*12)),keys=LOBES.map(()=>[]),LIMIT=[[-.24,.24],[-.03,.16],[0,.16]],SEEDS=[[0,0,0],[.16,0,0],[-.16,0,0],[0,.12,.03],[0,.05,.13]];let last=LOBES.map(()=>[0,0,0]);
  for(let k=0;k<=n*(loop?2:1);k++){const now=pose(bones,clip,(loop?k%n:k)*T/n),H=now[head],C=now[chest],spot=v=>turn(conj(C.r),sub(v,C.t));
   // Считаем в осях груди: так сдвиг прядей сразу становится движением костей.

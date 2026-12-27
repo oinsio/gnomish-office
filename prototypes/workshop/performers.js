@@ -1,12 +1,12 @@
 // Адаптеры персонажей. Переводят команду сцены в движение конкретной модели по её паспорту.
 import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {make} from './shapes.js';import {dress,fold,setEyes} from './dress.js';import {groom} from './coat.js';
+import {make} from './shapes.js';import {dress,fold,setFace} from './dress.js';import {groom} from './coat.js';
 
 /** Описание движения из паспорта. Короткая запись — это просто имя движения в файле. */
 const described=m=>typeof m==='string'?{clip:m}:m;
-/** На какой кости лежит предмет. Чертёж и планшет держат двумя руками, карандаш, паяльник и отвёртку особым хватом правой, а остальное в правом кулаке. */
-const HELD_BY={sheet:'hold',clipboard:'hold',pencil:'penr',welder:'penr',screwdriver:'driverr'};
+/** На какой кости лежит предмет. Чертёж, планшет и раскрытый свиток держат двумя руками, свиток за поясом и на коленях держится на пояснице, карандаш, паяльник и отвёртку особым хватом правой, а остальное в правом кулаке. */
+const HELD_BY={sheet:'hold',clipboard:'hold',scrollOpen:'hold',scrollTucked:'spine',scrollLap:'spine',pencil:'penr',welder:'penr',screwdriver:'driverr'};
 /** Сколько секунд гном работает одним инструментом, прежде чем взять следующий. */
 const TOOL_TIME=7.5;
 const top=(root,test)=>{const b=new THREE.Box3();root.traverse(m=>{if(m.isMesh&&m.visible&&test(m))b.expandByObject(m,true)});return b};
@@ -49,24 +49,26 @@ class ModelPerformer{
   this.hold=bone('hold');
  }
  /** Переодевает гнома. Движение при этом не прерывается. */
- wear(outfit){dress(this.body,this.wardrobe.scene,this.p.model,outfit);setEyes(this.body,!!this.move?.shut);if(this.hands)fold(this.body,this.hands)}
+ wear(outfit){dress(this.body,this.wardrobe.scene,this.p.model,outfit);setFace(this.body,this.move??{});if(this.hands)fold(this.body,this.hands)}
  /** Выполняет команду сцены. low — гном сидит на полу у своего куба. */
  do(cmd,low=false){if(this.cmd===cmd&&this.low===low)return;this.cmd=cmd;this.low=low;const m=this.p.moves[cmd];this.series=Array.isArray(m)?m:null;this.play(this.series?this.series[this.turn%this.series.length]:cmd)}
- play(cmd){const m=this.move=described(this.p.moves[cmd]),low=this.low&&m.seated,a=this.mix.clipAction(this.clips[low||m.clip]),fade=m.lies||this.lay?.6:low||this.sat?.4:.2;this.sat=!!low;this.lay=!!m.lies;this.since=0;
+ play(cmd){const m=described(this.p.moves[cmd]),low=this.low&&m.seated,a=this.mix.clipAction(this.clips[low||m.clip]),fade=m.lies||this.lay?.6:low||this.sat?.4:.2;this.move=low&&m.seatedTools?{...m,tools:m.seatedTools}:m;this.sat=!!low;this.lay=!!m.lies;this.since=0;
   if(a!==this.now){a.reset().setLoop(m.once?THREE.LoopOnce:THREE.LoopRepeat).setEffectiveTimeScale(m.rate??1).fadeIn(fade).play();a.clampWhenFinished=true;this.now?.fadeOut(fade);this.now=a}
-  if(m.hands){this.hands=m.hands;fold(this.body,m.hands)}if(this.wardrobe)setEyes(this.body,!!m.shut);this.equip();if(this.book)this.book.visible=cmd==='judge'}
+  if(m.hands){this.hands=m.hands;fold(this.body,m.hands)}if(this.wardrobe)setFace(this.body,m);this.equip();if(this.book)this.book.visible=cmd==='judge'}
  /** Показывает предметы текущего движения и убирает остальные. */
  equip(){const {tools=[],after=0}=this.move,ready=this.now.time>=after*this.now.getClip().duration;for(const n of tools)if(!this.tools[n]){const t=this.tools[n]=make[n]();this.body.getObjectByName(HELD_BY[n]??'handslotr').add(t)}for(const n in this.tools)this.tools[n].visible=ready&&tools.includes(n)}
+ /** Предметы, которые меняются по ходу движения. Например, свиток разворачивается вместе с руками. */
+ liven(){const {tools=[]}=this.move;for(const n of tools)this.tools[n].userData.at?.(this.now.time/this.now.getClip().duration)}
  /** Середина куба, который гном держит в руках, или ничего, если гном не умеет держать. */
  carried(){if(!this.hold)return null;this.hold.updateWorldMatrix(true,false);return this.hold.matrixWorld}
  fit(cmd){const {lies}=described(this.p.moves[cmd]);if(lies)return lies;let f=poses.get(this.p);if(!f)poses.set(this.p,f={});return f[cmd]??=(()=>{const o=clone(this.body);o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh)m.visible=false});const w=new THREE.Group();w.add(o);const x=new THREE.AnimationMixer(o);x.clipAction(this.clips[described(this.p.moves[cmd]).clip]).play();x.update(.5);w.updateMatrixWorld(true);const all=top(w,m=>m.isSkinnedMesh),t=top(w,m=>/Body|^Shirt/.test(m.name));x.stopAllAction();const b=t.isEmpty()?all:t;return {low:all.min.y,back:b.min.z,mid:(all.min.z+all.max.z)/2}})()}
- update(dt){this.mix.update(dt);if(this.move.after)this.equip();if(this.series&&(this.since+=dt)>TOOL_TIME)this.play(this.series[++this.turn%this.series.length])}
+ update(dt){this.mix.update(dt);if(this.move.after)this.equip();this.liven();if(this.series&&(this.since+=dt)>TOOL_TIME)this.play(this.series[++this.turn%this.series.length])}
 }
 class ShapePerformer{
  constructor(p){this.root=new THREE.Group();this.body=p.make();this.root.add(this.body);this.body.scale.setScalar(p.height/2.1);this.t=Math.random()*6}
  do(c){this.cmd=c}
  carried(){return null}
  fit(){return {low:0,back:-.3,mid:0}}
- update(dt){this.t+=dt;const b=this.body,s=Math.sin(this.t*9),w=['walk','run','carry'].includes(this.cmd);b.position.y=w||['approve','call','cheer'].includes(this.cmd)?Math.abs(s)*.16:0;b.rotation.x=['forge','read','inspect','judge','take'].includes(this.cmd)?.12+s*.12:this.cmd==='sleep'?-1.4:0;b.position.z=this.cmd==='sleep'?.45:0;b.rotation.z=w?s*.07:0}
+ update(dt){this.t+=dt;const b=this.body,s=Math.sin(this.t*9),w=['walk','run','carry'].includes(this.cmd);b.position.y=w||['approve','call','cheer'].includes(this.cmd)?Math.abs(s)*.16:0;b.rotation.x=['forge','read','inspect','consult','judge','take'].includes(this.cmd)?.12+s*.12:this.cmd==='sleep'?-1.4:0;b.position.z=this.cmd==='sleep'?.45:0;b.rotation.z=w?s*.07:0}
 }
 export const performer=(passport,model)=>passport.make?new ShapePerformer(passport):new ModelPerformer(passport,model(passport.model),model(passport.clips||passport.model).animations,passport.wear&&model('wardrobe'));

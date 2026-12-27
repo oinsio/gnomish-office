@@ -1,0 +1,36 @@
+// Бороды двух гномов: седая, собранная в латунное кольцо, и короткая синяя. Широкая борода деда описана в hair.mjs.
+import {V,Frame,clamp,mix,step,smin,smax,sphere,ellipsoid,capsule,tube,curve,hit} from './sdf.mjs';import {NECK as O} from './figure.mjs';
+const {sin,cos,PI,abs,min,max,sqrt,atan2}=Math;
+/** Кольцо седой бороды: середина, ось и радиус. Ниже кольца висит хвостик. */
+export const RING={at:[0,O-.222,.322],axis:V.unit([0,1,-.32]),r:.039};
+/** Где у бороды верхний край, если идти от подбородка (0) к уху (около 1.5). */
+const edges={tied:a=>O-.045+.1*step(.28,.75,a)+.13*step(.85,1.5,a),short:a=>O-.082+.1*step(.38,.72,a)+.1*step(.65,1.05,a)+.1*step(1,1.3,a)+.17*step(1.25,1.5,a)};
+/** Борода без прядей: на ней растут пряди, и она не даёт увидеть сквозь них кожу. tones — её краски. */
+export const beard={
+ wide(){return {f:(x,y,z)=>{const a=abs(x);const d=smin(ellipsoid(x,y,z,0,O+.0,.16,.225,.165,.16),capsule(a,y,z,.262,O+.2,.02,.17,O+.0,.12,.055,.085),.08);return smax(d,-sphere(x,y,z,0,O+.085,.37,.075),.03)},node:'Head',low:O-.22,tones:['#c9ccd8','#8f97b0']}},
+ tied(G,skull){const f=(x,y,z)=>{const a=abs(x);let d=smin(ellipsoid(x,y,z,0,O-.005,.16,.22,.155,.155),capsule(a,y,z,.262,O+.2,.02,.17,O,.12,.055,.085),.08);d=smin(d,capsule(x,y,z,0,O-.07,.19,...RING.at,.125,.018),.07);return smax(d,-ellipsoid(x,y,z,0,O+.032,.38,.108,.072,.12),.03)},F=new Frame(RING.at,RING.axis,[0,0,1]),{r}=RING;
+  return {f,node:'Beard',low:O-.25,tones:[G.beardHair[1],G.beardHair[0]],ring:{f:(x,y,z)=>{const {X,Y,Z}=F.at(x,y,z);return min(tube(X,Y,Z,0,0,0,r,.006,.034,.003),tube(X,Y,Z,0,0,.028,r+.005,.0095,.0095,.004),tube(X,Y,Z,0,0,-.028,r+.005,.0095,.0095,.004))},min:RING.at.map(v=>v-.075),max:RING.at.map(v=>v+.075),h:.0042,tris:700,k:1.5,e:.0008}}},
+ short(G,skull){const f=(x,y,z)=>{const a=atan2(abs(x),max(z,.001));let d=smin(skull(x,y,z)-.016,capsule(x,y,z,0,O-.07,.2,0,O-.165,.262,.062,.02),.06);d=smin(d,capsule(abs(x),y,z,.03,O-.1,.2,.2,O-.01,.11,.055,.055),.05);return smax(smax(d,(y-edges.short(a))*.8,.02),-(z+.035),.02)};return {f,node:'Head',low:O-.2,tones:[G.hair[1],G.hair[0]]}}};
+/** Точка на бороде: a — в какую сторону от подбородка, y — высота. axis говорит, где на этой высоте середина бороды. */
+const onBeard=(f,axis)=>(a,y)=>{const c=axis(y);return hit(f,[sin(a)*.6,y,c+cos(a)*.6],[-sin(a),0,-cos(a)])};
+const lean=t=>t<.35?mix(.2,1,sin(t/.35*PI/2)):Math.pow(max(0,1-((t-.35)/.65)**1.3),1.1),fat=t=>t<.3?mix(.62,1,sin(t/.3*PI/2)):Math.pow(max(0,1-((t-.3)/.7)**1.9),.9);
+/** Пряди бород. lock добавляет прядь, r даёт случайное число от и до, tache кладёт прядь усов. */
+export const comb={
+ tied({lock,r,f,tache}){const white={white:true,fixed:true},[,RY,RZ]=RING.at,surf=onBeard(f,y=>mix(0,RZ,clamp((O+.1-y)/(O+.1-RY))**1.25)),gathered=t=>t<.2?mix(.18,1,sin(t/.2*PI/2)):mix(1,.42,step(.5,.97,t));
+  // Все длинные пряди идут от щёк и подбородка вниз и сходятся в кольце. Верхние ряды лежат поверх нижних.
+  for(let k=3;k>=0;k--){const n=[27,25,21,15][k];for(let i=0;i<n;i++){const a=((i+.5+(k%2)*.4)/n*2-1)*1.62+r(-.04,.04),y0=edges.tied(abs(a))-k*.042+r(-.012,.012),b=r(-.1,.1),puff=r(.018,.04)*(1-k*.18),lay=.026-.006*k,pts=[];if(y0<RY+.06)continue;
+    for(let j=0;j<=8;j++){const t=j/8,y=mix(y0,RY,t**.92),F=surf(a*mix(1,.92,t)+b*sin(PI*t),y),q=F.out(0,0,mix(lay,.014,t)*step(-.06,.2,t)+puff*sin(PI*min(1,t*1.05))*(1-t*.55));pts.push(q)}
+    const c=curve(pts),mid=[0,O-.04,.1];lock(c,p=>V.unit(V.sub(p,[mid[0],min(p[1],mid[1]),mix(mid[2],RZ,step(O-.06,RY,p[1]))])),r(.034,.046),.026,{...white,n:12,shade:[1.06,1,.94,.9][k]*r(.9,1.08),root:.55,twist:r(-.3,.3),shape:gathered})}}
+  // На скулах и у ушей короткие пряди выбиваются наружу.
+  for(const s of [-1,1])for(let i=0;i<17;i++){const a=mix(.75,1.68,(i+r(0,.8))/17),y0=edges.tied(a)+r(-.09,.015),F=surf(s*a,y0),p=F.out(0,0,.002),n=F.dir(0,0,1),d=V.unit([s*r(.05,.4),-1,r(-.35,.1)]),L=r(.1,.17),e=r(.02,.06),b=r(-.03,.03);lock(t=>V.add(p,V.add(V.mul(d,L*t),V.add(V.mul(n,.014*step(0,.2,t)+.02*sin(PI*t)+e*t*t),[b*t*t,0,0]))),()=>n,r(.02,.036),.02,{...white,n:7,shade:r(.94,1.1),root:.6,twist:r(-.4,.4),shape:lean})}
+  // Хвостик под кольцом: у кольца узкий, посередине пышный, книзу острый.
+  const D=V.unit([0,-1,.1]),B=V.add(RING.at,V.mul(RING.axis,-.022)),L=.215,girth=t=>t<.4?mix(.026,.064,sin(t/.4*PI/2)):mix(.064,.016,step(.4,1.05,t)),flow=t=>[.03*t*t,0,0],spot=(t,a,k)=>{const c=V.add(V.add(B,V.mul(D,L*t)),flow(t));return V.add(c,[sin(a)*girth(t)*k,0,cos(a)*girth(t)*k*.62])};
+  for(const [n,k,w,sh] of [[9,.35,.026,.8],[15,.75,.026,.93],[19,1,.022,1.05]])for(let i=0;i<n;i++){const a=(i+r(0,.7))/n*2*PI,end=r(.74,1.08),turn=r(-.5,.5),fl=r(-.012,.03);lock(t=>V.add(spot(t*end,a+turn*t,k),V.mul([sin(a),0,cos(a)*.6],fl*t*t)),()=>[sin(a),0,cos(a)],w*r(.8,1.2),.018,{...white,n:9,shade:sh*r(.92,1.08),root:.55,twist:r(-.3,.3),shape:lean})}
+  for(const s of [-1,1]){const m=(pts,w,h,shade,shape=fat)=>tache(s,pts,w,h,{white:true,shape,shade});m([[.004,.1,.352],[.06,.1,.358],[.122,.08,.345],[.183,.062,.312],[.238,.078,.286],[.272,.128,.284],[.282,.172,.296]],.038,.036,1.06);m([[.01,.114,.352],[.065,.12,.35],[.13,.102,.332],[.19,.086,.3],[.24,.104,.278]],.026,.026,1.12);m([[.012,.088,.352],[.06,.08,.358],[.115,.056,.345],[.165,.04,.32],[.205,.045,.3]],.022,.024,1)}},
+ short({lock,r,f,skull,tache}){const surf=onBeard(f,()=>.03),own={fixed:true},flame=t=>t<.3?mix(.3,1,sin(t/.3*PI/2)):Math.pow(max(0,1-((t-.3)/.7)**1.6),.95);
+  // Пряди короткие и лежат рядами от подбородка к ушам. На щеках кончики отлетают в стороны, а спереди сходятся в острый клин.
+  for(let k=4;k>=0;k--){const n=[25,24,21,17,11][k];for(let i=0;i<n;i++){const a=((i+.5+(k%2)*.45)/n*2-1)*[1.62,1.6,1.45,1.2,.8][k]+r(-.04,.04),A=abs(a),y0=edges.short(A)-[.0,.045,.088,.128,.16][k]+r(-.01,.01);let F;try{F=surf(a,y0)}catch{continue}const p=F.out(0,0,0),n0=F.dir(0,0,1),front=step(.75,.15,A),d=V.unit([sin(a)*mix(.42,.05,front)-p[0]*front*2.2,-1,mix(-.3,.22,front)]),L=mix(.115,.15,front)*r(.85,1.15),e=mix(.06,.02,front)*r(.6,1.3),b=r(-.03,.03);
+    lock(t=>V.add(p,V.add(V.mul(d,L*t),V.add(V.mul(n0,.014*step(0,.2,t)+.022*sin(PI*min(1,t*1.1))+e*t*t),[b*t*t,.03*(1-front)*t**3,0]))),()=>n0,r(.034,.05),.026,{...own,n:8,shade:[1.05,1,.95,.9,.86][k]*r(.9,1.1),root:.62,twist:r(-.4,.4),shape:flame})}}
+  // Бакенбарды поднимаются перед ушами к волосам.
+  for(const s of [-1,1])for(let i=0;i<13;i++){const u=i/12,x=mix(.275,.3,u)+r(-.012,.012),y=O+mix(.1,.37,u)+r(-.01,.01),z=mix(.1,.05,u)+r(-.03,.04),c=[s*x,y,z],q=hit(skull,V.add([0,O+.2,0],V.mul(V.unit(V.sub(c,[0,O+.2,0])),.7)),V.sub([0,O+.2,0],c)),n=q.dir(0,0,1),p=q.out(0,0,.004),d=V.unit([s*.15,-1,r(-.75,-.3)]),L=r(.08,.13);lock(t=>V.add(p,V.add(V.mul(d,L*t),V.mul(n,.01+.015*sin(PI*t)+.05*t*t))),()=>n,r(.026,.04),.02,{...own,n:7,shade:r(.88,1.05),root:.7,shape:flame})}
+  for(const s of [-1,1]){const m=(pts,w,h,shade)=>tache(s,pts,w,h,{shape:fat,shade});m([[.004,.092,.345],[.055,.098,.35],[.11,.098,.333],[.16,.108,.306],[.2,.13,.284],[.222,.165,.276],[.222,.196,.284]],.033,.034,1.02);m([[.01,.108,.345],[.055,.117,.342],[.11,.117,.325],[.155,.126,.3],[.192,.146,.282]],.023,.024,1.1);m([[.01,.08,.346],[.045,.083,.348],[.09,.08,.336],[.135,.086,.314],[.172,.1,.297]],.02,.022,.95)}}};

@@ -1,16 +1,24 @@
 // Мерки гномов: рост, цвета и формы, на которые надевают одежду.
 // Оси: X — влево от гнома, Y — вверх, Z — вперёд. Кости стоят там же, где в rig.mjs.
-import {clamp,mix,step,smin,ellipsoid,capsule,shell,curve,noise,grad,V} from './sdf.mjs';
+import {clamp,mix,step,smin,ellipsoid,capsule,shell,curve,noise,grad,V} from './sdf.mjs';import {FIGURE} from '../../dress.js';
 const {abs,max,min,sqrt}=Math;
 /** Высота шейного сустава. От неё отсчитаны все части головы. */
 export const NECK=1.4;
 /** Ось хвоста гномки: от резинки вверх и назад, потом вниз вдоль правого плеча. Поэтому хвост видно и спереди. */
 const TAIL=[[-.02,.645,-.235],[-.075,.815,-.315],[-.165,.915,-.41],[-.28,.88,-.5],[-.365,.71,-.555],[-.41,.49,-.57],[-.47,.265,-.585]].map(([x,y,z])=>[x,NECK+y,z]);
 export const tailLine=curve(TAIL);
+/** Туловище, руки и рост у стройного гнома и у гнома с животом. */
+const SLIM={hand:1.2,arm:.1,belly:0,shoulder:.15,wrist:.07,waist:.222},STOUT={hand:1.2,arm:.108,belly:.06,shoulder:.165,wrist:.076,waist:.24};
+/** Гномы. hair — краски волос от корня до кончика, chin — какая борода: wide (широкая), tied (собрана в кольцо) или short (короткая). У гнома с бородой в кольце цвет бороды задаёт beardHair, а у гнома с короткой бородой она красится вместе с волосами.
+    like — на чью фигуру он похож: одежду ему отдельно не шьют. mouth — высота губ, изгиб улыбки и половина её ширины. laugh — гном умеет смеяться открытым ртом: половина ширины рта, высота уголков, высота верхней губы и насколько рот открыт. */
 export const KINDS={
- boy:{name:'Зелёный гном',hand:1.2,trousers:'#3d4766',hair:['#183a02','#4f8c02','#b2dc12','#2fc48c'],arm:.1,belly:0,jaw:.24,nose:.051,shoulder:.15,wrist:.07,waist:.222,skin:'#d98a5e'},
+ boy:{name:'Зелёный гном',...SLIM,trousers:'#3d4766',hair:['#183a02','#4f8c02','#b2dc12','#2fc48c'],jaw:.24,nose:.051,skin:'#d98a5e'},
  girl:{name:'Розовая гномиха',hand:1.08,trousers:'#5f5742',hair:['#46052c','#bb1160','#f24fa0','#b43ae6'],arm:.088,belly:0,jaw:.222,nose:.041,shoulder:.135,wrist:.062,waist:.2,bust:.06,spread:1,skin:'#dc875b',tail:[0,.25,.5,.75,1].map(tailLine)},
- elder:{name:'Синий гном с бородой',hand:1.2,trousers:'#38405a',hair:['#031250','#0640d6','#3a92ff','#30bcff'],arm:.108,belly:.06,jaw:.272,nose:.072,shoulder:.165,wrist:.076,waist:.24,skin:'#cf7e55'}};
+ elder:{name:'Синий гном с бородой',...STOUT,trousers:'#38405a',hair:['#031250','#0640d6','#3a92ff','#30bcff'],jaw:.272,nose:.072,skin:'#cf7e55',chin:'wide'},
+ sage:{name:'Седой гном',like:FIGURE.sage,...STOUT,trousers:'#4b3127',hair:['#625d66','#cac5c6','#fffdfa','#e4e3ec'],beardHair:['#77727a','#cfcaca','#fffdf9'],jaw:.262,nose:.061,skin:'#d2825a',chin:'tied',mouth:[.008,3.6,.088]},
+ jolly:{name:'Гном с синей бородой',like:FIGURE.jolly,...SLIM,trousers:'#3a3d46',hair:['#0a2070','#2059da','#64a4ff','#6cb2ff'],jaw:.256,nose:.061,skin:'#dc8a60',chin:'short',mouth:[.022,3.4,.108],laugh:[.146,.1,.036,.152]}};
+/** Фигуры, на которые шьют одежду. */
+export const FIGURES=Object.fromEntries(Object.entries(KINDS).filter(([,G])=>!G.like));
 /** Женская грудь под одеждой: на сколько в точке (x, y) она выдвигает ткань вперёд. bust — на сколько всего, spread — во сколько раз дальше она отводит бок в сторону. Ложбинка мелкая, потому что ткань и кожа фартука натянуты и в неё не проваливаются. Низ груди заметно выше пояса, иначе она сливается с животом. */
 const swell=({bust},x,y)=>{const dome=s=>{const u=max(0,1-((x-s*.1)/.152)**2-((y-1.155)/(y>1.155?.11:.092))**2);return u*u*(2-u)};return bust*(1-(1-dome(1))*(1-dome(-1)))},ahead=z=>step(-.06,.1,z);
 /** Сдвиг точки, которая оказалась в (x, y, z): откуда грудь её выдвинула. Бока уходят ещё и в стороны, иначе спереди грудь не видна. Ближе к середине этот сдвиг почти пропадает, поэтому лямки и карманы остаются ровными. Спина не меняется. */

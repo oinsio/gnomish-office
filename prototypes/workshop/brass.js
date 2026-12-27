@@ -1,7 +1,7 @@
 // Набор «Латунная мастерская»: предметы и головные уборы по рисункам Gnomish Factory. Всё нарисовано кодом.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {make} from './shapes.js';import {taskCube} from './cube.js';import {codeBench} from './bench-code.js';import {specBench} from './bench-spec.js';import {checkBench} from './bench-check.js';import {shipBench} from './bench-ship.js';import {TABLETOP} from './tabletop.js';
+import {make} from './shapes.js';import {taskCube} from './cube.js';import {codeBench} from './bench-code.js';import {specBench} from './bench-spec.js';import {checkBench} from './bench-check.js';import {shipBench} from './bench-ship.js';import {TABLETOP} from './tabletop.js';import {SCROLLS} from './scroll.js';
 const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.42,metalness:.55,...o});
 const brass=mat('#d9963a'),dark=mat('#5a4a48',{roughness:.6,metalness:.4}),steel=mat('#aab3c4'),copper=mat('#b8683a'),leather=mat('#6e4128',{metalness:0,roughness:.8}),paper=mat('#ecd9ae',{metalness:0,roughness:.9}),skin=mat('#e8a27c',{metalness:0,roughness:.8}),lens=new THREE.MeshStandardMaterial({color:'#bfeeff',transparent:true,opacity:.35,roughness:.05,metalness:0,depthWrite:false}),wood=mat('#8a5a33',{metalness:0,roughness:.7}),amber=mat('#e0762a',{metalness:0,roughness:.45});
 const glow=(c,k=.5)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:k,roughness:.4}),cyan=glow('#0fb4ea');
@@ -15,7 +15,7 @@ const written=(w,h,marks)=>lazy(()=>picture(w,h,x=>{x.fillStyle='#f6ead0';x.fill
 
 export const setBench=c=>dark.color.set(c);
 export const brassMake={
- benchCode:codeBench,benchSpec:specBench,benchCheck:checkBench,benchShip:shipBench,...TABLETOP,
+ benchCode:codeBench,benchSpec:specBench,benchCheck:checkBench,benchShip:shipBench,...TABLETOP,...SCROLLS,
  cube:taskCube,
  /** Голова гнома с рисунков. Начало координат на лбу, ширина головы равна единице. */
  head:({hair,bun,beard,brow})=>{const h=mat(hair,{metalness:0,roughness:.75}),geo=[new THREE.SphereGeometry(.53,18,12,0,Math.PI*2,0,Math.PI*.5).scale(1,.75,1).translate(0,.0,-.05)];let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647;
