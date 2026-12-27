@@ -4,12 +4,14 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {performer} from './performers.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {make} from './shapes.js';
-import {WORKERS,CATS,CLOCK_PAIR,DECOR} from './catalog.js';import {PLACE} from './moves.js';import {cubeLamps} from './cube.js';import {ui} from './i18n.js';import {setBench} from './brass.js';import {Outside} from './outside.js';import {HOURS,named,outlook} from './daytime.js';import {BAY,DOORWAY,arrowPlate,ceiling,cornerBlock,doorLeaf,foundation,setLamps,setRays,setRoom,windowRays,zoneFloor} from './room.js';import {BOARD,boardFrame,stageSign} from './wallware.js';
+import {WORKERS,CATS,CLOCK_PAIR,DECOR} from './catalog.js';import {PLACE} from './moves.js';import {cubeLamps} from './cube.js';import {ui} from './i18n.js';import {setBench} from './brass.js';import {Outside} from './outside.js';import {HOURS,named,outlook} from './daytime.js';import {BAY,DOORWAY,arrowPlate,ceiling,cornerBlock,doorLeaf,foundation,setLamps,setRays,setRoom,windowRays,zoneFloor} from './room.js';import {BOARD,boardFrame,stageSign} from './wallware.js';import {stopSign} from './signs.js';import {stopReason} from './sim.js';
 
 export const COLS=['queue','work','wait','done'];
 const FONT='"Yanone Kaffeesatz",sans-serif',texture=cv=>{const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
+/** Знак причины: просвет между ним и серединой верха куба, половина высоты самого знака и расстояние, дальше которого знак растёт, но не больше чем в most раз. Иначе из дальнего угла цеха его не разглядеть. */
+const SIGN={clear:.34,half:.43,far:24,most:1.8};
 export class Scene{
- mode='all';actors={};parcels={};fx=[];frame=0;
+ mode='all';actors={};parcels={};signs={};fx=[];frame=0;
  constructor(el,model){
   this.calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
   this.el=el;this.model=model;const r=this.r=new THREE.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.shadowMap.enabled=true;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;el.append(r.domElement);
@@ -70,7 +72,7 @@ export class Scene{
   const R=Math.hypot(W,D)/2+3;this.far=2*R;Object.assign(this.sun.shadow.camera,{left:-R,right:R,top:R,bottom:-R,far:4*R});this.sun.shadow.camera.updateProjectionMatrix();
   this.lamps.forEach((l,i)=>{l.position.set((i<2?-1:1)*(W/2-4.5),3.2,i%2?L.door.z:-D*.2);l.distance=15});
   this.cam.far=this.out.fit(L,this.reach());this.cam.updateProjectionMatrix();
-  for(const o of [...Object.values(this.actors).map(a=>a.root),...Object.values(this.parcels)])this.s.remove(o);this.actors={};this.parcels={};if(this.mode==='all'||this.mode==='follow')this.overview(true);
+  for(const o of [...Object.values(this.actors).map(a=>a.root),...Object.values(this.parcels),...Object.values(this.signs)])this.s.remove(o);this.actors={};this.parcels={};this.signs={};if(this.mode==='all'||this.mode==='follow')this.overview(true);
  }
  sync(sim,dt){
   this.frame++;this.out.live(dt);const many=Object.keys(sim.people).length>60;let i=0;
@@ -84,8 +86,13 @@ export class Scene{
   this.glow(Object.values(this.parcels).filter(o=>o.userData.glow),this.mode==='walk'?this.cam.position:this.ctl.target,dt);
   for(const e of sim.events.splice(0))this.burst(e);
   this.fx=this.fx.filter(f=>{f.t+=dt;const a=f.o.geometry.attributes.position;f.v.forEach((v,i)=>{v[1]-=5*dt;a.setXYZ(i,a.getX(i)+v[0]*dt,Math.max(.1,a.getY(i)+v[1]*dt),a.getZ(i)+v[2]*dt)});a.needsUpdate=true;f.o.material.opacity=1-f.t/1.6;if(f.t>1.6){this.s.remove(f.o);f.o.geometry.dispose();f.o.material.dispose()}return f.t<=1.6});
-  this.enliven(sim,dt);this.openDoor(sim,dt);if(sim.dirty){sim.dirty=false;this.paint(sim);this.onchange?.()}
+  this.hang(sim,dt);this.enliven(sim,dt);this.openDoor(sim,dt);if(sim.dirty){sim.dirty=false;this.paint(sim);this.onchange?.()}
  }
+ /** Знак причины вырастает, когда гном поставил куб, и исчезает, когда человек ответил. На паузе время стоит, поэтому знак меняется сразу. */
+ hang(sim,dt){for(const t of sim.tasks){const kind=t.cube&&stopReason(t);if(kind&&!this.signs[t.n]){const o=this.signs[t.n]=stopSign(kind);o.userData.k=0;this.s.add(o)}const o=this.signs[t.n];if(!o)continue;const s=o.userData;s.k+=((kind?1:0)-s.k)*(dt?1-Math.exp(-8*dt):1);if(!kind&&s.k<.05){this.s.remove(o);delete this.signs[t.n];continue}s.live(this.calm?0:dt)}}
+ /** Знак смотрит на человека и на экране стоит прямо над кубом, откуда бы ни смотрела камера. К человеку он сдвинут настолько, чтобы висеть над кубом, а не внутри гнома, который стоит за ним. */
+ face(){const cam=this.cam,above=new THREE.Vector3(0,1,0).applyQuaternion(cam.quaternion);for(const n in this.signs){const o=this.signs[n],s=o.userData,at=this.parcels[n].position.clone();at.y+=PLACE.cube;const see=cam.position.clone().sub(at),size=Math.min(Math.max(1,see.length()/SIGN.far),SIGN.most),clear=SIGN.clear+SIGN.half*size;see.normalize();
+  o.position.copy(at).addScaledVector(above,clear).addScaledVector(see,Math.min(clear*Math.max(0,see.y)/Math.hypot(see.x,see.z),size));o.quaternion.copy(cam.quaternion);o.scale.setScalar(Math.max(.001,s.k)*size);s.tip=above.clone().multiplyScalar(SIGN.half*size).add(o.position)}}
  /** Колокол звонит, пока кто-то ждёт ответа. Шестерёнки крутятся, пока куют код, а флюгер мечется, пока арбитр выбирает. Часы идут всегда, даже на паузе, потому что время на них настоящее. */
  enliven(sim,dt){const folk=Object.values(sim.people),busy={bell:folk.some(p=>p.waiting),gears:folk.some(p=>p.cmd==='forge'),signpost:folk.some(p=>p.kind==='arbiter'&&p.task),machine:true};for(const q of this.alive){const to=busy[q.role]?1:0;q.k=q.k==null?to:q.k+(to-q.k)*(1-Math.exp(-2.5*dt));q.o.userData.live(q.k,this.calm?0:dt,this.calm)}}
  /** Дверь ждёт гостя: открывается, когда к ней подходят, и закрывается следом. */
@@ -107,12 +114,12 @@ export class Scene{
    // Точка, вокруг которой крутится камера, остаётся внутри стен, поэтому цех нельзя потерять из виду.
    const t=this.ctl.target,x=Math.max(-this.L.W/2,Math.min(this.L.W/2,t.x))-t.x,z=Math.max(-this.L.D/2,Math.min(this.L.D/2,t.z))-t.z;t.x+=x;t.z+=z;this.cam.position.x+=x;this.cam.position.z+=z}
   const c=this.cam.position,{W,D}=this.L;for(const w of this.walls)w.g.visible=this.mode==='walk'||(w.sx?c.x*w.sx<W/2-.8:c.z*w.sz<D/2-.8);for(const {o,a,b} of this.corners)o.visible=this.walls.some(w=>w.g.visible&&(w.sx?w.sx===a:w.sz===b));this.roof.visible=this.mode==='walk';this.out.follow(this.cam,this.r.getPixelRatio());
-  const m=this.marked&&this.parcels[this.marked];this.mark.visible=!!m;if(m){this.mark.position.copy(m.position);this.mark.position.y+=.95+Math.sin(performance.now()/250)*.08}
-  this.r.render(this.s,this.cam)}
+  const m=this.marked&&this.parcels[this.marked];this.mark.visible=!!m;const tip=this.signs[this.marked]?.userData.tip;if(m){this.mark.position.copy(tip??m.position);this.mark.position.y+=(tip?.35:.95)+Math.sin(performance.now()/250)*.08}
+  this.face();this.r.render(this.s,this.cam)}
  screen(x,y,z){const v=new THREE.Vector3(x,y,z).project(this.cam);return [(v.x+1)/2*this.el.clientWidth,(1-v.y)/2*this.el.clientHeight,v.z<1]}
  pick(e){const b=this.r.domElement.getBoundingClientRect(),c=new THREE.Raycaster();c.setFromCamera(new THREE.Vector2((e.clientX-b.x)/b.width*2-1,1-(e.clientY-b.y)/b.height*2),this.cam);
   const hits=[],ray=c.ray,near=(pos,r,o)=>{const q=ray.distanceToPoint(pos);if(q<r)hits.push({...o,far:pos.distanceTo(this.cam.position)-(o.task?.6:0)})};
-  for(const n in this.parcels){const q=this.parcels[n].position.clone();q.y+=.25;near(q,.42,{task:+n})}for(const id in this.actors){const q=this.actors[id].root.position.clone();q.y+=/cat/.test(id)?.35:.9;near(q,/cat/.test(id)?.4:.6,{person:id})}
+  for(const n in this.parcels){const q=this.parcels[n].position.clone();q.y+=.25;near(q,.42,{task:+n})}for(const n in this.signs)near(this.signs[n].position,.42,{task:+n});for(const id in this.actors){const q=this.actors[id].root.position.clone();q.y+=/cat/.test(id)?.35:.9;near(q,/cat/.test(id)?.4:.6,{person:id})}
   const bd=this.board.parent.visible&&c.intersectObject(this.board)[0];if(bd)hits.push({board:true,far:bd.distance});return hits.sort((a,b)=>a.far-b.far)[0]}
  /** Доска задач: грифель в клетку, у колонки латунная табличка, под ней карточки в цветах кубов. */
  paint({tasks}){const c=this.cv.getContext('2d'),W=1840,H=590,w=W/4,plate=(x,y,a,b,r)=>{c.beginPath();c.roundRect(x,y,a,b,r);c.fill()};c.fillStyle='#24424a';c.fillRect(0,0,W,H);c.fillStyle='#ffffff0c';for(let i=23;i<W;i+=46)c.fillRect(i,0,2,H);for(let i=23;i<H;i+=46)c.fillRect(0,i,W,2);

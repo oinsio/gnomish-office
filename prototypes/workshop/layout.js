@@ -38,7 +38,8 @@ export function layout(stages,cap){
   rest.push({x:R-1.7,z:z+.72,yaw:-Math.PI/2,role:'couch',pose:'rest'},{x:R-4.7,z:z-1.5,yaw:0,role:'seat',pose:'rest'},{x:R-1.7,z:z+1.88,yaw:-Math.PI/2,role:'couch',pose:'rest'},{x:R-4.7,z:z+4.1,yaw:Math.PI,role:'seat',pose:'rest'})}
  // Колокол стоит в стороне от ждущих, иначе с главной камеры его закроют их подписи.
  const wz=D/2-1.4-1.7*nw;put('bell',R-3.6,wz-2.4,0,[2.5,.95]);put('plant',R-1.3,wz-2,0,[1.2,1.2]);put('plant',R-5.9,wz-2,2,[1.2,1.2]);
- for(let r=0;r<nw;r++)for(let c=0;c<3;c++)wait.push({x:R-1.8-c*2.2,z:wz+.6+r*1.7,yaw:-.5});
+ // Куб стоит сбоку от гнома, ряды сдвинуты на полшага, а соседний ряд занимают последним: тогда знаки над кубами не закрывают ни лиц, ни других кубов.
+ for(const r of [0,2,1,3].filter(r=>r<nw))for(let c=0;c<3;c++){const x=R-1.5-c*2.2-r%2*1.1,z=wz+.6+r*1.7;wait.push({x,z,yaw:-.5,cube:{x:x-.8,z:z+.35,yaw:-.5}})}
  put('waitrug',R-3.5,wz+.6+(nw-1)*.85,0,null,.02);
  // У каждого места для отдыха есть точка перед ним: к ней подходят, а потом садятся.
  for(const s of [...rest,...mats,...judges,...cats]){const step=s.role==='seat'?1.45:1.3;s.front={x:s.x+Math.sin(s.yaw)*step,z:s.z+Math.cos(s.yaw)*step}}

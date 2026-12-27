@@ -9,6 +9,8 @@ const KIND={worker:{home:'rest'},cat:{home:'cats',name:['who.cat']},judge:{home:
 const COATS=15;
 /** Поворот, при котором персонаж смотрит на точку. */
 const toward=(p,to)=>Math.atan2(to.x-p.x,to.z-p.z);
+/** Почему задача ждёт человека: escalation, checkpoint или infra. Если не ждёт, то null. */
+export const stopReason=t=>t.status==='wait'&&!t.ask.answer?t.ask.kind??'escalation':null;
 const short=s=>typeof s==='string'&&s.length>60?s.slice(0,59).replace(/\s+\S*$/,'')+'…':s;
 export class Sim{
  now=0;waits=[];people={};tasks=[];events=[];shown=[];num=136;shelf=0;made={worker:0,cat:0,judge:0,arbiter:0};nextStart=0;seed=7;
@@ -93,26 +95,28 @@ export class Sim{
  touch(t){t.v=(t.v||0)+1;this.dirty=true}
  async run(t,p,from=0,first,parked){
   p.task=t;t.who=p.id;t.status='work';
-  for(let i=from;i<this.stages.length;i++){const st=this.stages[i],names=()=>t.checks=[...st.checks.map(c=>({...c,by:'cat',state:'todo'})),...(st.judge?[{...st.judge,by:'judge',state:'todo'}]:[])];
-   if(t.stage!==i){t.stage=i;t.attempt=1}names();let start=i===from&&first!=null;
+  // На контрольной точке человек смотрит готовый этап, поэтому работа над ним уже не повторяется.
+  const atCheckpoint=()=>t.ask?.kind==='checkpoint';
+  for(let i=from;i<this.stages.length;i++){const st=this.stages[i],due=()=>t.ask?.at===i&&!t.ask.answer,names=()=>t.checks=[...st.checks.map(c=>({...c,by:'cat',state:'todo'})),...(st.judge?[{...st.judge,by:'judge',state:'todo'}]:[])];
+   if(t.stage!==i){t.stage=i;t.attempt=1}names();if(parked&&atCheckpoint())t.checks.forEach(c=>c.state='ok');let start=i===from&&first!=null;
    if(!parked&&!start){if(t.desk)t.desk.t=null;const d=this.claim(i,t);this.lift(t,p);t.moving=true;t.phase=['phase.carry'];this.touch(t);this.say(p,null);await this.walk(p,d.gnome);t.moving=false}
    for(;;){
     if(!parked){names();this.work(t,p,st);await this.wait(start?first:st.sec*(.7+this.rnd()*.6));start=false}
     if(!parked&&t.fork?.at===i&&!t.fork.done)await this.consult(t,p,t.desk,st);
-    if(parked||t.ask?.at===i&&!t.ask.answer){await this.park(t,p,parked);parked=false;continue}
+    if(parked||due()&&!atCheckpoint()){await this.park(t,p,parked);parked=false;if(atCheckpoint())break;continue}
     p.cmd='idle';this.say(p,null);
-    if(await this.check(t,t.desk)&&(!st.judge||await this.trial(t,t.desk)))break;
+    if(await this.check(t,t.desk)&&(!st.judge||await this.trial(t,t.desk))){if(due())await this.park(t,p);break}
     t.attempt++}}
-  t.desk.t=null;t.desk=null;p.low=false;this.say(p,null);this.lift(t,p);t.moving=true;t.phase=['phase.store'];this.touch(t);const at=this.niche();await this.walk(p,at.front);p.yaw=Math.PI;p.cmd='idle';p.carry=false;this.show(t,at);t.moving=false;await this.wait(.6);
+  if(t.desk){t.desk.t=null;t.desk=null}p.low=false;this.say(p,null);this.lift(t,p);t.moving=true;t.phase=['phase.store'];this.touch(t);const at=this.niche();await this.walk(p,at.front);p.yaw=Math.PI;p.cmd='idle';p.carry=false;this.show(t,at);t.moving=false;await this.wait(.6);
   p.yaw=0;p.cmd='cheer';t.status='done';t.doneAt=this.now;t.phase=['phase.done'];this.say(p,['say.done'],'ok');this.events.push({type:'party',x:p.x,z:p.z});this.touch(t);await this.wait(3);
   t.who=null;this.leave(p)}
  // Задача с вопросом отложена и не занимает место в работе: вместо неё фабрика берёт следующую.
  async park(t,p,already){
-  const s=p.spot=this.L.wait.find(s=>!s.taken)||this.L.wait.at(-1);s.taken=p.id;if(t.desk){t.desk.t=null;t.desk=null}p.waiting=true;this.lift(t,p);t.status='wait';t.phase=['phase.wait'];if(!t.asked){t.asked=true;t.comments.push({who:p.name,text:t.ask.q})}this.say(p,['say.ask'],'ask');this.touch(t);
-  if(!already)await this.walk(p,s);p.yaw=s.yaw;this.put(t,p,{x:s.x+Math.sin(s.yaw)*.7,y:.03,z:s.z+Math.cos(s.yaw)*.7,yaw:s.yaw});p.cmd='call';
+  const s=p.spot=this.L.wait.find(s=>!s.taken)||this.L.wait.at(-1);s.taken=p.id;if(t.desk){t.desk.t=null;t.desk=null}p.waiting=true;this.lift(t,p);t.status='wait';const kind=stopReason(t);t.phase=['phase.'+kind];if(!t.asked){t.asked=true;t.comments.push({who:p.name,text:t.ask.q})}this.say(p,['say.'+kind],'ask');this.touch(t);
+  if(!already)await this.walk(p,s);p.yaw=s.yaw;this.put(t,p,{...s.cube,y:.03});p.cmd='call';
   if(!t.ask.answer)await new Promise(r=>t.answered=r);
   t.status='queue';t.phase=['phase.answered'];p.waiting=false;p.cmd='approve';this.say(p,['say.thanks'],'ok');this.touch(t);await this.wait(1.6);p.cmd='idle';this.say(p,null);
-  await new Promise(r=>t.resume=r);t.resume=null;s.taken=null;t.status='work';t.phase=['phase.back'];const d=this.claim(t.stage,t);t.moving=true;this.lift(t,p);this.touch(t);await this.walk(p,d.gnome);t.moving=false}
+  await new Promise(r=>t.resume=r);t.resume=null;s.taken=null;t.status='work';if(kind==='checkpoint')return;t.phase=['phase.back'];const d=this.claim(t.stage,t);t.moving=true;this.lift(t,p);this.touch(t);await this.walk(p,d.gnome);t.moving=false}
  answer(t,text){if(t.status!=='wait'||t.ask.answer)return;t.ask.answer=text;t.comments.push({who:['who.you'],text});t.answered?.()}
  feed(){if(this.now<this.nextStart)return;let busy=0,queue=[];for(const t of this.tasks)if(t.status==='work')busy++;else if(t.status==='queue')queue.push(t);
   if(queue.length<3)this.fresh();if(busy>=this.cap)return;this.nextStart=this.now+.8;const back=queue.find(t=>t.resume);if(back){back.status='work';back.resume();return}

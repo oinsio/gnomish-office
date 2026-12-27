@@ -18,7 +18,7 @@
     "stopped": "Factory stopped",
     "optionWaiting": "{{factory}} (waiting for you: {{n}})",
     "optionStopped": "{{factory}} (stopped)",
-    "oneWaits": "{{name}} needs an answer",
+    "oneWaits": "{{name}} is waiting for you",
     "manyWait": "Waiting for you: {{n}}",
     "loading": "Loading models",
     "loadingStep": "Loading models: {{i}} of {{n}}",
@@ -51,7 +51,7 @@
     "hint": "Forward and back: W and S. Turn: A and D. Arrow keys work too. Look around: drag the mouse. Faster: Shift",
     "stand": "Stand up",
     "task": "View task {{n}}",
-    "answer": "Answer: {{name}} is waiting",
+    "answer": "Look: {{name}} is waiting for you",
     "meet": "Approach: {{name}}",
     "sitCouch": "Sit on the couch",
     "sitSeat": "Sit in the armchair",
@@ -118,7 +118,7 @@
     "title": "Task board",
     "queue": "Queued",
     "work": "In progress",
-    "wait": "Needs answer",
+    "wait": "Waiting for you",
     "done": "Done",
     "more": "and {{n}} more"
   },
@@ -142,12 +142,14 @@
     "arbiter": "The arbiter is choosing a path",
     "carry": "Carrying it to the next stage",
     "done": "Done",
-    "wait": "Needs answer",
     "answered": "Answered, waiting for a free slot",
     "back": "Returning to the stage",
     "takes": "Taking it from the board",
     "cube": "Taking a cube from the chest",
-    "store": "Carrying it to the showcase"
+    "store": "Carrying it to the showcase",
+    "escalation": "Needs answer",
+    "checkpoint": "Waiting for you to look",
+    "infra": "Waiting for you to fix it"
   },
   "say": {
     "passed": "Checks passed",
@@ -160,11 +162,12 @@
     "chose": "Chose “{{choice}}”. {{why}}",
     "didNotChoose": "Could not choose. {{why}}",
     "done": "Done!",
-    "ask": "I need your answer",
     "thanks": "Got it!",
     "takes": "Taking a task",
-    "waitsShort": "{{n}} waiting",
-    "failedShort": "{{n}} failed"
+    "failedShort": "{{n}} failed",
+    "escalation": "I need your answer",
+    "checkpoint": "Please have a look",
+    "infra": "Something broke"
   },
   "settings": {
     "language": "Language",
@@ -218,5 +221,13 @@
     "21": "Berta",
     "22": "Kili",
     "23": "Gerda"
+  },
+  "stop": {
+    "checkpoint": "Checkpoint",
+    "checkpointGo": "Let it through",
+    "checkpointAnswer": "Looks good, go on.",
+    "infra": "Failure",
+    "infraGo": "Resume work",
+    "infraAnswer": "Fixed, please continue."
   }
 }
