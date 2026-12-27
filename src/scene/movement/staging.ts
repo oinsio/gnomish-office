@@ -1,5 +1,7 @@
 import type { ValueOf } from "../../shared/named-values.ts";
 import { StopReason } from "../../workshop/awaiting-task.ts";
+import type { Headcount } from "../../workshop/staff.ts";
+import type { StageWork } from "../../workshop/stage-progress.ts";
 import { byTaskNumber } from "../../workshop/task-order.ts";
 import {
   Ownership,
@@ -40,13 +42,15 @@ export type StagedCube = {
   hasGnome: boolean;
 };
 
-/** Расстановка: где стоит каждый куб и сколько гномов отдыхает. */
+/** Расстановка: где стоит каждый куб, что происходит у куба и сколько персонажей отдыхает. */
 export type Staging = {
   cubes: StagedCube[];
+  /** Ход работы у задач, кубы которых стоят на участках. Ключами служат номера задач. */
+  works: Record<string, StageWork>;
   /** Задачи в работе, которым на участке не хватило ни верстака, ни места на полу. */
   withoutPlace: string[];
-  /** Сколько гномов отдыхает. Каждый на своём месте отдыха. */
-  resting: number;
+  /** Сколько персонажей каждой роли отдыхает. Каждый на своём месте отдыха. */
+  resting: Headcount;
   /** Гномов нет, если неизвестно, какие задачи в работе. */
   isPeopled: boolean;
   /** Известно ли, какие задачи ждут. */
@@ -130,6 +134,8 @@ function stageWaiting(
   return [...settled.filter(({ place }) => place), ...piled];
 }
 
+const noneResting: Headcount = { worker: 0, kitten: 0, judge: 0, arbiter: 0 };
+
 // Requirement: scene/task-cubes / Куб задачи в работе
 // Requirement: scene/task-cubes / Куб ждущей задачи
 // Requirement: scene/task-cubes / Знак причины
@@ -140,7 +146,7 @@ export function stageWorkshop(
   plan: FloorPlan,
   previous?: Staging,
 ): Staging {
-  const { tasksAtStations, awaitingTasks, isWorkKnown, restingWorkers } = situation;
+  const { tasksAtStations, awaitingTasks, isWorkKnown, resting } = situation;
   const before = new Map(previous?.cubes.map(({ taskNumber, place }) => [taskNumber, place]));
   const placeBefore = (taskNumber: string) => before.get(taskNumber);
 
@@ -159,8 +165,16 @@ export function stageWorkshop(
         return place ? [{ taskNumber, place, sign, hasGnome: ownership === Ownership.own }] : [];
       }),
     ],
+    works: Object.fromEntries(
+      working.flatMap(({ task: { taskNumber, work }, place }) =>
+        place && work ? [[taskNumber, work]] : [],
+      ),
+    ),
     withoutPlace: working.filter(({ place }) => !place).map(({ task }) => task.taskNumber),
-    resting: Math.min(restingWorkers ?? 0, plan.restSeats.length),
+    resting: {
+      ...(resting ?? noneResting),
+      worker: Math.min(resting?.worker ?? 0, plan.restSeats.worker.length),
+    },
     isPeopled: isWorkKnown,
     isAwaitingKnown: situation.isAwaitingKnown,
   };

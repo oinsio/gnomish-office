@@ -41,7 +41,7 @@ export function useWorkshopHall(settings: WorkshopHallSettings): WorkshopHallMod
   const { t, i18n } = useTranslation();
   const order = useSceneOrder(settings);
   const { hall } = order.plan;
-  const situation = useSteady(findSituation(settings, factory, settings.known.pipeline));
+  const situation = useSteady(findSituation(settings, factory, settings.known));
   const staging = useStaging(situation, order.plan);
   const { initial, isOverview, keep } = useKeptView(factory, hall);
   const { place, opened, labelPoints } = useOpenedScene({

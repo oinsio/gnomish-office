@@ -1,13 +1,13 @@
 import type { Stage } from "../../workshop/pipeline.ts";
-import { type CubePlace, placeAtBench, placeOnFloor } from "./gnome-places.ts";
+import { type BenchPlace, type CheckedPlace, placeAtBench, placeOnFloor } from "./gnome-places.ts";
 import { type Area, type Hall, type Placement, spread, Turn } from "./placement.ts";
 
 /** Участок этапа. Мест на полу столько же, сколько верстаков. */
 export type Station = {
   name: string;
   area: Area;
-  benches: CubePlace[];
-  floorSeats: CubePlace[];
+  benches: BenchPlace[];
+  floorSeats: CheckedPlace[];
 };
 
 const benchStep = { x: 3.2, z: 3.7 };

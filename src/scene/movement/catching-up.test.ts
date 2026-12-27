@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { openCrew } from "../../../tests/fixtures/crew-in-hall.ts";
-import { atStation, ownWaiting } from "../../../tests/fixtures/situations.ts";
+import { atStation, ownWaiting, restingWorkers } from "../../../tests/fixtures/situations.ts";
 
 /** Задача 170 в работе на участке с этим порядковым номером, считая с нуля. */
 const working = (stationIndex: number) => ({ tasksAtStations: [atStation("170", stationIndex)] });
@@ -58,11 +58,11 @@ test("Страницу снова открыли", () => {
 
 // Scenario: scene/walking / Страницу снова открыли
 test("Страница была скрыта, но сведения не менялись: никто никуда не идёт", () => {
-  const hall = openCrew(3, { ...working(0), restingWorkers: 2 });
-  const before = hall.crew.gnomes().map(({ position }) => position);
+  const hall = openCrew(3, { ...working(0), resting: restingWorkers(2) });
+  const before = hall.crew.characters().map(({ position }) => position);
   hall.crew.placeAtOnce();
   hall.crew.advance(1);
-  expect(hall.crew.gnomes().map(({ position }) => position)).toEqual(before);
+  expect(hall.crew.characters().map(({ position }) => position)).toEqual(before);
 });
 
 // Scenario: scene/walking / Пришли те же сведения
@@ -75,10 +75,10 @@ test("Пришли те же сведения", () => {
 
 // Scenario: scene/walking / Задача перешла дальше, пока гном нёс куб
 test("Задача ушла, пока гном шёл к ней без куба: куб не появляется, гном становится свободным", () => {
-  const hall = openCrew(3, { restingWorkers: 1 });
+  const hall = openCrew(3, { resting: restingWorkers(1) });
   hall.learn(working(0));
   hall.waitUntil(() => hall.actions().includes("walk"));
-  hall.learn({ restingWorkers: 1 });
+  hall.learn({ resting: restingWorkers(1) });
   const bench = hall.plan.stations[0]?.benches[0]?.gnome;
   const seen = { hasReached: false, cubes: 0 };
   hall.waitUntil(() => {

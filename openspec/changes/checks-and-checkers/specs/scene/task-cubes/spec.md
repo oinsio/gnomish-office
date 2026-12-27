@@ -103,6 +103,7 @@
 - **AND** конвейер проекта `bakery` состоит из этапов `specify`, `implement` и `deliver`
 - **AND** у этапа `implement` проекта `bakery` есть проверка с командой `npm test` и комментарием `Тесты`
 - **AND** у этапа `implement` проекта `bakery` есть проверка вида `judge` с комментарием `Код соответствует спецификации`
+- **AND** предел задач в работе проекта `bakery` равен `7`
 - **AND** фабрика `bakery` ведёт задачу `github:anna/bakery#170` на этапе `implement`
 - **AND** в текстовом журнале фабрики `bakery` записано, что проверка `command:npm test` задачи `github:anna/bakery#170` на этапе `implement` закончилась словом `Pass`
 - **AND** в текстовом журнале фабрики `bakery` записано, что проверка `judge:stages/implement/acceptance.md` задачи `github:anna/bakery#170` на этапе `implement` началась

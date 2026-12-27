@@ -1,3 +1,4 @@
+import type { CheckersStaff } from "../../workshop/staff.ts";
 import type { WorkLimit } from "../../workshop/work-limit.ts";
 
 /** Сколько чего нужно цеху. Чтобы изменить одно число, достаточно поправить одну функцию. */
@@ -30,24 +31,6 @@ function countRestCorners(workLimit: WorkLimit): number {
 /** Диван на двоих и два кресла. */
 const spotsInCorner = 4;
 
-function countJudgeSeats(workLimit: WorkLimit): number {
-  const tasksPerJudge = 7;
-  const most = 5;
-  return perTasks(workLimit, tasksPerJudge, most);
-}
-
-function countCatBeds(workLimit: WorkLimit): number {
-  const tasksPerKitten = 7;
-  const most = 5;
-  return perTasks(workLimit, tasksPerKitten, most);
-}
-
-function countArbiterSeats(workLimit: WorkLimit): number {
-  const tasksPerArbiter = 15;
-  const most = 3;
-  return perTasks(workLimit, tasksPerArbiter, most);
-}
-
 /** Ждать человека могут все задачи сразу и ещё две, которые взяли соседние фабрики. */
 function countWaitingSpots(workLimit: WorkLimit): number {
   const spare = 2;
@@ -57,12 +40,17 @@ function countWaitingSpots(workLimit: WorkLimit): number {
 
 // Requirement: scene/floor-plan / Число верстаков на участке
 // Requirement: scene/floor-plan / Места в зонах
-export const countPlaces = (stageCount: number, workLimit: WorkLimit): Places => ({
+/** Места проверяющих и арбитров берутся из штата, поэтому сидеть есть где каждому. */
+export const countPlaces = (
+  stageCount: number,
+  workLimit: WorkLimit,
+  staff: CheckersStaff,
+): Places => ({
   workbenchesPerStation: countWorkbenches(stageCount, workLimit),
   restCorners: countRestCorners(workLimit),
   restSpots: countRestCorners(workLimit) * spotsInCorner,
-  judgeSeats: countJudgeSeats(workLimit),
-  catBeds: countCatBeds(workLimit),
-  arbiterSeats: countArbiterSeats(workLimit),
+  judgeSeats: staff.judge,
+  catBeds: staff.kitten,
+  arbiterSeats: staff.arbiter,
   waitingSpots: countWaitingSpots(workLimit),
 });

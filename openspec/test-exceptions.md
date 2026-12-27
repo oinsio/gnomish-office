@@ -63,8 +63,8 @@
 - scene/task-moves / Чужой куб уносят за дверь => src/scene/movement/task-moves.test.ts
 - scene/task-moves / Свою задачу взяла другая фабрика => src/scene/movement/task-moves.test.ts
 - scene/task-moves / Гном выносит готовый куб => src/scene/movement/task-moves.test.ts
-- scene/task-moves / Мест для задач стало больше => src/scene/movement/task-moves.test.ts
-- scene/task-moves / Мест для задач стало меньше => src/scene/movement/task-moves.test.ts
+- scene/task-moves / Мест для задач стало больше => src/scene/movement/free-characters.test.ts
+- scene/task-moves / Мест для задач стало меньше => src/scene/movement/free-characters.test.ts
 - scene/task-moves / К новой задаче некому встать => src/scene/movement/task-moves.test.ts
 - scene/task-moves / Свободному гному негде сесть => src/scene/movement/task-moves.test.ts
 - scene/walking / Гном обходит верстак => src/scene/movement/floor/floor-path.test.ts
@@ -142,10 +142,10 @@
 - scene/kitten-coats / В очереди окрас другого набора => src/scene/movement/kitten-coats.test.ts
 - scene/workers / Гном стоит, пока его работу проверяют => src/scene/movement/crew.test.ts
 - scene/workers / Гном на полу стоит, пока арбитр выбирает => src/scene/movement/crew.test.ts
-- scene/task-moves / Третий котёнок входит в дверь => src/scene/movement/task-moves.test.ts
-- scene/task-moves / Котёнок разворачивается по дороге к лежанке => src/scene/movement/task-moves.test.ts
-- scene/task-moves / Лишний котёнок уходит за дверь => src/scene/movement/task-moves.test.ts
-- scene/task-moves / Судья и арбитр занимают свои места => src/scene/movement/task-moves.test.ts
+- scene/task-moves / Третий котёнок входит в дверь => src/scene/movement/free-characters.test.ts
+- scene/task-moves / Котёнок разворачивается по дороге к лежанке => src/scene/movement/free-characters.test.ts
+- scene/task-moves / Лишний котёнок уходит за дверь => src/scene/movement/free-characters.test.ts
+- scene/task-moves / Судья и арбитр занимают свои места => src/scene/movement/free-characters.test.ts
 - scene/floor-plan / План ставит места по названному штату => src/scene/plan/gnome-places.test.ts
 - scene/floor-plan / Места котёнка и гостя => src/scene/plan/gnome-places.test.ts
 - scene/floor-plan / Место на верстаке рядом с кубом => src/scene/plan/gnome-places.test.ts

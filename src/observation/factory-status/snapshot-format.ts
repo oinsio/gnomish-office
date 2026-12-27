@@ -26,7 +26,13 @@ const slotsSchema = z.object({
   slots: z.object({ capacity: z.unknown().optional(), entries: z.unknown().optional() }),
 });
 const slotCountSchema = z.int().nonnegative();
-const entriesSchema = z.array(z.object({ taskId: z.string().min(1), stage: z.string().min(1) }));
+const entriesSchema = z.array(
+  z.object({
+    taskId: z.string().min(1),
+    stage: z.string().min(1),
+    attempt: z.int().nonnegative().catch(0),
+  }),
+);
 
 /** Слова фабрики о своём состоянии. */
 const statusByWord = new Map<string, RecordedStatus>([
@@ -40,7 +46,10 @@ const statusByWord = new Map<string, RecordedStatus>([
 function readTasks(entries: unknown): TaskInProgress[] | null {
   const written = entriesSchema.safeParse(entries).data;
   if (!written) return null;
-  const tasks = written.map(({ taskId, stage }) => ({ taskNumber: taskNumberIn(taskId), stage }));
+  const tasks = written.map(({ taskId, ...work }) => ({
+    taskNumber: taskNumberIn(taskId),
+    ...work,
+  }));
   return [...new Map(tasks.map((task) => [task.taskNumber, task])).values()];
 }
 

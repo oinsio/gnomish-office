@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { expect, test } from "vitest";
-import { actorRoles } from "../roles.ts";
+import { singleModelRoles } from "../roles.ts";
 import { buildModelSet, roleNames } from "./model-set.ts";
 import { setFolders } from "./repository-sets.ts";
 
@@ -39,11 +39,12 @@ const namesOf = (named: Named[] = []) => named.map(({ name }) => name);
 const fileOf = (address: string) => basename(new URL(address, "file:///").pathname);
 
 const namedParts = setFolders.flatMap((folder) =>
-  Object.values(buildModelSet(folder).passports).map(({ file, accentParts, textPart }) => ({
-    set: folder.name,
-    file: fileOf(file),
-    parts: textPart === undefined ? accentParts : [...accentParts, textPart],
-  })),
+  Object.values(buildModelSet(folder).passports).flatMap((passport) => {
+    if ("coats" in passport) return [];
+    const { file, accentParts, textPart } = passport;
+    const parts = textPart === undefined ? accentParts : [...accentParts, textPart];
+    return [{ set: folder.name, file: fileOf(file), parts }];
+  }),
 );
 
 test.each(namedParts.filter(({ parts }) => parts.length > 0))(
@@ -65,8 +66,12 @@ test.each(
 /** Все движения и части, названные паспортами персонажей, с набором и русским именем роли. */
 const namedMotions = setFolders.flatMap((folder) => {
   const { passports } = buildModelSet(folder);
-  return actorRoles.flatMap((role) => {
-    const { file, motions } = passports[role];
+  const { kitten } = passports;
+  const actors = [
+    ...singleModelRoles.map((role) => ({ role, ...passports[role] })),
+    ...kitten.coats.map(({ file }) => ({ role: "kitten" as const, file, motions: kitten.motions })),
+  ];
+  return actors.flatMap(({ role, file, motions }) => {
     const { nodes, animations } = describeModel(folder.name, fileOf(file));
     const shared = { set: folder.name, role: roleNames[role] };
     return Object.values(motions)

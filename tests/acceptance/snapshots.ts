@@ -17,7 +17,7 @@ type Snapshot = {
 const isWrittenConstantly = ({ ageSeconds }: Snapshot) => ageSeconds === 0;
 
 /** Задача в работе. Без этапа её запись в снимке неполная. */
-export type TaskAtStage = { taskId: string; stage?: string };
+export type TaskAtStage = { taskId: string; stage?: string; attempt?: number | undefined };
 
 /** Что фабрика пишет в снимок о своих задачах. */
 type Slots = {
@@ -29,8 +29,8 @@ type Slots = {
 };
 
 const describeTask = (task: TaskAtStage) => ({
+  attempt: 0,
   ...task,
-  attempt: 1,
   since: "2026-01-15T12:00:00Z",
 });
 

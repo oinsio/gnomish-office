@@ -1,9 +1,9 @@
 import { appendFileSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { annaHome, type HumanComputer } from "./human-computer.ts";
+import type { JournalTimes, WrittenWork } from "./journal-times.ts";
 
-const hourMs = 3_600_000;
-const dayMs = 24 * hourMs;
+const dayMs = 86_400_000;
 
 /** Задача, которую фабрика остановила и передала человеку. */
 export type Handing = { taskId: string; stage: string; reason: string };
@@ -14,15 +14,7 @@ type LineTime = { at?: Date; version?: number };
 const fileOfDay = (time: Date) => `ledger-${time.toISOString().slice(0, 10)}.jsonl`;
 
 /** Журналы, в которые фабрики дописывают, что произошло с задачами. */
-export function createLedgers(computer: HumanComputer) {
-  // Каждая следующая строка записана на секунду позже прежней, как у настоящей фабрики.
-  let lastTimeMs = Date.now() - hourMs;
-
-  function nextTime() {
-    lastTimeMs += 1000;
-    return new Date(lastTimeMs);
-  }
-
+export function createLedgers(computer: HumanComputer, times: JournalTimes) {
   const folderOf = (name: string) => computer.real(`${annaHome}/projects/${name}/serve/default`);
 
   function writeLine(name: string, line: string, time: Date) {
@@ -30,7 +22,11 @@ export function createLedgers(computer: HumanComputer) {
     appendFileSync(join(folderOf(name), fileOfDay(time)), `${line}\n`);
   }
 
-  function writeOutcome(name: string, outcome: object, { at = nextTime(), version = 1 }: LineTime) {
+  function writeOutcome(
+    name: string,
+    outcome: object,
+    { at = times.next(), version = 1 }: LineTime,
+  ) {
     const line = { version, type: "taskOutcome", startedAt: at, finishedAt: at, ...outcome };
     writeLine(name, JSON.stringify(line), at);
   }
@@ -45,11 +41,25 @@ export function createLedgers(computer: HumanComputer) {
     writeOutcome(name, { taskId, stage: null, outcome: "delivered", parkReason: null }, {});
   }
 
+  function writeRound(name: string, work: WrittenWork, round: object, at: Date) {
+    const line = { version: 1, type: "roundOutcome", at, ...work, status: "completed", ...round };
+    writeLine(name, JSON.stringify(line), at);
+  }
+
+  /** Круг работы гнома закончился. Поля, которые в записи не такие, как обычно, названы отдельно. */
+  const finishWork = (name: string, work: WrittenWork, changed: object = {}) =>
+    writeRound(name, work, { executor: "claude", role: "transform", ...changed }, times.next());
+
+  function finishCheck(name: string, work: WrittenWork, check: number) {
+    const round = { executor: "shell@built-in", role: "verdict", check, severity: "blocking" };
+    writeRound(name, work, round, times.ofFinishedCheck(work));
+  }
+
   const writeDamaged = (name: string) =>
-    writeLine(name, '{"version":1,"type":"taskOut', nextTime());
+    writeLine(name, '{"version":1,"type":"taskOut', times.next());
 
   function remove(name: string) {
-    for (const time of [new Date(), new Date(lastTimeMs)]) {
+    for (const time of [new Date(), times.last()]) {
       rmSync(join(folderOf(name), fileOfDay(time)), { force: true });
     }
   }
@@ -57,6 +67,8 @@ export function createLedgers(computer: HumanComputer) {
   return {
     handOver,
     deliver,
+    finishWork,
+    finishCheck,
     writeDamaged,
     remove,
     daysAgo: (days: number) => new Date(Date.now() - days * dayMs),

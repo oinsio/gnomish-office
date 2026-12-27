@@ -156,6 +156,14 @@ describe("Время суток", () => {
   });
 });
 
+// Scenario: ui/look-settings / Первым приходит котёнок из очереди
+test("Сцена получает очередь окрасов выбранного набора", async () => {
+  save("model-set", "blocks");
+  save("coat-orders", { blocks: ["black"], gnomes: ["usual"] });
+  const { scene } = await openWorkshop();
+  expect(scene.orders.at(-1)?.coatOrder).toEqual(["black"]);
+});
+
 describe("Вид на цех", () => {
   const view = { position: { x: 3, y: 9, z: 12 }, target: { x: 1, y: 0, z: 2 } };
   const key = factoryKey(bakery);

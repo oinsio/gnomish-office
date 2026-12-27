@@ -1,11 +1,11 @@
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { manyStages } from "../../../../tests/fixtures/situations.ts";
-import { type Area, buildFloorPlan, type FloorPlan, type Point } from "../../plan/floor-plan.ts";
+import { planWith } from "../../../../tests/fixtures/situations.ts";
+import type { Area, FloorPlan, Point } from "../../plan/floor-plan.ts";
 import { createFloor } from "./floor-path.ts";
 
 /** Зал с одним участком и двумя верстаками, 28 на 16 метров. */
-const plan = buildFloorPlan(manyStages(1), 1);
+const plan = planWith(1, 1);
 const [station] = plan.stations;
 if (!station) throw new Error("В плане нет участка");
 const [bench] = station.benches;
@@ -70,7 +70,7 @@ describe("Путь по свободному полу", () => {
   // Scenario: scene/walking / Гном входит через дверь
   test("Гном входит через дверь", () => {
     const { entry } = plan.door;
-    const [seat] = plan.restSeats;
+    const [seat] = plan.restSeats.worker;
     const path = expectFreePath(plan, entry, seat?.approach ?? entry);
     const inWall = pointsOf(entry, path).filter(({ x }) => Math.abs(x + 14) < 0.5);
     expect(inWall.length).toBeGreaterThan(0);
@@ -88,6 +88,15 @@ describe("Путь по свободному полу", () => {
     const gaps = pointsOf(from, path).map((point) => Math.hypot(point.x - other.x, point.z - z));
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(0.6);
     expect(floor.findPath(from, spot.gnome, [{ x, z, radius: 0.6 }])).toBeUndefined();
+  });
+
+  // Scenario: scene/checkers / Котёнок уступает гному с кубом
+  test("Котёнок подошёл к гному у куба на полу вплотную и всё равно его обходит", () => {
+    const [seat] = plan.stations[0]?.floorSeats ?? [];
+    if (!seat) throw new Error("На участке нет мест на полу");
+    const from = { x: seat.gnome.x + 0.03, z: seat.gnome.z - 0.61 };
+    const path = createFloor(plan).findPath(from, seat.kitten, [{ ...seat.gnome, radius: 0.62 }]);
+    expect(path?.at(-1)).toEqual({ x: seat.kitten.x, z: seat.kitten.z });
   });
 
   // Scenario: scene/walking / Гном обходит верстак
@@ -110,12 +119,17 @@ describe("Путь по свободному полу", () => {
     const sizes = [fc.integer({ min: 1, max: 30 }), fc.integer({ min: 1, max: 100 })] as const;
     fc.assert(
       fc.property(...sizes, fc.nat(), fc.nat(), (stageCount, workLimit, first, second) => {
-        const anyPlan = buildFloorPlan(manyStages(stageCount), workLimit);
+        const anyPlan = planWith(stageCount, workLimit);
         const places = [
           ...anyPlan.stations.flatMap(({ benches, floorSeats }) => [...benches, ...floorSeats]),
           ...anyPlan.waitingSpots,
         ].map(({ gnome }) => gnome);
-        const all = [...places, ...anyPlan.restSeats.map(({ approach }) => approach)];
+        const all = [
+          ...places,
+          ...Object.values(anyPlan.restSeats)
+            .flat()
+            .map(({ approach }) => approach),
+        ];
         const { entry } = anyPlan.door;
         const [from = entry] = all.splice(first % all.length, 1);
         expectFreePath(anyPlan, from, all[second % all.length] ?? entry);

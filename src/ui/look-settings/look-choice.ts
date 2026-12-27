@@ -8,7 +8,7 @@ import {
   ThemeChoice,
 } from "../preferences/preferences.ts";
 
-type LookPart = "model-set" | "theme" | "accent-color" | "daytime" | "use-location";
+type LookPart = "model-set" | "theme" | "accent-color" | "daytime" | "use-location" | "coat-orders";
 
 /** Что человек выбрал в разделе «Оформление». */
 export type Look = Pick<Preferences, LookPart>;
@@ -20,6 +20,7 @@ const usualLook: Look = {
   "accent-color": "orange",
   daytime: DaytimeChoice.clock,
   "use-location": false,
+  "coat-orders": {},
 };
 
 const readLook = (): Look => ({
@@ -28,6 +29,7 @@ const readLook = (): Look => ({
   "accent-color": readPreference("accent-color") ?? usualLook["accent-color"],
   daytime: readPreference("daytime") ?? usualLook.daytime,
   "use-location": readPreference("use-location") ?? usualLook["use-location"],
+  "coat-orders": readPreference("coat-orders") ?? usualLook["coat-orders"],
 });
 
 export type LookChoice = {

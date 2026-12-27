@@ -115,7 +115,7 @@ function createPicture(opening: SceneOpening, models: SceneModels) {
   const stage = createStage(place);
   let { order } = opening;
   let drawn = drawAll(order, models.props);
-  const crew = createCrewDrawing(models, order.passports, opening.chance);
+  const crew = createCrewDrawing(models, order, opening.chance);
   stage.scene.add(crew.group);
   const askFrame = playFrames(stage, crew);
 

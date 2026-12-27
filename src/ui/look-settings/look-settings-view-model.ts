@@ -1,14 +1,18 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { modelSets } from "../../scene/model-sets.ts";
+import { findModelSet, modelSets } from "../../scene/model-sets.ts";
 import { type ChoiceListModel, useChoiceList } from "../choice-list/choice-list-view-model.ts";
 import { PlaceState, useDevicePlace } from "../device-place.ts";
 import { translateSetText } from "../interface-texts.ts";
 import { accentColorNames, DaytimeChoice, ThemeChoice } from "../preferences/preferences.ts";
+import { type CoatOrderModel, useCoatOrder } from "./coat-order-view-model.ts";
 import type { LookChoice } from "./look-choice.ts";
 
 export type LookSettingsModel = {
   title: string;
+  modelSet: ChoiceListModel;
+  /** Очередь окрасов котят. Её нет, если у набора один окрас. */
+  coatOrder: CoatOrderModel | undefined;
   lists: ChoiceListModel[];
   location: {
     caption: string;
@@ -56,7 +60,8 @@ function describePlace(state: PlaceState, t: TFunction): string | undefined {
 }
 
 // Requirement: ui/look-settings / Раздел «Оформление»
-export function useLookSettings({ look, choose }: LookChoice): LookSettingsModel {
+export function useLookSettings(lookChoice: LookChoice): LookSettingsModel {
+  const { look, choose } = lookChoice;
   const { t, i18n } = useTranslation();
   const { state } = useDevicePlace(look["use-location"]);
   const modelSet = useLookList({
@@ -66,6 +71,7 @@ export function useLookSettings({ look, choose }: LookChoice): LookSettingsModel
     chosenId: look["model-set"],
     onChoose: (code) => choose("model-set", code),
   });
+  const coatOrder = useCoatOrder(lookChoice, findModelSet(look["model-set"]));
   const theme = useLookList({
     caption: t("look.theme.caption"),
     ids: Object.values(ThemeChoice),
@@ -89,7 +95,9 @@ export function useLookSettings({ look, choose }: LookChoice): LookSettingsModel
   });
   return {
     title: t("look.title"),
-    lists: [modelSet, theme, accentColor, daytime],
+    modelSet,
+    coatOrder,
+    lists: [theme, accentColor, daytime],
     location: {
       caption: t("look.useLocation"),
       isUsed: look["use-location"],

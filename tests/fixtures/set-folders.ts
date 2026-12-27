@@ -1,8 +1,9 @@
 type WrittenPassport = {
-  file: string;
+  file?: string;
   license?: string | undefined;
   scale?: number;
   motions?: unknown;
+  coats?: unknown;
 };
 
 const roles = {
@@ -28,6 +29,14 @@ const roles = {
 };
 const statuses = ["draining", "stopping", "stopped", "unresponsive", "unknown"];
 
+/** Котёнок двух окрасов. */
+const kitten = {
+  coats: [
+    { code: "tabby", file: "tabby.glb", license: "own" },
+    { code: "siamese", file: "siamese.glb", license: "CC0-1.0" },
+  ],
+};
+
 const passportsOf = (names: string[]): Record<string, WrittenPassport> =>
   Object.fromEntries(names.map((name) => [name, { file: "sofa.glb", license: "own" }]));
 
@@ -37,12 +46,17 @@ export const completeSet = () => ({
   description: {
     code: "robots",
     props: passportsOf(roles.props),
-    actors: passportsOf(roles.actors),
+    actors: { ...passportsOf(roles.actors), kitten } as Record<string, WrittenPassport>,
   },
-  models: { "sofa.glb": "/models/sofa.glb" },
+  models: {
+    "sofa.glb": "/models/sofa.glb",
+    "tabby.glb": "/models/tabby.glb",
+    "siamese.glb": "/models/siamese.glb",
+  },
   texts: {
     en: {
       name: "Robots",
+      coats: { tabby: "Tabby", siamese: "Siamese" } as Record<string, string>,
       phrases: Object.fromEntries(
         statuses.map((status): [string, Record<string, string>] => [status, { 1: "Beep" }]),
       ),

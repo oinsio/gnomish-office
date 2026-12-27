@@ -98,6 +98,19 @@
   "look": {
     "title": "Appearance",
     "modelSet": "Model set",
+    "coats": {
+      "title": "Kitten queue",
+      "hint": "Kittens from the queue come to the workshop first. The others come in random order",
+      "empty": "The queue is empty",
+      "add": "Add to the queue",
+      "addCoat": "Add to the queue: {{name}}",
+      "raise": "Up",
+      "raiseCoat": "Up: {{name}}",
+      "lower": "Down",
+      "lowerCoat": "Down: {{name}}",
+      "remove": "Remove",
+      "removeCoat": "Remove from the queue: {{name}}"
+    },
     "theme": {
       "caption": "Theme",
       "device": "Same as the device",
@@ -310,10 +323,33 @@
       "stoppedAt": "stopped at stage {{stage}}",
       "gnomeNearby": "a gnome is nearby",
       "inPile": "the cube is in a pile",
-      "atBench": "Task {{number}}: station {{station}}. {{stage}}, a gnome works at the workbench",
-      "onFloor": "Task {{number}}: station {{station}}. {{stage}}, a gnome works on the floor",
-      "withoutPlace": "Task {{number}}: station {{station}}. {{stage}}, there is no room at the station",
-      "resting": "Gnomes resting: {{number}}",
+      "atStation": "Task {{number}}: station {{station}}. {{stage}}",
+      "atBench": "a gnome works at the workbench",
+      "onFloor": "a gnome works on the floor",
+      "withoutPlace": "there is no room at the station",
+      "verifying": "checks are running",
+      "deciding": "the arbiter is choosing",
+      "checker": {
+        "kitten": {
+          "checking": "the kitten is checking",
+          "waiting": "the kitten is waiting"
+        },
+        "judge": {
+          "checking": "the judge is checking",
+          "waiting": "the judge is waiting"
+        }
+      },
+      "lastCheck": {
+        "passed": "the last check passed",
+        "failed": "the last check failed",
+        "cannotVerify": "the last check could not be done"
+      },
+      "resting": {
+        "worker": "Gnomes resting: {{number}}",
+        "kitten": "Kittens resting: {{number}}",
+        "judge": "Judges resting: {{number}}",
+        "arbiter": "Arbiters resting: {{number}}"
+      },
       "restingUnknown": "It is unknown how many gnomes are resting",
       "awaitingUnknown": "It is unknown which tasks are awaiting a human",
       "workUnknown": "It is unknown which tasks are in progress",

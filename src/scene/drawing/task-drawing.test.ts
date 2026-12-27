@@ -10,15 +10,14 @@ import {
   Vector3,
 } from "three";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { manyStages } from "../../../tests/fixtures/situations.ts";
+import { planWith } from "../../../tests/fixtures/situations.ts";
 import { findModelSet } from "../model-sets.ts";
 import type { ShownCube } from "../movement/crew-hall.ts";
-import { buildFloorPlan } from "../plan/floor-plan.ts";
 import { type PropRole, propRoles } from "../roles.ts";
 import type { PropModels } from "./model-files.ts";
 import { createTaskDrawing } from "./task-drawing.ts";
 
-const plan = buildFloorPlan(manyStages(1), 1);
+const plan = planWith(1, 1);
 
 /** Модель из одного кубика, у которого так называется материал. */
 function modelOf(role: PropRole): Group {

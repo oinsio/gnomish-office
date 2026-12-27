@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { manyStages } from "../../../tests/fixtures/situations.ts";
-import { type Area, buildFloorPlan, type FloorPlan, type Point } from "../plan/floor-plan.ts";
+import { planWith } from "../../../tests/fixtures/situations.ts";
+import type { Area, FloorPlan, Point } from "../plan/floor-plan.ts";
 import { createFloor, distanceBetween, type Floor } from "./floor/floor-path.ts";
 import { moveWalkers, startWalk, type Walker } from "./walking.ts";
 
@@ -262,13 +262,46 @@ describe("Гномы не сталкиваются", () => {
   });
 });
 
+// Scenario: scene/checkers / Котёнок обходит верстак
+test("Котёнок обходит верстак", () => {
+  const plan = planWith(3, 8);
+  const { benches = [] } = plan.stations[2] ?? {};
+  const [bed] = plan.restSeats.kitten;
+  const [place] = benches;
+  const from = bed?.approach ?? { x: 0, z: 0 };
+  const walkers = placeWalkers(createFloor(plan), [{ from, to: place?.kitten ?? from }]);
+  const tables = plan.furniture.filter(({ role }) => role === "workbench");
+  // Стол верстака занимает 1,7 на 1,58 метра.
+  const onTable = walkFor(walkers, 20, () =>
+    tables.some(
+      ({ x, z }) =>
+        Math.abs(x - (walkers[0]?.position.x ?? 0)) < 0.85 &&
+        Math.abs(z - (walkers[0]?.position.z ?? 0)) < 0.79,
+    ),
+  );
+  expect(onTable).not.toContain(true);
+  expect(walkers[0]?.position).toMatchObject({ x: place?.kitten.x, z: place?.kitten.z });
+});
+
+// Scenario: scene/checkers / Котёнок уступает гному с кубом
+test("Котёнок уступает гному с кубом", () => {
+  const walkers = placeWalkers(passage(2.4), [
+    { from: right, to: left, startedAt: 1 },
+    { from: left, to: right, hasCube: true, startedAt: 5 },
+  ]);
+  const [kitten, worker] = walkers;
+  const seen = walkFor(walkers, 2.5, () => [kitten?.walk?.isMoving, worker?.walk?.isMoving]);
+  expect(seen.map(([, isWorkerMoving]) => isWorkerMoving)).not.toContain(false);
+  expect(seen.map(([isKittenMoving]) => isKittenMoving)).toContain(false);
+});
+
 /** Все места, к которым гномы ходят. */
 const placesOf = ({ stations, waitingSpots, restSeats }: FloorPlan) => [
   ...stations.flatMap(({ benches, floorSeats }) =>
     [...benches, ...floorSeats].map(({ gnome }) => gnome),
   ),
   ...waitingSpots.map(({ gnome }) => gnome),
-  ...restSeats.map(({ approach }) => approach),
+  ...restSeats.worker.map(({ approach }) => approach),
 ];
 
 // Scenario: scene/walking / Все доходят в любом зале
@@ -281,7 +314,7 @@ test("Все доходят в любом зале", () => {
       fc.integer({ min: 1, max: 20 }),
       order,
       (stageCount, limit, count, random) => {
-        const plan = buildFloorPlan(manyStages(stageCount), limit);
+        const plan = planWith(stageCount, limit);
         const places = placesOf(plan);
         const shuffled = places
           .map((place) => ({ place, order: random.next().value }))
@@ -302,3 +335,26 @@ test("Все доходят в любом зале", () => {
   );
   // Мутационное тестирование замедляет код в несколько раз, а обычно тест идёт меньше секунды.
 }, 30_000);
+
+// Scenario: scene/checkers / Все проверяющие доходят в любом зале
+test.each([
+  [1, 1],
+  [30, 1],
+  [1, 100],
+  [30, 100],
+])("Все проверяющие доходят в любом зале: этапов %i, предел %i", (stageCount, workLimit) => {
+  const { stations, restSeats, ...plan } = planWith(stageCount, workLimit);
+  const { findPath } = createFloor(plan);
+  const places = [
+    ...stations.flatMap(({ benches, floorSeats }) =>
+      [...benches, ...floorSeats].flatMap(({ kitten, guest }) => [kitten, guest]),
+    ),
+    ...[restSeats.kitten, restSeats.judge, restSeats.arbiter].flat().map((seat) => seat.approach),
+  ];
+  expect(places.length).toBeGreaterThan(0);
+  // Путь от двери к первому месту и от каждого места к следующему значит, что от двери дойти можно
+  // до любого. Искать каждый путь от самой двери в большом цехе слишком долго.
+  const starts = [plan.door.entry, ...places];
+  const unreached = places.filter((place, index) => !findPath(starts[index] ?? place, place));
+  expect(unreached).toEqual([]);
+});

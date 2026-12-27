@@ -50,6 +50,22 @@ test("Одна задача названа в снимке дважды: вер�
   });
 });
 
+// Scenario: observation/tasks-in-progress / Снимок называет попытку
+// Scenario: observation/tasks-in-progress / Попытка в снимке не названа
+test.each([
+  [2, 2],
+  [0, 0],
+  [undefined, 0],
+  [-1, 0],
+  [1.5, 0],
+  ["3", 0],
+])("Попытка в снимке %j: приложение знает %i", (written, attempt) => {
+  const entries = [{ ...entry("x#155", "implement"), attempt: written }];
+  expect(withSlots({ capacity: 1, entries })).toMatchObject({
+    tasksInProgress: [{ taskNumber: "155", attempt }],
+  });
+});
+
 // Scenario: observation/tasks-in-progress / Места названы в снимке
 // Scenario: observation/tasks-in-progress / Число мест в снимке не названо
 test.each([

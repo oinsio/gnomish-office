@@ -194,6 +194,20 @@ const linesOfKind = (kind: string) => {
   return kind === "command" ? commandLines("npm test") : [`type: ${kind}`];
 };
 
+Given("у этапа {projectStage} проверок нет", ({ projectPipelines }, named: NamedStage) =>
+  projectPipelines.changeStage(named.project, named.stage, (stage) => {
+    stage.checks = [];
+  }),
+);
+
+Given(
+  "у этапа {projectStage} по порядку стоят проверки вида {values}",
+  ({ projectPipelines }, named: NamedStage, kinds: string[]) =>
+    projectPipelines.changeStage(named.project, named.stage, (stage) => {
+      stage.checks = kinds.map((kind) => ({ lines: linesOfKind(kind) }));
+    }),
+);
+
 /** `у этапа … есть проверка …`: всё, что стоит после этих слов, говорит, какая она. */
 const checkIs = (words: string | RegExp, describe: (values: string[]) => WrittenCheck) =>
   Given(words, ({ projectPipelines }, stageName: string, project: string, description: string) =>

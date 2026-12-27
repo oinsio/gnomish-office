@@ -1,4 +1,4 @@
-import type { PropRole } from "../roles.ts";
+import type { ActorRole, PropRole } from "../roles.ts";
 import { type Area, type Hall, type Placement, type Point, spread, Turn } from "./placement.ts";
 import { wallInside } from "./walls.ts";
 
@@ -6,8 +6,14 @@ import { wallInside } from "./walls.ts";
 export type Spot = Point & { turn: number };
 /** Место куба и место гнома рядом с ним. */
 export type CubePlace = { cube: Point; gnome: Spot };
-/** Место отдыха. Гном садится на него с места подхода. */
+/** Место куба, к которому приходят проверяющие. Судья и арбитр встают на одно место гостя. */
+export type CheckedPlace = CubePlace & { kitten: Spot; guest: Spot };
+/** У верстака котёнок с пола запрыгивает на стол рядом с кубом. */
+export type BenchPlace = CheckedPlace & { benchTop: Spot };
+/** Место отдыха. Персонаж занимает его с места подхода. */
 export type RestSeat = { seat: Spot; approach: Spot };
+/** Места отдыха каждой роли. */
+export type RestSeats = Record<ActorRole, RestSeat[]>;
 /** Гномы входят по одной стороне дверного проёма, а выходят по другой. */
 export type Door = { entry: Spot; exit: Spot };
 /** Стопки кубов стоят рядами вдоль ближней стены. Здесь записано место первой. */
@@ -21,19 +27,44 @@ function beside({ x, z, turn }: Placement, right: number, ahead: number): Point 
   };
 }
 
-/** Работник стоит перед верстаком лицом к нему. */
-const workerAhead = 1.19;
-export const placeAtBench = (bench: Placement): CubePlace => ({
-  cube: { x: bench.x, z: bench.z },
-  gnome: { ...beside(bench, 0, workerAhead), turn: bench.turn + Turn.toFar },
+/** Из этой точки персонаж смотрит на куб. */
+const facing = (from: Point, cube: Point): Spot => ({
+  ...from,
+  turn: Math.atan2(cube.x - from.x, cube.z - from.z),
 });
 
-/** Гном сидит на полу справа от верстака, а куб стоит перед ним. */
+/** Работник стоит перед верстаком лицом к нему, а проверяющие по бокам от работника. */
+const workerAhead = 1.19;
+const checkerSide = 0.75;
+/** Котёнок стоит на столе слева от куба и не закрывает его от человека. */
+const benchTopSide = 0.55;
+export function placeAtBench(bench: Placement): BenchPlace {
+  const cube = { x: bench.x, z: bench.z };
+  return {
+    cube,
+    gnome: { ...beside(bench, 0, workerAhead), turn: bench.turn + Turn.toFar },
+    kitten: facing(beside(bench, -checkerSide, workerAhead), cube),
+    guest: facing(beside(bench, checkerSide, workerAhead), cube),
+    benchTop: facing(beside(bench, -benchTopSide, 0), cube),
+  };
+}
+
+/**
+ * Гном сидит на полу справа от верстака, а куб стоит перед ним. Проверяющие стоят ещё правее,
+ * поэтому проход перед верстаками остаётся свободным.
+ */
 const floorSeat = { right: 1.27, gnomeAhead: -0.35, cubeAhead: 0.35 };
-export const placeOnFloor = (bench: Placement): CubePlace => ({
-  cube: beside(bench, floorSeat.right, floorSeat.cubeAhead),
-  gnome: { ...beside(bench, floorSeat.right, floorSeat.gnomeAhead), turn: bench.turn },
-});
+const besideFloorSeat = { right: 1.9, kittenAhead: 0.5, guestAhead: -0.45 };
+export function placeOnFloor(bench: Placement): CheckedPlace {
+  const cube = beside(bench, floorSeat.right, floorSeat.cubeAhead);
+  const { right, kittenAhead, guestAhead } = besideFloorSeat;
+  return {
+    cube,
+    gnome: { ...beside(bench, floorSeat.right, floorSeat.gnomeAhead), turn: bench.turn },
+    kitten: facing(beside(bench, right, kittenAhead), cube),
+    guest: facing(beside(bench, right, guestAhead), cube),
+  };
+}
 
 const seatAhead = 0.15;
 const approachAhead = 1.25;
@@ -47,8 +78,28 @@ const seatOn = (item: Placement, right: number): RestSeat => ({
 });
 
 /** Места отдыха на мебели зоны отдыха: два на диване и одно в кресле. */
-export const placeRestSeats = (furniture: readonly Placement[]): RestSeat[] =>
+const placeWorkerSeats = (furniture: readonly Placement[]): RestSeat[] =>
   furniture.flatMap((item) => (seatsOn[item.role] ?? []).map((right) => seatOn(item, right)));
+
+/** Котёнок лежит посередине лежанки. */
+const bedOn = (item: Placement): RestSeat => ({
+  ...seatOn(item, 0),
+  seat: { x: item.x, z: item.z, turn: item.turn },
+});
+
+/** Места отдыха всех ролей: работников в зоне отдыха, остальных в зоне проверяющих. */
+export function placeRestSeats(
+  restFurniture: readonly Placement[],
+  checkersFurniture: readonly Placement[],
+): RestSeats {
+  const itemsOf = (role: PropRole) => checkersFurniture.filter((item) => item.role === role);
+  return {
+    worker: placeWorkerSeats(restFurniture),
+    judge: itemsOf("armchair").map((item) => seatOn(item, 0)),
+    arbiter: itemsOf("arbiterSeat").map((item) => seatOn(item, 0)),
+    kitten: itemsOf("catBed").map(bedOn),
+  };
+}
 
 const spotsInRow = 3;
 /** Шаг между местами ожидания: вдоль ряда и между рядами. */

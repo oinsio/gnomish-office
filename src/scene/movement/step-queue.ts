@@ -1,113 +1,176 @@
+import type { Spot } from "../plan/floor-plan.ts";
+import { type Character, type Step, StepKind, standAt } from "./character.ts";
+import { isPlayed, play } from "./check-show/check-show.ts";
 import { arrangeLooseCubes, type CrewHall, liftCube, putCube, seatAt } from "./crew-hall.ts";
-import { distanceBetween } from "./floor/floor-path.ts";
-import { type Gnome, type Step, StepKind, standAt } from "./gnome.ts";
+import { distanceBetween, pointBetween } from "./floor/floor-path.ts";
 import { leastGap, moveWalkers, startWalk } from "./walking.ts";
 
+/** Прыжок длится столько секунд. */
+export const jumpLength = 0.6;
 /** Если гному осталось больше переходов, он оказывается на месте сразу. */
 const mostTrips = 2;
 
 /** Чужой шаг, который нужно сделать раньше этого, потому что он о том же кубе или месте. */
-function findEarlier(gnomes: readonly Gnome[], gnome: Gnome, { order, keys }: Step) {
+function findEarlier(
+  characters: readonly Character[],
+  character: Character,
+  { order, keys, awaited }: Step,
+) {
+  const wanted = [...keys, ...awaited];
   const isEarlier = (step: Step) =>
-    step.order < order && step.keys.some((key) => keys.includes(key));
-  return gnomes
-    .filter((other) => other !== gnome)
-    .flatMap((other) => other.steps.filter(isEarlier).map((step) => ({ other, step })))[0];
+    step.order < order && step.keys.some((key) => wanted.includes(key));
+  for (const other of characters) {
+    const step = other === character ? undefined : other.steps.find(isEarlier);
+    if (step) return { other, step };
+  }
+  return undefined;
 }
 
-const isDoorBusy = (gnomes: readonly Gnome[], gnome: Gnome) =>
-  gnomes.some(
-    (other) => other.isInside && distanceBetween(other.position, gnome.position) < leastGap,
+const isDoorBusy = (characters: readonly Character[], character: Character) =>
+  characters.some(
+    (other) => other.isInside && distanceBetween(other.position, character.position) < leastGap,
   );
 
 /** Ждёт ли гном, пока другие уйдут или сделают своё дело. */
-function mustWait(gnomes: readonly Gnome[], gnome: Gnome, step: Step): boolean {
-  if (findEarlier(gnomes, gnome, step)) return true;
+function mustWait(characters: readonly Character[], character: Character, step: Step): boolean {
+  if (findEarlier(characters, character, step)) return true;
   if (step.kind !== StepKind.enter) return false;
   // Гном входит, только когда ему есть куда идти, иначе он загородил бы дверь.
-  const [, next] = gnome.steps;
-  return isDoorBusy(gnomes, gnome) || (next !== undefined && mustWait(gnomes, gnome, next));
+  const [, next] = character.steps;
+  return (
+    isDoorBusy(characters, character) ||
+    (next !== undefined && mustWait(characters, character, next))
+  );
 }
 
 /** Делает первый шаг очереди до конца. Если это переход, гном сразу стоит на месте. */
-function perform(hall: CrewHall, gnome: Gnome, step: Step) {
-  gnome.steps.shift();
+function perform(hall: CrewHall, character: Character, step: Step) {
+  character.steps.shift();
   switch (step.kind) {
     case StepKind.enter:
-      gnome.isInside = true;
-      gnome.cube = step.cube;
+      character.isInside = true;
+      character.cube = step.cube;
       if (step.cube !== undefined) liftCube(hall, step.cube);
       break;
     case StepKind.rise:
-      standAt(gnome, seatAt(hall.plan, step.seat).approach);
+      standAt(character, seatAt(hall.plan, character.role, step.seat).approach);
       break;
     case StepKind.go:
-      gnome.walk = undefined;
-      standAt(gnome, step.spot);
+      character.walk = undefined;
+      standAt(character, step.spot);
       break;
     case StepKind.take:
-      gnome.cube = step.taskNumber;
+      character.cube = step.taskNumber;
       liftCube(hall, step.taskNumber);
       break;
     case StepKind.put:
     case StepKind.appear:
-      gnome.cube = undefined;
+      character.cube = undefined;
       putCube(hall, step.taskNumber, step.place);
       break;
     case StepKind.remove:
-      gnome.cube = undefined;
+      character.cube = undefined;
       hall.cubes.delete(step.taskNumber);
       break;
     case StepKind.sit:
-      standAt(gnome, seatAt(hall.plan, step.seat).seat);
+      standAt(character, seatAt(hall.plan, character.role, step.seat).seat);
+      break;
+    case StepKind.jump:
+      character.jumpSeconds = undefined;
+      character.isOnBench = step.isUp;
+      standAt(character, step.spot);
+      break;
+    case StepKind.show:
+      if (character.visit) character.visit.shows = [];
       break;
     case StepKind.leave:
-      hall.gnomes = hall.gnomes.filter((other) => other !== gnome);
+      hall.characters = hall.characters.filter((other) => other !== character);
       break;
   }
 }
 
-/** Делает подряд все шаги, для которых не нужно идти или ждать, и отправляет гнома в путь. */
-function work(hall: CrewHall, gnome: Gnome, time: number) {
-  let [step] = gnome.steps;
-  while (step && !gnome.walk && !mustWait(hall.gnomes, gnome, step)) {
-    if (step.kind === StepKind.go && distanceBetween(gnome.position, step.spot) > 0) {
-      startWalk(gnome, step.spot, hall.floor, time);
+/** Прыжок и показ длятся, поэтому их ведёт время. */
+const isLasting = ({ kind }: Step) => kind === StepKind.jump || kind === StepKind.show;
+
+/** Делает подряд все шаги, для которых не нужно идти, ждать или показывать, и отправляет в путь. */
+function work(hall: CrewHall, character: Character, time: number) {
+  let [step] = character.steps;
+  while (
+    step &&
+    !character.walk &&
+    !isLasting(step) &&
+    !mustWait(hall.characters, character, step)
+  ) {
+    if (step.kind === StepKind.go && distanceBetween(character.position, step.spot) > 0) {
+      startWalk(character, step.spot, hall.floor, time);
     } else {
-      perform(hall, gnome, step);
+      perform(hall, character, step);
     }
-    [step] = gnome.steps;
+    [step] = character.steps;
   }
 }
 
 // Requirement: scene/walking / Сцена догоняет данные
 /** Делает все шаги гнома до этого включительно, а вместе с ними чужие шаги, которых они ждут. */
-function catchUp(hall: CrewHall, gnome: Gnome, last: Step) {
-  const count = gnome.steps.indexOf(last) + 1;
-  for (const step of gnome.steps.slice(0, count)) {
-    let earlier = findEarlier(hall.gnomes, gnome, step);
+export function catchUp(hall: CrewHall, character: Character, last: Step) {
+  const count = character.steps.indexOf(last) + 1;
+  for (const step of character.steps.slice(0, count)) {
+    let earlier = findEarlier(hall.characters, character, step);
     while (earlier) {
       catchUp(hall, earlier.other, earlier.step);
-      earlier = findEarlier(hall.gnomes, gnome, step);
+      earlier = findEarlier(hall.characters, character, step);
     }
-    perform(hall, gnome, step);
+    perform(hall, character, step);
   }
 }
 
-const isLate = ({ steps }: Gnome) =>
+const isLate = ({ steps }: Character) =>
   steps.filter(({ kind }) => kind === StepKind.go).length > mostTrips;
+
+/** Ведёт прыжок. Говорит, приземлился ли персонаж. */
+function jump(character: Character, { spot }: { spot: Spot }, seconds: number): boolean {
+  const passed = character.jumpSeconds ?? 0;
+  const share = Math.min(1, seconds / (jumpLength - passed));
+  character.position = pointBetween(character.position, spot, share);
+  character.jumpSeconds = passed + seconds;
+  return share === 1;
+}
+
+/** Ведёт показы у куба по порядку. Говорит, всё ли показано. */
+function showNext({ visit }: Character, seconds: number): boolean {
+  const { shows = [] } = visit ?? {};
+  const [current] = shows;
+  if (visit) visit.isStarted = true;
+  if (current && !isPlayed(current)) play(current, seconds);
+  while (shows[0] && isPlayed(shows[0])) shows.shift();
+  return shows.length === 0;
+}
+
+/** Ведёт прыжок или показ персонажа это время. */
+function spendTime(hall: CrewHall, character: Character, seconds: number) {
+  const [step] = character.steps;
+  if (!step || !isLasting(step) || character.walk) return;
+  if (mustWait(hall.characters, character, step)) return;
+  const isDone =
+    step.kind === StepKind.jump ? jump(character, step, seconds) : showNext(character, seconds);
+  if (!isDone) return;
+  perform(hall, character, step);
+  // Следующий прыжок или показ начинается в тот же миг.
+  spendTime(hall, character, 0);
+}
 
 /** Проживает в зале это время. `time` говорит, который теперь миг. */
 export function live(hall: CrewHall, seconds: number, time: number) {
-  for (const gnome of hall.gnomes.filter(isLate)) {
-    const last = gnome.steps.at(-1);
-    if (last) catchUp(hall, gnome, last);
+  for (const character of hall.characters.filter(isLate)) {
+    const last = character.steps.at(-1);
+    if (last) catchUp(hall, character, last);
   }
-  for (const gnome of hall.gnomes) work(hall, gnome, time);
+  for (const character of hall.characters) work(hall, character, time);
   moveWalkers(
-    hall.gnomes.filter(({ isInside }) => isInside),
+    hall.characters.filter(({ isInside }) => isInside),
     seconds,
   );
-  for (const gnome of hall.gnomes) work(hall, gnome, time);
+  for (const character of hall.characters) work(hall, character, time);
+  for (const character of hall.characters) spendTime(hall, character, seconds);
   arrangeLooseCubes(hall);
 }

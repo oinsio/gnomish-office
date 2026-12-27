@@ -1,11 +1,20 @@
 import { z } from "zod";
-import { type ActorRole, actorRoles, type PropRole, propRoles } from "../roles.ts";
+import {
+  type ActorRole,
+  actorRoles,
+  type PropRole,
+  propRoles,
+  type SingleModelRole,
+  singleModelRoles,
+} from "../roles.ts";
 import { signStatuses } from "../scene-order.ts";
 import {
   type ActorPassport,
+  type KittenPassport,
   type ModelPassport,
   type ReadPassport,
   readActorPassport,
+  readKittenPassport,
   readPropPassport,
 } from "./model-passport.ts";
 
@@ -42,6 +51,8 @@ const descriptionSchema = z.strictObject({
 const setTextsSchema = z.strictObject({
   /** Название набора. */
   name: z.string().optional(),
+  /** Названия окрасов котёнка по кодам. */
+  coats: z.record(z.string(), z.string()).default({}),
   /** Фразы вывески под номерами: недостающую фразу языка можно взять из другого языка. */
   phrases: z.partialRecord(z.enum(signStatuses), z.record(z.string(), z.string())).default({}),
 });
@@ -60,7 +71,8 @@ export type SetFolder = {
 };
 
 /** Паспорта всех ролей набора. */
-export type Passports = Record<PropRole, ModelPassport> & Record<ActorRole, ActorPassport>;
+export type Passports = Record<PropRole, ModelPassport> &
+  Record<SingleModelRole, ActorPassport> & { kitten: KittenPassport };
 
 /** Полный набор: модель есть для каждой роли, а английская фраза для каждой вывески. */
 export type ModelSet = {
@@ -86,13 +98,18 @@ function readTexts({ name, texts }: SetFolder): Record<string, SetTexts> {
   throw new Error(`Тексты набора ${name} записаны неверно.\n${z.prettifyError(read.error)}`);
 }
 
-function findTextGaps({ name, phrases = {} }: Partial<SetTexts>): string[] {
+function findTextGaps(
+  { name, phrases = {}, coats = {} }: Partial<SetTexts>,
+  kitten: KittenPassport | undefined,
+): string[] {
+  const unnamed = (kitten?.coats ?? []).filter(({ code }) => !coats[code]?.trim());
   const missing = signStatuses.filter(
     (status) => !Object.values(phrases[status] ?? {}).some((phrase) => phrase.trim()),
   );
   return [
     ...(name?.trim() ? [] : ["нет английского названия"]),
     ...missing.map((status) => `нет английской фразы для состояния ${status}`),
+    ...unnamed.map(({ code }) => `нет английского названия окраса ${code}`),
   ];
 }
 
@@ -125,10 +142,11 @@ export function buildModelSet(folder: SetFolder): ModelSet {
 
   const passports = {
     ...readAll(propRoles, props, readPropPassport),
-    ...readAll(actorRoles, actors, readActorPassport),
+    ...readAll(singleModelRoles, actors, readActorPassport),
+    ...readAll(["kitten"], actors, readKittenPassport),
   };
   const texts = readTexts(folder);
-  gaps.push(...findTextGaps(texts.en ?? {}));
+  gaps.push(...findTextGaps(texts.en ?? {}, passports.kitten));
   if (gaps.length > 0) throw new Error(gaps.map((gap) => `Набор ${code}: ${gap}`).join("\n"));
   return { code, passports, texts } as ModelSet;
 }

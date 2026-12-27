@@ -26,6 +26,8 @@ export type SignTexts = { phrase: string; status: string };
 export type SceneOrder = {
   plan: FloorPlan;
   passports: Passports;
+  /** Окрасы котят, которые приходят в цех первыми. */
+  coatOrder: readonly string[];
   theme: SceneTheme;
   /** Цвет акцента, например `#ff7a2f`. */
   accent: string;

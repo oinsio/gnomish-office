@@ -1,11 +1,8 @@
 import fc from "fast-check";
 import { expect, test } from "vitest";
-import { manyStages, pipelineOf } from "../../../tests/fixtures/situations.ts";
+import { pipelineOf, planFor, planWith } from "../../../tests/fixtures/situations.ts";
 import { type Area, buildFloorPlan, type FloorPlan, type Point } from "./floor-plan.ts";
 import { pilePlace } from "./gnome-places.ts";
-
-const planOf = (stageCount: number, workLimit: number) =>
-  buildFloorPlan(manyStages(stageCount), workLimit);
 
 const distance = (first: Point, second: Point) =>
   Math.hypot(first.x - second.x, first.z - second.z);
@@ -16,13 +13,14 @@ const pairsOf = <Item>(items: Item[]) =>
 const pilesOf = (plan: FloorPlan) =>
   Array.from({ length: 10 }, (_, index) => pilePlace(plan.piles, index));
 
-/** Все места, на которых может остановиться гном. */
+const seatsOf = (plan: FloorPlan) => Object.values(plan.restSeats).flat();
+
+/** Все места, на которых может остановиться персонаж. */
 const gnomePlacesOf = (plan: FloorPlan) => [
   ...plan.stations.flatMap(({ benches, floorSeats }) => [
-    ...benches.map(({ gnome }) => gnome),
-    ...floorSeats.map(({ gnome }) => gnome),
+    ...[...benches, ...floorSeats].flatMap(({ gnome, kitten, guest }) => [gnome, kitten, guest]),
   ]),
-  ...plan.restSeats.map(({ approach }) => approach),
+  ...seatsOf(plan).map(({ approach }) => approach),
   ...plan.waitingSpots.map(({ gnome }) => gnome),
   ...pilesOf(plan).map(({ gnomes }) => gnomes[0]),
   plan.door.entry,
@@ -101,8 +99,9 @@ function expectPassages(plan: FloorPlan) {
   expect(cubePlacesOf(plan).filter((place) => freeAround(plan, place) < 0.25)).toEqual([]);
   // Гномы на соседних местах не касаются друг друга.
   const gaps = pairsOf(places).map(([first, second]) => distance(first, second));
-  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(0.6);
-  const all = [...places, ...cubePlacesOf(plan), ...plan.restSeats.map(({ seat }) => seat)];
+  // Пар в большом цехе так много, что функция не принимает их отдельными аргументами.
+  expect(gaps.reduce((least, gap) => Math.min(least, gap))).toBeGreaterThanOrEqual(0.6);
+  const all = [...places, ...cubePlacesOf(plan), ...seatsOf(plan).map(({ seat }) => seat)];
   expect(new Set(all.map(({ x, z }) => `${x.toFixed(2)}, ${z.toFixed(2)}`)).size).toBe(all.length);
 }
 
@@ -114,14 +113,16 @@ test.each([
   [1, 100],
   [30, 1],
 ])("Проход к каждому месту: этапов %i, предел %i", (stageCount, workLimit) => {
-  expectPassages(planOf(stageCount, workLimit));
+  expectPassages(planWith(stageCount, workLimit));
 });
 
 // Scenario: scene/floor-plan / Проход к каждому месту в любом зале
 test("Проход к каждому месту в любом зале", () => {
   const sizes = [fc.integer({ min: 1, max: 30 }), fc.integer({ min: 1, max: 100 })] as const;
   fc.assert(
-    fc.property(...sizes, (stageCount, workLimit) => expectPassages(planOf(stageCount, workLimit))),
+    fc.property(...sizes, (stageCount, workLimit) =>
+      expectPassages(planWith(stageCount, workLimit)),
+    ),
     { numRuns: 10 },
   );
 });
@@ -131,7 +132,7 @@ test.each([
   [1, 3],
   [100, 12],
 ])("Предел %i: у каждого из %i мест ожидания есть место гнома", (workLimit, count) => {
-  const { waitingSpots, waitingArea } = planOf(3, workLimit);
+  const { waitingSpots, waitingArea } = planWith(3, workLimit);
   expect(waitingSpots).toHaveLength(count);
   const outside = waitingSpots
     .flatMap(({ cube, gnome }) => [cube, gnome])
@@ -146,7 +147,7 @@ test.each([
   [30, 100, 5],
   [1, 1, 2],
 ])("Места у одного верстака: этапов %i, предел %i", (stageCount, workLimit, count) => {
-  const { stations, furniture } = planOf(stageCount, workLimit);
+  const { stations, furniture } = planWith(stageCount, workLimit);
   expect(stations.map(({ benches }) => benches.length)).toEqual(Array(stageCount).fill(count));
   expect(stations.map(({ floorSeats }) => floorSeats.length)).toEqual(
     Array(stageCount).fill(count),
@@ -161,15 +162,16 @@ test.each([
 
 // Scenario: scene/floor-plan / Проход к каждому месту в любом зале
 test("У каждого места отдыха есть место подхода, а сидят гномы на мебели зоны отдыха", () => {
-  const plan = planOf(3, 20);
-  expect(plan.restSeats).toHaveLength(plan.places.restSpots);
-  expect(plan.restSeats.filter(({ seat }) => freeAround(plan, seat) > 0)).toEqual([]);
-  expect(plan.restSeats.filter(({ seat }) => distanceTo(plan.restArea, seat) > 0)).toEqual([]);
+  const plan = planWith(3, 20);
+  const { worker } = plan.restSeats;
+  expect(worker).toHaveLength(plan.places.restSpots);
+  expect(worker.filter(({ seat }) => freeAround(plan, seat) > 0)).toEqual([]);
+  expect(worker.filter(({ seat }) => distanceTo(plan.restArea, seat) > 0)).toEqual([]);
 });
 
 // Scenario: scene/floor-plan / Проход к каждому месту в любом зале
 test("Стопок столько, что стоят сто кубов, и все они внутри стен рядом с зоной ожидания", () => {
-  const plan = planOf(1, 1);
+  const plan = planWith(1, 1);
   const places = Array.from({ length: 33 }, (_, index) => pilePlace(plan.piles, index).cube);
   expect(places.filter((place) => freeAround(plan, place) < 0.25)).toEqual([]);
   expect(new Set(places.map(({ x, z }) => `${x.toFixed(2)}, ${z.toFixed(2)}`)).size).toBe(33);
@@ -178,7 +180,7 @@ test("Стопок столько, что стоят сто кубов, и вс�
 
 // Scenario: scene/floor-plan / Один конвейер даёт одни и те же места
 test("Один конвейер даёт одни и те же места", () => {
-  const build = () => buildFloorPlan(pipelineOf(["specify", "deliver"]), 10);
+  const build = () => planFor(pipelineOf(["specify", "deliver"]), 10);
   const placesOf = ({ stations, restSeats, waitingSpots, piles, door, occupied }: FloorPlan) => ({
     stations,
     restSeats,
@@ -192,7 +194,7 @@ test("Один конвейер даёт одни и те же места", () =
 
 // Scenario: scene/floor-plan / Проход к каждому месту в любом зале
 test("Занят пол под мебелью и под стенами, а проём двери свободен", () => {
-  const { occupied, furniture } = planOf(1, 1);
+  const { occupied, furniture } = planWith(1, 1);
   const under = (wanted: string) => {
     const { x, z } = furniture.find(({ role }) => role === wanted) ?? { x: 0, z: 0 };
     const found = occupied.find((area) => area.x === x && area.z === z);
@@ -213,7 +215,7 @@ test("Занят пол под мебелью и под стенами, а пр�
 
 // Scenario: scene/floor-plan / Места у одного верстака
 test("Работник стоит лицом к верстаку, а на полу гном сидит сбоку от него лицом к кубу", () => {
-  const [station] = planOf(1, 1).stations;
+  const [station] = planWith(1, 1).stations;
   const [bench] = station?.benches ?? [];
   const [seat] = station?.floorSeats ?? [];
   const { x = 0, z = 0 } = bench?.cube ?? {};
@@ -226,7 +228,7 @@ test("Работник стоит лицом к верстаку, а на пол
 
 // Scenario: scene/floor-plan / Места у одного верстака
 test("Перед стопкой есть место для гнома каждого из трёх кубов, а второй ряд стопок стоит дальше от стены", () => {
-  const { piles } = planOf(1, 1);
+  const { piles } = planWith(1, 1);
   const { cube, gnomes } = pilePlace(piles, 0);
   expect(gnomes.map(({ x, z }) => [x - cube.x, Number((cube.z - z).toFixed(2))])).toEqual([
     [0, 0.65],
@@ -239,14 +241,74 @@ test("Перед стопкой есть место для гнома каждо
 
 // Scenario: scene/floor-plan / Проход к каждому месту в любом зале
 test("Входят и выходят через дверь по разным её сторонам, и оба места стоят снаружи", () => {
-  const { door } = planOf(1, 1);
+  const { door } = planWith(1, 1);
   expect(door.entry).toEqual({ x: -15.5, z: 2.4, turn: Math.PI / 2 });
   expect(door.exit).toEqual({ x: -15.5, z: 1.6, turn: Math.PI * 1.5 });
 });
 
 // Scenario: scene/floor-plan / Проход к каждому месту в любом зале
 test("Ждущий гном стоит так далеко от куба, что сверху не закрывает волосами номер", () => {
-  const gaps = planOf(3, 5).waitingSpots.map(({ cube, gnome }) => distance(cube, gnome));
+  const gaps = planWith(3, 5).waitingSpots.map(({ cube, gnome }) => distance(cube, gnome));
   // Полуширина волос 0,6 метра и полуширина куба 0,25 метра.
   expect(Math.min(...gaps)).toBeGreaterThanOrEqual(0.85);
+});
+
+// Scenario: scene/floor-plan / План ставит места по названному штату
+test("План ставит места по названному штату", () => {
+  const staff = { judge: 2, kitten: 4, arbiter: 1 };
+  const { places } = buildFloorPlan(pipelineOf(["specify", "deliver"]), 10, staff);
+  expect(places).toMatchObject({ judgeSeats: 2, catBeds: 4, arbiterSeats: 1 });
+});
+
+// Scenario: scene/floor-plan / Места котёнка и гостя
+test("Места котёнка и гостя", () => {
+  const [station] = planFor(pipelineOf(["specify", "deliver"]), 2).stations;
+  const places = [...(station?.benches ?? []), ...(station?.floorSeats ?? [])];
+  expect(places).toHaveLength(4);
+  const away = places.flatMap(({ cube, kitten, guest }) => [
+    distance(cube, kitten),
+    distance(cube, guest),
+  ]);
+  expect(Math.max(...away)).toBeLessThanOrEqual(1.5);
+  const all = places.flatMap(({ gnome, kitten, guest }) => [gnome, kitten, guest]);
+  expect(Math.min(...pairsOf(all).map(([one, other]) => distance(one, other)))).toBeGreaterThan(
+    0.6,
+  );
+});
+
+/** Насколько повёрнутый так персонаж смотрит мимо куба, в радианах. */
+const missOf = ({ x, z, turn }: Point & { turn: number }, cube: Point) =>
+  Math.abs(Math.sin(turn - Math.atan2(cube.x - x, cube.z - z)));
+
+// Scenario: scene/floor-plan / Место на верстаке рядом с кубом
+test("Место на верстаке рядом с кубом", () => {
+  const [station] = planFor(pipelineOf(["specify", "deliver"]), 2).stations;
+  const benches = station?.benches ?? [];
+  expect(benches).toHaveLength(2);
+  const gaps = benches.map(({ cube, benchTop }) => distance(cube, benchTop));
+  // Полуширина стола 0,85 метра, а полуширина куба 0,25 метра.
+  expect(Math.max(...gaps)).toBeLessThan(0.85);
+  expect(Math.min(...gaps)).toBeGreaterThan(0.5);
+  expect(benches.map(({ cube, benchTop }) => benchTop.z - cube.z)).toEqual([0, 0]);
+  expect(station?.floorSeats.filter((place) => "benchTop" in place)).toEqual([]);
+});
+
+// Scenario: scene/floor-plan / Места котёнка и гостя
+test("Котёнок и гость смотрят на куб", () => {
+  const [station] = planWith(1, 1).stations;
+  const misses = [...(station?.benches ?? []), ...(station?.floorSeats ?? [])].flatMap(
+    ({ cube, kitten, guest }) => [missOf(kitten, cube), missOf(guest, cube)],
+  );
+  const onBench = station?.benches.map(({ cube, benchTop }) => missOf(benchTop, cube)) ?? [];
+  expect(Math.max(...misses, ...onBench)).toBeCloseTo(0);
+});
+
+// Scenario: scene/floor-plan / Места подхода в зоне проверяющих
+test("Места подхода в зоне проверяющих", () => {
+  const plan = planFor(pipelineOf(["specify", "deliver"]), 8);
+  const { judge, kitten, arbiter } = plan.restSeats;
+  expect([judge.length, kitten.length, arbiter.length]).toEqual([2, 2, 1]);
+  const seats = [...judge, ...kitten, ...arbiter];
+  expect(seats.filter(({ seat }) => distanceTo(plan.checkersArea, seat) > 0)).toEqual([]);
+  expect(seats.filter(({ seat }) => freeAround(plan, seat) > 0)).toEqual([]);
 });

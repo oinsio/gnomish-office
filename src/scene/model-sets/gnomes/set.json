@@ -88,15 +88,39 @@
     },
     "judge": {
       "file": "judge.glb",
-      "license": "CC0-1.0"
+      "license": "CC0-1.0",
+      "motions": {
+        "stand": [{ "motion": "Idle" }],
+        "walk": [{ "motion": "Walking_A" }],
+        "restSitting": [{ "motion": "Sit_Chair_Idle" }],
+        "check": [{ "motion": "Interact" }, { "motion": "Use_Item" }],
+        "approve": [{ "motion": "Cheer" }],
+        "refuse": [{ "motion": "Hit_A" }]
+      }
     },
     "arbiter": {
       "file": "arbiter.glb",
-      "license": "CC0-1.0"
+      "license": "CC0-1.0",
+      "motions": {
+        "stand": [{ "motion": "Idle" }],
+        "walk": [{ "motion": "Walking_A" }],
+        "restSitting": [{ "motion": "Sit_Chair_Idle" }],
+        "choose": [{ "motion": "Spellcasting" }],
+        "approve": [{ "motion": "Cheer" }],
+        "refuse": [{ "motion": "Hit_A" }]
+      }
     },
     "kitten": {
-      "file": "kitten.glb",
-      "license": "CC0-1.0"
+      "coats": [{ "code": "usual", "file": "kitten.glb", "license": "CC0-1.0" }],
+      "motions": {
+        "stand": [{ "motion": "idle" }],
+        "walk": [{ "motion": "walk" }],
+        "check": [{ "motion": "eat" }],
+        "approve": [{ "motion": "call" }],
+        "refuse": [{ "motion": "hit" }],
+        "sleep": [{ "motion": "sleep" }],
+        "jump": [{ "motion": "jump" }]
+      }
     }
   }
 }

@@ -10,8 +10,8 @@ export type { InterfaceTexts, Locale };
 
 /** Тексты набора моделей на языках, которые он знает. */
 type SetTexts = { code: string; texts: Record<string, object> };
-/** Имя текста набора: его название или фраза вывески, например `phrases.stopped.1`. */
-export type SetTextName = "name" | `phrases.${string}.${number}`;
+/** Имя текста набора: его название, название окраса или фраза вывески, например `phrases.stopped.1`. */
+export type SetTextName = "name" | `coats.${string}` | `phrases.${string}.${number}`;
 
 /** Тексты каждого набора лежат в своём разделе, поэтому не спорят с текстами приложения. */
 const sectionOf = (setCode: string) => `set-${setCode}` as const;

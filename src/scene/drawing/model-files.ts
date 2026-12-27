@@ -1,6 +1,6 @@
 import type { AnimationClip, Group } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { type PropRole, propRoles } from "../roles.ts";
+import { type PropRole, propRoles, type SingleModelRole, singleModelRoles } from "../roles.ts";
 import type { SceneOrder } from "../scene-order.ts";
 
 const loader = new GLTFLoader();
@@ -22,7 +22,12 @@ function loadFile(address: string): Promise<ActorModel> {
 
 export type PropModels = Record<PropRole, Group>;
 
-export type SceneModels = { props: PropModels; worker: ActorModel };
+export type SceneModels = {
+  props: PropModels;
+  actors: Record<SingleModelRole, ActorModel>;
+  /** Модели котёнка по кодам окрасов. */
+  kittens: Record<string, ActorModel>;
+};
 
 async function loadProps(passports: SceneOrder["passports"]): Promise<PropModels> {
   const models = await Promise.all(
@@ -31,11 +36,26 @@ async function loadProps(passports: SceneOrder["passports"]): Promise<PropModels
   return Object.fromEntries(models) as PropModels;
 }
 
-/** Модели предметов и гнома-работника. Если не пришла хотя бы одна, цех не построить. */
+async function loadActors(passports: SceneOrder["passports"]): Promise<SceneModels["actors"]> {
+  const models = await Promise.all(
+    singleModelRoles.map(async (role) => [role, await loadFile(passports[role].file)] as const),
+  );
+  return Object.fromEntries(models) as SceneModels["actors"];
+}
+
+async function loadKittens({ kitten }: SceneOrder["passports"]): Promise<SceneModels["kittens"]> {
+  const models = await Promise.all(
+    kitten.coats.map(async ({ code, file }) => [code, await loadFile(file)] as const),
+  );
+  return Object.fromEntries(models);
+}
+
+/** Модели предметов и персонажей. Если не пришла хотя бы одна, цех не построить. */
 export async function loadModels(passports: SceneOrder["passports"]): Promise<SceneModels> {
-  const [props, worker] = await Promise.all([
+  const [props, actors, kittens] = await Promise.all([
     loadProps(passports),
-    loadFile(passports.worker.file),
+    loadActors(passports),
+    loadKittens(passports),
   ]);
-  return { props, worker };
+  return { props, actors, kittens };
 }

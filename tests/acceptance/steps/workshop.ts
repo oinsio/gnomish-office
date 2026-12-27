@@ -79,6 +79,15 @@ Then(
   },
 );
 
+Then(
+  "через {seconds} программа чтения с экрана находит в цехе текст {text}",
+  async ({ page, workshopPage }, delay: number, text: string) => {
+    // Сценарий обещает, что за это время ничего не изменится, поэтому его нужно выждать.
+    await page.waitForTimeout(delay);
+    await expect(workshopPage.description.area.getByText(text, { exact: true })).toBeVisible();
+  },
+);
+
 Then("программа чтения с экрана не находит в цехе текст {text}", async ({ workshopPage }, text) => {
   await expect(workshopPage.description.stations.first()).toBeAttached();
   await expect(workshopPage.description.area).not.toContainText(text);
@@ -87,7 +96,13 @@ Then("программа чтения с экрана не находит в ц�
 Then(
   "программа чтения с экрана находит в цехе по порядку тексты {texts}",
   async ({ workshopPage }, texts: string[]) => {
-    await expect(workshopPage.description.tasks).toHaveText(texts);
+    // Строк в цехе бывает больше, чем назвал сценарий, но названные идут подряд.
+    const readNamed = async () => {
+      const lines = await workshopPage.description.tasks.allTextContents();
+      const start = lines.indexOf(texts[0] ?? "");
+      return lines.slice(Math.max(start, 0), Math.max(start, 0) + texts.length);
+    };
+    await expect.poll(readNamed).toEqual(texts);
   },
 );
 

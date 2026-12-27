@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { completeSet, withPassport } from "../../../tests/fixtures/set-folders.ts";
 import { buildModelSet } from "./model-set.ts";
+import { setFolders } from "./repository-sets.ts";
 
 // Scenario: scene/model-sets / Оба набора полные
 test("Полный набор собирается: код, паспорта с адресами файлов и тексты", () => {
@@ -104,6 +105,63 @@ test("Описание набора написано не по форме", () =
 test("Незнакомое состояние в текстах набора", () => {
   const folder = { ...completeSet(), texts: { en: { name: "Robots", phrases: { sleeping: {} } } } };
   expect(() => buildModelSet(folder)).toThrow(/^Тексты набора robots записаны неверно.*sleeping/s);
+});
+
+describe("Окрасы котёнка", () => {
+  const coat = (code: string, changes: object = {}) => ({
+    code,
+    file: "tabby.glb",
+    license: "own",
+    ...changes,
+  });
+
+  // Scenario: scene/model-sets / Новый набор приносит свои окрасы
+  test("Окрасы стоят по порядку паспорта, а вместо файлов у них адреса", () => {
+    expect(buildModelSet(completeSet()).passports.kitten).toEqual({
+      scale: 1,
+      motions: {},
+      coats: [
+        { code: "tabby", file: "/models/tabby.glb", license: "own" },
+        { code: "siamese", file: "/models/siamese.glb", license: "CC0-1.0" },
+      ],
+    });
+  });
+
+  // Scenario: scene/model-sets / Паспорт котёнка испорчен
+  test.each([
+    ["окрасов нет", [], "«котёнок»"],
+    ["два окраса с одним кодом", [coat("tabby"), coat("tabby")], "tabby"],
+    ["нет файла окраса", [coat("tabby"), coat("siamese", { file: "no.glb" })], "siamese"],
+    ["у окраса нет лицензии", [coat("tabby"), coat("siamese", { license: undefined })], "siamese"],
+  ])("Не годится: %s", (_case, coats, named) => {
+    expect(() => buildModelSet(withPassport("kitten", { coats }))).toThrow(
+      new RegExp(`^Набор robots: .*«котёнок».*${named === "«котёнок»" ? "" : named}`),
+    );
+  });
+
+  // Scenario: scene/model-sets / Паспорт котёнка испорчен
+  test.each([
+    ["в названии одни пробелы", { tabby: "Tabby", siamese: " " }],
+    ["названия нет совсем", { tabby: "Tabby" }],
+  ])("У окраса нет английского названия: %s", (_case, coats) => {
+    const folder = completeSet();
+    Object.assign(folder.texts.en, { coats });
+    expect(() => buildModelSet(folder)).toThrow(
+      "Набор robots: нет английского названия окраса siamese",
+    );
+  });
+});
+
+/** Коды окрасов по порядку. */
+const coatsOf = (code: string) =>
+  setFolders
+    .filter(({ name }) => name === code)
+    .flatMap((folder) => buildModelSet(folder).passports.kitten.coats.map((coat) => coat.code));
+
+// Scenario: scene/model-sets / Окрасы двух наборов
+test("Окрасы двух наборов", () => {
+  expect(coatsOf("blocks")).toEqual(["ginger", "grey", "black", "white"]);
+  expect(coatsOf("gnomes")).toHaveLength(1);
 });
 
 describe("Движения персонажа", () => {

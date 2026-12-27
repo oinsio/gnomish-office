@@ -82,6 +82,13 @@ describe("Инструмент и недостающие движения", () =
     expect(choice.next("workOnFloor", 1)).toEqual({ motion: "Idle" });
   });
 
+  // Scenario: scene/model-actions / Модель не умеет одобрять
+  test("Модель не умеет одобрять", () => {
+    expect(createMotionChoice({}, chanceOf()).next("approve", 1)).toBeUndefined();
+    const motions = { stand: [{ motion: "Idle" }] };
+    expect(createMotionChoice(motions, chanceOf()).next("approve", 1)).toEqual({ motion: "Idle" });
+  });
+
   // Scenario: scene/model-actions / У модели нет ни одного движения
   test("У модели нет ни одного движения", () => {
     expect(createMotionChoice({}, chanceOf()).next("carryCube", 1)).toBeUndefined();

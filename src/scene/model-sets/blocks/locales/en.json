@@ -1,5 +1,6 @@
 {
   "name": "Simple shapes",
+  "coats": { "ginger": "Ginger", "grey": "Grey", "black": "Black", "white": "White" },
   "phrases": {
     "draining": {
       "1": "Finishing what's started",

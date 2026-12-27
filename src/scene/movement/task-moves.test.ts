@@ -1,41 +1,25 @@
 import { describe, expect, test } from "vitest";
 import { openCrew } from "../../../tests/fixtures/crew-in-hall.ts";
-import { atStation, foreignWaiting, ownWaiting } from "../../../tests/fixtures/situations.ts";
+import { isOutside, watchEntrances } from "../../../tests/fixtures/hall-entrances.ts";
+import {
+  atStation,
+  foreignWaiting,
+  ownWaiting,
+  restingWorkers,
+} from "../../../tests/fixtures/situations.ts";
 
 type Hall = ReturnType<typeof openCrew>;
 
 const benchOf = (stationIndex: number, index = 0) => ({ kind: "bench", stationIndex, index });
 const spotAt = ({ plan }: Hall, stationIndex: number, index = 0) =>
   plan.stations[stationIndex]?.benches[index]?.gnome;
-const isOutside = ({ plan }: Hall, x: number) => x < -plan.hall.width / 2;
 const countInside = (hall: Hall) =>
-  hall.crew.gnomes().filter(({ position }) => !isOutside(hall, position.x)).length;
-
-/** Кто вошёл в дверь, пока все не разошлись по местам: у каждого новичка куб, который он внёс. */
-function watchEntrances(hall: Hall) {
-  const known = new Set(hall.crew.gnomes().map(({ id }) => id));
-  const entered: (string | undefined)[] = [];
-  const look = () => {
-    for (const { id, cube, position } of hall.crew.gnomes()) {
-      if (known.has(id)) continue;
-      known.add(id);
-      expect(isOutside(hall, position.x)).toBe(true);
-      entered.push(cube);
-    }
-  };
-  hall.crew.advance(1 / 60);
-  look();
-  hall.waitUntil(() => {
-    look();
-    return !hall.isAnyoneOnWay();
-  });
-  return entered;
-}
+  hall.crew.characters().filter(({ position }) => !isOutside(hall, position.x)).length;
 
 describe("Новая задача", () => {
   // Scenario: scene/task-moves / Гном встаёт с дивана к новой задаче
   test("Гном встаёт с дивана к новой задаче", () => {
-    const hall = openCrew(3, { restingWorkers: 1 });
+    const hall = openCrew(3, { resting: restingWorkers(1) });
     hall.learn({ tasksAtStations: [atStation("171", 0)] });
     hall.crew.advance(1 / 60);
     expect(hall.actions()).toEqual(["walk"]);
@@ -54,13 +38,13 @@ describe("Новая задача", () => {
   // Scenario: scene/task-moves / К задаче идёт ближайший из отдыхающих
   test("К задаче идёт ближайший из отдыхающих", () => {
     // Первый участок стоит справа от зоны отдыха, поэтому ближе сидящий на втором месте.
-    const hall = openCrew(3, { restingWorkers: 2 });
-    const [left, right] = hall.plan.restSeats;
+    const hall = openCrew(3, { resting: restingWorkers(2) });
+    const [left, right] = hall.plan.restSeats.worker;
     const target = spotAt(hall, 0) ?? { x: 0, z: 0 };
     const away = (seat: typeof left) =>
       Math.hypot((seat?.approach.x ?? 0) - target.x, (seat?.approach.z ?? 0) - target.z);
     const far = away(left) > away(right) ? left : right;
-    hall.learn({ tasksAtStations: [atStation("171", 0)], restingWorkers: 1 });
+    hall.learn({ tasksAtStations: [atStation("171", 0)], resting: restingWorkers(1) });
     hall.crew.advance(1 / 60);
     expect(hall.actions().sort()).toEqual(["restSitting", "walk"]);
     expect(hall.gnomeAt(far?.seat)?.action).toBe("restSitting");
@@ -69,7 +53,7 @@ describe("Новая задача", () => {
   // Scenario: scene/task-moves / Гном встаёт с дивана к новой задаче
   test("Верстаки первого участка заняты: гном садится на пол, и куб появляется там", () => {
     const old = atStation("170", 0);
-    const hall = openCrew(2, { tasksAtStations: [old], restingWorkers: 1 }, 1);
+    const hall = openCrew(2, { tasksAtStations: [old], resting: restingWorkers(1) }, 1);
     hall.learn({ tasksAtStations: [old, atStation("171", 0)] });
     hall.settle();
     expect(hall.cubeOf("171")?.place).toEqual({ kind: "floor", stationIndex: 0, index: 0 });
@@ -87,7 +71,7 @@ describe("Новая задача", () => {
 
   // Scenario: scene/task-moves / К новой задаче некому встать
   test("Две новые задачи, отдыхает один: второй входит в дверь", () => {
-    const hall = openCrew(3, { restingWorkers: 1 });
+    const hall = openCrew(3, { resting: restingWorkers(1) });
     hall.learn({ tasksAtStations: [atStation("171", 0), atStation("172", 0)] });
     expect(watchEntrances(hall)).toEqual([undefined]);
     expect(hall.actions()).toEqual(["workAtBench", "workAtBench"]);
@@ -101,7 +85,7 @@ describe("Задача перешла на другой этап", () => {
     ["Задача вернулась на предыдущий участок", 1, 0],
   ])("%s", (_case, from, to) => {
     const hall = openCrew(3, { tasksAtStations: [atStation("170", from)] });
-    const [{ id } = { id: -1 }] = hall.crew.gnomes();
+    const [{ id } = { id: -1 }] = hall.crew.characters();
     hall.learn({ tasksAtStations: [atStation("170", to)] });
     hall.crew.advance(1 / 60);
     expect(hall.gnomeWith("170")).toMatchObject({ id, action: "carryCube" });
@@ -117,8 +101,8 @@ describe("Задача пришла не с первого этапа", () => {
   test.each([
     ["Куб вносят через дверь на третий участок", 1, ["163"]],
     ["Отдыхающих нет: работать входит второй гном", 0, ["163", undefined]],
-  ])("%s", (_case, restingWorkers, expected) => {
-    const hall = openCrew(3, { restingWorkers });
+  ])("%s", (_case, count, expected) => {
+    const hall = openCrew(3, { resting: restingWorkers(count) });
     hall.learn({ tasksAtStations: [atStation("163", 2)] });
     expect(watchEntrances(hall)).toEqual(expected);
     expect(hall.cubeOf("163")?.place).toEqual(benchOf(2));
@@ -159,8 +143,8 @@ describe("Фабрика передала задачу человеку", () => 
 describe("Чужая ждущая задача", () => {
   // Scenario: scene/task-moves / Чужой куб вносят в зону ожидания
   test("Чужой куб вносят в зону ожидания", () => {
-    const hall = openCrew(3, { restingWorkers: 1 });
-    hall.learn({ restingWorkers: 1, awaitingTasks: [foreignWaiting("141")] });
+    const hall = openCrew(3, { resting: restingWorkers(1) });
+    hall.learn({ resting: restingWorkers(1), awaitingTasks: [foreignWaiting("141")] });
     expect(watchEntrances(hall)).toEqual(["141"]);
     expect(hall.cubeOf("141")).toMatchObject({ place: { kind: "waiting" }, sign: "infraSign" });
     expect(hall.actions()).toEqual(["restSitting"]);
@@ -169,7 +153,7 @@ describe("Чужая ждущая задача", () => {
   // Scenario: scene/task-moves / За чужим кубом идёт отдыхающий гном
   test("За чужим кубом идёт отдыхающий гном", () => {
     const awaitingTasks = [foreignWaiting("141")];
-    const hall = openCrew(3, { restingWorkers: 1, awaitingTasks });
+    const hall = openCrew(3, { resting: restingWorkers(1), awaitingTasks });
     hall.learn({ tasksAtStations: [atStation("141", 0)] });
     hall.crew.advance(1 / 60);
     expect(hall.actions()).toEqual(["walk"]);
@@ -189,7 +173,7 @@ describe("Чужая ждущая задача", () => {
     expect(countInside(hall)).toBe(1);
     hall.waitUntil(() => hall.crew.cubes().length === 0);
     hall.crew.advance(1 / 60);
-    expect(hall.crew.gnomes()).toEqual([]);
+    expect(hall.crew.characters()).toEqual([]);
   });
 
   // Scenario: scene/task-moves / Чужой куб уносят за дверь
@@ -208,7 +192,7 @@ describe("Своя ждущая задача", () => {
     ["Задача взята на другом этапе, чем остановилась", 2],
   ])("%s", (_case, stationIndex) => {
     const hall = openCrew(3, { awaitingTasks: [ownWaiting("155")] });
-    const [{ id } = { id: -1 }] = hall.crew.gnomes();
+    const [{ id } = { id: -1 }] = hall.crew.characters();
     hall.learn({ tasksAtStations: [atStation("155", stationIndex)] });
     hall.crew.advance(1 / 60);
     expect(hall.gnomeWith("155")?.id).toBe(id);
@@ -221,11 +205,11 @@ describe("Своя ждущая задача", () => {
   // Scenario: scene/task-moves / Свою задачу взяла другая фабрика
   test("Свою задачу взяла другая фабрика", () => {
     const hall = openCrew(3, { awaitingTasks: [ownWaiting("155")] });
-    const [{ id } = { id: -1 }] = hall.crew.gnomes();
-    hall.learn({ restingWorkers: 1 });
+    const [{ id } = { id: -1 }] = hall.crew.characters();
+    hall.learn({ resting: restingWorkers(1) });
     expect(watchEntrances(hall)).toEqual([undefined]);
     expect(hall.crew.cubes()).toEqual([]);
-    expect(hall.crew.gnomes()).toMatchObject([{ id, action: "restSitting" }]);
+    expect(hall.crew.characters()).toMatchObject([{ id, action: "restSitting" }]);
   });
 });
 
@@ -233,13 +217,13 @@ describe("Задача ушла из работы", () => {
   // Scenario: scene/task-moves / Гном выносит готовый куб
   test("Гном выносит готовый куб", () => {
     const hall = openCrew(3, { tasksAtStations: [atStation("170", 2)] });
-    const [{ id } = { id: -1 }] = hall.crew.gnomes();
-    hall.learn({ restingWorkers: 1 });
+    const [{ id } = { id: -1 }] = hall.crew.characters();
+    hall.learn({ resting: restingWorkers(1) });
     hall.crew.advance(1 / 60);
     expect(hall.gnomeWith("170")).toMatchObject({ id, action: "carryCube" });
     expect(watchEntrances(hall)).toEqual([]);
     expect(hall.crew.cubes()).toEqual([]);
-    expect(hall.crew.gnomes()).toMatchObject([{ id, action: "restSitting" }]);
+    expect(hall.crew.characters()).toMatchObject([{ id, action: "restSitting" }]);
   });
 
   // Scenario: scene/task-moves / Свободному гному негде сесть
@@ -248,14 +232,14 @@ describe("Задача ушла из работы", () => {
     ["Свободному гному негде сесть", {}],
     [
       "Задача перешла на этап, которого нет в конвейере",
-      { offPipelineTasks: [{ taskNumber: "170", stage: "lost" }] },
+      { offPipelineTasks: [{ taskNumber: "170", stage: "lost", attempt: 0 }] },
     ],
   ])("%s: куб выносят, и гном не возвращается", (_case, situation) => {
     const hall = openCrew(3, { tasksAtStations: [atStation("170", 2)] });
     hall.learn(situation);
     expect(watchEntrances(hall)).toEqual([]);
     expect(hall.crew.cubes()).toEqual([]);
-    expect(hall.crew.gnomes()).toEqual([]);
+    expect(hall.crew.characters()).toEqual([]);
   });
 
   // Scenario: scene/task-moves / Гном выносит готовый куб
@@ -276,31 +260,6 @@ describe("Задача ушла из работы", () => {
   });
 });
 
-describe("Число гномов в зале", () => {
-  // Scenario: scene/task-moves / Мест для задач стало больше
-  test("Мест для задач стало больше", () => {
-    const hall = openCrew(3, { restingWorkers: 1 });
-    hall.learn({ restingWorkers: 2 });
-    expect(watchEntrances(hall)).toEqual([undefined]);
-    expect(hall.actions()).toEqual(["restSitting", "restSitting"]);
-    expect(hall.gnomeAt(hall.plan.restSeats[1]?.seat)).toBeDefined();
-  });
-
-  // Scenario: scene/task-moves / Мест для задач стало меньше
-  test.each([
-    ["Мест для задач стало меньше", 2, 1],
-    ["Положено 0, отдыхают 3: уходят все", 3, 0],
-  ])("%s", (_case, before, after) => {
-    const hall = openCrew(3, { restingWorkers: before });
-    hall.learn({ restingWorkers: after });
-    hall.crew.advance(1 / 60);
-    expect(hall.actions().filter((action) => action === "restSitting")).toHaveLength(after);
-    expect(watchEntrances(hall)).toEqual([]);
-    expect(hall.actions()).toHaveLength(after);
-  });
-});
-
-/** Случаи, о которых молчит таблица «Что видно в цехе после события» из `domain.md`. */
 describe("Событий нет в таблице", () => {
   // Scenario: scene/task-moves / Чужой куб вносят в зону ожидания
   test("Своя ждущая задача, которой в цехе не было: куб вносит гном и остаётся ждать", () => {
@@ -316,7 +275,7 @@ describe("Событий нет в таблице", () => {
     hall.learn({ awaitingTasks: [foreignWaiting("170")] });
     expect(watchEntrances(hall)).toEqual([]);
     expect(hall.cubeOf("170")?.place).toEqual({ kind: "waiting", index: 0 });
-    expect(hall.crew.gnomes()).toEqual([]);
+    expect(hall.crew.characters()).toEqual([]);
   });
 
   // Scenario: scene/task-moves / Чужой куб вносят в зону ожидания

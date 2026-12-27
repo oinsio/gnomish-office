@@ -1,5 +1,6 @@
 {
   "name": "Gnomes and kittens",
+  "coats": { "usual": "Usual" },
   "phrases": {
     "draining": {
       "1": "No new orders, finishing what's started",

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { factory } from "../../../tests/fixtures/factory-lists.ts";
 import { createTemporaryFolder } from "../../../tests/fixtures/temporary-folder.ts";
+import { createObservedWork } from "../observed-work/observed-work.ts";
 import { createLedgerReading } from "./ledger-reading.ts";
 
 const line = (taskNumber: string, changed: object = {}) =>
@@ -24,10 +25,12 @@ function createLedger() {
     "projects/weather/serve/default/",
   ]);
   onTestFinished(folder.remove);
-  const read = createLedgerReading();
+  const work = createObservedWork();
+  const read = createLedgerReading(() => work);
   const fileOf = (name: string, project = "bakery") =>
     join(folder.path, "projects", project, "serve/default", name);
   return {
+    work,
     fileOf,
     handed: async (project = "bakery") =>
       (await read({ ...factory(project), home: folder.path })).map((task) => task.taskNumber),
@@ -53,6 +56,17 @@ test("В папке 30 файлов журнала, запись в первом
   }
   appendFileSync(fileOf("ledger-2025-10.jsonl"), line("141"));
   expect(await handed()).toEqual(["141"]);
+});
+
+// Scenario: observation/finished-rounds / Гном закончил круг работы
+test("Записи о кругах и об исходах в одном файле: прочитаны и те и другие", async () => {
+  const { fileOf, handed, work } = createLedger();
+  const round = { type: "roundOutcome", role: "transform", status: "completed", attempt: 2 };
+  const before = line("155", { ...round, at: "2026-01-15T11:00:00Z" });
+  const after = line("155", { ...round, at: "2026-01-15T13:00:00Z" });
+  writeFileSync(fileOf(today), before + line("7", { type: "sweepTick" }) + line("155") + after);
+  expect(await handed()).toEqual(["155"]);
+  expect(work.of("155")).toMatchObject([{ kind: "workRoundFinished", attempt: 2 }]);
 });
 
 test("Другие файлы в папке фабрики журналом не считаются", async () => {
