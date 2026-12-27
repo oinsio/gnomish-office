@@ -10,6 +10,7 @@ import {
   type StageExecutor,
 } from "../../workshop/pipeline.ts";
 import { isWorkLimit, usualWorkLimit, type WorkLimit } from "../../workshop/work-limit.ts";
+import { CheckWord, SeverityWord } from "../factory-words/factory-words.ts";
 import { PipelineTrouble } from "../pipeline-contract.ts";
 import { parseYaml, readCommentsAbove } from "./yaml-text.ts";
 
@@ -40,14 +41,7 @@ const pipelineSchema = z.object({ stages: z.array(z.string().regex(/^[^/\n\0]+$/
 
 const ExecutorWord = { agent: "agent-cli", api: "api", command: "command", program: "program" };
 const AdvancementWord = { auto: "auto", manual: "manual" } as const;
-const SeverityWord = { advisory: "advisory", blocking: "blocking" } as const;
 
-const CheckWord = {
-  judge: "judge",
-  command: "command",
-  builtin: "builtin",
-  external: "external",
-} as const;
 /** Слова фабрики о видах проверки. Проверки командой здесь нет, потому что она записана иначе. */
 const checkKindByWord = new Map<string, CheckKind>([
   [CheckWord.judge, CheckKind.judgement],

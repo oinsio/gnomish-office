@@ -4,13 +4,16 @@ import { type Application, createApplication } from "./application.ts";
 import { createDevice, type Device } from "./device.ts";
 import { createFactoryFacts, type FactoryFacts } from "./factory-facts.ts";
 import { createFactoryFiles, type FactoryFiles } from "./factory-files.ts";
+import { createFactoryLogs, type FactoryLogs } from "./factory-logs.ts";
 import { createHumanComputer, type HumanComputer } from "./human-computer.ts";
+import { createJournalTimes, type JournalTimes } from "./journal-times.ts";
 import { createLedgers, type Ledgers } from "./ledgers.ts";
 import { changeFile, createLinkedProject, type LinkedProject } from "./linked-project.ts";
 import { createLocaleChecks, type LocaleChecks } from "./locale-checks.ts";
 import { createPipelineFacts, type PipelineFacts } from "./pipeline-facts.ts";
 import { createProjectPipelines, type ProjectPipelines } from "./project-pipelines.ts";
 import { drawRarely } from "./rare-frames.ts";
+import { type ReceivedMessages, recordMessages } from "./received-messages.ts";
 import { createSavedChoices, type SavedChoices } from "./saved-choices.ts";
 import { createSite, type Site } from "./site.ts";
 import { createSnapshots, type Snapshots } from "./snapshots.ts";
@@ -21,6 +24,10 @@ type World = {
   snapshots: Snapshots;
   /** Журналы, в которые фабрики дописывают, что произошло с задачами. */
   ledgers: Ledgers;
+  /** Текстовые журналы фабрик. */
+  factoryLogs: FactoryLogs;
+  /** Время записей в обоих журналах. */
+  journalTimes: JournalTimes;
   /** Клоны, исполняемые файлы и трекеры проектов. */
   factoryFiles: FactoryFiles;
   /** Хранилища Git в клонах проектов и конвейеры в них. */
@@ -38,10 +45,14 @@ type World = {
   savedChoices: SavedChoices;
   /** Всё, что страница отправила за время сценария: адреса и содержимое. */
   sentRequests: { all: () => string[] };
+  /** Всё, что приложение прислало странице за время сценария. */
+  receivedMessages: ReceivedMessages;
   workshopPage: WorkshopPage;
   localeChecks: LocaleChecks;
   /** Фабрики, которые сценарий уже назвал найденными. */
   namedFactories: Set<string>;
+  /** Окрас в очереди котят, на который человек сейчас смотрит. */
+  watchedCoat: { name: string };
   /** Проект, в котором агент запускает проверку связей. */
   linkedProject: LinkedProject;
   /** Проект, в котором агент запускает проверку перед коммитом и полную проверку. */
@@ -61,6 +72,12 @@ type GithubChecks = {
 
 export type NamedPassport = { role: string; set: string };
 
+/** Задача и её этап в журналах фабрики. */
+export type WorkAtStage = { taskId: string; stage: string };
+
+/** Проверка, её задача и этап. Проверка названа так, как её знает фабрика, или номером. */
+export type CheckedWork = WorkAtStage & { check: string };
+
 export type NamedStage = { stage: string; project: string };
 
 export const test = base.extend<World>({
@@ -79,7 +96,11 @@ export const test = base.extend<World>({
     await use(snapshots);
     snapshots.stopAll();
   },
-  ledgers: async ({ computer }, use) => use(createLedgers(computer)),
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
+  journalTimes: async ({}, use) => use(createJournalTimes()),
+  ledgers: async ({ computer, journalTimes }, use) => use(createLedgers(computer, journalTimes)),
+  factoryLogs: async ({ computer, journalTimes }, use) =>
+    use(createFactoryLogs(computer, journalTimes)),
   factoryFiles: async ({ computer }, use) => {
     const files = createFactoryFiles(computer);
     await use(files);
@@ -105,11 +126,14 @@ export const test = base.extend<World>({
     page.on("request", (request) => sent.push(`${request.url()} ${request.postData() ?? ""}`));
     await use({ all: () => sent });
   },
+  receivedMessages: async ({ page }, use) => use(await recordMessages(page)),
   workshopPage: async ({ site, savedChoices, application, page }, use) =>
     use(createWorkshopPage(page, { site, savedChoices, application })),
   localeChecks: async ({ application }, use) => use(createLocaleChecks(application.changes)),
   // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
   namedFactories: async ({}, use) => use(new Set()),
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
+  watchedCoat: async ({}, use) => use({ name: "" }),
   // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
   linkedProject: async ({}, use) => {
     const project = createLinkedProject();
@@ -177,6 +201,20 @@ defineParameterType({
   name: "numberAtStage",
   regexp: /`([^`]*)` на этапе `([^`]*)`/,
   transformer: (taskNumber: string, stage: string) => ({ taskNumber, stage }),
+});
+
+/** Задача фабрики и её этап: `github:anna/bakery#155` на этапе `implement`. */
+defineParameterType({
+  name: "workAtStage",
+  regexp: /`([^`]*)` на этапе `([^`]*)`/,
+  transformer: (taskId: string, stage: string) => ({ taskId, stage }),
+});
+
+/** Проверка задачи: `command:npm test` задачи `github:anna/bakery#155` на этапе `implement`. */
+defineParameterType({
+  name: "checkedWork",
+  regexp: /`([^`]*)` задачи `([^`]*)` на этапе `([^`]*)`/,
+  transformer: (check: string, taskId: string, stage: string) => ({ check, taskId, stage }),
 });
 
 /** Передача в журнале: `github:anna/bakery#155` на этапе `implement` с причиной `escalation`. */

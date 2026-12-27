@@ -9,6 +9,7 @@ const nodeModules = builtinModules.filter((name) => !name.startsWith("_"));
 const observationModels = [
   "factory-status/observed-factory",
   "handed-tasks/handed-tasks",
+  "observed-work/observed-work",
   "hidden-factories/hidden-list",
   "pipeline-reading/pipeline-knowledge",
   "pipeline-reading/check-interval",

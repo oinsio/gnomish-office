@@ -5,10 +5,20 @@ const setsFolder = "src/scene/model-sets";
 
 /** Движение из файла модели и часть, которую видно только во время него. */
 type Motion = { motion: string; part?: string };
-type Passport = { file: string; license?: string; motions?: Record<string, Motion[]> };
+type Coat = { code: string; file: string; license: string };
+type Passport = {
+  coats?: Coat[];
+  file: string;
+  license?: string;
+  motions?: Record<string, Motion[]>;
+};
 type Passports = Record<string, Passport>;
 type SetFile = { props: Passports; actors: Passports };
-type SetTexts = { name: string; phrases: Record<string, Record<string, string>> };
+type SetTexts = {
+  name: string;
+  coats: Record<string, string>;
+  phrases: Record<string, Record<string, string>>;
+};
 
 /** Правка копии исходного кода. Получает папку, в которой лежит копия. */
 export type SourceEdit = (root: string) => void;
@@ -68,6 +78,11 @@ export const changePassport = (
 const actions: Record<string, string> = {
   идти: "walk",
   "работать у верстака": "workAtBench",
+  проверять: "check",
+  одобрять: "approve",
+  отказывать: "refuse",
+  спать: "sleep",
+  прыгать: "jump",
 };
 
 /** Называет в паспорте персонажа движение для действия. */
@@ -80,6 +95,34 @@ export const nameMotion = (
     const passport = group[name];
     if (passport) passport.motions = { ...passport.motions, [actions[action] ?? action]: [motion] };
   });
+
+/** Первое движение из файла модели персонажа. */
+export function motionInFile({ set, role: roleName }: { set: string; role: string }): string {
+  const [group, role] = roles[roleName] ?? [];
+  const folder = join(setsFolder, set);
+  const passport = group && role && (readJson(join(folder, "set.json")) as SetFile)[group][role];
+  if (!passport) throw new Error(`В наборе ${set} нет роли «${roleName}»`);
+  const model = readFileSync(join(folder, "models", passport.coats?.[0]?.file ?? passport.file));
+  // Описание модели записано в JSON после заголовка в 20 байт.
+  const { animations } = JSON.parse(model.toString("utf8", 20, 20 + model.readUInt32LE(12)));
+  return animations[0].name;
+}
+
+/** Меняет окрасы котёнка в паспорте набора. */
+export const changeCoats = (set: string, change: (coats: Coat[]) => Coat[]) =>
+  changePassports(set, "котёнок", (group, name) => {
+    const passport = group[name];
+    if (!passport?.coats) throw new Error(`В наборе ${set} у котёнка нет окрасов`);
+    passport.coats = change(passport.coats);
+  });
+
+/** Меняет английские названия окрасов набора. */
+export const changeCoatNames =
+  (set: string, change: (names: Record<string, string>) => void): SourceEdit =>
+  (root) =>
+    changeJson<SetTexts>(join(root, setsFolder, set, "locales/en.json"), ({ coats }) => {
+      change(coats);
+    });
 
 /** Меняет фразы набора для одного состояния. Ключами служат номера фраз. */
 export const changePhrases =

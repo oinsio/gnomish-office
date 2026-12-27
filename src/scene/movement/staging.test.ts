@@ -3,15 +3,15 @@ import { describe, expect, test } from "vitest";
 import {
   atStation,
   foreignWaiting,
-  manyStages,
   ownWaiting,
+  planWith,
+  restingWorkers,
   situationWith,
 } from "../../../tests/fixtures/situations.ts";
-import { buildFloorPlan } from "../plan/floor-plan.ts";
 import { type Staging, stageWorkshop } from "./staging.ts";
 
 /** Десять участков, на каждом один верстак и одно место на полу, и пять мест ожидания. */
-const narrow = buildFloorPlan(manyStages(10), 3);
+const narrow = planWith(10, 3);
 
 const placesOf = ({ cubes }: Staging) =>
   Object.fromEntries(
@@ -147,8 +147,8 @@ test.each([
   [4, 4],
   [6, 4],
   [null, 0],
-])("Свободных работников %s: отдыхает гномов %i", (restingWorkers, resting) => {
-  expect(stage({ restingWorkers }).resting).toBe(resting);
+])("Свободных работников %s: отдыхает гномов %i", (free, resting) => {
+  expect(stage({ resting: { ...restingWorkers(0), worker: free } }).resting.worker).toBe(resting);
 });
 
 // Scenario: scene/task-cubes / Задачи в работе неизвестны

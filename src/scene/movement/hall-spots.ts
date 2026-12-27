@@ -1,4 +1,7 @@
+import { Role } from "../../workshop/staff.ts";
 import {
+  type BenchPlace,
+  type CheckedPlace,
   type CubePlace,
   cubesInPile,
   type FloorPlan,
@@ -6,7 +9,8 @@ import {
   pilePlace,
   type Spot,
 } from "../plan/floor-plan.ts";
-import { type CubeSpot, PlaceKind } from "./staging.ts";
+import type { ActorRole } from "../roles.ts";
+import { type CubeSpot, isAtStation, PlaceKind } from "./staging.ts";
 
 /** Места такого же вида: на том же участке или в зоне ожидания. У стопок отдельных мест в плане нет. */
 function placesLike(place: CubeSpot, { stations, waitingSpots }: FloorPlan): CubePlace[] {
@@ -40,6 +44,30 @@ export function spotBeside(place: CubeSpot, plan: FloorPlan): Spot {
   const { pile, level } = placeInPiles(place);
   const { gnomes } = pilePlace(plan.piles, pile);
   return gnomes[level] ?? gnomes[0];
+}
+
+/** Место куба, у которого проверяют. Проверяют только на участке. */
+function findCheckedPlace(place: CubeSpot, { stations }: FloorPlan): CheckedPlace | BenchPlace {
+  const station = isAtStation(place) ? stations[place.stationIndex] : undefined;
+  const places = place.kind === PlaceKind.bench ? station?.benches : station?.floorSeats;
+  const found = places?.[place.index];
+  if (!found) {
+    throw new Error(`Проверять можно только на участке, а не здесь: ${JSON.stringify(place)}`);
+  }
+  return found;
+}
+
+type VisitSpots = { floor: Spot; benchTop: Spot | undefined };
+
+// Requirement: scene/checkers / Котёнок на верстаке
+/** Где у куба стоит котёнок, судья или арбитр. На верстак запрыгивает только котёнок. */
+export function visitSpots(
+  { role, place }: { role: ActorRole; place: CubeSpot },
+  plan: FloorPlan,
+): VisitSpots {
+  const found = findCheckedPlace(place, plan);
+  if (role !== Role.kitten) return { floor: found.guest, benchTop: undefined };
+  return { floor: found.kitten, benchTop: "benchTop" in found ? found.benchTop : undefined };
 }
 
 /** Где на полу стоит куб и сколько кубов под ним. */

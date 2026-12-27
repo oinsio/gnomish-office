@@ -1,15 +1,20 @@
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { pipelineOf } from "../../tests/fixtures/situations.ts";
+import { pipelineOf, workWith } from "../../tests/fixtures/situations.ts";
 import { Temporal } from "../shared/clock.ts";
 import type { AwaitingTask } from "./awaiting-task.ts";
 import type { HandedTask } from "./handed-task.ts";
+import type { FollowedTask } from "./task-in-progress.ts";
 import { describeSituation, type WorkshopFacts } from "./workshop-situation.ts";
 
 const noon = Temporal.Instant.from("2026-01-15T12:00:00Z");
 const afterNoon = (seconds: number) => noon.add({ seconds });
 
-const inWork = (taskNumber: string, stage = "implement") => ({ taskNumber, stage });
+const inWork = (
+  taskNumber: string,
+  stage = "implement",
+  work: FollowedTask["work"] = null,
+): FollowedTask => ({ taskNumber, stage, attempt: 0, work });
 const waiting = (
   taskNumber: string,
   stopReason: AwaitingTask["stopReason"] = "infra",
@@ -26,6 +31,7 @@ const handed = (taskNumber: string, changed: Partial<HandedTask> = {}): HandedTa
 const factsWith = (changed: Partial<WorkshopFacts> = {}): WorkshopFacts => ({
   factoryStatus: "running",
   pipeline: pipelineOf(["specify", "implement", "deliver"]),
+  workLimit: 10,
   tasksInProgress: [],
   slotCount: 1,
   handedTasks: [],
@@ -154,7 +160,7 @@ describe("Своя и чужая ждущая задача", () => {
       offPipelineTasks: [],
       isAwaitingKnown: true,
       awaitingTasks: [{ ownership: "foreign", taskNumber: "155", stopReason: "infra" }],
-      restingWorkers: null,
+      resting: null,
     });
   });
 });
@@ -166,9 +172,9 @@ describe("Число отдыхающих работников", () => {
     fc.assert(
       fc.property(count, count, (slotCount, busy) => {
         const tasksInProgress = Array.from({ length: busy }, (_, index) => inWork(`${index}`));
-        const { restingWorkers } = situationOf({ slotCount, tasksInProgress });
+        const { resting } = situationOf({ slotCount, tasksInProgress });
         const free = Math.max(slotCount, busy);
-        expect((restingWorkers ?? -1) + busy).toBe(free);
+        expect((resting?.worker ?? -1) + busy).toBe(free);
       }),
     );
   });
@@ -176,15 +182,49 @@ describe("Число отдыхающих работников", () => {
   // Scenario: workshop/worker-activities / Отдыхающих по свободным местам
   test("Задача вне конвейера тоже занимает место", () => {
     const tasksInProgress = [inWork("163", "fix-artifacts")];
-    expect(situationOf({ slotCount: 3, tasksInProgress }).restingWorkers).toBe(2);
+    expect(situationOf({ slotCount: 3, tasksInProgress }).resting?.worker).toBe(2);
   });
 
   // Scenario: workshop/worker-activities / Число мест неизвестно
-  test("Число мест неизвестно: отдыхающих тоже", () => {
-    expect(situationOf({ slotCount: null }).restingWorkers).toBeNull();
+  // Scenario: workshop/staff / Штат работников по местам для задач
+  test("Число мест неизвестно: отдыхающих работников тоже, а проверяющие известны", () => {
+    expect(situationOf({ slotCount: null, workLimit: 16 }).resting).toEqual({
+      worker: null,
+      kitten: 3,
+      judge: 3,
+      arbiter: 2,
+    });
   });
 });
 
+describe("Число отдыхающих роли", () => {
+  const kitten = { keeper: "kitten", activity: "checking" } as const;
+  const judge = { keeper: "judge", activity: "waiting" } as const;
+  const checked = workWith({ progress: "verifying", checkers: [kitten, judge] });
+
+  // Scenario: workshop/staff / Занятых котят больше штата
+  test("Заняты все, кто в штате: никто не отдыхает", () => {
+    const tasksInProgress = [
+      inWork("170", "implement", checked),
+      inWork("171", "implement", workWith({ progress: "verifying", checkers: [kitten] })),
+      inWork("172", "implement", workWith({ progress: "deciding" })),
+    ];
+    expect(situationOf({ workLimit: 8, slotCount: 4, tasksInProgress }).resting).toEqual({
+      worker: 1,
+      kitten: 0,
+      judge: 1,
+      arbiter: 0,
+    });
+  });
+
+  // Scenario: workshop/staff / Один котёнок занят
+  test("Этапа задачи в конвейере нет: проверяющих у неё тоже", () => {
+    const tasksInProgress = [inWork("163", "fix-artifacts", checked)];
+    expect(situationOf({ tasksInProgress }).resting).toMatchObject({ kitten: 2, judge: 2 });
+  });
+});
+
+// Scenario: workshop/staff / Один котёнок занят
 // Scenario: workshop/task-positions / Фабрика заканчивает задачи или завершается
 test.each([
   ["running", true],
@@ -209,7 +249,12 @@ test.each([
 test("Любая обстановка: каждая задача в одном положении, а порядок сведений на неё не влияет", () => {
   const numbers = fc.constantFrom("1", "2", "3", "10", "PROJ-7");
   const tasksInProgress = fc.uniqueArray(
-    fc.record({ taskNumber: numbers, stage: fc.constantFrom("specify", "implement", "lost") }),
+    fc.record({
+      taskNumber: numbers,
+      stage: fc.constantFrom("specify", "implement", "lost"),
+      attempt: fc.constant(0),
+      work: fc.constant(null),
+    }),
     { selector: ({ taskNumber }) => taskNumber },
   );
   const awaitingTasks = fc.array(numbers.map((number) => waiting(number)));

@@ -85,8 +85,12 @@
       "license": "own"
     },
     "kitten": {
-      "file": "kitten.glb",
-      "license": "own"
+      "coats": [
+        { "code": "ginger", "file": "kitten.glb", "license": "own" },
+        { "code": "grey", "file": "kitten-grey.glb", "license": "own" },
+        { "code": "black", "file": "kitten-black.glb", "license": "own" },
+        { "code": "white", "file": "kitten-white.glb", "license": "own" }
+      ]
     }
   }
 }

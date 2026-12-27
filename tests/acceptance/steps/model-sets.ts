@@ -3,9 +3,12 @@ import { expect } from "@playwright/test";
 import type { Application } from "../application.ts";
 import {
   addSet,
+  changeCoatNames,
+  changeCoats,
   changePassport,
   changePhrases,
   modelContents,
+  motionInFile,
   nameMotion,
   phrasesOf,
   removePassport,
@@ -49,6 +52,14 @@ Given(
 );
 
 Given(
+  "в паспорте роли {passport} для действия {value} названо движение, которое есть в файле модели",
+  ({ application }, passport: NamedPassport, action: string) => {
+    const motion = motionInFile(passport);
+    application.changes.edits.push(nameMotion(passport, action, { motion }));
+  },
+);
+
+Given(
   "в паспорте роли {passport} для действия {value} названо движение {value}, которого нет в файле модели",
   ({ application }, passport: NamedPassport, action: string, motion: string) => {
     application.changes.edits.push(nameMotion(passport, action, { motion }));
@@ -59,6 +70,60 @@ Given(
   "в паспорте роли {passport} для действия {value} названа часть {value}, которой нет в файле модели",
   ({ application }, passport: NamedPassport, action: string, part: string) => {
     application.changes.edits.push(nameMotion(passport, action, { motion: "Idle", part }));
+  },
+);
+
+Given("в наборе {value} у котёнка нет ни одного окраса", ({ application }, set: string) => {
+  application.changes.edits.push(changeCoats(set, () => []));
+});
+
+Given(
+  "в наборе {value} два окраса имеют код {value}",
+  ({ application }, set: string, code: string) => {
+    application.changes.edits.push(
+      changeCoats(set, (coats) =>
+        coats.map((coat, index) => (index === 0 ? { ...coat, code } : coat)),
+      ),
+    );
+  },
+);
+
+Given("в наборе {value} нет файла окраса {value}", ({ application }, set: string, code: string) => {
+  application.changes.edits.push(
+    changeCoats(set, (coats) =>
+      coats.map((coat) => (coat.code === code ? { ...coat, file: "missing.glb" } : coat)),
+    ),
+  );
+});
+
+Given(
+  "в наборе {value} у окраса {value} нет английского названия",
+  ({ application }, set: string, code: string) => {
+    application.changes.edits.push(
+      changeCoatNames(set, (names) => {
+        delete names[code];
+      }),
+    );
+  },
+);
+
+/** Английское название окраса: код с большой буквы. */
+const nameOfCoat = (code: string) => code.charAt(0).toUpperCase() + code.slice(1);
+
+Given(
+  "в папку наборов добавлен набор {value} с окрасами {values}",
+  ({ application }, set: string, codes: string[]) => {
+    application.changes.edits.push(
+      addSet(set, nameOfCoat(set)),
+      changeCoats(set, (coats) =>
+        codes.map((code, index) => ({ license: "own", file: "", ...coats[index], code })),
+      ),
+      changeCoatNames(set, (names) => {
+        for (const code of Object.keys(names)) delete names[code];
+        for (const code of codes) names[code] = nameOfCoat(code);
+      }),
+      removeSetTexts(set, "ru"),
+    );
   },
 );
 
@@ -152,6 +217,13 @@ Then(
   "проверки называют набор {value} и роль {value}",
   ({ localeChecks }, set: string, role: string) => {
     expect(outputLines(localeChecks.lastRun().output, [set, role])).not.toEqual([]);
+  },
+);
+
+Then(
+  "проверки называют набор {value} и окрас {value}",
+  ({ localeChecks }, set: string, coat: string) => {
+    expect(outputLines(localeChecks.lastRun().output, [set, coat])).not.toEqual([]);
   },
 );
 

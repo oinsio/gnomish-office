@@ -2,18 +2,21 @@ import { Temporal } from "../shared/clock.ts";
 import type { AwaitingTask, StopReason } from "./awaiting-task.ts";
 import { FactoryStatus } from "./factory-status.ts";
 import type { HandedTask } from "./handed-task.ts";
-import type { Pipeline } from "./pipeline.ts";
-import { countRestingWorkers } from "./resting-workers.ts";
-import type { TaskInProgress } from "./task-in-progress.ts";
+import { CheckKeeper, type Pipeline } from "./pipeline.ts";
+import { countResting, type Headcount, type Resting } from "./staff.ts";
+import { describeStageWork, StageProgress, type StageWork } from "./stage-progress.ts";
+import type { FollowedTask, TaskInProgress } from "./task-in-progress.ts";
 import { byTaskNumber } from "./task-order.ts";
+import type { WorkLimit } from "./work-limit.ts";
 
 /** Сведения, из которых складывается обстановка в цехе. */
 export type WorkshopFacts = {
   /** `null`, если состояние неизвестно. */
   factoryStatus: FactoryStatus | null;
   pipeline: Pipeline;
+  workLimit: WorkLimit;
   /** `null`, если неизвестно, какие задачи фабрика ведёт. */
-  tasksInProgress: readonly TaskInProgress[] | null;
+  tasksInProgress: readonly FollowedTask[] | null;
   /** `null`, если число мест для задач неизвестно. */
   slotCount: number | null;
   handedTasks: readonly HandedTask[];
@@ -23,8 +26,9 @@ export type WorkshopFacts = {
   awaitingKnownAt: Temporal.Instant;
 };
 
-/** Задача в работе, этап которой есть в конвейере. Над ней трудится один работник. */
+/** Задача в работе, этап которой есть в конвейере. При ней один работник. */
 export type TaskAtStation = TaskInProgress & {
+  work: StageWork;
   /** Номер участка в конвейере, считая с нуля. */
   stationIndex: number;
 };
@@ -48,8 +52,8 @@ export type WorkshopSituation = {
   /** Известно ли, какие задачи ждут человека. */
   isAwaitingKnown: boolean;
   awaitingTasks: WaitingTask[];
-  /** `null`, если неизвестно, сколько работников отдыхает. */
-  restingWorkers: number | null;
+  /** `null`, если неизвестно, какие задачи фабрика ведёт. */
+  resting: Resting | null;
 };
 
 /** При каком состоянии фабрики в цехе есть задачи и работники. */
@@ -62,18 +66,37 @@ const showsWork: Record<FactoryStatus, boolean> = {
 };
 
 /** Находит участок каждой задачи в работе. */
-function placeAtStations(tasks: readonly TaskInProgress[], { stages }: Pipeline) {
-  const placed = tasks
-    .map((task) => ({
-      ...task,
-      stationIndex: stages.findIndex(({ name }) => name === task.stage),
-    }))
-    .sort(byTaskNumber);
+function placeAtStations(tasks: readonly FollowedTask[], { stages }: Pipeline) {
+  const tasksAtStations: TaskAtStation[] = [];
+  const offPipelineTasks: TaskInProgress[] = [];
+  for (const { work, ...task } of tasks.toSorted(byTaskNumber)) {
+    const stationIndex = stages.findIndex(({ name }) => name === task.stage);
+    const stage = stages[stationIndex];
+    if (!stage) {
+      offPipelineTasks.push(task);
+      continue;
+    }
+    // Конвейер на странице бывает новее хода этапа. Тогда о проверках ещё ничего не известно.
+    const knownWork = work ?? describeStageWork(task, stage, []);
+    tasksAtStations.push({ ...task, stationIndex, work: knownWork });
+  }
+  return { tasksAtStations, offPipelineTasks };
+}
+
+/** Сколько персонажей каждой роли занято. Работник есть и у задачи вне конвейера. */
+function countBusy(
+  tasks: readonly TaskInProgress[],
+  atStations: readonly TaskAtStation[],
+): Headcount {
+  const countWith = (isBusy: (work: StageWork) => boolean) =>
+    atStations.filter(({ work }) => isBusy(work)).length;
+  const hasChecker = (sought: CheckKeeper) => (work: StageWork) =>
+    work.checkers.some(({ keeper }) => keeper === sought);
   return {
-    tasksAtStations: placed.filter(({ stationIndex }) => stationIndex >= 0),
-    offPipelineTasks: placed
-      .filter(({ stationIndex }) => stationIndex < 0)
-      .map(({ taskNumber, stage }) => ({ taskNumber, stage })),
+    worker: tasks.length,
+    kitten: countWith(hasChecker(CheckKeeper.kitten)),
+    judge: countWith(hasChecker(CheckKeeper.judge)),
+    arbiter: countWith(({ progress }) => progress === StageProgress.deciding),
   };
 }
 
@@ -111,19 +134,20 @@ function describeWaiting(facts: WorkshopFacts): WaitingTask[] {
 // Requirement: workshop/task-positions / Задача ждёт человека
 // Requirement: workshop/task-positions / Своя и чужая ждущая задача
 // Requirement: workshop/task-positions / Когда в цехе есть задачи и работники
-// Requirement: workshop/worker-activities / Число отдыхающих работников
+// Requirement: workshop/staff / Арбитр у задачи
+// Requirement: workshop/worker-activities / Работник ждёт проверки или арбитра
 /** Обстановка в цехе. `null`, если при таком состоянии фабрики ни задач, ни работников в нём нет. */
 export function describeSituation(facts: WorkshopFacts): WorkshopSituation | null {
-  const { factoryStatus, tasksInProgress, slotCount, pipeline, awaitingTasks } = facts;
+  const { factoryStatus, tasksInProgress, slotCount, pipeline, workLimit, awaitingTasks } = facts;
   if (!factoryStatus || !showsWork[factoryStatus]) return null;
+  const placed = placeAtStations(tasksInProgress ?? [], pipeline);
   return {
     isWorkKnown: tasksInProgress !== null,
-    ...placeAtStations(tasksInProgress ?? [], pipeline),
+    ...placed,
     isAwaitingKnown: awaitingTasks !== null,
     awaitingTasks: describeWaiting(facts),
-    restingWorkers:
-      tasksInProgress && slotCount !== null
-        ? countRestingWorkers(slotCount, tasksInProgress.length)
-        : null,
+    resting:
+      tasksInProgress &&
+      countResting(workLimit, slotCount, countBusy(tasksInProgress, placed.tasksAtStations)),
   };
 }

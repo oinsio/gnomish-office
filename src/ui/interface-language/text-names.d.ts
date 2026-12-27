@@ -8,6 +8,7 @@ declare module "i18next" {
       translation: EnglishTexts;
       [setTexts: `set-${string}`]: {
         name: string;
+        coats: Record<string, string>;
         phrases: Record<string, Record<string, string>>;
       };
     };

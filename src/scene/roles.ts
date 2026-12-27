@@ -28,6 +28,10 @@ export type SignRole = Extract<PropRole, "escalationSign" | "infraSign" | "check
 export const actorRoles = ["worker", "judge", "arbiter", "kitten"] as const;
 export type ActorRole = (typeof actorRoles)[number];
 
+/** Персонажи, у которых в наборе одна модель. У котёнка их несколько, по одной на окрас. */
+export const singleModelRoles = ["worker", "judge", "arbiter"] as const satisfies ActorRole[];
+export type SingleModelRole = (typeof singleModelRoles)[number];
+
 // Requirement: scene/model-actions / Список действий
 /** Всё, что умеет показывать персонаж. Каким движением, решает паспорт его модели. */
 export const Action = {
@@ -38,5 +42,11 @@ export const Action = {
   workOnFloor: "workOnFloor",
   restSitting: "restSitting",
   waitAtCube: "waitAtCube",
+  check: "check",
+  choose: "choose",
+  approve: "approve",
+  refuse: "refuse",
+  sleep: "sleep",
+  jump: "jump",
 } as const;
 export type Action = ValueOf<typeof Action>;

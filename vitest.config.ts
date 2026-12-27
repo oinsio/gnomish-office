@@ -24,8 +24,9 @@ export default defineConfig({
         test: {
           name: "thorough",
           include: thoroughTests,
-          testTimeout: 20_000,
           // Эти тесты идут вместе с браузером, и на занятом компьютере программы запускаются долго.
+          // Двум тестам, которые сами запускают Playwright, тогда не хватает и 20 секунд.
+          testTimeout: 60_000,
           // Обычной секунды не хватает, чтобы шесть раз подряд запустить Git.
           expect: { poll: { timeout: 10_000 } },
         },

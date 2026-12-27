@@ -1,0 +1,37 @@
+.coat-order {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.coat-order legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.coat-order ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coat-order ol:empty {
+  display: none;
+}
+
+.coat-order li,
+.coat-additions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.coat-name {
+  flex: 1 1 120px;
+}

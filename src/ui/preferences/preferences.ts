@@ -28,6 +28,8 @@ const preferencesSchema = z.object({
   daytime: z.enum(DaytimeChoice),
   /** Разрешил ли человек учитывать место устройства. */
   "use-location": z.boolean(),
+  /** Очередь окрасов каждого набора. Каждую проверяет раздел «Оформление», как и вид на цех. */
+  "coat-orders": z.record(z.string(), z.unknown()),
   /** Вид на цех каждой фабрики. Каждый вид проверяет цех, чтобы один негодный не унёс остальные. */
   "camera-views": z.record(z.string(), z.unknown()),
 });

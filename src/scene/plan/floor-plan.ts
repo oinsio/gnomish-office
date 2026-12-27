@@ -1,6 +1,9 @@
 import type { Pipeline } from "../../workshop/pipeline.ts";
+import type { CheckersStaff } from "../../workshop/staff.ts";
 import type { WorkLimit } from "../../workshop/work-limit.ts";
 import {
+  type BenchPlace,
+  type CheckedPlace,
   type CubePlace,
   cubesInPile,
   type Door,
@@ -11,6 +14,7 @@ import {
   placeRestSeats,
   placeWaitingSpots,
   type RestSeat,
+  type RestSeats,
   type Spot,
 } from "./gnome-places.ts";
 import { findOccupiedFloor } from "./occupied-floor.ts";
@@ -22,6 +26,8 @@ import { arrangeCheckers, arrangeRest, arrangeWaiting, placeZone } from "./zones
 
 export {
   type Area,
+  type BenchPlace,
+  type CheckedPlace,
   type CubePlace,
   cubesInPile,
   type Hall,
@@ -48,7 +54,7 @@ export type FloorPlan = {
   /** Место вывески на дальней стене. Висит ли она, план не знает. */
   signPlace: Placement;
   door: Door;
-  restSeats: RestSeat[];
+  restSeats: RestSeats;
   waitingSpots: CubePlace[];
   piles: Piles;
   /** Пол, по которому нельзя пройти. */
@@ -69,10 +75,15 @@ const toWholePieces = (length: number) => Math.ceil(length / wallPiece) * wallPi
 // Requirement: scene/floor-plan / Участки по этапам
 // Requirement: scene/floor-plan / Зал без пересечений
 // Requirement: scene/floor-plan / Места для гномов
+// Requirement: scene/floor-plan / Место на верстаке
 // Requirement: scene/floor-plan / Один конвейер даёт один план
 /** Строит цех: слева проверяющие и дверь, посередине участки, справа зоны отдыха и ожидания. */
-export function buildFloorPlan({ stages }: Pipeline, workLimit: WorkLimit): FloorPlan {
-  const places = countPlaces(stages.length, workLimit);
+export function buildFloorPlan(
+  { stages }: Pipeline,
+  workLimit: WorkLimit,
+  staff: CheckersStaff,
+): FloorPlan {
+  const places = countPlaces(stages.length, workLimit, staff);
   const middle = arrangeStations(stages, places.workbenchesPerStation);
   const checkers = arrangeCheckers(places);
   const rest = arrangeRest(places);
@@ -122,7 +133,7 @@ export function buildFloorPlan({ stages }: Pipeline, workLimit: WorkLimit): Floo
       turn: Turn.toNear,
     },
     door: placeDoor(doorway),
-    restSeats: placeRestSeats(restZone.furniture),
+    restSeats: placeRestSeats(restZone.furniture, checkersZone.furniture),
     waitingSpots: placeWaitingSpots(waitingZone.area, places.waitingSpots),
     piles: placePiles(hall, waitingZone.area),
     occupied: findOccupiedFloor(hall, furniture, doorway),

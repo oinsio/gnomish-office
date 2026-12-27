@@ -6,8 +6,8 @@ import {
   unknown,
 } from "../../observation/contract.ts";
 import { Temporal } from "../../shared/clock.ts";
-import type { Pipeline } from "../../workshop/pipeline.ts";
 import { describeSituation, type WorkshopSituation } from "../../workshop/workshop-situation.ts";
+import type { KnownPipeline } from "./workshop-obstacle.ts";
 
 /** Последние сведения о задачах от приложения. */
 export type TaskNews = {
@@ -20,7 +20,7 @@ export type TaskNews = {
 export function findSituation(
   { details, awaiting }: TaskNews,
   factory: Factory,
-  pipeline: Pipeline,
+  { pipeline, workLimit }: KnownPipeline,
 ): WorkshopSituation | null {
   const known = details?.factories.find((about) => isSameFactory(about.factory, factory));
   if (!details || !known) return null;
@@ -30,6 +30,7 @@ export function findSituation(
   return describeSituation({
     factoryStatus: report.status === unknown ? null : report.status,
     pipeline,
+    workLimit,
     tasksInProgress,
     slotCount,
     handedTasks: handedTasks.map((task) => ({

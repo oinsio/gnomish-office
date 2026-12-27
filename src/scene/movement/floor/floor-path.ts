@@ -57,10 +57,11 @@ export function createFloor(plan: WalkedPlan) {
   const cellsAround = (point: Point, radius: number) =>
     cellsNear(cells, { ...point, width: 0, depth: 0 }, radius);
 
-  function nearestFree(point: Point): number | undefined {
+  /** Ближайшая к точке клетка, в которую можно зайти. */
+  function nearestOpen(point: Point, isOpen: (cell: number) => boolean): number | undefined {
     const own = cellAt(cells, point);
-    if (isFree(own)) return own;
-    const around = cellsAround(point, searchRadius).filter(isFree);
+    if (isOpen(own)) return own;
+    const around = cellsAround(point, searchRadius).filter(isOpen);
     const distanceOf = (cell: number) => distanceBetween(centerOf(cells, cell), point);
     return around.toSorted((first, second) => distanceOf(first) - distanceOf(second))[0];
   }
@@ -99,11 +100,11 @@ export function createFloor(plan: WalkedPlan) {
     const circles = shrinkTo(from, around);
     if (isInCircle(goal, circles)) return undefined;
     if (isStraightWay(from, goal, circles)) return [goal];
-    const start = nearestFree(from);
-    const finish = nearestFree(goal);
-    if (start === undefined || finish === undefined) return undefined;
     const closed = new Set(circles.flatMap((circle) => cellsAround(circle, circle.radius)));
     const isOpen = (cell: number) => isFree(cell) && !closed.has(cell);
+    const start = nearestOpen(from, isOpen);
+    const finish = nearestOpen(goal, isOpen);
+    if (start === undefined || finish === undefined) return undefined;
     const road = searchCells(cells, isOpen, { from: start, to: finish });
     return road && straighten(from, [...road.map((cell) => centerOf(cells, cell)), goal], circles);
   }

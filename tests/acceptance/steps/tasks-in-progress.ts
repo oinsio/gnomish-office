@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
+import type { FactoryDetails } from "../../../src/observation/contract.ts";
 import type { TaskInProgress } from "../../../src/workshop/task-in-progress.ts";
-import { Given, Then, When } from "../scenario-test.ts";
+import { Given, Then, When, type WorkAtStage } from "../scenario-test.ts";
 import type { Snapshots, TaskAtStage } from "../snapshots.ts";
 
 const addTasks = (snapshots: Snapshots, name: string, added: TaskAtStage[]) =>
@@ -15,6 +16,18 @@ Given(
   "фабрика {value} ведёт задачу {value} на этапе {value}",
   ({ snapshots }, name: string, taskId: string, stage: string) =>
     addTasks(snapshots, name, [{ taskId, stage }]),
+);
+
+Given(
+  "фабрика {value} ведёт задачу {workAtStage} в попытке {value}",
+  ({ snapshots }, name: string, work: WorkAtStage, attempt: string) =>
+    addTasks(snapshots, name, [{ ...work, attempt: Number(attempt) }]),
+);
+
+Given(
+  "фабрика {value} ведёт задачу {value} на этапе {value} без номера попытки",
+  ({ snapshots }, name: string, taskId: string, stage: string) =>
+    addTasks(snapshots, name, [{ taskId, stage, attempt: undefined }]),
 );
 
 Given(
@@ -69,20 +82,31 @@ When(
   },
 );
 
+type NamedTask = Pick<TaskInProgress, "taskNumber" | "stage">;
+
+const namedTasks = ({ tasksInProgress }: FactoryDetails["factories"][number]) =>
+  tasksInProgress?.map(({ taskNumber, stage }) => ({ taskNumber, stage }));
+
 Then(
   "у фабрики {value} в работе задача {numberAtStage}",
-  ({ factoryFacts }, name: string, task: TaskInProgress) =>
+  ({ factoryFacts }, name: string, task: NamedTask) =>
+    factoryFacts.expectFact(name, namedTasks, expect.arrayContaining([task])),
+);
+
+Then(
+  "у фабрики {value} в работе задача {numberAtStage} в попытке {value}",
+  ({ factoryFacts }, name: string, task: NamedTask, attempt: string) =>
     factoryFacts.expectFact(
       name,
-      ({ tasksInProgress }) => tasksInProgress,
-      expect.arrayContaining([task]),
+      ({ tasksInProgress }) => tasksInProgress?.map(({ work: _, ...known }) => known),
+      [{ ...task, attempt: Number(attempt) }],
     ),
 );
 
 Then(
   "не позже чем через {seconds} у фабрики {value} в работе задача {numberAtStage}",
-  ({ factoryFacts }, timeout: number, name: string, task: TaskInProgress) =>
-    factoryFacts.expectFact(name, ({ tasksInProgress }) => tasksInProgress, [task], timeout),
+  ({ factoryFacts }, timeout: number, name: string, task: NamedTask) =>
+    factoryFacts.expectFact(name, namedTasks, [task], timeout),
 );
 
 Then("у фабрики {value} задач в работе {int}", ({ factoryFacts }, name: string, count: number) =>

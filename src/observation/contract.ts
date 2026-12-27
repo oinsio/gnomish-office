@@ -2,7 +2,10 @@ import { z } from "zod";
 import type { ValueOf } from "../shared/named-values.ts";
 import { type AwaitingTask, StopReason } from "../workshop/awaiting-task.ts";
 import { FactoryStatus } from "../workshop/factory-status.ts";
-import type { TaskInProgress } from "../workshop/task-in-progress.ts";
+import { CheckKeeper } from "../workshop/pipeline.ts";
+import { CheckerActivity, StageProgress, type StageWork } from "../workshop/stage-progress.ts";
+import type { FollowedTask } from "../workshop/task-in-progress.ts";
+import { CheckOutcome, ConsultVerdict } from "../workshop/task-observation.ts";
 
 export { FactoryStatus };
 
@@ -196,10 +199,33 @@ const factoryExecutableSchema = z.object({
 });
 export type FactoryExecutable = z.infer<typeof factoryExecutableSchema>;
 
+// Requirement: observation/factory-log / Слова агентов остаются в приложении
+/** Ход этапа. Свободного текста здесь быть не должно, поэтому все поля берутся из списков. */
+export const stageWorkSchema = z.object({
+  attempt: z.number(),
+  progress: z.enum(StageProgress),
+  checkers: z
+    .array(z.object({ keeper: z.enum(CheckKeeper), activity: z.enum(CheckerActivity) }))
+    .readonly(),
+  lastOutcome: z.enum(CheckOutcome).exclude([CheckOutcome.unknown]).nullable(),
+  finishedChecks: z
+    .array(
+      z.object({
+        attempt: z.number(),
+        keeper: z.enum(CheckKeeper).nullable(),
+        outcome: z.enum(CheckOutcome),
+      }),
+    )
+    .readonly(),
+  verdicts: z.array(z.enum(ConsultVerdict)).readonly(),
+}) satisfies z.ZodType<StageWork>;
+
 const taskInProgressSchema = z.object({
   taskNumber: z.string(),
   stage: z.string(),
-}) satisfies z.ZodType<TaskInProgress>;
+  attempt: z.number(),
+  work: stageWorkSchema.nullable(),
+}) satisfies z.ZodType<FollowedTask>;
 
 /** Задача, которую фабрика передала человеку. Момент в сообщении записан строкой. */
 const handedTaskSchema = z.object({

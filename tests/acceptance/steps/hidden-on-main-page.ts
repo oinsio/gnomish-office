@@ -4,7 +4,9 @@ import { Then } from "../scenario-test.ts";
 Then("страница не показывает {text}", async ({ page, site }, text: string) => {
   // Сначала убеждаемся, что раздел, в котором этот текст мог бы стоять, вообще показан.
   const isSettings = site.address() === "/settings";
-  await expect(isSettings ? site.factoryGroups.first() : site.heading).toBeVisible();
+  // Без фабрик раздел настроек готов, когда страница узнала, что их нет.
+  const readySettings = site.factoryGroups.or(page.getByText("Фабрик не найдено")).first();
+  await expect(isSettings ? readySettings : site.heading).toBeVisible();
   await expect(page.getByText(text, { exact: true })).toHaveCount(0);
 });
 

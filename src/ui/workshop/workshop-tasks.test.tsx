@@ -11,6 +11,7 @@ import {
   pipelinesOf,
   showOffice,
 } from "../../../tests/fixtures/show-office.tsx";
+import { workWith } from "../../../tests/fixtures/situations.ts";
 import type { FactoryDetails } from "../../observation/contract.ts";
 
 afterEach(() => {
@@ -29,6 +30,13 @@ const taskLines = () => {
     .getAllByRole("listitem")
     .map(({ textContent }) => textContent);
 };
+
+/** Последние строки, когда никто из проверяющих не занят. */
+const restingCheckers = (count: number) => [
+  `Отдыхает котят: ${count}`,
+  `Отдыхает судей: ${count}`,
+  "Отдыхает арбитров: 1",
+];
 
 /** Открывает цех с этапами `specify` и `deliver`, если тест не назвал других. */
 async function openWorkshop({ known = {}, ...shown }: Shown, workLimit = 10) {
@@ -52,13 +60,18 @@ async function openWorkshop({ known = {}, ...shown }: Shown, workLimit = 10) {
 }
 
 const inWork = (...numbers: string[]) => ({
-  tasksInProgress: numbers.map((taskNumber) => ({ taskNumber, stage: "specify" })),
+  tasksInProgress: numbers.map((taskNumber) => ({
+    taskNumber,
+    stage: "specify",
+    attempt: 0,
+    work: null,
+  })),
 });
 
 // Scenario: scene/task-cubes / Список задач без сцены
-test("В цехе нет ни одной задачи: одна строка об отдыхающих", async () => {
+test("В цехе нет ни одной задачи: только строки об отдыхающих", async () => {
   await openWorkshop({ known: { slotCount: 2 } });
-  expect(taskLines()).toEqual(["Отдыхает гномов: 2"]);
+  expect(taskLines()).toEqual(["Отдыхает гномов: 2", ...restingCheckers(2)]);
 });
 
 // Scenario: scene/task-cubes / Список задач без сцены
@@ -69,6 +82,9 @@ test("Номера 9, 10 и PROJ-7 идут как числа, а не из ци
     "Задача 10",
     "Задача PROJ-7",
     "Отдыхает гномов",
+    "Отдыхает котят",
+    "Отдыхает судей",
+    "Отдыхает арбитров",
   ]);
 });
 
@@ -77,7 +93,7 @@ test("В названии этапа есть знаки <b>: оно показ�
   const stage = "<b>сдача</b> & проверка";
   await openWorkshop({
     pipelines: pipelinesOf([bakery, knownPipeline([stage], 1)]),
-    known: { tasksInProgress: [{ taskNumber: "170", stage }] },
+    known: { tasksInProgress: [{ taskNumber: "170", stage, attempt: 0, work: null }] },
   });
   expect(taskLines()[0]).toBe(`Задача 170: участок 1. ${stage}, гном работает у верстака`);
 });
@@ -90,6 +106,33 @@ test("Заняты и верстаки, и места на полу: у трет
     "Задача 171: участок 1. specify, гном работает на полу",
     "Задача 172: участок 1. specify, места на участке нет",
     "Отдыхает гномов: 0",
+    ...restingCheckers(1),
+  ]);
+});
+
+// Scenario: scene/task-cubes / Гном на полу ждёт проверки
+test("Задаче не хватило места, и идут её проверки: сказано и о том и о другом", async () => {
+  const work = workWith({
+    progress: "verifying",
+    checkers: [{ keeper: "judge", activity: "checking" }],
+    lastOutcome: "cannotVerify",
+  });
+  const tasksInProgress = ["170", "171", "172"].map((taskNumber) => ({
+    taskNumber,
+    stage: "specify",
+    attempt: 0,
+    work,
+  }));
+  await openWorkshop({ known: { tasksInProgress } }, 1);
+  const checks = "идут проверки, судья проверяет, последнюю проверку выполнить не удалось";
+  expect(taskLines()).toEqual([
+    `Задача 170: участок 1. specify, ${checks}`,
+    `Задача 171: участок 1. specify, ${checks}`,
+    `Задача 172: участок 1. specify, ${checks}, места на участке нет`,
+    "Отдыхает гномов: 0",
+    "Отдыхает котят: 1",
+    "Отдыхает судей: 0",
+    "Отдыхает арбитров: 1",
   ]);
 });
 
@@ -111,6 +154,7 @@ test("Своя задача: этап назван, только если его
     "Задача 156: ждёт человека, эскалация, рядом гном",
     "Задача 157: ждёт человека, эскалация",
     "Отдыхает гномов: 0",
+    ...restingCheckers(2),
   ]);
 });
 
@@ -130,6 +174,7 @@ test("Список ещё не получен: ждёт только перед�
     "Задача 155: ждёт человека, сбой, рядом гном",
     "Какие задачи ждут человека, неизвестно",
     "Сколько гномов отдыхает, неизвестно",
+    ...restingCheckers(2),
   ]);
 });
 
@@ -152,7 +197,12 @@ test("Пришли те же сведения: сцена ничего не по
 
 // Scenario: scene/task-cubes / Строка на английском
 test("Две задачи вне конвейера и неизвестные задачи: строки видны поверх цеха", async () => {
-  const lost = ["7", "8"].map((taskNumber) => ({ taskNumber, stage: "lost" }));
+  const lost = ["7", "8"].map((taskNumber) => ({
+    taskNumber,
+    stage: "lost",
+    attempt: 0,
+    work: null,
+  }));
   const { learn } = await openWorkshop({ known: { tasksInProgress: lost } });
   const notices = () => screen.queryAllByText(/которого нет|в работе, неизвестно/);
   expect(notices().map(({ textContent }) => textContent)).toEqual([

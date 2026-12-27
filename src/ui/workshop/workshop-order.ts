@@ -5,6 +5,8 @@ import type { SceneOrder, SceneTheme } from "../../scene/scene-order.ts";
 import { buildFloorPlan } from "../../scene/workshop-plan.ts";
 import type { Chance } from "../../shared/chance.ts";
 import type { Clock } from "../../shared/clock.ts";
+import { countCheckersStaff } from "../../workshop/staff.ts";
+import { readCoatOrder } from "../look-settings/coat-order.ts";
 import type { Look } from "../look-settings/look-choice.ts";
 import { useShownDaytime } from "./shown-daytime.ts";
 import { useSteady } from "./steady-value.ts";
@@ -26,10 +28,14 @@ export function useSceneOrder(settings: OrderSettings): SceneOrder {
   const { known, report, modelSet, look, theme, clock, chance } = settings;
   const daytime = useShownDaytime(look, clock);
   const sign = useWorkshopSign({ report, modelSet, chance });
-  const plan = useSteady(buildFloorPlan(known.pipeline, known.workLimit));
+  const plan = useSteady(
+    buildFloorPlan(known.pipeline, known.workLimit, countCheckersStaff(known.workLimit)),
+  );
+  const { coats } = modelSet.passports.kitten;
   return useSteady({
     plan,
     passports: modelSet.passports,
+    coatOrder: readCoatOrder(look["coat-orders"], { code: modelSet.code, coats }),
     theme,
     accent: accentColors[look["accent-color"]],
     daytime,

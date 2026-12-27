@@ -129,7 +129,9 @@ export function createObservation(
   const pages = createPages();
   const executables = createExecutables(settings);
   const startBoard = createBoardStart(environment);
-  const pipelines = createPipelines(settings, environment, clock, pages.pipelines.publish);
+  const pipelines = createPipelines(settings, environment, clock, (news) =>
+    watch.acceptPipelines(news),
+  );
   const watch = createFactoryWatch({ pages, executables, startBoard, pipelines, clock });
   const openPage = createPageOpening(discovery, pages, watch);
 

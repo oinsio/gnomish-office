@@ -1,17 +1,14 @@
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { manyStages, pipelineOf } from "../../../tests/fixtures/situations.ts";
-import { type Area, buildFloorPlan, type FloorPlan, WallSide } from "./floor-plan.ts";
-
-const planOf = (stageCount: number, workLimit: number) =>
-  buildFloorPlan(manyStages(stageCount), workLimit);
+import { manyStages, pipelineOf, planFor, planWith } from "../../../tests/fixtures/situations.ts";
+import { type Area, type FloorPlan, WallSide } from "./floor-plan.ts";
 
 // Scenario: scene/floor-plan / Три этапа дают три участка
 test.each([
   ["по порядку конвейера, а не алфавита", ["specify", "deliver", "archive"]],
   ["тридцать этапов", manyStages(30).stages.map(({ name }) => name)],
 ])("Участки идут в порядке этапов: %s", (_case, names) => {
-  const { stations } = buildFloorPlan(pipelineOf(names), 10);
+  const { stations } = planFor(pipelineOf(names), 10);
   expect(stations.map(({ name }) => name)).toEqual(names);
 });
 
@@ -28,7 +25,7 @@ test.each([
   [30, 1, 1],
   [30, 100, 5],
 ])("Этапов %i, предел %i: на участке верстаков %i", (stageCount, workLimit, benches) => {
-  const { places, furniture } = planOf(stageCount, workLimit);
+  const { places, furniture } = planWith(stageCount, workLimit);
   expect(places.workbenchesPerStation).toBe(benches);
   expect(furniture.filter(({ role }) => role === "workbench")).toHaveLength(benches * stageCount);
 });
@@ -56,7 +53,7 @@ test.each([
   "Предел %i: уголков %i, судей %i, лежанок %i, арбитров %i, ожидания %i",
   (workLimit, ...counts) => {
     const [restCorners, judgeSeats, catBeds, arbiterSeats, waitingSpots] = counts;
-    const { places, furniture } = planOf(2, workLimit);
+    const { places, furniture } = planWith(2, workLimit);
     const countOf = (wanted: string) => furniture.filter(({ role }) => role === wanted).length;
     expect(places).toMatchObject({
       restCorners,
@@ -154,7 +151,7 @@ describe("Зал без пересечений", () => {
     [1, 100],
     [30, 1],
   ])("Самый маленький и самый большой цех: этапов %i, предел %i", (stageCount, workLimit) => {
-    const plan = planOf(stageCount, workLimit);
+    const plan = planWith(stageCount, workLimit);
     expectOrder(plan);
     expectFurnitureInside(plan);
   });
@@ -163,7 +160,9 @@ describe("Зал без пересечений", () => {
   test("Любой цех от 1 до 30 этапов и предела от 1 до 100", () => {
     const sizes = [fc.integer({ min: 1, max: 30 }), fc.integer({ min: 1, max: 100 })] as const;
     fc.assert(
-      fc.property(...sizes, (stageCount, workLimit) => expectOrder(planOf(stageCount, workLimit))),
+      fc.property(...sizes, (stageCount, workLimit) =>
+        expectOrder(planWith(stageCount, workLimit)),
+      ),
     );
   });
 
@@ -172,7 +171,7 @@ describe("Зал без пересечений", () => {
     [10, 10],
     [30, 100],
   ])("Стены закрывают зал целиком: этапов %i, предел %i", (stageCount, workLimit) => {
-    const { hall, walls, floor } = planOf(stageCount, workLimit);
+    const { hall, walls, floor } = planWith(stageCount, workLimit);
     const lengths = { far: hall.width, near: hall.width, left: hall.depth, right: hall.depth };
     const covered = mapSides(
       (side) => walls[side].filter(({ role }) => role !== "banner").length * 4,
@@ -184,7 +183,7 @@ describe("Зал без пересечений", () => {
   });
 
   test("Стены стоят на границе зала и смотрят внутрь", () => {
-    const { hall, walls } = planOf(10, 10);
+    const { hall, walls } = planWith(10, 10);
     const toRight = Math.PI / 2;
     const placesOf = (side: WallSide, axis: "x" | "z") => [
       ...new Set(walls[side].map((piece) => `${piece[axis]}, ${piece.turn}`)),
@@ -196,7 +195,7 @@ describe("Зал без пересечений", () => {
   });
 
   test("На дальней стене за вывеской и знаменем окон нет", () => {
-    const { hall, walls, signPlace } = planOf(1, 1);
+    const { hall, walls, signPlace } = planWith(1, 1);
     expect(hall).toEqual({ width: 28, depth: 16 });
     expect(walls.far.map(({ role, x }) => [role, x])).toEqual([
       ["window", -12],
@@ -222,13 +221,13 @@ describe("Форма цеха", () => {
     [9, 100],
     [1, 100],
   ])("Зал вытянут вширь, но не сильно: этапов %i, предел %i", (stageCount, workLimit) => {
-    const { hall } = planOf(stageCount, workLimit);
+    const { hall } = planWith(stageCount, workLimit);
     expect(hall.width / hall.depth).toBeGreaterThan(1);
     expect(hall.width / hall.depth).toBeLessThan(2.6);
   });
 
   test("Участок следующего этапа всегда рядом с прежним", () => {
-    const { stations } = planOf(10, 10);
+    const { stations } = planWith(10, 10);
     const gaps = stations
       .slice(1)
       .map(({ area }, index) => gapBetween(area, stations[index]?.area ?? area));
@@ -236,7 +235,7 @@ describe("Форма цеха", () => {
   });
 
   test("Места ожидания помещаются в свою зону", () => {
-    const { waitingArea, places } = planOf(3, 100);
+    const { waitingArea, places } = planWith(3, 100);
     // Гному с кубом хватает двух метров в ширину и полутора в глубину.
     expect(waitingArea.width * waitingArea.depth).toBeGreaterThanOrEqual(places.waitingSpots * 3);
   });
@@ -250,7 +249,7 @@ describe("Один конвейер даёт один план", () => {
       fc.property(names, fc.integer({ min: 1, max: 100 }), (written, workLimit) => {
         const pipeline = pipelineOf(written);
         const again = structuredClone(pipeline);
-        expect(buildFloorPlan(again, workLimit)).toEqual(buildFloorPlan(pipeline, workLimit));
+        expect(planFor(again, workLimit)).toEqual(planFor(pipeline, workLimit));
       }),
     );
   });
@@ -261,6 +260,6 @@ describe("Один конвейер даёт один план", () => {
     const other = {
       stages: plain.stages.map((stage) => ({ ...stage, hasArbiter: true, hasCheckpoint: true })),
     };
-    expect(buildFloorPlan(other, 10)).toEqual(buildFloorPlan(plain, 10));
+    expect(planFor(other, 10)).toEqual(planFor(plain, 10));
   });
 });
