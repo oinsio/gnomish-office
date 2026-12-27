@@ -10,6 +10,8 @@ export const COLS=['queue','work','wait','done'];
 const FONT='"Yanone Kaffeesatz",sans-serif',texture=cv=>{const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
 /** Знак причины: просвет между ним и серединой верха куба, половина высоты самого знака и расстояние, дальше которого знак растёт, но не больше чем в most раз. Иначе из дальнего угла цеха его не разглядеть. */
 const SIGN={clear:.34,half:.43,far:24,most:1.8};
+/** Насколько низко камера опускается к полу и на сколько после этого поднимает взгляд, в радианах. */
+const LOWEST=1.48,LOOK_UP=.36;
 export class Scene{
  mode='all';actors={};parcels={};signs={};fx=[];frame=0;
  constructor(el,model){
@@ -19,7 +21,9 @@ export class Scene{
   const d=this.sun=new THREE.DirectionalLight('#ffe2b8',2.7);d.castShadow=true;d.shadow.mapSize.set(4096,4096);d.shadow.bias=-.0006;d.shadow.normalBias=.03;s.add(d,d.target);
   const pm=new THREE.PMREMGenerator(r);s.environment=pm.fromScene(new RoomEnvironment(),.04).texture;s.environmentIntensity=.35;
   this.lamps=[0,1,2,3].map(()=>{const l=new THREE.PointLight('#ffa25c',9,9,1.7);s.add(l);return l});this.glow=cubeLamps(s,4);
-  this.cam=new THREE.PerspectiveCamera(32,1,.1,600);this.ctl=new OrbitControls(this.cam,r.domElement);Object.assign(this.ctl,{enableDamping:true,maxPolarAngle:1.48,minPolarAngle:.15,minDistance:4,screenSpacePanning:false});
+  this.cam=new THREE.PerspectiveCamera(32,1,.1,600);
+  // Мышь крутит невидимую камеру rig, а настоящая повторяет за ней в aim().
+  this.rig=this.cam.clone();this.ctl=new OrbitControls(this.rig,r.domElement);Object.assign(this.ctl,{enableDamping:true,maxPolarAngle:LOWEST+LOOK_UP,minPolarAngle:.15,minDistance:4,screenSpacePanning:false});
   this.ctl.addEventListener('start',()=>{if(this.mode==='walk')return;this.fly=null;this.mode='free';this.onfree?.()});
   const cv=this.cv=document.createElement('canvas');cv.width=1840;cv.height=590;this.tex=texture(cv);
   this.board=new THREE.Mesh(new THREE.PlaneGeometry(BOARD.w,BOARD.h),new THREE.MeshBasicMaterial({map:this.tex,toneMapped:false}));
@@ -28,6 +32,8 @@ export class Scene{
  }
  /** Ставит время суток: название из HOURS или час по часам. Небо темнеет и светлеет плавно, а время всегда идёт только вперёд. */
  clock(time,now){const to=HOURS[named(time)]??+time;if(now||this.hour==null||this.calm){this.hour=this.till=to;this.shine();return}this.till=this.hour+((to-this.hour)%24+24)%24;if(this.till-this.hour>23.5)this.till-=24}
+ /** Ставит камеру. Ниже LOWEST она не опускается, иначе ушла бы под пол. Если тянуть дальше, она остаётся на месте и поднимает взгляд, поэтому видны вершины гор и небо. */
+ aim(){const t=this.ctl.target,see=new THREE.Spherical().setFromVector3(this.rig.position.clone().sub(t)),up=Math.max(0,see.phi-LOWEST);see.phi-=up;this.cam.position.setFromSpherical(see).add(t);this.cam.lookAt(t);this.cam.rotateX(up)}
  /** Свет в цехе и вид за окном в этот час. */
  shine(){const o=outlook(this.hour),q=this.theme.light,[c,p,at]=o.sun,[up,down,air]=o.air;this.out.set(o);this.sun.color.copy(c);this.sun.intensity=p*q.sun;this.sun.position.set(...at).setLength(this.far);this.air.color.copy(up);this.air.groundColor.copy(down);this.air.intensity=air*q.air;this.s.environmentIntensity=q.shine;this.lamps.forEach(l=>l.intensity=26*o.lamps*q.lamp);setLamps(o.lamps,q.lamp);setRays(o.sunAt.y>-.08?o.sunAt:o.moonAt,o.ray[0],o.ray[1]*q.ray)}
  size(){const w=this.el.clientWidth,h=this.el.clientHeight;this.r.setSize(w,h);this.cam.aspect=w/h;this.cam.updateProjectionMatrix();if(this.mode==='all')this.overview(true)}
@@ -35,7 +41,7 @@ export class Scene{
  /** Как далеко отходит камера, чтобы зал поместился в кадр целиком. */
  reach(){const {W,D}=this.L,v=Math.tan(16*Math.PI/180),a=this.cam.aspect;return Math.max((W/2+1)/(v*a)+D*.32,(D*.42+3)/v+4)}
  overview(now){this.mode='all';this.ctl.enabled=true;this.lens(32);const dist=this.ctl.maxDistance=this.reach();this.go(new THREE.Vector3(0,0,this.L.D*.02),dist,new THREE.Vector3(.06,.72,.7).normalize(),now)}
- go(t,dist,dir,now){const p=t.clone().addScaledVector(dir,dist);if(now){this.ctl.target.copy(t);this.cam.position.copy(p);this.ctl.update();this.fly=null}else this.fly={t,p}}
+ go(t,dist,dir,now){const p=t.clone().addScaledVector(dir,dist);if(now){this.ctl.target.copy(t);this.rig.position.copy(p);this.ctl.update();this.fly=null}else this.fly={t,p}}
  look(o){this.mode='follow';this.ctl.enabled=true;this.lens(32);this.follow=o}
  /** Собирает цех по плану из выбранного набора моделей. Одинаковые предметы рисуются разом, поэтому сотня верстаков не тормозит. */
  build(set,sim,theme){
@@ -109,10 +115,10 @@ export class Scene{
   if(this.till!==this.hour){const left=this.till-this.hour;this.hour=left<.04?this.till:this.hour+Math.min(left,dt*(1.2+left*1.5));if(this.hour===this.till)this.hour=this.till%=24;this.shine()}
   if(this.mode==='walk')walk.place(this.cam);else{
    const p=this.mode==='follow'&&this.follow();if(p)this.go(new THREE.Vector3(p.x,1,p.z),this.cam.aspect<.8?15:12.5,new THREE.Vector3(.3,.6,.8).normalize());
-   if(this.fly){const k=1-Math.exp(-3.2*dt);this.ctl.target.lerp(this.fly.t,k);this.cam.position.lerp(this.fly.p,k);if(this.mode!=='follow'&&this.cam.position.distanceTo(this.fly.p)<.05)this.fly=null}
+   if(this.fly){const k=1-Math.exp(-3.2*dt);this.ctl.target.lerp(this.fly.t,k);this.rig.position.lerp(this.fly.p,k);if(this.mode!=='follow'&&this.rig.position.distanceTo(this.fly.p)<.05)this.fly=null}
    this.ctl.update();
    // Точка, вокруг которой крутится камера, остаётся внутри стен, поэтому цех нельзя потерять из виду.
-   const t=this.ctl.target,x=Math.max(-this.L.W/2,Math.min(this.L.W/2,t.x))-t.x,z=Math.max(-this.L.D/2,Math.min(this.L.D/2,t.z))-t.z;t.x+=x;t.z+=z;this.cam.position.x+=x;this.cam.position.z+=z}
+   const t=this.ctl.target,x=Math.max(-this.L.W/2,Math.min(this.L.W/2,t.x))-t.x,z=Math.max(-this.L.D/2,Math.min(this.L.D/2,t.z))-t.z;t.x+=x;t.z+=z;this.rig.position.x+=x;this.rig.position.z+=z;this.aim()}
   const c=this.cam.position,{W,D}=this.L;for(const w of this.walls)w.g.visible=this.mode==='walk'||(w.sx?c.x*w.sx<W/2-.8:c.z*w.sz<D/2-.8);for(const {o,a,b} of this.corners)o.visible=this.walls.some(w=>w.g.visible&&(w.sx?w.sx===a:w.sz===b));this.roof.visible=this.mode==='walk';this.out.follow(this.cam,this.r.getPixelRatio());
   const m=this.marked&&this.parcels[this.marked];this.mark.visible=!!m;const tip=this.signs[this.marked]?.userData.tip;if(m){this.mark.position.copy(tip??m.position);this.mark.position.y+=(tip?.35:.95)+Math.sin(performance.now()/250)*.08}
   this.face();this.r.render(this.s,this.cam)}
