@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {mix,smooth} from './soft.js';
 import {COURSES} from './daytime.js';
-import {LAKE,bearing,calm,dug,hash,noise,ridge} from './land.js';
+import {LAKE,along,bearing,calm,dug,hash,noise,outlined,ridge} from './land.js';
 
 const {PI,abs,atan2,hypot,floor,max,min,tan}=Math;
 /** Высота глаз, от которой отсчитаны углы. */
@@ -68,8 +68,6 @@ const WATER=352;
 const turn=angle=>((angle-bearing(LAKE.x,LAKE.z))*180/PI+WATER+720)%360,around=(x,z)=>turn(bearing(x,z));
 /** Сколько градусов до просвета за озером. */
 const aside=at=>abs((at-WATER+540)%360-180);
-/** Угол линии на этом азимуте. Там, где линии нет, гор тоже нет. */
-const along=(line,at)=>{if(at<line[0][0])return null;for(let i=1;i<line.length;i++)if(at<=line[i][0])return mix(line[i-1][1],line[i][1],(at-line[i-1][0])/(line[i][0]-line[i-1][0]));return null};
 /** Линию горизонта спрашивают для каждой точки земли, поэтому она посчитана заранее через десятую долю градуса. */
 const HORIZON=Float32Array.from({length:3601},(_,i)=>along(SKYLINE,i/10)),skyline=at=>HORIZON[Math.round(at*10)];
 /** Мелкие зубцы скал. */
@@ -113,7 +111,7 @@ const paints=l=>l.map(c=>new THREE.Color(c)),grass=paints(['#86b24e','#7ba545','
 const scree=paints(['#bd9d88','#b0907c','#c7aa95']),brown=paints(['#86705f','#776459','#94796a','#6b5d58']),stone=paints(['#9c7a56','#80623f','#b08c62','#6b523a']),dark=paints(['#4c4b56','#42434f','#55515a','#484650']),gravel=paints(['#a39c95','#948d88','#b1a9a0']),snow=new THREE.Color('#f7faff').multiplyScalar(1.35),glacier=new THREE.Color('#cfe8f8').multiplyScalar(1.3),tint=new THREE.Color();
 const pick=(list,k)=>list[floor(k*(list.length-.01))];
 /** Скалы, которые видны среди снега дальних вершин. Они обведены по фотографиям: у каждой точки азимут и угол, как на линии горизонта. */
-const ROCKS=[
+const outcrop=outlined([
  // Маметовой и Антикайнен.
  [[98.5,4],[99.5,7.5],[101.5,9.5],[105.5,11],[107.6,9],[107,7],[105.8,5.8],[107,4]],[[112.6,11],[118.6,9.5],[118.4,6],[117,4.4],[114.6,5],[113.4,6.6],[112.8,8.4]],[[109.8,6.4],[111.4,7.8],[112.2,6.2],[111.2,4.6]],
  // Отечественной Войны и Маяковский.
@@ -128,11 +126,10 @@ const ROCKS=[
  [[185.4,9.4],[187.2,9.4],[189.4,6.6],[187,6]],[[189.8,6.2],[192,10],[193.4,9],[196.2,6.9],[195.4,4],[190.4,4]],
  // Молодёжный весь укрыт снегом и ледником, только на левом гребне из-под снега выступает небольшая скала.
  [[197.7,6.9],[198,8.2],[199.7,9.5],[199.9,8.4],[199.5,7.2],[198.8,6.8]]
-].map(line=>({line,from:min(...line.map(p=>p[0]))-1,to:max(...line.map(p=>p[0]))+1}));
+]);
 /** Узкий снег в щелях между иглами. */
 const CLEFTS=[[149,5,7.1],[153,5.4,7.6],[155,5.6,8.2]];
-const inside=(line,x,y)=>{let odd=false;for(let i=0,j=line.length-1;i<line.length;j=i++){const [a,b]=line[i],[c,d]=line[j];if(b>y!==d>y&&x<(c-a)*(y-b)/(d-b)+a)odd=!odd}return odd};
-const rocky=(at,up)=>ROCKS.some(({line,from,to})=>at>from&&at<to&&inside(line,at,up))&&!CLEFTS.some(([a,low,high])=>abs(at-a)<.6&&up>low&&up<high);
+const rocky=(at,up)=>outcrop(at,up)&&!CLEFTS.some(([a,low,high])=>abs(at-a)<.6&&up>low&&up<high);
 /** До какой доли склона растёт трава. Западный склон зелёный почти доверху, а восточный каменистый. */
 const green=at=>mix(mix(.33,.86,smooth(88,125,at)),.66,smooth(214,240,at))+.3*smooth(40,14,at)+.25*smooth(318,335,at)+vale(at);
 /** Серая морена, которая спускается от ледника к цеху. */

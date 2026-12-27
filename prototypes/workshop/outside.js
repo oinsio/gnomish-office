@@ -3,7 +3,7 @@
 // Гор несколько, и человек выбирает их в настройках. Горы отличаются высотой земли, красками, лесом, цветом воды и тем, где летают облака и дирижабль, а деревня, мельница и озеро стоят на одних и тех же местах.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {dice,mix,smooth} from './soft.js';import {LAKE,MILL,VILLAGE,bearing,calm,hash,inLake,noise} from './land.js';import {valley} from './valley.js';import {mynzhilki} from './mynzhilki.js';
+import {dice,mix,smooth} from './soft.js';import {LAKE,MILL,VILLAGE,bearing,calm,hash,inLake,noise} from './land.js';import {valley} from './valley.js';import {mynzhilki} from './mynzhilki.js';import {almaty} from './almaty.js';
 
 const {PI,sin,cos,max,min,abs,hypot,floor}=Math,TURN=2*PI;
 /** Пол цеха выше земли, поэтому у двери есть ступени. */
@@ -14,7 +14,7 @@ const SKY=300;
 /** Свет неба днём. С ним сравнивают свет в другие часы. */
 const NOON=new THREE.Color('#a9c4dd');
 /** Какие горы можно выбрать. Новые горы — это один файл и одно имя здесь. */
-export const MOUNTAINS={valley,mynzhilki};
+export const MOUNTAINS={valley,mynzhilki,almaty};
 
 // ─── Краски ───
 const LIGHT=`uniform vec3 sunDir,sunCol,above,below,haze;`;
@@ -113,10 +113,14 @@ const AROUND=Array.from({length:8},(_,i)=>[sin(i*PI/4),-cos(i*PI/4)]),rooted=(la
 /** Просвет между цехом и озером, чтобы воду было видно: 1 — посередине просвета, 0 — в стороне от него. */
 const toLake=(x,z)=>1-smooth(.12,.42,abs(bearing(x,z)-.12));
 /** Лес: ёлки и круглые деревья. Там, где у гор есть своя арча, она растёт вместо круглых деревьев и ещё пятнами по склонам. Больше TREES деревьев не сажаем, чтобы цех не тормозил. */
-const TREES=972,forest=({height,wood:{pines,squeeze,grows,archa}},land)=>{const r=dice(17),low=dice(23),out=[];for(let i=0,trees=0;trees<TREES&&i<2600;i++){const a=r()*TURN,d=CLEARING+4+r()**1.25*100,x=sin(a)*d,z=-cos(a)*d,open=toLake(x,z),thick=noise(x*.045,z*.045,12);if(inLake(x,z)<1.3||calm(x,z)<.35||r()>smooth(.28,.6,thick)*mix(1,.16,open)||open>.5&&d<84)continue;
-  const y=height(x,z);if(!grows(x,y,z))continue;const spruce=r()<pines,tree=(spruce?pine:leafy)(r,d<92);trees++;if(spruce&&squeeze)tree.forEach(g=>g.scale(...squeeze));const pose={turn:r()*TURN,size:mix(.8,1.2,r())},spot=rooted(land,x,z);if(spot)out.push(...(archa&&!spruce?thicket(low,land,...spot,mix(2,4,low())):placed(tree,spot[0],land(...spot).y-.1,spot[1],pose)))}
+const TREES=972,forest=({height,wood:{pines,squeeze,grows,archa,size=1}},land)=>{const r=dice(17),low=dice(23),out=[];for(let i=0,trees=0;trees<TREES&&i<2600;i++){const a=r()*TURN,d=CLEARING+4+r()**1.25*100,x=sin(a)*d,z=-cos(a)*d,open=toLake(x,z),thick=noise(x*.045,z*.045,12);if(inLake(x,z)<1.3||calm(x,z)<.35||r()>smooth(.28,.6,thick)*mix(1,.16,open)||open>.5&&d<84)continue;
+  const y=height(x,z);if(!grows(x,y,z))continue;const spruce=r()<pines,tree=(spruce?pine:leafy)(r,d<92);trees++;if(spruce&&squeeze)tree.forEach(g=>g.scale(...squeeze));const pose={turn:r()*TURN,size:size*mix(.8,1.2,r())},spot=rooted(land,x,z);if(spot)out.push(...(archa&&!spruce?thicket(low,land,...spot,mix(2,4,low())):placed(tree,spot[0],land(...spot).y-.1,spot[1],pose)))}
  for(let i=0;archa&&i<520;i++){const a=low()*TURN,d=CLEARING+4+low()*96,x=sin(a)*d,z=-cos(a)*d;if(calm(x,z)>.35&&!(toLake(x,z)>.3&&d<98)&&low()<archa(x,z))out.push(...thicket(low,land,x,z,mix(2.5,7,low())))}return out};
 
+/** Ельник на дальних склонах: издалека ели сливаются, поэтому каждая из них — один маленький конус. Где он растёт, говорит slopes в файле гор. */
+const SPRUCES=6400,spruces=({wood:{slopes}},land)=>{const r=dice(41),out=[];for(let i=0;slopes&&i<40000&&out.length<SPRUCES;i++){const a=r()*TURN,d=mix(126,236,r()),x=sin(a)*d,z=-cos(a)*d,{y,grass}=land(x,z);if(grass&&slopes(x,y,z)){const h=mix(1.7,3,r());out.push(tinted(cone(h*.3,h,4).rotateY(r()*3).translate(x,y-.3,z),shade(['#1f5140','#28603f','#1a4639'][i%3],mix(.85,1.2,r()))))}}return out};
+/** Телебашня на Кок-Тобе: бетонный ствол, две площадки и красно-белая мачта. */
+const tower=()=>[tinted(tube(.42,.62,7.4,8),'#cfc3b2'),tinted(tube(.95,.6,.5,10,4.3),'#e6ddcf'),tinted(tube(.95,.95,.35,10,4.8),'#8f8a88'),tinted(tube(1.05,.6,.5,10,6.9),'#e6ddcf'),tinted(tube(1.05,1.05,.4,10,7.4),'#8f8a88'),...[0,1,2,3,4].map(i=>tinted(tube(.2-i*.035,.235-i*.035,1.15,6,7.8+i*1.15),i%2?'#f0ebe2':'#c8452f'))];
 /** Домик гномов: круглые стены, высокая шапка крыши, труба и окна, которые вечером светятся. */
 const house=(r,big=1)=>{const w=mix(1.9,2.7,r())*big,h=mix(2,2.9,r())*big,roof=['#b5452f','#c26a2c','#2f7d7a','#7a4f9a','#a8622a'][floor(r()*5)],wall=['#f0e0bf','#e8d2a8','#f3e8d2'][floor(r()*3)],n=10,out=[tinted(tube(w*.94,w,h,n),wall),tinted(tube(w*1.02,w*1.06,h*.16,n),'#8f7f78'),tinted(cone(w*1.42,w*1.75,n,h*.93),roof),tinted(cone(w*.62,w*.95,n,h*.93+w*.98),shade(roof,1.18)),tinted(tube(.2*big,.24*big,w*1.2,6).translate(w*.72,h+w*.35,0),'#6b5a58'),tinted(cube(.9*big,1.5*big,.2,0,0,w*.96),'#7a4a2a')];
  for(let i=1;i<5;i++)out.push(tinted(cube(.62*big,.72*big,.2,0,h*.4,w*.95).rotateY(i*TURN/5),'#6f5a3c',1));return out};
@@ -161,7 +165,7 @@ export class Outside{
   far.position.y=GROUND;this.lawn=new THREE.Group();this.lawn.position.y=GROUND;g.add(this.sky,far,this.lawn);g.traverse(o=>o.frustumCulled=false);this.time=40;this.built={};this.lane=128;this.live(0);
  }
  /** Показывает выбранные горы. Каждые горы строятся один раз, когда их выбрали впервые, поэтому переключать их можно сразу. */
- show(name){const m=MOUNTAINS[name]??MOUNTAINS.valley;if(!this.built[name]){const earth=overgrow(ground(m),m.patch??0),at=surface(earth),hill=at(MILL.x,MILL.z).y,g=this.built[name]=new THREE.Mesh(mergeGeometries([earth,...forest(m,at),...village(m,at),...placed(mill(),MILL.x,hill-.3,MILL.z,{turn:-.75})]),land);g.userData.hill=hill;g.frustumCulled=false;this.far.add(g)}
+ show(name){const m=MOUNTAINS[name]??MOUNTAINS.valley;if(!this.built[name]){const earth=overgrow(ground(m),m.patch??0),at=surface(earth),hill=at(MILL.x,MILL.z).y,g=this.built[name]=new THREE.Mesh(mergeGeometries([earth,...forest(m,at),...spruces(m,at),...(m.tower?placed(tower(),m.tower.x,at(m.tower.x,m.tower.z).y-.3,m.tower.z):[]),...village(m,at),...placed(mill(),MILL.x,hill-.3,MILL.z,{turn:-.75})]),land);g.userData.hill=hill;g.frustumCulled=false;this.far.add(g)}
   for(const [n,g] of Object.entries(this.built))g.visible=n===name;this.arm.position.set(MILL.x-sin(.75)*2.6,this.built[name].userData.hill+8.6,MILL.z+cos(.75)*2.6);this.water=m.water;waterPaint.uniforms.mirror.value=m.water.mirror;SHARED.veil.value=m.veil;this.puffs.position.y=m.air.clouds;this.lane=m.air.ship;this.course=m.course}
  /** Готовит пейзаж к залу: растягивает его, чтобы камера не упёрлась в лес, и заново строит двор. */
  fit({W,D,door},reach){const k=this.stretch=max(1,reach/CLEARING);this.far.scale.setScalar(k);SHARED.stretch.value=k;SHARED.hall.value.set(W/2+.3,D/2+.3);this.lawn.children.forEach(o=>o.geometry.dispose());this.lawn.clear();this.lawn.add(new THREE.Mesh(yard({W,D,door,stretch:k}),land));return 2*SKY*k}
