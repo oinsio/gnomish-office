@@ -1,50 +1,48 @@
 import { expect } from "@playwright/test";
+import { inAttempt } from "../journal-times.ts";
 import { type CheckedWork, Given, Then, When, type WorkAtStage } from "../scenario-test.ts";
-
-/** Без слов о попытке речь идёт о попытке 0. */
-const firstAttempt = (work: WorkAtStage, attempt = 0) => ({ ...work, attempt });
 
 Given(
   "в текстовом журнале фабрики {value} записано, что проверка {checkedWork} началась",
   ({ factoryLogs }, name: string, { check, ...work }: CheckedWork) =>
-    factoryLogs.startCheck(name, firstAttempt(work), check),
+    factoryLogs.startCheck(name, inAttempt(work), check),
 );
 
 Given(
   "в текстовом журнале фабрики {value} записано, что проверка {checkedWork} началась в попытке {value}",
   ({ factoryLogs }, name: string, { check, ...work }: CheckedWork, attempt: string) =>
-    factoryLogs.startCheck(name, firstAttempt(work, Number(attempt)), check),
+    factoryLogs.startCheck(name, inAttempt(work, attempt), check),
 );
 
 Given(
   "в текстовом журнале фабрики {value} записано, что проверка {checkedWork} закончилась словом {value}",
   ({ factoryLogs }, name: string, { check, ...work }: CheckedWork, word: string) =>
-    factoryLogs.finishCheck(name, firstAttempt(work), { name: check, word }),
+    factoryLogs.finishCheck(name, inAttempt(work), { name: check, word }),
 );
 
 Given(
   "в текстовом журнале фабрики {value} записано, что проверка {checkedWork} закончилась словом {value}, и она только советует",
   ({ factoryLogs }, name: string, { check, ...work }: CheckedWork, word: string) =>
-    factoryLogs.finishCheck(name, firstAttempt(work), { name: check, word, isAdvisory: true }),
+    factoryLogs.finishCheck(name, inAttempt(work), { name: check, word, isAdvisory: true }),
 );
 
 Given(
   "в текстовом журнале фабрики {value} записано, что гном закончил круг работы над задачей {workAtStage} вопросом {text}",
   ({ factoryLogs }, name: string, work: WorkAtStage, question: string) =>
-    factoryLogs.ask(name, firstAttempt(work), question),
+    factoryLogs.ask(name, inAttempt(work), question),
 );
 
 Given(
   "в текстовом журнале фабрики {value} записано, что арбитра спросили о задаче {workAtStage} с итогом {value}",
   ({ factoryLogs }, name: string, work: WorkAtStage, verdict: string) =>
-    factoryLogs.consult(name, firstAttempt(work), verdict),
+    factoryLogs.consult(name, inAttempt(work), verdict),
 );
 
 Given(
   // Попытка в этой фразе стоит там же, где в других стоит название проверки.
   "в текстовом журнале фабрики {value} записано, что гном начал попытку {checkedWork}",
   ({ factoryLogs }, name: string, { check: attempt, ...work }: CheckedWork) =>
-    factoryLogs.startAttempt(name, firstAttempt(work, Number(attempt))),
+    factoryLogs.startAttempt(name, inAttempt(work, attempt)),
 );
 
 Given(
@@ -78,14 +76,14 @@ Given(
 When(
   "фабрика {value} дописывает в текстовый журнал, что проверка {checkedWork} началась",
   ({ factoryLogs }, name: string, { check, ...work }: CheckedWork) =>
-    factoryLogs.startCheck(name, firstAttempt(work), check),
+    factoryLogs.startCheck(name, inAttempt(work), check),
 );
 
 When(
   "фабрика {value} начинает текстовый журнал заново строкой о начале проверки {checkedWork}",
   ({ factoryLogs }, name: string, { check, ...work }: CheckedWork) => {
     expect(factoryLogs.isWritten(name)).toBe(true);
-    factoryLogs.startAnew(name, factoryLogs.startLine(name, firstAttempt(work), check));
+    factoryLogs.startAnew(name, factoryLogs.startLine(name, inAttempt(work), check));
   },
 );
 

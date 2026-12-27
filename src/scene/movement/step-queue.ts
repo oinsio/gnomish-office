@@ -1,6 +1,7 @@
 import type { Spot } from "../plan/floor-plan.ts";
 import { type Character, type Step, StepKind, standAt } from "./character.ts";
 import { isPlayed, play } from "./check-show/check-show.ts";
+import type { Visit } from "./check-show/visit.ts";
 import { arrangeLooseCubes, type CrewHall, liftCube, putCube, seatAt } from "./crew-hall.ts";
 import { distanceBetween, pointBetween } from "./floor/floor-path.ts";
 import { leastGap, moveWalkers, startWalk } from "./walking.ts";
@@ -127,33 +128,35 @@ export function catchUp(hall: CrewHall, character: Character, last: Step) {
 const isLate = ({ steps }: Character) =>
   steps.filter(({ kind }) => kind === StepKind.go).length > mostTrips;
 
-/** Ведёт прыжок. Говорит, приземлился ли персонаж. */
-function jump(character: Character, { spot }: { spot: Spot }, seconds: number): boolean {
+/** Ведёт прыжок к этому месту. */
+function jump(character: Character, { spot }: { spot: Spot }, seconds: number) {
   const passed = character.jumpSeconds ?? 0;
-  const share = Math.min(1, seconds / (jumpLength - passed));
-  character.position = pointBetween(character.position, spot, share);
-  character.jumpSeconds = passed + seconds;
-  return share === 1;
+  const left = jumpLength - passed;
+  character.position = pointBetween(character.position, spot, Math.min(1, seconds / left));
+  character.jumpSeconds = seconds < left ? passed + seconds : jumpLength;
 }
 
-/** Ведёт показы у куба по порядку. Говорит, всё ли показано. */
-function showNext({ visit }: Character, seconds: number): boolean {
-  const { shows = [] } = visit ?? {};
+/** Ведёт показы у куба по порядку. Показанные убирает. */
+function showNext(visit: Visit, seconds: number) {
+  const { shows } = visit;
   const [current] = shows;
-  if (visit) visit.isStarted = true;
+  visit.isStarted = true;
   if (current && !isPlayed(current)) play(current, seconds);
   while (shows[0] && isPlayed(shows[0])) shows.shift();
-  return shows.length === 0;
 }
+
+/** Закончился ли прыжок или показ, который идёт первым в очереди. */
+const isDone = ({ jumpSeconds, visit }: Character, { kind }: Step) =>
+  kind === StepKind.jump ? jumpSeconds === jumpLength : !visit?.shows.length;
 
 /** Ведёт прыжок или показ персонажа это время. */
 function spendTime(hall: CrewHall, character: Character, seconds: number) {
   const [step] = character.steps;
   if (!step || !isLasting(step) || character.walk) return;
   if (mustWait(hall.characters, character, step)) return;
-  const isDone =
-    step.kind === StepKind.jump ? jump(character, step, seconds) : showNext(character, seconds);
-  if (!isDone) return;
+  if (step.kind === StepKind.jump) jump(character, step, seconds);
+  else if (character.visit) showNext(character.visit, seconds);
+  if (!isDone(character, step)) return;
   perform(hall, character, step);
   // Следующий прыжок или показ начинается в тот же миг.
   spendTime(hall, character, 0);

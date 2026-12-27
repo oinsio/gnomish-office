@@ -34,11 +34,9 @@ function watchRole(crew: Crew, wanted: ActorRole, seconds: number) {
   for (let time = 0; time < seconds; time += frame) {
     crew.advance(frame);
     const action = crew.characters().find(({ role }) => role === wanted)?.action ?? "gone";
-    const last = shown.at(-1);
-    if (last?.action === action) last.seconds += frame;
-    else shown.push({ action, seconds: frame });
+    shown.push({ action, seconds: frame });
   }
-  return joinSame(shown.filter((part) => part.seconds > blink));
+  return joinSame(joinSame(shown).filter((part) => part.seconds > blink));
 }
 
 /** Открывает цех с такими участками и обстановкой и даёт тесту самому вести время. */

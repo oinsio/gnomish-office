@@ -129,6 +129,19 @@ describe("Котёнок на верстаке", () => {
     expect(down[0]).toBeGreaterThan(0.9);
     expect(down.at(-1)).toBeLessThan(0.1);
   });
+
+  // Scenario: scene/checkers / Котёнок запрыгивает на верстак
+  test("В прыжке котёнок летит от пола к верстаку равномерно", () => {
+    const hall = openCrew(3, { ...task(), ...oneKitten });
+    hall.learn(task(kittenBusy()));
+    const { kitten: floor = { x: 0, z: 0 }, benchTop = { x: 0, z: 0 } } = benchIn(hall) ?? {};
+    hall.waitUntil(() => (hall.ofRole("kitten")[0]?.support?.share ?? 0) >= 0.5);
+    const { position, support } = hall.ofRole("kitten")[0] ?? {};
+    const share = support?.share ?? 0;
+    expect(share).toBeLessThan(0.6);
+    expect(position?.x).toBeCloseTo(floor.x + (benchTop.x - floor.x) * share);
+    expect(position?.z).toBeCloseTo(floor.z + (benchTop.z - floor.z) * share);
+  });
 });
 
 describe("Показ исхода", () => {

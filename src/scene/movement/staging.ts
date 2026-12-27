@@ -167,7 +167,7 @@ export function stageWorkshop(
     ],
     works: Object.fromEntries(
       working.flatMap(({ task: { taskNumber, work }, place }) =>
-        place && work ? [[taskNumber, work]] : [],
+        place ? [[taskNumber, work]] : [],
       ),
     ),
     withoutPlace: working.filter(({ place }) => !place).map(({ task }) => task.taskNumber),

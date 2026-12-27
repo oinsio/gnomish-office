@@ -11,6 +11,17 @@ const stopReasonByWord = new Map<unknown, StopReason>([
 export const stopReasonNamed = (word: unknown): StopReason | null =>
   stopReasonByWord.get(word) ?? null;
 
+/** Слова фабрики о том, обязательна ли проверка. */
+export const SeverityWord = { advisory: "advisory", blocking: "blocking" } as const;
+
+/** Слова фабрики о видах проверки. */
+export const CheckWord = {
+  judge: "judge",
+  command: "command",
+  builtin: "builtin",
+  external: "external",
+} as const;
+
 const numberSign = "#";
 
 /** Номер стоит после последнего знака `#`: `github:anna/bakery#155`. Без номера годится весь идентификатор. */

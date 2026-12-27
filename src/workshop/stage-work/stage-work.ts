@@ -51,6 +51,12 @@ function nameKeeper(check: KnownCheck, { checks }: Stage): KnownCheck {
   return { ...check, keeper: checks[checkIndex]?.keeper ?? null };
 }
 
+const describeFinished = ({ attempt, keeper, outcome }: KnownCheck): FinishedCheck => ({
+  attempt,
+  keeper,
+  outcome,
+});
+
 /** Пока гном не начал или не продолжил попытку снова, все его проверки составляют одну пачку. */
 type Course = {
   progress: StageProgress;
@@ -148,8 +154,7 @@ export function describeStageWork(
     lastOutcome: knownOutcome(finished.at(-1)?.outcome),
     finishedChecks: timeline
       .filter((observation) => observation.kind === Happening.checkFinished)
-      .map((check) => nameKeeper(check, stage))
-      .map(({ attempt: of, keeper, outcome }) => ({ attempt: of, keeper, outcome })),
+      .map((check) => describeFinished(nameKeeper(check, stage))),
     verdicts: timeline
       .filter((observation) => observation.kind === Happening.arbiterConsulted)
       .map(({ verdict }) => verdict),

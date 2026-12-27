@@ -105,3 +105,15 @@ test("Последнюю страницу закрыли и открыли но�
   watch.follow(factoryList([factory("bakery")]));
   await vi.waitFor(() => expect(second.details).toHaveLength(1));
 });
+
+test("Последнюю страницу закрыли, а конвейер прочитан позже: новая страница не получает старых сведений", async () => {
+  const { watch, openPage } = createWatch();
+  const first = openPage();
+  watch.follow(factoryList([factory("bakery")]));
+  await vi.waitFor(() => expect(first.details).toHaveLength(1));
+  first.close();
+  watch.stop();
+  const second = openPage();
+  watch.acceptPipelines(pipelinesOf([factory("bakery"), knownPipeline(["implement"])]));
+  expect(second.details).toEqual([]);
+});

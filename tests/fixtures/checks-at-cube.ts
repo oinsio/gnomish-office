@@ -67,13 +67,16 @@ export const isAtDeliver = (hall: Hall) =>
 
 export const namesInOrder = (shown: { action: string }[]) => shown.map(({ action }) => action);
 
+/** Девять попыток подряд не прошли проверку котёнка. */
+export const nineRefusals = Array.from({ length: 9 }, (_, attempt) => attempt).flatMap((attempt) =>
+  finished("kitten", ["failed"], attempt),
+);
+
 /** Задачу много раз подряд вернули на доработку, и у куба накопились показы за сто секунд. */
 export function openLate() {
   const hall = openAt({});
-  const attempts = Array.from({ length: 9 }, (_, index) => index);
-  const finishedChecks = attempts.flatMap((attempt) => finished("kitten", ["failed"], attempt));
   const resting = restingOnly({ kitten: 1 });
-  hall.learn({ ...task({ attempt: 9, finishedChecks }), resting });
+  hall.learn({ ...task({ attempt: 9, finishedChecks: nineRefusals }), resting });
   hall.learn({ ...movedOn, resting });
   return hall;
 }

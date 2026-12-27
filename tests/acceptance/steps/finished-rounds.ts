@@ -1,6 +1,5 @@
+import { inAttempt } from "../journal-times.ts";
 import { type CheckedWork, Given, When, type WorkAtStage } from "../scenario-test.ts";
-
-const inAttempt = (work: WorkAtStage, attempt = "0") => ({ ...work, attempt: Number(attempt) });
 
 Given(
   "в журнале фабрики {value} записано, что закончился круг работы над задачей {workAtStage}",

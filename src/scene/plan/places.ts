@@ -13,10 +13,6 @@ export type Places = {
   waitingSpots: number;
 };
 
-/** По месту на каждые `share` задач, но не меньше одного и не больше `most`. */
-const perTasks = (workLimit: WorkLimit, share: number, most: number) =>
-  Math.min(most, Math.ceil(workLimit / share));
-
 function countWorkbenches(stageCount: number, workLimit: WorkLimit): number {
   const spare = 1.25;
   return Math.ceil((workLimit * spare) / stageCount);
@@ -25,7 +21,7 @@ function countWorkbenches(stageCount: number, workLimit: WorkLimit): number {
 function countRestCorners(workLimit: WorkLimit): number {
   const tasksPerCorner = 8;
   const most = 3;
-  return perTasks(workLimit, tasksPerCorner, most);
+  return Math.min(most, Math.ceil(workLimit / tasksPerCorner));
 }
 
 /** Диван на двоих и два кресла. */

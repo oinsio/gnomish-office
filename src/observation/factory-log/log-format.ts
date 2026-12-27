@@ -6,27 +6,31 @@ import {
   Happening,
   type ZonelessObservation,
 } from "../../workshop/task-observation.ts";
-import { taskNumberIn } from "../factory-words/factory-words.ts";
+import { CheckWord, SeverityWord, taskNumberIn } from "../factory-words/factory-words.ts";
 
 /** `2026-12-16 14:28:25,479 [поток] INFO  [taskId=…, stage=…, attempt=0, component=] имя - слова`. */
 const linePattern =
   /^(?<date>\d{4}-\d{2}-\d{2}) (?<time>\S+) .*?\[taskId=(?<taskId>[^,\]]+), stage=(?<stage>[^,\]]+), attempt=(?<attempt>\d+),[^\]]*\] \S+ - (?<words>.*)$/;
 
 const startedPattern = /^check started: (?<name>.*)$/;
-/** Название проверки само может содержать стрелку, поэтому исход стоит после последней. */
+/**
+ * `check finished: command:npm test -> Fail (blocking)`. Название проверки само может содержать
+ * стрелку, поэтому исход стоит после последней.
+ */
 const finishedPattern = /^check finished: (?<name>.*) -> (?<word>\w+)(?: \((?<severity>\w+)\))?$/;
+/** `arbiter consulted: task=…, stage=…, round=0, verdict=cannot-decide, author=claude`. */
 const consultedPattern = /^arbiter consulted: .*?\bverdict=(?<verdict>[\w-]+)/;
+/** `round finished: tokens={…}, summary={"outcome":"decision_request",…}`. */
 const roundPattern = /^round finished: .*?\bsummary=(?<summary>.*)$/;
 const attemptPattern = /^attempt started\b/;
 
 const question = '"outcome":"decision_request"';
-const advisory = "advisory";
 
 const keepers = new Map<string | undefined, CheckKeeper>([
-  ["command", CheckKeeper.kitten],
-  ["builtin", CheckKeeper.kitten],
-  ["external", CheckKeeper.kitten],
-  ["judge", CheckKeeper.judge],
+  [CheckWord.command, CheckKeeper.kitten],
+  [CheckWord.builtin, CheckKeeper.kitten],
+  [CheckWord.external, CheckKeeper.kitten],
+  [CheckWord.judge, CheckKeeper.judge],
 ]);
 const outcomes = new Map<string | undefined, CheckOutcome>([
   ["Pass", CheckOutcome.passed],
@@ -52,7 +56,7 @@ function readCheck(words: string) {
     keeper: keeperOf(finished.name),
     checkIndex: null,
     outcome: outcomes.get(finished.word) ?? CheckOutcome.unknown,
-    isAdvisory: finished.severity === advisory,
+    isAdvisory: finished.severity === SeverityWord.advisory,
   };
 }
 

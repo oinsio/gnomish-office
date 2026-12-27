@@ -50,10 +50,15 @@ export function followFile(
 ) {
   let progress: Progress | undefined;
 
+  /** С какого байта читать в этот раз. */
+  async function findPosition(file: FileHandle, size: number): Promise<number> {
+    if (!progress) return findStart(file, size, tailBytes);
+    return (await isStartedAnew(file, progress)) ? 0 : progress.position;
+  }
+
   async function readAdded(file: FileHandle) {
     const { size } = await file.stat();
-    let position = progress?.position ?? (await findStart(file, size, tailBytes));
-    if (progress && (await isStartedAnew(file, progress))) position = 0;
+    const position = await findPosition(file, size);
     const added = await readBytes(file, position, size);
     const wholeLines = added.subarray(0, added.lastIndexOf(lineEnd) + 1);
     if (wholeLines.length > 0) {

@@ -1,5 +1,5 @@
 import { Temporal } from "../../shared/clock.ts";
-import type { TaskObservation } from "../../workshop/task-observation.ts";
+import { isTimed, type TaskObservation } from "../../workshop/task-observation.ts";
 
 type Followed = {
   observations: TaskObservation[];
@@ -24,7 +24,7 @@ export function createObservedWork() {
     if (!followed) return;
     followed.observations = followed.observations.filter(
       (observation) =>
-        !("at" in observation) || Temporal.Instant.compare(observation.at, finishedAt) > 0,
+        !isTimed(observation) || Temporal.Instant.compare(observation.at, finishedAt) > 0,
     );
   }
 

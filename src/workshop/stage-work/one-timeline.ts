@@ -1,6 +1,7 @@
 import type { Temporal } from "../../shared/clock.ts";
 import {
   Happening,
+  isTimed,
   type ObservedCheck,
   type TaskObservation,
   type TimedObservation,
@@ -14,9 +15,6 @@ const sameEventMs = 1000;
 
 /** Наблюдение и его время в миллисекундах. У времени без пояса это миллисекунды по местным часам. */
 type Clocked<Observation> = { observation: Observation; ms: number };
-
-const isTimed = (observation: TaskObservation): observation is TimedObservation =>
-  "at" in observation;
 
 const localMs = (time: Temporal.PlainDateTime) => time.toZonedDateTime("UTC").epochMilliseconds;
 
@@ -33,7 +31,7 @@ function clockZoneless(observations: readonly ZonelessObservation[]) {
     .sort(byTime);
 }
 
-/** О разном эти наблюдения или, возможно, об одном и том же. Время здесь не сравнивается. */
+/** Могут ли две записи говорить об одном и том же событии. Время здесь не сравнивается. */
 function mayBeSame(zoneless: ZonelessObservation, timed: TimedObservation): boolean {
   const isAlike =
     zoneless.kind === timed.kind ||

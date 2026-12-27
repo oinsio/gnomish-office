@@ -60,12 +60,12 @@ function describeFactory(
 /** Рассылает страницам сведения о фабриках. Ход этапов в них зависит ещё и от конвейеров. */
 function createNews({ details, pipelines }: Surroundings["pages"], observedSince: string) {
   let reading: DetailsReading | undefined;
-  let known: Pipelines | undefined;
+  let knownPipelines: Pipelines | undefined;
 
   function tellDetails() {
     if (!reading) return;
     details.publish({
-      factories: reading.factories.map((read) => describeFactory(read, known)),
+      factories: reading.factories.map((read) => describeFactory(read, knownPipelines)),
       brokenExecutablesFile: reading.brokenFile,
       observedSince,
     });
@@ -78,7 +78,7 @@ function createNews({ details, pipelines }: Surroundings["pages"], observedSince
 
   /** Страница узнаёт ход этапов раньше конвейера, иначе проверяющие вошли бы в цех при ней. */
   function acceptPipelines(next: Pipelines) {
-    known = next;
+    knownPipelines = next;
     tellDetails();
     pipelines.publish(next);
   }
@@ -87,7 +87,7 @@ function createNews({ details, pipelines }: Surroundings["pages"], observedSince
     reading = undefined;
   }
 
-  return { acceptReading, acceptPipelines, forget };
+  return { acceptReading, acceptPipelines, lastReading: () => reading, forget };
 }
 
 /** Читает о фабриках, пока есть открытые страницы, и сообщает страницам, что узнало. */
@@ -101,10 +101,8 @@ export function createFactoryWatch(surroundings: Surroundings) {
   );
   const news = createNews(pages, clock.now().toString());
   let factories: readonly Factory[] = [];
-  let lastReading: DetailsReading | undefined;
 
   function accept(reading: DetailsReading) {
-    lastReading = reading;
     reading.factories.forEach(forgetFinishedWork);
     news.acceptReading(reading);
     pipelines.follow(reading.factories);
@@ -113,9 +111,10 @@ export function createFactoryWatch(surroundings: Surroundings) {
 
   /** Говорит, о каких фабриках узнавать задачи. Чаще всего о тех, которые открыты на страницах. */
   function followAwaiting() {
-    if (!lastReading) return;
+    const reading = news.lastReading();
+    if (!reading) return;
     awaiting.follow(
-      lastReading.factories.map((read) => ({
+      reading.factories.map((read) => ({
         ...read,
         taskIds: read.tasksInProgress?.map(({ taskNumber }) => taskNumber),
         isOpen: pages.isOpenSomewhere(read.factory),
@@ -136,7 +135,6 @@ export function createFactoryWatch(surroundings: Surroundings) {
     awaiting.stop();
     pipelines.stop();
     factories = [];
-    lastReading = undefined;
     news.forget();
   }
 

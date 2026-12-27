@@ -72,14 +72,13 @@ function placeAtStations(tasks: readonly FollowedTask[], { stages }: Pipeline) {
   for (const { work, ...task } of tasks.toSorted(byTaskNumber)) {
     const stationIndex = stages.findIndex(({ name }) => name === task.stage);
     const stage = stages[stationIndex];
-    if (!stage) offPipelineTasks.push(task);
+    if (!stage) {
+      offPipelineTasks.push(task);
+      continue;
+    }
     // Конвейер на странице бывает новее хода этапа. Тогда о проверках ещё ничего не известно.
-    else
-      tasksAtStations.push({
-        ...task,
-        stationIndex,
-        work: work ?? describeStageWork(task, stage, []),
-      });
+    const knownWork = work ?? describeStageWork(task, stage, []);
+    tasksAtStations.push({ ...task, stationIndex, work: knownWork });
   }
   return { tasksAtStations, offPipelineTasks };
 }

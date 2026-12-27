@@ -14,13 +14,10 @@ function countLag({ characters }: CrewHall, seconds: number) {
 /** Делает все шаги персонажа сразу. Того, кто ещё нужен у куба, оставляет за показом. */
 function hurry(hall: CrewHall, character: Character) {
   const isNeeded = character.visit !== undefined && character.visit.shows.length > 0;
-  const steps = isNeeded
-    ? character.steps.slice(
-        0,
-        character.steps.findIndex(({ kind }) => kind === StepKind.show),
-      )
-    : character.steps;
-  const last = steps.at(-1);
+  const { steps } = character;
+  const last = isNeeded
+    ? steps[steps.findIndex(({ kind }) => kind === StepKind.show) - 1]
+    : steps.at(-1);
   if (last) catchUp(hall, character, last);
 }
 

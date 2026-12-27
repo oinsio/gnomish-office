@@ -23,8 +23,13 @@ export function createStatusReading(clock: Clock) {
   return async (factory: Factory): Promise<StatusReading> => {
     const read = await readSnapshot(snapshotFile(factory));
     const snapshot = typeof read === "string" ? translateSnapshot(read) : read;
-    const { tasksInProgress, slotCount } = "reason" in snapshot ? nothingRecorded : snapshot;
-    const writtenAt = "reason" in snapshot ? null : snapshot.writtenAt.toString();
-    return { report: reportStatus(snapshot, clock.now()), tasksInProgress, slotCount, writtenAt };
+    const known = "reason" in snapshot ? undefined : snapshot;
+    const { tasksInProgress, slotCount } = known ?? nothingRecorded;
+    return {
+      report: reportStatus(snapshot, clock.now()),
+      tasksInProgress,
+      slotCount,
+      writtenAt: known?.writtenAt.toString() ?? null,
+    };
   };
 }

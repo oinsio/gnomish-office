@@ -1,3 +1,4 @@
+import type { StageWork } from "../../../workshop/stage-progress.ts";
 import type { FloorPlan } from "../../plan/floor-plan.ts";
 import { actorRoles } from "../../roles.ts";
 import { addSteps, type Character, keyOfTask, keyOfVisitSpot, StepKind } from "../character.ts";
@@ -75,31 +76,32 @@ function findKnownRounds(
   return isSamePlace(before.place, place) ? roundsOf(work, role) : [];
 }
 
-/** Новые сведения о кубе: продолжает показ, который у него идёт, или зовёт персонажа. */
+/** Продолжает показ, который персонаж этой роли ведёт у куба, или зовёт к кубу персонажа. */
+function showAtCube(
+  change: Change,
+  { taskNumber, place }: StagedCube,
+  role: VisitorRole,
+  shows: CheckShow[],
+) {
+  const visitor = visitorsIn(change.hall).find(
+    (character) => character.role === role && isAtSameCube(character.visit, taskNumber, place),
+  );
+  if (visitor) {
+    addShows(visitor.visit, shows);
+    repeatShow(change, visitor);
+  } else {
+    startVisit(change, { role, taskNumber, place, shows, isStarted: false });
+  }
+}
+
+/** Показывает у куба то, чего раньше о нём не знали. */
 function followCube(change: Change, cube: StagedCube, previous: Staging) {
-  const { staging } = change.hall;
-  const work = staging.works[cube.taskNumber];
+  const work = change.hall.staging.works[cube.taskNumber];
   if (!work) return;
   for (const role of visitorRoles) {
     const rounds = roundsOf(work, role);
     const shows = findNewShows(role, rounds, findKnownRounds(cube, previous, { role, rounds }));
-    if (shows.length === 0) continue;
-    const visitor = visitorsIn(change.hall).find(
-      (character) =>
-        character.role === role && isAtSameCube(character.visit, cube.taskNumber, cube.place),
-    );
-    if (visitor) {
-      addShows(visitor.visit, shows);
-      repeatShow(change, visitor);
-    } else {
-      startVisit(change, {
-        role,
-        taskNumber: cube.taskNumber,
-        place: cube.place,
-        shows,
-        isStarted: false,
-      });
-    }
+    if (shows.length > 0) showAtCube(change, cube, role, shows);
   }
 }
 
@@ -107,13 +109,18 @@ function followCube(change: Change, cube: StagedCube, previous: Staging) {
 const isFreeToLeave = (visitor: Character) =>
   !visitor.isOnBench && visitor.jumpSeconds === undefined && hasShowAhead(visitor);
 
+/** Персонажу больше нечего делать у куба. */
+function endVisit({ free }: Change, visitor: Character) {
+  visitor.visit = undefined;
+  free.push(visitor);
+}
+
 /** Показывать больше нечего, и персонаж разворачивается по дороге к кубу. */
 function cancelVisit(change: Change, visitor: Character) {
   const [first] = visitor.steps;
   visitor.steps = first?.kind === StepKind.enter || first?.kind === StepKind.rise ? [first] : [];
   visitor.walk = undefined;
-  visitor.visit = undefined;
-  change.free.push(visitor);
+  endVisit(change, visitor);
 }
 
 /** Передаёт новые сведения тем, кто уже у кубов. Если куб по данным уже не здесь, всё кончилось. */
@@ -141,32 +148,42 @@ export function releaseVisitors(hall: CrewHall) {
   const done = visitorsIn(hall).filter(({ steps }) => steps.length === 0);
   if (done.length === 0) return;
   const change = startChange(hall);
-  for (const visitor of done) {
-    Object.assign(visitor, { visit: undefined });
-    change.free.push(visitor);
-  }
+  for (const visitor of done) endVisit(change, visitor);
   for (const role of actorRoles) balanceResting(change, role);
+}
+
+/** Показы, которые по данным ещё идут. Исходы, известные до входа, в них уже не новость. */
+const findCurrentShows = (work: StageWork, role: VisitorRole): CheckShow[] =>
+  roundsOf(work, role)
+    .filter(({ isOver }) => !isOver)
+    .map((round) => createShow(role, round, round.outcomes.length));
+
+/** Персонаж, который уже стоит у куба и показывает. */
+function createVisitor(change: Change, visit: Visit): Character {
+  const { hall } = change;
+  const { floor, benchTop } = visitSpots(visit, hall.plan);
+  const { show, jumpDown } = comeSteps(visit, hall.plan);
+  const visitor = createAt(hall, visit.role, benchTop ?? floor);
+  visitor.visit = visit;
+  visitor.isOnBench = benchTop !== undefined;
+  // Персонаж уже на верстаке, поэтому из дороги к показу остаётся только сам показ.
+  addSteps(visitor, orderOf(change, Phase.settle), [...show.slice(-1), ...jumpDown]);
+  return visitor;
 }
 
 // Requirement: scene/checkers / Проверяющие на местах при входе
 /** Проверяющие и арбитры, которые по данным стоят у кубов. Всё, что кончилось раньше, не показано. */
 export function placeVisitors(hall: CrewHall): Character[] {
-  const { staging, plan } = hall;
+  const { cubes, works } = hall.staging;
   const change = startChange(hall);
-  const placeOne = ({ taskNumber, place }: StagedCube, role: VisitorRole): Character[] => {
-    const work = staging.works[taskNumber];
-    const shows: CheckShow[] = (work ? roundsOf(work, role) : [])
-      .filter(({ isOver }) => !isOver)
-      .map((round) => createShow(role, round, round.outcomes.length));
-    if (shows.length === 0) return [];
-    const visit = { role, taskNumber, place, shows, isStarted: true };
-    const { floor, benchTop } = visitSpots(visit, plan);
-    const { show, jumpDown } = comeSteps(visit, plan);
-    const visitor = createAt(hall, role, benchTop ?? floor);
-    visitor.visit = visit;
-    visitor.isOnBench = benchTop !== undefined;
-    addSteps(visitor, orderOf(change, Phase.settle), [...show.slice(-1), ...jumpDown]);
-    return [visitor];
-  };
-  return staging.cubes.flatMap((cube) => visitorRoles.flatMap((role) => placeOne(cube, role)));
+  const visits = cubes.flatMap(({ taskNumber, place }) =>
+    visitorRoles.map((role): Visit => {
+      const work = works[taskNumber];
+      const shows = work ? findCurrentShows(work, role) : [];
+      return { role, taskNumber, place, shows, isStarted: true };
+    }),
+  );
+  return visits
+    .filter(({ shows }) => shows.length > 0)
+    .map((visit) => createVisitor(change, visit));
 }

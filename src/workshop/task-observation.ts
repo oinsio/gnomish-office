@@ -59,3 +59,6 @@ export type ZonelessObservation = WorkAddress & Fact & { localTime: Temporal.Pla
 
 /** Один установленный факт о работе над задачей. */
 export type TaskObservation = TimedObservation | ZonelessObservation;
+
+export const isTimed = (observation: TaskObservation): observation is TimedObservation =>
+  "at" in observation;

@@ -3,6 +3,12 @@ const hourMs = 3_600_000;
 /** Проверка, о которой фабрика пишет в двух журналах. */
 export type WrittenWork = { taskId: string; stage: string; attempt: number };
 
+/** Работа над задачей в этой попытке. Без слов о попытке речь идёт о попытке 0. */
+export const inAttempt = (work: Omit<WrittenWork, "attempt">, attempt = "0"): WrittenWork => ({
+  ...work,
+  attempt: Number(attempt),
+});
+
 const keyOf = ({ taskId, stage, attempt }: WrittenWork) => `${taskId} ${stage} ${attempt}`;
 
 /** Время записей в журналах фабрик. Обе записи об одной проверке фабрика делает одновременно. */

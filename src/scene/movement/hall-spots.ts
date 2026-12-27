@@ -46,24 +46,28 @@ export function spotBeside(place: CubeSpot, plan: FloorPlan): Spot {
   return gnomes[level] ?? gnomes[0];
 }
 
+/** Место куба, у которого проверяют. Проверяют только на участке. */
+function findCheckedPlace(place: CubeSpot, { stations }: FloorPlan): CheckedPlace | BenchPlace {
+  const station = isAtStation(place) ? stations[place.stationIndex] : undefined;
+  const places = place.kind === PlaceKind.bench ? station?.benches : station?.floorSeats;
+  const found = places?.[place.index];
+  if (!found) {
+    throw new Error(`Проверять можно только на участке, а не здесь: ${JSON.stringify(place)}`);
+  }
+  return found;
+}
+
 type VisitSpots = { floor: Spot; benchTop: Spot | undefined };
 
 // Requirement: scene/checkers / Котёнок на верстаке
 /** Где у куба стоит котёнок, судья или арбитр. На верстак запрыгивает только котёнок. */
 export function visitSpots(
   { role, place }: { role: ActorRole; place: CubeSpot },
-  { stations }: FloorPlan,
+  plan: FloorPlan,
 ): VisitSpots {
-  const station = isAtStation(place) ? stations[place.stationIndex] : undefined;
-  const isBench = place.kind === PlaceKind.bench;
-  const places: (CheckedPlace & Partial<BenchPlace>)[] | undefined = isBench
-    ? station?.benches
-    : station?.floorSeats;
-  const found = places?.[place.index];
-  if (!found)
-    throw new Error(`Проверять можно только на участке, а не здесь: ${JSON.stringify(place)}`);
+  const found = findCheckedPlace(place, plan);
   if (role !== Role.kitten) return { floor: found.guest, benchTop: undefined };
-  return { floor: found.kitten, benchTop: found.benchTop };
+  return { floor: found.kitten, benchTop: "benchTop" in found ? found.benchTop : undefined };
 }
 
 /** Где на полу стоит куб и сколько кубов под ним. */
