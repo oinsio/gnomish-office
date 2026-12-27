@@ -23,8 +23,15 @@ const ease=k=>{const t=Math.max(0,Math.min(1,k));return t*t*(3-2*t)};
 const mix=(a,b,k)=>Array.isArray(a)?a.map((v,i)=>mix(v,b[i],k)):typeof a==='number'?a+(b-a)*k:typeof a==='string'?new THREE.Color(a).lerp(new THREE.Color(b),k):Object.fromEntries(Object.keys(a).map(q=>[q,mix(a[q],b[q],k)]));
 /** Куда смотрит светило: right — вправо от середины дальней стены, up — над горизонтом, в градусах. */
 const toward=(right,up)=>{const a=right*Math.PI/180,b=up*Math.PI/180;return new THREE.Vector3(Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b))};
-/** Путь светила по небу. Он невысокий: иначе солнца не видно ни из окон, ни поверх стен. */
-const path=(hour,from,to)=>{const t=(hour-from)/(to-from);return t<0||t>1?toward(t<0?-32:32,-8):toward(-32+64*t,-4+11.6*Math.sin(t*Math.PI)**.6)};
+/** Как солнце и луна ходят по небу. at получает долю пути от восхода до заката и возвращает направление вправо от дальней стены и высоту, в градусах.
+ * side меняет стороны у света, который падает в цех: он должен идти оттуда же, где солнце. spread говорит, во сколько раз сильнее солнца поворачиваются пятна света из окон. */
+export const COURSES={
+ // Невысоко за дальней стеной: иначе солнца не видно ни из окон, ни поверх стен.
+ ahead:{at:t=>[-32+64*t,-4+11.6*Math.sin(t*Math.PI)**.6],side:1,spread:1.6},
+ // По сторонам света, если дальняя стена смотрит на север: восход справа, полдень за спиной, закат слева.
+ compass:{at:t=>[95+180*t,-4+28*Math.sin(t*Math.PI)],side:-1,spread:1}};
+const path=(course,hour,from,to)=>{const t=(hour-from)/(to-from),[right,up]=course.at(Math.max(0,Math.min(1,t)));return toward(right,t<0||t>1?-8:up)};
 /** Как выглядит этот час: краски неба, земли и света и места солнца и луны. */
-export const outlook=hour=>{const h=(hour%24+24)%24,turn=TURNS.find(([a,b])=>h>=a&&h<b),steady=TURNS.findLast(([,b])=>h>=b)?.[3]??'night',[a,b,x,y]=turn??[0,1,steady,steady];
- return {hour:h,...mix(TIMES[x],TIMES[y],turn?ease((h-a)/(b-a)):0),sunAt:path(h,5.4,22),moonAt:path(h<12?h+24:h,21.4,30.6)}};
+export const outlook=(hour,course)=>{const h=(hour%24+24)%24,turn=TURNS.find(([a,b])=>h>=a&&h<b),steady=TURNS.findLast(([,b])=>h>=b)?.[3]??'night',[a,b,x,y]=turn??[0,1,steady,steady];
+ const look=mix(TIMES[x],TIMES[y],turn?ease((h-a)/(b-a)):0),[color,power,[right,up,back]]=look.sun;
+ return {hour:h,...look,sun:[color,power,[right*course.side,up,back]],spread:course.spread,sunAt:path(course,h,5.4,22),moonAt:path(course,h<12?h+24:h,21.4,30.6)}};
