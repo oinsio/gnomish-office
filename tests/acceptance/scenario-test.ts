@@ -1,5 +1,6 @@
 import { test as base, createBdd, defineParameterType } from "playwright-bdd";
 import { type CheckedProject, createCheckedProject } from "../fixtures/checked-project.ts";
+import { drawRarely } from "../fixtures/rare-frames.ts";
 import { type Application, createApplication } from "./application.ts";
 import { type CubePoints, createCubePoints } from "./cube-points.ts";
 import { createDevice, type Device } from "./device.ts";
@@ -13,7 +14,6 @@ import { changeFile, createLinkedProject, type LinkedProject } from "./linked-pr
 import { createLocaleChecks, type LocaleChecks } from "./locale-checks.ts";
 import { createPipelineFacts, type PipelineFacts } from "./pipeline-facts.ts";
 import { createProjectPipelines, type ProjectPipelines } from "./project-pipelines.ts";
-import { drawRarely } from "./rare-frames.ts";
 import { type ReceivedMessages, recordMessages } from "./received-messages.ts";
 import { createSavedChoices, type SavedChoices } from "./saved-choices.ts";
 import { createSite, type Site } from "./site.ts";
