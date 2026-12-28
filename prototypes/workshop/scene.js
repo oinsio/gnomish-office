@@ -4,7 +4,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {performer} from './performers.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {make} from './shapes.js';
-import {WORKERS,CATS,CLOCK_PAIR,DECOR} from './catalog.js';import {PLACE} from './moves.js';import {cubeLamps} from './cube.js';import {ui} from './i18n.js';import {setBench} from './brass.js';import {Outside} from './outside.js';import {HOURS,named,outlook} from './daytime.js';import {BAY,DOORWAY,arrowPlate,ceiling,cornerBlock,doorLeaf,foundation,setLamps,setRays,setRoom,windowRays,zoneFloor} from './room.js';import {BOARD,boardFrame,floorSign,stageSign} from './wallware.js';import {beltway,returnTrail} from './belt.js';import {stopSign} from './signs.js';import {stopReason} from './sim.js';import {Ground} from './ground.js';
+import {WORKERS,CATS,CLOCK_PAIR,DECOR} from './catalog.js';import {PLACE} from './moves.js';import {cubeLamps} from './cube.js';import {ui} from './i18n.js';import {setBench} from './brass.js';import {Outside} from './outside.js';import {HOURS,named,outlook} from './daytime.js';import {BAY,DOORWAY,arrowPlate,ceiling,cornerBlock,cornerCover,doorLeaf,foundation,setLamps,setRays,roofing,setOutdoors,setRoom,windowRays,zoneFloor} from './room.js';import {BOARD,boardFrame,floorSign,stageSign} from './wallware.js';import {beltway,returnTrail} from './belt.js';import {stopSign} from './signs.js';import {stopReason} from './sim.js';import {Ground} from './ground.js';
 
 export const COLS=['queue','work','wait','done'];
 const FONT='"Yanone Kaffeesatz",sans-serif',texture=cv=>{const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
@@ -40,7 +40,7 @@ export class Scene{
  /** Показывает за окном выбранные горы. */
  view(mountains){this.out.show(mountains);if(this.theme)this.shine()}
  /** Свет в цехе и вид за окном в этот час. */
- shine(){const o=outlook(this.hour),q=this.theme.light,[c,p,at]=o.sun,[up,down,air]=o.air;this.out.set(o);this.sun.color.copy(c);this.sun.intensity=p*q.sun;this.sun.position.set(...at).setLength(this.far);this.air.color.copy(up);this.air.groundColor.copy(down);this.air.intensity=air*q.air;this.s.environmentIntensity=q.shine;this.lamps.forEach(l=>l.intensity=26*o.lamps*q.lamp);setLamps(o.lamps,q.lamp);setRays(o.sunAt.y>-.08?o.sunAt:o.moonAt,o.ray[0],o.ray[1]*q.ray)}
+ shine(){const o=outlook(this.hour),q=this.theme.light,[c,p,at]=o.sun,[up,down,air]=o.air;this.out.set(o);this.sun.color.copy(c);this.sun.intensity=p*q.sun;this.sun.position.set(...at).setLength(this.far);this.air.color.copy(up);this.air.groundColor.copy(down);this.air.intensity=air*q.air;this.s.environmentIntensity=q.shine;this.lamps.forEach(l=>l.intensity=26*o.lamps*q.lamp);setLamps(o.lamps,q.lamp);setOutdoors(o);setRays(o.sunAt.y>-.08?o.sunAt:o.moonAt,o.ray[0],o.ray[1]*q.ray)}
  size(){const w=this.el.clientWidth,h=this.el.clientHeight;this.r.setSize(w,h);this.cam.aspect=w/h;this.cam.updateProjectionMatrix();if(this.mode==='all')this.overview(true)}
  lens(f){if(this.cam.fov!==f||this.cam.near!==.5){this.cam.fov=f;this.cam.near=.5;this.cam.updateProjectionMatrix()}}
  /** Как далеко отходит камера, чтобы зал поместился в кадр целиком. */
@@ -56,7 +56,7 @@ export class Scene{
   const kits={},kit=role=>kits[role]??=(()=>{const one=(p,into)=>{const o=p.parts?new THREE.Group():p.make?p.make():this.model('props').scene.getObjectByName('prop_'+p.model).clone();if(p.parts)p.parts.forEach(q=>one(q,o));const tint=p.model&&theme.tint[role]||p.tint;if(tint||p.paint)o.traverse(m=>{if(m.isMesh){m.material=m.material.clone();if(p.paint){m.material.map=null;m.material.color.set(theme[p.paint]).multiplyScalar(.75)}else Array.isArray(tint)?m.material.color.setRGB(...tint):m.material.color.set(tint)}});const w=new THREE.Group();w.add(o);w.scale.setScalar(p.scale??1);w.rotation.y=p.yaw??0;w.position.set(...(p.at??[0,0,0]));if(p.model&&/book/.test(p.model))w.position.y+=.25*(p.scale??1);into.add(w)};
    const g=new THREE.Group();one(set.props[role],g);g.updateMatrixWorld(true);const list=[];g.traverse(m=>m.isMesh&&list.push(m));return list})();
   // На что можно встать на прогулке. Высоты снимаются с моделей один раз, когда человек вышел погулять.
-  let ground;this.ground=()=>ground??=new Ground(sim,kit);
+  let ground;this.ground=()=>ground??=new Ground(sim,kit,this.out);
   const place=(into,items,casts=true)=>{const batch=new Map(),at=new THREE.Object3D();for(const i of items){at.position.set(i.x,i.y||0,i.z);at.rotation.y=i.yaw||0;at.updateMatrix();for(const m of kit(i.role)){const k=m.uuid;if(!batch.has(k))batch.set(k,{m,role:i.role,list:[]});batch.get(k).list.push(at.matrix.clone().multiply(m.matrixWorld))}}
    for(const {m,role,list} of batch.values()){const o=new THREE.InstancedMesh(m.geometry,m.material,list.length);list.forEach((x,k)=>o.setMatrixAt(k,x));o.castShadow=casts&&role!=='floor';o.receiveShadow=true;into.add(o)}};
   const nx=W/4,nz=D/4,floor=[];for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)floor.push({role:'floor',x:-W/2+2+i*4,z:-D/2+2+j*4});place(room,[...floor,...L.items]);
@@ -73,11 +73,11 @@ export class Scene{
    const near=side==='back'?CLOCK_PAIR:[];blind.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z)).forEach((at,k)=>it.push({role:near[k]??DECOR[side][(k-near.length)%DECOR[side].length],...at}));placeLive(it,g,false);
    if(side==='back'){const f=add(boardFrame(),g);f.position.z=-D/2+.2;this.board.position.set(0,BOARD.y,-D/2+.2+BOARD.z+.012);g.add(this.board)}
    place(g,it,false);return {g,sx,sz}});
-  this.corners=set.own?[[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b])=>{const o=add(cornerBlock());o.position.set(a*(W/2-.2),0,b*(D/2-.2));return {o,a,b}}):[];
+  this.corners=set.own?[[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b])=>{const o=add(cornerBlock());o.position.set(a*(W/2-.2),0,b*(D/2-.2));add(cornerCover(),o).rotation.y=a>0?(b>0?0:Math.PI/2):b>0?-Math.PI/2:Math.PI;return {o,a,b}}):[];
   // Створки двери открываются наружу, когда к ней кто-нибудь подходит.
   this.leaves=set.own?[1,-1].map(s=>{const o=add(doorLeaf(),this.walls[2].g);o.position.set(-W/2+.2,0,L.door.z+s*DOORWAY.w);o.userData.turn=k=>o.rotation.y=Math.PI/2+(s>0?k:Math.PI-k);o.userData.turn(0);return o}):[];this.ajar=0;
   if(set.own)add(windowRays(windows,L,lift+.022));
-  const roof=this.roof=add(ceiling(L));
+  const roof=this.roof=add(ceiling(L));add(roofing(L),roof);
   // Каждый этап стоит на своём полу. Его название написано на полу перед верстаками, а для прогулки ещё и на вывеске под потолком.
   add(zoneFloor(L.zones)).position.y=lift;sim.stages.forEach((s,i)=>{const z=L.zones[i],o=add(stageSign(i+1,s.name),roof);o.traverse(q=>q.userData.once=q.isMesh&&!!q.material.emissiveMap);o.position.set(z.x+z.w/2,.42,z.z+.15)});
   this.names=sim.stages.map((s,i)=>{const z=L.zones[i],o=add(floorSign(i+1,s.name,z.w-.5,NAME.h,theme.letters));o.traverse(q=>q.userData.once=q.isMesh);o.position.set(z.x+z.w/2,lift+.03,z.z+z.d-NAME.h/2-.15);return o});
@@ -92,7 +92,7 @@ export class Scene{
  /** Вешает в сейфах столько ключей, сколько их у фабрики. Где она хранит секреты и как называются ключи, видно только в карточке. */
  showSecrets({secrets}){for(const q of this.alive)q.o.userData.fill?.(secrets.keys.length)}
  sync(sim,dt,real=dt){
-  this.frame++;this.out.live(dt);const many=Object.keys(sim.people).length>60;let i=0;
+  this.frame++;this.out.marmots.guest=this.mode==='walk'?this.cam.position:null;this.out.live(dt);const many=Object.keys(sim.people).length>60;let i=0;
   for(const id in this.actors)if(!sim.people[id]){this.s.remove(this.actors[id].root);delete this.actors[id]}
   for(const p of Object.values(sim.people)){let a=this.actors[p.id];if(!a){a=this.actors[p.id]=performer(this.set.actors[p.kind==='worker'?WORKERS[p.look%WORKERS.length]:p.kind==='cat'?CATS[p.look%CATS.length]:p.kind],this.model);a.root.rotation.y=p.yaw;a.do(p.cmd,p.low);a.update(.3);a.root.position.set(p.x,p.y,p.z);this.s.add(a.root)}
    a.do(p.cmd,p.low);if(!many)a.update(dt);else{a.lag=(a.lag||0)+dt;if((i+++this.frame)%2){a.update(a.lag);a.lag=0}}
@@ -120,7 +120,7 @@ export class Scene{
    if(gate){const on=sim.scans(q.gate);q.scan=ease(q.scan,on?1:0,on?7:3,dt)}
    q.o.userData.live(q.k,this.calm?0:dt,this.calm,gate?q.scan:sim.now-sim.rang)}}
  /** Дверь ждёт гостя: открывается, когда к ней подходят, и закрывается следом. */
- openDoor(sim,dt){if(!this.leaves.length)return;const {W}=this.L,z=this.L.door.z,near=(x,q)=>Math.hypot(x+W/2,q-z)<2.7,open=Object.values(sim.people).some(p=>near(p.x,p.z))||this.mode==='walk'&&near(this.cam.position.x,this.cam.position.z);this.ajar+=((open?1:0)-this.ajar)*(1-Math.exp(-5*dt));this.leaves.forEach(o=>o.userData.turn(this.ajar*1.75))}
+ openDoor(sim,dt){if(!this.leaves.length)return;const {W}=this.L,z=this.L.door.z,near=(x,q,far)=>Math.hypot(x+W/2,q-z)<far,open=Object.values(sim.people).some(p=>near(p.x,p.z,2.7))||this.mode==='walk'&&near(this.cam.position.x,this.cam.position.z,4);this.ajar+=((open?1:0)-this.ajar)*(1-Math.exp(-5*dt));this.leaves.forEach(o=>o.userData.turn(this.ajar*1.75))}
  /** Где сейчас куб, который гном держит в руках: место его дна и поворот. */
  inHands(p){const a=this.actors[p.id],m=a.carried(),at=new THREE.Vector3(),turn=new THREE.Quaternion();if(m){m.decompose(at,turn,new THREE.Vector3());at.add(new THREE.Vector3(0,-PLACE.cube/2,0).applyQuaternion(turn))}else{turn.copy(a.root.quaternion);at.set(0,.5,.6).applyQuaternion(turn).add(a.root.position)}return {x:at.x,y:at.y,z:at.z,turn}}
  /** Ведёт куб к его месту. owner — чьё это место: когда хозяин меняется, куб не прыгает, а плавно переезжает. Если он стоит к новому месту задом, то так и остаётся (half): иначе он крутился бы в руках. */

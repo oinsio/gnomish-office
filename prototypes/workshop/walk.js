@@ -1,5 +1,5 @@
-import {ui} from './i18n.js';import {LID,STEP} from './ground.js';
-// Прогулка по цеху от первого лица: шаги, прыжки, взгляд, «сесть» и «подойти и посмотреть». На что можно встать и что мешает пройти, знает ground.js.
+import {ui} from './i18n.js';import {STEP} from './ground.js';
+// Прогулка по цеху и вокруг него от первого лица: шаги, прыжки, взгляд, «сесть» и «подойти и посмотреть». На что можно встать и что мешает пройти, знает ground.js.
 const STEPS={KeyW:[0,1],ArrowUp:[0,1],KeyS:[0,-1],ArrowDown:[0,-1],KeyQ:[-1,0],KeyE:[1,0]},TURNS={KeyA:1,ArrowLeft:1,KeyD:-1,ArrowRight:-1};
 /** Прыжок: скорость вверх и притяжение. Он поднимает на 1.2, поэтому с пола можно попасть и на ленту, и на верстак, и на куб. */
 const SPRING=5.4,FALL=12,REACH=SPRING**2/2/FALL+STEP;
@@ -10,8 +10,8 @@ const BOTH=3;
 const {hypot,min,max,sin,cos,exp}=Math;
 export class Walk{
  x=0;z=0;yaw=0;pitch=-.08;eye=EYE.stand;keys=new Set();stick=[0,0];seat=null;bob=0;
- /** y: высота ног, rise: скорость вверх, firm: стоит ли он на чём-нибудь, mount: куб, который его везёт, caught: зажат ли он предметом. */
- y=0;rise=0;firm=true;mount=null;caught=false;
+ /** y: высота ног, rise: скорость вверх, firm: стоит ли он на чём-нибудь, mount: куб, который его везёт, caught: зажат ли он предметом, lid: высота потолка над ним. */
+ y=0;rise=0;firm=true;mount=null;caught=false;lid=Infinity;
  /** Идти вперёд просят две кнопки мыши, пока их держат, и колёсико, пока его не выключат. */
  pushed=false;cruise=false;
  enter(L){this.L=L;this.stand();[this.x,this.z]=[L.door.x+1,L.door.z];this.yaw=Math.PI*.68;this.pitch=-.1;this.land();this.halt()}
@@ -33,11 +33,11 @@ export class Walk{
   if(!this.seat){this.free(ground);this.ride(dt,ground,going);
    if(going){const v=(this.keys.has('ShiftLeft')?7.5:4)*dt/max(1,push),s=sin(this.yaw),c=cos(this.yaw);this.shift((s*ahead-c*right)*v,(c*ahead+s*right)*v,ground);if(this.firm)this.bob+=dt*9}
    this.fall(dt,ground)}
-  // Под аркой, под горкой и под потолком посетитель пригибается.
-  const h=this.seat?EYE.sit:max(EYE.low,min(EYE.stand+(going&&this.firm?sin(this.bob)*.03:0),ground.roof(this.x,this.z,this.y)-.12-this.y));this.eye+=(h-this.eye)*min(1,dt*(h<this.eye?14:9))}
+  // Под аркой, под горкой, под веткой и под потолком посетитель пригибается.
+  this.lid=ground.lid(this.x,this.z);  const h=this.seat?EYE.sit:max(EYE.low,min(EYE.stand+(going&&this.firm?sin(this.bob)*.03:0),ground.roof(this.x,this.z,this.y)-.12-this.y));this.eye+=(h-this.eye)*min(1,dt*(h<this.eye?14:9))}
  /** Если куб наехал на посетителя или мебель сменилась под ним, он оказывается сверху. Если туда не достать, ему просто не мешают выйти. */
- free(ground){const stops=()=>ground.stops(this.x,this.z,this.y),top=max(0,...stops().map(q=>q.top));if(top>this.y&&top<this.y+REACH)this.rest(top);this.caught=stops().length>0}
- shift(dx,dz,ground){const shut=(x,z)=>this.caught?ground.wall(x,z):ground.blocked(x,z,this.y);if(!shut(this.x+dx,this.z))this.x+=dx;if(!shut(this.x,this.z+dz))this.z+=dz}
+ free(ground){const stops=()=>ground.stops(this.x,this.z,this.y),top=max(this.y,...stops().map(q=>q.top));if(top>this.y&&top<this.y+REACH)this.rest(top);this.caught=stops().length>0}
+ shift(dx,dz,ground){const shut=(x,z)=>this.caught?ground.wall(x,z,this.y):ground.blocked(x,z,this.y);if(!shut(this.x+dx,this.z))this.x+=dx;if(!shut(this.x,this.z+dz))this.z+=dz}
  /** Куб везёт посетителя с собой, даже пока тот подпрыгнул. Если он стоит и никуда не идёт, его тянет к середине куба, чтобы не задеть арку. */
  ride(dt,ground,going){const m=this.mount,cube=m?.task.cube;if(!cube)return;this.shift(cube.x-m.x,cube.z-m.z,ground);const k=this.firm&&!going?1-exp(-4*dt):0;this.shift((cube.x-this.x)*k,(cube.z-this.z)*k,ground);m.x=cube.x;m.z=cube.z}
  /** Ставит на высоту top. Взгляд догоняет плавно, поэтому на ступеньке камера не дёргается. */
@@ -47,9 +47,11 @@ export class Walk{
   const q=ground.under(this.x,this.z,max(from,this.y)),stays=held?q.top>=from-STEP:this.y<=q.top;
   if(stays)this.rest(q.top);else this.firm=false;
   if(this.firm)this.mount=q.task?{task:q.task,x:q.task.cube.x,z:q.task.cube.z}:null}
- place(cam){if(cam.fov!==64){cam.fov=64;cam.near=.1;cam.updateProjectionMatrix()}const c=cos(this.pitch),y=min(this.y+this.eye,LID);cam.position.set(this.x,y,this.z);cam.lookAt(this.x+sin(this.yaw)*c,y+sin(this.pitch),this.z+cos(this.yaw)*c)}
+ place(cam){if(cam.fov!==64){cam.fov=64;cam.near=.1;cam.updateProjectionMatrix()}const c=cos(this.pitch),y=min(this.y+this.eye,this.lid-.05);cam.position.set(this.x,y,this.z);cam.lookAt(this.x+sin(this.yaw)*c,y+sin(this.pitch),this.z+cos(this.yaw)*c)}
+ /** Есть ли между посетителем и этой точкой стена цеха: один из них на улице, а другой внутри. */
+ apart(x,z){const out=(x,z)=>Math.abs(x)>this.L.W/2||Math.abs(z)>this.L.D/2;return out(x,z)!==out(this.x,this.z)}
  /** Что перед посетителем: задача, персонаж, доска или свободное место для отдыха. */
- near(sim){if(this.seat)return {text:ui('walk.stand'),act:'stand'};let best=null,bs=1e9;const s=Math.sin(this.yaw),c=Math.cos(this.yaw),look=(x,z,r,o)=>{const dx=x-this.x,dz=z-this.z,d=Math.hypot(dx,dz);if(d>r)return;const a=(dx*s+dz*c)/(d||1);if(a<.75)return;const k=d*(2.2-a);if(k<bs){bs=k;best=o}};
+ near(sim){if(this.seat)return {text:ui('walk.stand'),act:'stand'};let best=null,bs=1e9;const s=Math.sin(this.yaw),c=Math.cos(this.yaw),look=(x,z,r,o)=>{const dx=x-this.x,dz=z-this.z,d=Math.hypot(dx,dz);if(d>r||this.apart(x,z))return;const a=(dx*s+dz*c)/(d||1);if(a<.75)return;const k=d*(2.2-a);if(k<bs){bs=k;best=o}};
   for(const t of sim.tasks)if(t.desk&&!t.moving&&t.status==='work')look(t.desk.x,t.desk.z,3,{text:ui('walk.task',{n:t.n}),task:t});
   for(const t of sim.shown)if(t.cube)look(t.cube.x,t.cube.z,2.2,{text:ui('walk.task',{n:t.n}),task:t});
   for(const p of Object.values(sim.people))if(p.waiting)look(p.x,p.z,3.2,{text:ui('walk.answer',{name:p.name}),task:p.task});else if(!p.task)look(p.x,p.z,2.4,{text:ui('walk.meet',{name:p.name}),person:p.id});

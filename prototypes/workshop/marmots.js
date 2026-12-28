@@ -90,12 +90,14 @@ const awake=hour=>smooth(5.4,6.6,hour)*smooth(21.4,17,hour);
 /** Вечером к цеху уже не ходят и держатся у норки. */
 const evening=hour=>hour>17.5||hour<5.4;
 const STROLL=1.15,TROT=1.9,HURRY=4.2;
+/** Посетитель на лугу. Ближе notice сурок встаёт столбиком и следит за ним, ближе fear отбегает, а остановится, когда до посетителя снова будет calm. */
+const GUEST={notice:6.5,fear:2,calm:4.5},ASIDE=[0,.6,-.6,1.2,-1.2,1.8,-1.8];
 /** Позы: насколько сурок поднялся столбиком, сидит ли, опираясь на передние лапы, насколько наклонился к траве, держит ли цветок у рта, лежит ли на животе и положил ли голову. alert говорит, как широко он смотрит по сторонам. */
 const ON_FOURS={up:0,sit:0,graze:0,eat:0,lie:0,low:0,alert:.3},GRAZE={...ON_FOURS,graze:1,alert:0},SITS={...ON_FOURS,sit:1,alert:.8},UPRIGHT={...ON_FOURS,up:1,alert:1},EATS={...ON_FOURS,up:.86,eat:1,alert:0},LIES={...ON_FOURS,lie:1,alert:.7},DOZES={...ON_FOURS,lie:1,low:1,alert:0},WARY={...ON_FOURS,alert:1};
 const wrap=a=>a-TURN*Math.round(a/TURN);
 
 class Marmot{
- constructor(town,home,seed,rank,cub){const r=this.r=dice(seed);Object.assign(this,{town,home,rank,size:BIG*(cub?mix(.56,.66,r()):mix(.95,1.1,r())),tone:new THREE.Color('#fff0dc').multiplyScalar(mix(1,1.28,r())),pose:{...ON_FOURS},want:ON_FOURS,u:0,inward:false,x:home.x,y:0,z:home.z,yaw:home.face,seat:null,gait:0,stride:0,rush:0,look:0,glance:0,next:0,slope:0,area:null,pace:0,left:0,flower:null,clock:r()*50});this.story=this.life();this.step=null}
+ constructor(town,home,seed,rank,cub){const r=this.r=dice(seed);Object.assign(this,{town,home,rank,size:BIG*(cub?mix(.56,.66,r()):mix(.95,1.1,r())),tone:new THREE.Color('#fff0dc').multiplyScalar(mix(1,1.28,r())),pose:{...ON_FOURS},want:ON_FOURS,u:0,inward:false,x:home.x,y:0,z:home.z,yaw:home.face,seat:null,gait:0,stride:0,rush:0,look:0,glance:0,next:0,scared:false,slope:0,area:null,pace:0,left:0,flower:null,clock:r()*50});this.story=this.life();this.step=null}
  get out(){return this.rank<awake(this.town.hour)}
  /** Точка на траве перед входом. */
  get porch(){const {x,z,face}=this.home;return {x:x+sin(face)*1.55*BIG,z:z+cos(face)*1.55*BIG}}
@@ -112,8 +114,8 @@ class Marmot{
  /** Идёт в обход препятствий. Если далеко, то рысцой и с остановками, чтобы оглядеться. */
  *go(to){do{this.lost=false;for(const p of yield* this.way(to)){for(let far;!this.lost&&(far=hypot(p.x-this.x,p.z-this.z))>9;){const k=mix(5,8,this.r())/far;yield this.walk({x:mix(this.x,p.x,k),z:mix(this.z,p.z,k)},TROT);if(!this.lost)yield* this.stand(this.r()<.6?UPRIGHT:SITS,mix(1.2,3,this.r()))}if(!this.lost)yield this.walk(p);if(this.lost)break}}while(this.lost)}
  *flee(to){do{this.lost=false;for(const p of yield* this.way(to)){yield this.walk(p,HURRY);if(this.lost)break}}while(this.lost)}
- /** Дорогу ищут наугад. Если она не нашлась сразу, сурок стоит и ищет дальше, но сквозь стену и кусты не идёт. */
- *way(to){for(;;){const way=this.town.route(this,to);if(way)return way;yield this.wait(.3)}}
+ /** Дорогу ищут наугад. Если она не нашлась сразу, сурок стоит и ищет дальше, но сквозь стену и кусты не идёт. Если его загнали в чащу, откуда дороги не видно, он выбирается понемногу. */
+ *way(to){for(let tries=1;;tries++){const way=this.town.route(this,to);if(way)return way;yield this.wait(.3);const p=tries>4&&this.town.nearby(this);if(p)yield this.walk(p)}}
  turn(yaw){return dt=>{const off=wrap(yaw-this.yaw);this.yaw+=max(-4*dt,min(4*dt,off));this.pace=abs(off)>.05?.4:0;return abs(off)<.05}}
  *stand(pose,seconds){this.want=pose;yield this.wait(seconds);this.want=ON_FOURS;yield this.wait(.35)}
  *eat(flower){yield* this.go(this.town.beside(flower,this));yield this.turn(atan2(flower.x-this.x,flower.z-this.z));do{yield* this.stand(GRAZE,mix(.8,1.6,this.r()));this.flower=flower.color;this.left=1;this.want=EATS;const long=mix(7,12,this.r());yield dt=>(this.left-=dt/long)<=0;this.flower=null;yield this.wait(.7)}while(this.r()<.5);this.want=ON_FOURS}
@@ -138,9 +140,16 @@ class Marmot{
   yield* this.retire(false)}}
  /** Стемнело: сурок бросает всё и бежит в норку. */
  *bed(){if(this.home.door===this)this.home.door=null;if(this.y>0)yield* this.down();this.leave();if(this.u<OUT){this.want=ON_FOURS;yield this.crawl(0,2.6)}else yield* this.retire(true);this.late=false;yield* this.life()}
+ /** Посетитель, который подошёл близко. Пока сурок лежит на камне, жуёт цветок, вылезает из норки или бежит спать, он занят своим делом и на посетителя не отвлекается, если тот не напугал его. */
+ guest(){const {guest}=this.town;if(!guest||this.late||this.u<OUT||this.y>0||this.home.door===this)return null;const far=hypot(guest.x-this.x,guest.z-this.z);const was=this.scared;this.scared=far<(was?GUEST.calm:GUEST.fear);if(this.scared&&!was){this.leave();this.flower=null;this.want=ON_FOURS;this.story=this.recover();this.step=null}return this.scared||far<GUEST.notice&&!this.flower?guest:null}
+ /** После испуга сурок бросает то, что делал, отсиживается в норке и потом выходит как обычно. */
+ *recover(){yield* this.stand(UPRIGHT,mix(2,4,this.r()));yield* this.retire(false);yield* this.life()}
+ /** Отбегает от посетителя, а если тот стоит поодаль, встаёт столбиком и смотрит на него. Ответ говорит, какая поза нужна. */
+ meet(guest,dt){const away=atan2(this.x-guest.x,this.z-guest.z);if(!this.scared){this.pace=0;this.glance=0;this.next=.5;this.turn(away+PI)(dt);return UPRIGHT}
+  for(const aside of ASIDE){const yaw=away+aside,x=this.x+sin(yaw)*HURRY*dt,z=this.z+cos(yaw)*HURRY*dt;if(!this.town.open(this.x+sin(yaw)*.6,this.z+cos(yaw)*.6)&&this.town.open(this.x,this.z))continue;this.turn(yaw)(dt*2);this.x=x;this.z=z;this.pace=HURRY;return ON_FOURS}this.pace=0;return UPRIGHT}
  live(dt){if(!this.out&&this.u>0&&!this.late){this.late=true;this.story=this.bed();this.step=null}
-  if(!this.step||this.step(dt))this.step=this.story.next().value;
-  const k=1-exp(-7*dt);for(const n in this.pose)this.pose[n]+=(this.want[n]-this.pose[n])*k;this.clock+=dt;this.rush+=(smooth(TROT,HURRY,this.pace)-this.rush)*(1-exp(-6*dt));this.gait+=dt*this.pace*mix(9.5,6.5,this.rush)/this.size;this.stride+=(min(1,this.pace/1.1)-this.stride)*(1-exp(-12*dt));
+  const guest=this.guest(),want=guest?this.meet(guest,dt):this.want;if(!guest&&(!this.step||this.step(dt)))this.step=this.story.next().value;
+  const k=1-exp(-7*dt);for(const n in this.pose)this.pose[n]+=(want[n]-this.pose[n])*k;this.clock+=dt;this.rush+=(smooth(TROT,HURRY,this.pace)-this.rush)*(1-exp(-6*dt));this.gait+=dt*this.pace*mix(9.5,6.5,this.rush)/this.size;this.stride+=(min(1,this.pace/1.1)-this.stride)*(1-exp(-12*dt));
   // Взгляд не плавает, а перескакивает: посмотрел, задержался, посмотрел в другую сторону.
   if((this.next-=dt)<0){this.next=mix(.7,2.4,this.r());this.glance=(this.r()-.5)*2}this.look+=(this.glance*this.pose.alert-this.look)*(1-exp(-9*dt))}
 }
@@ -160,7 +169,7 @@ const PARTS={torso:[torso,1],head:[head,1],upper:[upper,2],fore:[fore,2],hand:[h
 const shade=new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:`varying vec2 vAt;void main(){vAt=position.xz;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 vAt;void main(){gl_FragColor=vec4(.05,.09,.03,.42*smoothstep(1.,.25,length(vAt)));}`});
 
 export class Marmots{
- constructor(paint){this.g=new THREE.Group();this.paint=paint;this.g.visible=false;this.hour=13;this.all=[];const n=(CLOSE.length+OPEN.length+HILLS.length)*FAMILY,many=(g,m,k)=>{const o=new THREE.InstancedMesh(g,m,n*k);o.frustumCulled=false;this.g.add(o);return o};this.parts=Object.fromEntries(Object.entries(PARTS).map(([name,[make,k]])=>[name,many(make(),paint,k)]));this.shadow=many(new THREE.CircleGeometry(1,20).rotateX(-PI/2),shade,1);this.earth=new THREE.Mesh(new THREE.BufferGeometry(),paint);this.earth.frustumCulled=false;this.g.add(this.earth,this.meadow=new THREE.Group());this.calm=matchMedia('(prefers-reduced-motion:reduce)').matches}
+ constructor(paint){this.g=new THREE.Group();this.paint=paint;this.g.visible=false;this.hour=13;this.guest=null;this.all=[];const n=(CLOSE.length+OPEN.length+HILLS.length)*FAMILY,many=(g,m,k)=>{const o=new THREE.InstancedMesh(g,m,n*k);o.frustumCulled=false;this.g.add(o);return o};this.parts=Object.fromEntries(Object.entries(PARTS).map(([name,[make,k]])=>[name,many(make(),paint,k)]));this.shadow=many(new THREE.CircleGeometry(1,20).rotateX(-PI/2),shade,1);this.earth=new THREE.Mesh(new THREE.BufferGeometry(),paint);this.earth.frustumCulled=false;this.g.add(this.earth,this.meadow=new THREE.Group());this.calm=matchMedia('(prefers-reduced-motion:reduce)').matches}
  /** Расселяет семьи вокруг нового зала. slope говорит, как высоко земля в этом месте, thick перечисляет места, где в холмах стоят деревья и камни, а flat говорит, докуда луг ровный. */
  settle({W,D,flowers,busy,slope,thick,flat}){const r=dice(71),out=[],homes=[],swells=[];Object.assign(this,{W,D,flowers:[...flowers],busy:[...busy,...thick],homes,rocks:[],swells,slope,flat,near:flowers.filter(f=>max(abs(f.x)-W/2,abs(f.z)-D/2)<11)});
   const apart=(x,z,far)=>homes.every(h=>hypot(h.x-x,h.z-z)>far),settled=(x,z,face)=>{homes.push({x,z,face,door:null});this.busy.push({x:x-sin(face)*.55,z:z-cos(face)*.55,r:1.05*BIG})};
@@ -183,8 +192,12 @@ export class Marmots{
   this.homes.forEach((h,i)=>{for(let j=0;j<3;j++){const a=r()*TURN,d=mix(4,8,r());glade(h.x+sin(a)*d,h.z+cos(a)*d,PETALS[(i*2+j)%6])}for(let j=0;j<14;j++){const a=r()*TURN,d=mix(1.8,8,r());grass(h.x+sin(a)*d,h.z+cos(a)*d,j)}});
   const roomy=flat*flat/11500,spread=(n,make)=>{for(let i=0;i<n;i++){const a=(i+r()*.7)*2.39996,d=sqrt((i+r())/n)*flat*1.12,x=sin(a)*d,z=-cos(a)*d;if(bare(x,z))make(x,z,i)}};spread(GLADES*roomy,(x,z,i)=>glade(x,z,PETALS[floor(r()*6)]));spread(TUFTS*roomy,grass);
   const c=new THREE.Color();this.meadow.children.forEach(o=>{o.geometry.dispose();o.dispose()});this.meadow.clear();const [stem_,bud_]=posy(.4,'#ffffff');for(const [g,list] of [[stem_,stems],[bud_,buds],[mergeGeometries(tuft(dice(3),'#ffffff',.5,4)),blades]]){const o=new THREE.InstancedMesh(g,this.paint,list.length);o.frustumCulled=false;list.forEach(([at,color],i)=>{o.setMatrixAt(i,part.fromArray(at));o.setColorAt(i,c.set(color))});this.meadow.add(o)}}
+ /** Насколько луг поднят буграми. */
+ rise(x,z){return this.swells.reduce((y,o)=>max(y,swell(o,x,z)),0)}
  /** Высота земли: ровный луг с буграми, а дальше холмы. */
- ground(x,z){return hypot(x,z)>this.flat?this.slope(x,z):this.swells.reduce((y,o)=>max(y,swell(o,x,z)),0)}
+ ground(x,z){return hypot(x,z)>this.flat?this.slope(x,z):this.rise(x,z)}
+ /** Камни и норки для посетителя: он их обходит или запрыгивает на них. */
+ get solids(){return [...this.rocks.map(({x,y,z,size})=>({x,z,r:BIG*size,top:y+ROCK.high*BIG*size})),...this.homes.map(({x,z,face})=>({x:x-sin(face)*.2,z:z-cos(face)*.2,r:.7*BIG,top:this.ground(x,z)+.62*BIG}))]}
  /** Куда и насколько круто поднимается земля. */
  tilt(x,z,d=.35){return [(this.ground(x+d,z)-this.ground(x-d,z))/(2*d),(this.ground(x,z+d)-this.ground(x,z-d))/(2*d)]}
  /** Земля под сурком. Пока он стоит на месте, она та же, поэтому считать её заново не нужно. */
@@ -200,6 +213,8 @@ export class Marmots{
  path(a,b){const clear=this.open(a.x,a.z),far=hypot(b.x-a.x,b.z-a.z),n=Math.ceil(far/.4);for(let i=0;i<=n;i++)if((clear||far*i/n>.8)&&!this.open(mix(a.x,b.x,i/n),mix(a.z,b.z,i/n)))return false;return true}
  /** Дорога в обход: напрямик, с одним поворотом или с двумя. Если за отведённые попытки дороги не нашлось, ответа нет. */
  route(m,b){if(this.path(m,b))return [b];const wide=max(4,hypot(b.x-m.x,b.z-m.z)*.45),by=()=>({x:mix(m.x,b.x,m.r())+(m.r()-.5)*2*wide,z:mix(m.z,b.z,m.r())+(m.r()-.5)*2*wide});for(let i=0;i<120;i++){const p=by();if(!this.path(m,p))continue;if(this.path(p,b))return [p,b];const q=by();if(i>20&&this.path(p,q)&&this.path(q,b))return [p,q,b]}return null}
+ /** Любое место в нескольких шагах, куда можно пройти напрямик. */
+ nearby(m){for(let i=0;i<12;i++){const a=m.r()*TURN,d=mix(1.5,7,m.r()),p={x:m.x+sin(a)*d,z:m.z+cos(a)*d};if(this.path(m,p))return p}return null}
  /** Место рядом с цветком, с той стороны, откуда идёт сурок. */
  beside(f,m){const far=hypot(f.x-m.x,f.z-m.z)||1,k=.62*m.size/far;return {x:f.x-(f.x-m.x)*k,z:f.z-(f.z-m.z)*k}}
  /** Хорошее ли это место для сурка: рядом нет других, и туда можно дойти. */

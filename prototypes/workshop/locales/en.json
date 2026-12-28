@@ -48,7 +48,7 @@
     "follow": "Follow"
   },
   "walk": {
-    "hint": "Forward and back: W and S. Turn: A and D. Sidestep: Q and E. Jump: Space. Faster: Shift\nLook around: drag with the right mouse button. Walk forward: hold both buttons. Keep walking: press the wheel",
+    "hint": "Forward and back: W and S. Turn: A and D. Sidestep: Q and E. Jump: Space. Faster: Shift\nLook around: drag with the right mouse button. Walk forward: hold both buttons. Keep walking: press the wheel\nGo out through the door to visit the village and the lake",
     "stand": "Stand up",
     "task": "View task {{n}}",
     "answer": "Look: {{name}} is waiting for you",
