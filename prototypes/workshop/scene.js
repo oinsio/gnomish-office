@@ -60,7 +60,7 @@ export class Scene{
   const nx=W/4,nz=D/4,floor=[];for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)floor.push({role:'floor',x:-W/2+2+i*4,z:-D/2+2+j*4});place(room,[...floor,...L.items]);
   // Подвижные части колокола, указателей, машины, шестерёнок и часов.
   this.alive=[];const placeLive=(items,into,casts)=>{for(const i of items){const {live}=set.props[i.role];if(!live)continue;const o=add(live(),into);o.traverse(q=>q.castShadow=casts&&q.isMesh&&!q.material.transparent);o.position.set(i.x,i.y||0,i.z);o.rotation.y=i.yaw||0;this.alive.push({o,...i})}};placeLive(L.items,room,true);
-  add(foundation(L));
+  this.showSecrets(sim.factory);add(foundation(L));
   // Четыре стены. Та, что загораживает обзор снаружи, прячется; изнутри видны все. Тени стены не бросают, иначе свет в цехе менялся бы от поворота камеры.
   const windows=[];this.walls=[['back',0,-1,nx,0],['front',0,1,nx,Math.PI],['left',-1,0,nz,Math.PI/2],['right',1,0,nz,-Math.PI/2]].map(([side,sx,sz,n,yaw])=>{const g=new THREE.Group(),it=[],blind=[];room.add(g);
    for(let i=0;i<n;i++){const u=(i-(n-1)/2)*BAY,x=sx?sx*(W/2-.2):u,z=sz?sz*(D/2-.2):u,door=side==='left'&&Math.abs(z-L.door.z)<2,free=side!=='back'||Math.abs(x)>6.5,glass=free&&!door&&Math.min(i,n-1-i)%2===1,at={x,z,yaw};
@@ -87,7 +87,9 @@ export class Scene{
   this.cam.far=this.out.fit(L,this.reach());this.cam.updateProjectionMatrix();
   for(const o of [...Object.values(this.actors).map(a=>a.root),...Object.values(this.parcels),...Object.values(this.signs)])this.s.remove(o);this.actors={};this.parcels={};this.signs={};if(this.mode==='all'||this.mode==='follow')this.overview(true);
  }
- sync(sim,dt){
+ /** Вешает в сейфах столько ключей, сколько их у фабрики. Где она хранит секреты и как называются ключи, видно только в карточке. */
+ showSecrets({secrets}){for(const q of this.alive)q.o.userData.fill?.(secrets.keys.length)}
+ sync(sim,dt,real=dt){
   this.frame++;this.out.live(dt);const many=Object.keys(sim.people).length>60;let i=0;
   for(const id in this.actors)if(!sim.people[id]){this.s.remove(this.actors[id].root);delete this.actors[id]}
   for(const p of Object.values(sim.people)){let a=this.actors[p.id];if(!a){a=this.actors[p.id]=performer(this.set.actors[p.kind==='worker'?WORKERS[p.look%WORKERS.length]:p.kind==='cat'?CATS[p.look%CATS.length]:p.kind],this.model);a.root.rotation.y=p.yaw;a.do(p.cmd,p.low);a.update(.3);a.root.position.set(p.x,p.y,p.z);this.s.add(a.root)}
@@ -99,7 +101,7 @@ export class Scene{
   this.glow(Object.values(this.parcels).filter(o=>o.userData.glow),this.mode==='walk'?this.cam.position:this.ctl.target,dt);
   for(const e of sim.events.splice(0))this.burst(e);
   this.fx=this.fx.filter(f=>{f.t+=dt;const a=f.o.geometry.attributes.position;f.v.forEach((v,i)=>{v[1]-=5*dt;a.setXYZ(i,a.getX(i)+v[0]*dt,Math.max(.1,a.getY(i)+v[1]*dt),a.getZ(i)+v[2]*dt)});a.needsUpdate=true;f.o.material.opacity=1-f.t/1.6;if(f.t>1.6){this.s.remove(f.o);f.o.geometry.dispose();f.o.material.dispose()}return f.t<=1.6});
-  this.hang(sim,dt);this.enliven(sim,dt);this.openDoor(sim,dt);if(sim.dirty){sim.dirty=false;this.paint(sim);this.onchange?.()}
+  this.hang(sim,dt);this.enliven(sim,dt,real);this.openDoor(sim,dt);if(sim.dirty){sim.dirty=false;this.paint(sim);this.onchange?.()}
  }
  /** Знак причины вырастает, когда гном поставил куб, и исчезает, когда человек ответил. На паузе время стоит, поэтому знак меняется сразу. */
  hang(sim,dt){for(const t of sim.tasks){const kind=t.cube&&stopReason(t);if(kind&&!this.signs[t.n]){const o=this.signs[t.n]=stopSign(kind);o.userData.k=0;this.s.add(o)}const o=this.signs[t.n];if(!o)continue;const s=o.userData;s.k+=((kind?1:0)-s.k)*(dt?1-Math.exp(-8*dt):1);if(!kind&&s.k<.05){this.s.remove(o);delete this.signs[t.n];continue}s.live(this.calm?0:dt)}}
@@ -108,10 +110,10 @@ export class Scene{
   o.position.copy(at).addScaledVector(above,clear).addScaledVector(see,Math.min(clear*Math.max(0,see.y)/Math.hypot(see.x,see.z),size));o.quaternion.copy(cam.quaternion);o.scale.setScalar(Math.max(.001,s.k)*size);s.tip=above.clone().multiplyScalar(SIGN.half*size).add(o.position)}}
  /** Названия на полу поворачиваются к человеку, когда он смотрит на цех с другой стороны. На прогулке они лежат неподвижно. */
  turnNames(){const side=this.mode==='walk'?1:this.cam.position.z-this.ctl.target.z;if(Math.abs(side)>.5)for(const o of this.names)o.rotation.y=side<0?Math.PI:0}
- /** Маяк колокола горит, пока кто-то ждёт ответа, а звонит колокол, когда ждущих стало больше. Флюгер мечется, пока арбитр выбирает. Часы идут всегда, даже на паузе, потому что время на них настоящее. */
- enliven(sim,dt){const folk=Object.values(sim.people),busy={bell:folk.some(p=>p.waiting),signpost:folk.some(p=>p.kind==='arbiter'&&p.task),machine:true};
+ /** Маяк колокола горит, пока кто-то ждёт ответа, а звонит колокол, когда ждущих стало больше. Флюгер мечется, пока арбитр выбирает. Часы идут всегда, даже на паузе, потому что время на них настоящее. Сейф тоже открывается на паузе, потому что его открывает человек. */
+ enliven(sim,dt,real){const folk=Object.values(sim.people),busy={bell:folk.some(p=>p.waiting),signpost:folk.some(p=>p.kind==='arbiter'&&p.task),machine:true,[this.opened]:true};
   const ease=(was,to,rate,dt)=>was==null?to:was+(to-was)*(1-Math.exp(-rate*dt));
-  for(const q of this.alive){const gate=q.gate!=null,passed=sim.now-sim.passed[q.gate]<1.1;q.k=ease(q.k,busy[q.role]||passed?1:0,2.5,dt);
+  for(const q of this.alive){const gate=q.gate!=null,passed=sim.now-sim.passed[q.gate]<1.1;q.k=ease(q.k,busy[q.role]||passed?1:0,2.5,q.o.userData.fill?real:dt);
    // Луч арки загорается быстро, чтобы успеть до куба, а гаснет плавно.
    if(gate){const on=sim.scans(q.gate);q.scan=ease(q.scan,on?1:0,on?7:3,dt)}
    q.o.userData.live(q.k,this.calm?0:dt,this.calm,gate?q.scan:sim.now-sim.rang)}}
@@ -140,6 +142,7 @@ export class Scene{
  pick(e){const b=this.r.domElement.getBoundingClientRect(),c=new THREE.Raycaster();c.setFromCamera(new THREE.Vector2((e.clientX-b.x)/b.width*2-1,1-(e.clientY-b.y)/b.height*2),this.cam);
   const hits=[],ray=c.ray,near=(pos,r,o)=>{const q=ray.distanceToPoint(pos);if(q<r)hits.push({...o,far:pos.distanceTo(this.cam.position)-(o.task?.6:0)})};
   for(const n in this.parcels){const q=this.parcels[n].position.clone();q.y+=.25;near(q,.42,{task:+n})}for(const n in this.signs)near(this.signs[n].position,.42,{task:+n});for(const id in this.actors){const q=this.actors[id].root.position.clone();q.y+=/cat/.test(id)?.35:.9;near(q,/cat/.test(id)?.4:.6,{person:id})}
+  for(const q of this.L.safes)near(new THREE.Vector3(q.x,1.2,q.z),.95,{safe:q.role});
   const bd=this.board.parent.visible&&c.intersectObject(this.board)[0];if(bd)hits.push({board:true,far:bd.distance});return hits.sort((a,b)=>a.far-b.far)[0]}
  /** Доска задач: грифель в клетку, у колонки латунная табличка, под ней карточки в цветах кубов. */
  paint({tasks}){const c=this.cv.getContext('2d'),W=1840,H=590,w=W/4,plate=(x,y,a,b,r)=>{c.beginPath();c.roundRect(x,y,a,b,r);c.fill()};c.fillStyle='#24424a';c.fillRect(0,0,W,H);c.fillStyle='#ffffff0c';for(let i=23;i<W;i+=46)c.fillRect(i,0,2,H);for(let i=23;i<H;i+=46)c.fillRect(0,i,W,2);

@@ -20,5 +20,6 @@ export class Walk{
   for(const t of sim.shown)if(t.cube)look(t.cube.x,t.cube.z,2.2,{text:ui('walk.task',{n:t.n}),task:t});
   for(const p of Object.values(sim.people))if(p.waiting)look(p.x,p.z,3.2,{text:ui('walk.answer',{name:p.name}),task:p.task});else if(!p.task)look(p.x,p.z,2.4,{text:ui('walk.meet',{name:p.name}),person:p.id});
   for(const h of sim.L.rest)if(!h.taken)look(h.x,h.z,2.6,{text:ui(h.role==='couch'?'walk.sitCouch':'walk.sitSeat'),seat:h});
+  for(const q of sim.L.safes)look(q.x,q.z,3.4,{text:ui('walk.safe'),safe:q.role});
   if(Math.abs(this.x)<5.5&&this.z<sim.L.board.z+6&&c<-.6)look(this.x+s,this.z+c,9,{text:ui('walk.board'),board:true});return best}
 }

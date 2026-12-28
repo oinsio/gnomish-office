@@ -55,7 +55,8 @@
     "meet": "Approach: {{name}}",
     "sitCouch": "Sit on the couch",
     "sitSeat": "Sit in the armchair",
-    "board": "View the board"
+    "board": "View the board",
+    "safe": "See where secrets are kept"
   },
   "group": {
     "waiting": "Waiting for you",
@@ -244,5 +245,30 @@
     "infra": "Failure",
     "infraGo": "Resume work",
     "infraAnswer": "Fixed, please continue."
+  },
+  "safe": {
+    "title": "Factory secrets",
+    "files": "Files",
+    "vault": "Vault",
+    "env": "Environment",
+    "filesWhy": "Each key is kept in its own file.",
+    "vaultWhy": "A separate program hands out the keys. None of them are on the factory’s disk.",
+    "envWhy": "The keys are passed in environment variables.",
+    "place": "Where:",
+    "keys": "Keys this factory uses: {{n}}",
+    "onlyNames": "These are names only. The app never reads or shows the keys themselves."
+  },
+  "from": {
+    "project": "project folder",
+    "home": "shared factory folder",
+    "env": "environment variable"
+  },
+  "secret": {
+    "tracker": "Tasks and pull requests",
+    "checks": "Starting checks on GitHub",
+    "agent": "The gnomes’ work",
+    "model": "Backup model",
+    "mail": "Sending email",
+    "payment": "Test payments"
   }
 }

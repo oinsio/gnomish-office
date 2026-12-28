@@ -30,6 +30,8 @@ export function layout(stages,cap,belted){
  const sx=store.x+store.w/2,sz=store.z+1.2;put('shelving',sx,sz,0,[3.2,1]);const shelf=SHELVING.slots.map(([x,y,z])=>({x:sx+x,y,z:sz+z,front:{x:sx+x,z:sz+1.15}}));
  // Новые кубы гном берёт из сундука. Без ленты сундук стоит у доски, а с лентой у её начала. Рядом с доской корзина со свитками.
  const cx=belt?load.x+1:6.1,cz=belt?belt.rows[0].z:B+1.75,chest={cube:{x:cx,y:.72,z:cz},front:{x:cx,z:cz+1}};put('chest',cx+.1,cz-.2,-.1,[1.95,1.3]);put('scrolls',-6.2,B+1.2,0,[.9,.9]);
+ // Сейфы стоят в дальнем левом углу: секреты нужны любой фабрике, поэтому их место не зависит от её размера. Дверца уходит к дальней стене, и у каждого сейфа с этой стороны оставлено для неё место.
+ const safes=[['vault',B+2.7,[2,2.9]],['safe',B+5.65,[1.3,2]]].map(([role,at,size])=>{const q={role,x:L+1.35,z:at};put(role,q.x,q.z,Math.PI/2,size);return q});
  // Дальше к двери живут проверяющие. Чем больше фабрика, тем больше их мест: судьи в креслах, котята на лежанках, арбитры у развилки. Спящий котёнок сворачивается клубком, и лежанка повёрнута так, чтобы с главной камеры была видна мордочка.
  const judges=[],cats=[],arbiters=[];let z=B+7.9;put('scrolls',L+4.5,B+1.2,1,[.9,.9]);put('plant',L+5.8,B+1.3,.4,[1.2,1.2]);
  for(let i=0;i<nj;i++,z+=2.6){judges.push({x:L+2,z,yaw:Math.PI/2,role:'judgeseat',pose:'rest'});put('judgeseat',L+2,z,Math.PI/2,[1.6,1.8]);const bed={x:L+5.7,z:z+.2,yaw:.3,role:CATBEDS[i%CATBEDS.length],pose:'sleep'};cats.push(bed);put(bed.role,bed.x,bed.z,bed.yaw,[1.9,1.9])}
@@ -48,7 +50,7 @@ export function layout(stages,cap,belted){
  // У каждого места для отдыха есть точка перед ним: к ней подходят, а потом садятся.
  for(const s of [...rest,...mats,...judges,...cats]){const step=s.role==='seat'?1.45:1.3;s.front={x:s.x+Math.sin(s.yaw)*step,z:s.z+Math.cos(s.yaw)*step}}
  const soft=zones.flatMap(z=>z.desks.map(d=>d.work)),walls=belt?[...solids,...belt.solids]:solids;
- return {W,D,shelf,chest,belt,zones,items,solids:walls,door,judges,cats,arbiters,rest,mats,wait,returns:trails,board:{x:0,z:B+1.9},nav:nav(W,D,walls,soft,belt?crossings(belt,zones,W):[])}}
+ return {W,D,shelf,chest,safes,belt,zones,items,solids:walls,door,judges,cats,arbiters,rest,mats,wait,returns:trails,board:{x:0,z:B+1.9},nav:nav(W,D,walls,soft,belt?crossings(belt,zones,W):[])}}
 
 /** Кладёт ленту за спинами гномов: слева направо, по горке к следующему ряду, справа налево и так до последнего верстака. Между этапами на ней стоят арки. */
 function lay(lines,zones,load,put){
