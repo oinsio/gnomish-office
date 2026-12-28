@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {dice,mix,smooth} from './soft.js';import {hash} from './land.js';import {ball,placed,posy,tinted,tuft} from './facets.js';
 
-const {PI,sin,cos,max,min,abs,hypot,floor,exp,atan2,sqrt}=Math,TURN=2*PI;
+const {PI,sin,cos,acos,max,min,abs,hypot,floor,exp,atan2,sqrt}=Math,TURN=2*PI;
 
 // ─── Тело ───
 const FUR=Object.fromEntries(Object.entries({back:'#c79a63',side:'#e0b67c',grain:'#7a5a38',belly:'#e08a48',cap:'#7d5a39',cheek:'#dcae72',lips:'#fff0d0',paw:'#84603f',tip:'#4d3626',dark:'#1a1412',tooth:'#f6e7c4',ear:'#d3a56c'}).map(([k,v])=>[k,new THREE.Color(v)]));
@@ -19,8 +19,12 @@ const egg=([x,y,z],[w,h,d],color,o)=>loft([-1,-.92,-.6,0,.6,.92,1].map(k=>{const
 const ripple=(c,x,y,z,k)=>c.lerp(FUR.grain,k*hash(Math.round(x*997),Math.round(y*991+z*7919),5)**2);
 
 /** Туловище грушей. Начало стоит в бёдрах, ось идёт вперёд к шее, спина сверху. */
-const torso=()=>mergeGeometries([loft([[-.19,0,0,0,0],[-.165,0,.1,.09,.1],[-.08,0,.18,.155,.175],[.05,0,.222,.185,.21],[.19,0,.215,.18,.205],[.33,.01,.182,.155,.175],[.46,.02,.15,.13,.145],[.57,.03,.128,.115,.12],[.65,.03,.08,.075,.075],[.68,.03,0,0,0]],
- (c,x,y,z)=>{c.copy(FUR.side).lerp(FUR.back,smooth(.02,.13,y)).lerp(FUR.belly,smooth(-.03,-.14,y));ripple(c,x,y,z,.5*smooth(-.08,.08,y))},{n:20,steps:4}),...[-1,1].map(s=>egg([s*.135,-.085,.02],[.095,.13,.15],(c,x,y,z)=>{c.copy(FUR.side).lerp(FUR.back,.5*smooth(0,.1,y));ripple(c,x,y,z,.3)},{n:12}))]);
+const torso=()=>loft([[-.19,0,0,0,0],[-.165,0,.1,.09,.1],[-.08,0,.18,.155,.175],[.05,0,.222,.185,.21],[.19,0,.215,.18,.205],[.33,.01,.182,.155,.175],[.46,.02,.15,.13,.145],[.57,.03,.128,.115,.12],[.65,.03,.08,.075,.075],[.68,.03,0,0,0]],
+ (c,x,y,z)=>{c.copy(FUR.side).lerp(FUR.back,smooth(.02,.13,y)).lerp(FUR.belly,smooth(-.03,-.14,y));ripple(c,x,y,z,.5*smooth(-.08,.08,y))},{n:20,steps:4});
+/** Бедро: начало в его середине. При ходьбе оно качается вместе с лапой. */
+const haunch=()=>egg([0,0,0],[.095,.13,.15],(c,x,y,z)=>{c.copy(FUR.side).lerp(FUR.back,.5*smooth(0,.1,y));ripple(c,x,y,z,.3)},{n:12});
+/** Голень: от колена вниз до пятки. Её видно только при ходьбе, а у сидящего сурка она спрятана под бедром. */
+const SHIN=.12,shin=()=>loft([[-.05,0,0,0,0],[-.035,0,.05,.05,.05],[.03,0,.056,.06,.056],[.09,0,.046,.046,.046],[.15,0,.036,.036,.036],[.165,0,0,0,0]],(c,x,y,z)=>c.copy(FUR.side).lerp(FUR.paw,.6*smooth(.06,.15,z)),{n:10,steps:2}).rotateX(PI/2);
 /** Голова. Начало стоит в шее, нос смотрит вперёд. */
 const head=()=>mergeGeometries([loft([[-.15,.02,0,0,0],[-.125,.02,.085,.08,.08],[-.04,.025,.15,.135,.13],[.06,.02,.165,.14,.135],[.145,.005,.142,.115,.118],[.215,-.012,.1,.08,.088],[.27,-.02,.066,.052,.062],[.3,-.022,.035,.03,.035],[.31,-.022,0,0,0]],
   (c,x,y,z)=>{c.copy(FUR.cheek).lerp(FUR.cap,smooth(.035,.085,y)*smooth(.27,.2,z)).lerp(FUR.cap,.4*smooth(.09,.15,abs(x))*smooth(0,.05,z)*smooth(-.09,-.03,y)).lerp(FUR.lips,smooth(.195,.25,z)*smooth(.03,-.01,y)).lerp(FUR.belly,.7*smooth(-.06,-.12,y)*smooth(.2,.1,z)).lerp(FUR.back,.8*smooth(.0,-.1,z)*smooth(-.08,0,y));ripple(c,x,y,z,.35*smooth(.2,.1,z))}),
@@ -31,8 +35,8 @@ const arm=()=>loft([[-.05,0,0,0,0],[-.04,0,.045,.045,.045],[.04,0,.058,.056,.056
 const foot=()=>egg([0,.042,.03],[.056,.044,.115],(c,x,y,z)=>c.copy(FUR.side).lerp(FUR.paw,smooth(-.04,.05,z)));
 /** Хвост: начало у крестца, кончик сзади. */
 const tail=()=>loft([[-.34,0,0,0,0],[-.32,0,.03,.024,.024],[-.23,0,.062,.05,.05],[-.12,0,.056,.046,.046],[0,0,.04,.036,.036],[.03,0,0,0,0]],(c,x,y,z)=>{c.copy(FUR.back).lerp(FUR.tip,smooth(-.15,-.26,z));ripple(c,x,y,z,.5)},{n:10,steps:2});
-/** Цветок в лапах: стебель стоит в кулачке, а венчик красится отдельно. */
-const stem=()=>loft([[-.05,0,.009,.009,.009],[.1,0,.009,.009,.009],[.17,0,.007,.007,.007]],c=>c.set('#5f9440'),{n:5,steps:1}).rotateX(-PI/2),bloom=()=>egg([0,.19,0],[.075,.042,.075],c=>c.set('#ffffff'),{n:8});
+/** Цветок в лапах: стебель идёт вниз от венчика, а венчик красится отдельно. */
+const STALK=.17,stem=()=>loft([[0,0,.009,.009,.009],[STALK,0,.009,.009,.009]],c=>c.set('#5f9440'),{n:5,steps:1}).rotateX(PI/2),bloom=()=>egg([0,0,0],[.075,.042,.075],c=>c.set('#ffffff'),{n:8});
 
 /** Во сколько раз сурки и норки больше, чем вылеплены: так их видно и из окна, и с высоты. */
 const BIG=1.35;
@@ -87,7 +91,7 @@ const ON_FOURS={up:0,sit:0,graze:0,eat:0,lie:0,low:0,alert:.3},GRAZE={...ON_FOUR
 const wrap=a=>a-TURN*Math.round(a/TURN);
 
 class Marmot{
- constructor(town,home,seed,rank,cub){const r=this.r=dice(seed);Object.assign(this,{town,home,rank,size:BIG*(cub?mix(.56,.66,r()):mix(.95,1.1,r())),tone:new THREE.Color('#fff0dc').multiplyScalar(mix(1,1.28,r())),pose:{...ON_FOURS},want:ON_FOURS,u:0,inward:false,x:home.x,y:0,z:home.z,yaw:home.face,seat:null,gait:0,look:0,glance:0,next:0,slope:0,area:null,pace:0,left:0,flower:null,clock:r()*50});this.story=this.life();this.step=null}
+ constructor(town,home,seed,rank,cub){const r=this.r=dice(seed);Object.assign(this,{town,home,rank,size:BIG*(cub?mix(.56,.66,r()):mix(.95,1.1,r())),tone:new THREE.Color('#fff0dc').multiplyScalar(mix(1,1.28,r())),pose:{...ON_FOURS},want:ON_FOURS,u:0,inward:false,x:home.x,y:0,z:home.z,yaw:home.face,seat:null,gait:0,stride:0,look:0,glance:0,next:0,slope:0,area:null,pace:0,left:0,flower:null,clock:r()*50});this.story=this.life();this.step=null}
  get out(){return this.rank<awake(this.town.hour)}
  /** Точка на траве перед входом. */
  get porch(){const {x,z,face}=this.home;return {x:x+sin(face)*1.55*BIG,z:z+cos(face)*1.55*BIG}}
@@ -113,7 +117,7 @@ class Marmot{
  leap(to,high){const {x,y,z}=this;let k=0;return dt=>{k=min(1,k+dt/.55);this.x=mix(x,to.x,k);this.z=mix(z,to.z,k);this.y=mix(y,high,smooth(0,.8,k))+.3*sin(k*PI);this.pace=.6;if(k<1)return false;this.y=high;this.pace=0;return true}}
  face(p){return this.turn(atan2(p.x-this.x,p.z-this.z))}
  /** Забирается на камень, греется на солнце лёжа или сторожит луг столбиком, а потом спрыгивает. */
- *bask(seat){const r=this.r,both=r();this.seat=seat;seat.rock.taken[seat.n]=this;yield* this.go(seat.up);yield this.face(seat);yield this.leap(seat,seat.high);yield this.turn(seat.rock.face+(seat.n?.12:-.12));if(both<.65){yield* this.stand(LIES,mix(8,16,r()));if(r()<.4)yield* this.stand(DOZES,mix(6,14,r()))}if(both>.35){yield* this.stand(SITS,mix(4,9,r()));yield* this.stand(UPRIGHT,mix(6,14,r()))}yield* this.down()}
+ *bask(seat){const r=this.r,both=r();this.seat=seat;seat.rock.taken[seat.n]=this;yield* this.go(seat.up);yield this.face(seat);yield this.leap(seat,seat.high);yield this.turn(seat.yaw);if(both<.65){yield* this.stand(LIES,mix(8,16,r()));if(r()<.4)yield* this.stand(DOZES,mix(6,14,r()))}if(both>.35){yield* this.stand(SITS,mix(4,9,r()));yield* this.stand(UPRIGHT,mix(6,14,r()))}yield* this.down()}
  *down(){const {seat}=this;this.want=ON_FOURS;yield this.face(seat.up);yield this.leap(seat.up,0);this.leave()}
  leave(){if(this.seat){this.seat.rock.taken[this.seat.n]=null;this.seat=null}}
  /** Возвращается в норку. Если вход занят, ждёт своей очереди рядом. */
@@ -132,7 +136,7 @@ class Marmot{
  *bed(){if(this.home.door===this)this.home.door=null;if(this.y>0)yield* this.down();this.leave();if(this.u<OUT){this.want=ON_FOURS;yield this.crawl(0,2.6)}else yield* this.retire(true);this.late=false;yield* this.life()}
  live(dt){if(!this.out&&this.u>0&&!this.late){this.late=true;this.story=this.bed();this.step=null}
   if(!this.step||this.step(dt))this.step=this.story.next().value;
-  const k=1-exp(-7*dt);for(const n in this.pose)this.pose[n]+=(this.want[n]-this.pose[n])*k;this.clock+=dt;this.gait+=dt*this.pace*7.5/this.size;
+  const k=1-exp(-7*dt);for(const n in this.pose)this.pose[n]+=(this.want[n]-this.pose[n])*k;this.clock+=dt;this.gait+=dt*this.pace*9.5/this.size;this.stride+=(min(1,this.pace/1.1)-this.stride)*(1-exp(-12*dt));
   // Взгляд не плавает, а перескакивает: посмотрел, задержался, посмотрел в другую сторону.
   if((this.next-=dt)<0){this.next=mix(.7,2.4,this.r());this.glance=(this.r()-.5)*2}this.look+=(this.glance*this.pose.alert-this.look)*(1-exp(-9*dt))}
 }
@@ -147,7 +151,7 @@ const HILLS=[[-.42,84],[.1,80],[.6,86]],FAMILY=4;
 /** Сколько на лугу камней поменьше, полянок и пучков травы. Полянки и трава посчитаны для обычного зала, а у большого луг шире, и их больше. */
 const STONES=16,GLADES=185,TUFTS=620,PETALS=['#ffd84d','#b79bff','#ffffff','#ff9d4d','#7fc8ff','#ff8fa8'];
 const CELL=.5;
-const PARTS={torso:[torso,1],head:[head,1],arm:[arm,2],foot:[foot,2],tail:[tail,1],stem:[stem,1],bloom:[bloom,1]};
+const PARTS={torso:[torso,1],head:[head,1],arm:[arm,2],haunch:[haunch,2],shin:[shin,2],foot:[foot,2],tail:[tail,1],stem:[stem,1],bloom:[bloom,1]};
 /** Мягкая тень под сурком. */
 const shade=new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:`varying vec2 vAt;void main(){vAt=position.xz;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 vAt;void main(){gl_FragColor=vec4(.05,.09,.03,.42*smoothstep(1.,.25,length(vAt)));}`});
 
@@ -202,25 +206,36 @@ export class Marmots{
  pasture(m){const {home}=m;for(let i=0;i<14;i++){const pool=i<9&&m.r()<.6?this.near:this.flowers,f=pool[floor(m.r()*pool.length)],far=f?hypot(f.x-m.x,f.z-m.z):0;if(far<6||far>42||hypot(f.x-home.x,f.z-home.z)>46)continue;const p=this.beside(f,m);if(!this.open(p.x,p.z)||!this.alone(p,m)||!this.route(m,p))continue;m.goal=p;return {...p,r:7}}return null}
  flower(m){const {x,z,r}=m.area,near=this.flowers.filter(f=>hypot(f.x-x,f.z-z)<r);for(let i=0;i<8&&near.length;i++){const f=near[floor(m.r()*near.length)];const p=this.beside(f,m);if(this.good(p,m)){m.goal=p;return f}}return null}
  spot(m){for(let i=0;i<12;i++){const a=m.r()*TURN,d=mix(2,m.area.r,m.r()),p={x:m.area.x+sin(a)*d,z:m.area.z+cos(a)*d};if(this.good(p,m)){m.goal=p;return p}}return null}
- /** Свободное место на камне неподалёку: где лежать и откуда запрыгнуть. Спрыгивает сурок туда же. */
- seat(m){const rock=this.rocks.filter(o=>hypot(o.x-m.x,o.z-m.z)<13&&o.taken.includes(null)).sort(()=>m.r()-.5)[0];if(!rock)return null;const {x,y,z,r,face,size,taken}=rock,n=taken.indexOf(null),far=hypot(m.x-x,m.z-z),up={x:x+(m.x-x)*(r+.55)/far,z:z+(m.z-z)*(r+.55)/far},k=taken.length>1?(n?-.4:.4)*BIG*sqrt(size):0,back=.42*sqrt(size),at={x:x+cos(face)*k-sin(face)*back,z:z-sin(face)*k-cos(face)*back};if(!this.open(up.x,up.z)||!this.path(m,up))return null;m.goal=up;return {rock,n,up,...at,high:y+ROCK.high*BIG*size-this.ground(at.x,at.z)}}
+ /** Свободное место на камне неподалёку: где лежать, куда смотреть и откуда запрыгнуть. Спрыгивает сурок туда же. На маленьком камне он ложится вдоль, и лежит посередине, чтобы лапы не свешивались. */
+ seat(m){const rock=this.rocks.filter(o=>hypot(o.x-m.x,o.z-m.z)<13&&o.taken.includes(null)).sort(()=>m.r()-.5)[0];if(!rock)return null;const {x,y,z,r,face,size,taken}=rock,n=taken.indexOf(null),far=hypot(m.x-x,m.z-z),up={x:x+(m.x-x)*(r+.55)/far,z:z+(m.z-z)*(r+.55)/far},k=taken.length>1?(n?-.4:.4)*BIG*sqrt(size):0,yaw=taken.length>1?face+(n?.12:-.12):face+PI/2,back=.25*m.size,at={x:x+cos(face)*k-sin(yaw)*back,z:z-sin(face)*k-cos(yaw)*back};if(!this.open(up.x,up.z)||!this.path(m,up))return null;m.goal=up;return {rock,n,up,yaw,...at,high:y+ROCK.high*BIG*size-this.ground(at.x,at.z)}}
  /** Двигает всех. Сначала сурки проживают две минуты сразу, чтобы луг не был пустым. Если человек просил меньше движения, они стоят на месте и пересаживаются, только когда меняется час. */
  live(dt){if(this.fresh){this.fresh=false;this.since=this.hour;for(let i=0;i<1500;i++)for(const m of this.all)m.live(.08)}else if(this.calm){if(awake(this.hour)===awake(this.since))return;this.fresh=true;return this.live(dt)}else for(const m of this.all)m.live(min(dt,.1));
   this.all.forEach((m,i)=>this.put(m,i))}
  /** Ставит части одного сурка по его позе. */
- put(m,i){const {pose:{up,sit,graze,eat,lie,low},gait,pace,size,clock:t}=m,[,y,tip]=m.u<OUT?tunnel(m.u):[0,0,0],move=min(1,pace/1.1),hop=move*(1-up),q=move>.05?1:0,lift=up*1.24+.42*sit-.2*graze*(1-up)+.13*lie*(1-low),{land,tilt:[gx,gz]}=this.under(m),climb=m.y>.05?0:atan2(gx*sin(m.yaw)+gz*cos(m.yaw),1)*(1-up),nose=(m.inward?-tip:tip)+climb;
+ put(m,i){const {pose:{up,sit,graze,eat,lie,low},gait,stride,size,clock:t}=m,[,y,tip]=m.u<OUT?tunnel(m.u):[0,0,0],hop=stride*(1-up),lift=up*1.24+.42*sit-.2*graze*(1-up)+.08*lie*(1-low),{land,tilt:[gx,gz]}=this.under(m),climb=m.y>.05?0:atan2(gx*sin(m.yaw)+gz*cos(m.yaw),1)*(1-up),nose=(m.inward?-tip:tip)+climb;
   root.makeRotationFromEuler(turn.set(-nose,m.yaw,0,'YXZ')).setPosition(m.x,land+y*BIG+m.y,m.z).scale(sized.setScalar(m.u>.02?size:1e-4));
-  const bob=hop*.022*sin(gait*2),breath=1+.012*sin(t*2.4);body.makeRotationX(.05*low-(lift+hop*.05*sin(gait*2+1))).setPosition(0,mix(mix(.27-.03*graze-.065*sit,.225,up),.19,lie)+bob,mix(0,-.06,up)).multiply(part.makeRotationZ(hop*.05*sin(gait)));part.copy(body).scale(sized.set(breath,breath,1));this.set('torso',i,part);
+  // На ходу сурок приподнимается на лапах и переваливается с боку на бок.
+  const bob=hop*(.03+.018*sin(gait*2)),breath=1+.012*sin(t*2.4),pitch=.05*low-(lift+hop*.04*sin(gait*2+1));body.makeRotationFromEuler(turn.set(pitch,hop*.06*sin(gait),hop*.07*sin(gait),'YXZ')).setPosition(0,mix(mix(.27-.03*graze-.065*sit,.225,up),.19,lie)+bob,mix(0,-.06,up));part.copy(body).scale(sized.set(breath,breath,1));this.set('torso',i,part);
   // Голова держится ровно, как бы ни наклонялось тело, и время от времени поворачивается.
   const chew=eat*.05*sin(t*17)+graze*.07*sin(t*11),aside=m.look*.95;neck.set(0,mix(.07,.02,up),.6).applyMatrix4(body);
-  part.makeRotationFromEuler(turn.set(mix(-.02,.74,graze*(1-up))+eat*.26+low*.2+chew+max(-.3,nose*.75),aside,.12*sin(t*.4+i)*(1-hop)*(1-graze),'YXZ')).setPosition(neck);this.set('head',i,part);
-  for(const s of [0,1]){const side=s?1:-1,swing=q*hop*.62*sin(gait+(s?PI:0)),rest=mix(mix(swing-lift*(1-up),mix(1,-.42,eat),up)+sit*.8,mix(-1.05,-1.42,low),lie);
-   part.makeRotationFromEuler(turn.set(rest,0,side*mix(.06,mix(-.24,-.42,eat),up),'YXZ')).setPosition(side*.125,mix(-.05,-.075,up),.47).scale(sized.set(1,1+.4*sit,1));this.set('arm',i*2+s,part.premultiply(body));
-   const pace_=sin(gait+(s?0:PI));part.makeRotationX(hop*.35*max(0,-pace_)).setPosition(side*mix(mix(.135,.16,max(up,sit)),.2,lie),hop*.05*max(0,cos(gait+(s?0:PI))),mix(mix(-.02+hop*.13*pace_,.13,max(up,sit)),-.12,lie));this.set('foot',i*2+s,part)}
+  part.makeRotationFromEuler(turn.set(mix(-.02,.74,graze*(1-up))+eat*.26+low*.2+chew+max(-.3,nose*.75),aside,.12*sin(t*.4+i)*(1-hop)*(1-graze),'YXZ')).setPosition(neck);this.set('head',i,part);lips.set(0,-.078,.292).applyMatrix4(part);
+  // Сначала сурок объедает лепестки, а потом втягивает стебель. Лапы подносят его ко рту.
+  const left=max(0,m.left),petals=smooth(.5,1,left),stalk=.17*min(1,left*2);fist.set(0,0,0);
+  for(const s of [0,1]){const side=s?1:-1,step=gait+(s?0:PI),ahead=sin(step),raised=max(0,cos(step)),reach=sin(step-2.6),held=max(0,cos(step-2.6)),swing=-hop*.62*reach;
+   // Передняя лапа. Она шагает навстречу задней и касается земли, как бы низко сурок ни наклонился. У лежащего она вытянута вперёд.
+   shoulder.set(side*.125,mix(mix(-.05,-.085,lie),-.075,up),.47).applyMatrix4(body);const flat=-acos(max(0,min(1,(shoulder.y-.034)/.235)))-pitch,brace=(1-hop)*acos(max(0,min(1,shoulder.y/.215))),planted=shoulder.y/.25/cos(swing-brace)*mix(1,.8,held*hop);
+   limb.makeRotationFromEuler(turn.set(mix(mix(swing-brace-pitch*(1-up),mix(1,mix(-.42,.3,left),eat),up),flat,lie),0,side*mix(.06,mix(-.24,-.42,eat),up),'YXZ')).setPosition(side*.125,mix(mix(-.05,-.085,lie),-.075,up),.47).scale(sized.set(1,mix(1,planted,(1-up)*(1-lie)),1));this.set('arm',i*2+s,limb.premultiply(body));fist.add(shoulder.set(0,-.225,.016).applyMatrix4(limb).multiplyScalar(.5));
+   // Задняя лапа: бедро качается, голень тянется за ступнёй, а пятка отрывается от земли раньше пальцев.
+   const heel=hop*(.75*max(0,-ahead)-.3*max(0,ahead)*raised);limb.makeRotationX(heel).setPosition(side*mix(mix(.135,.16,max(up,sit)),.2,lie),hop*.055*raised+.13*max(0,sin(heel)),mix(mix(-.02+hop*(.175*ahead-.03),.13,max(up,sit)),-.12,lie));this.set('foot',i*2+s,limb);ankle.set(0,.055,-.045).applyMatrix4(limb);
+   limb.makeRotationX(-hop*.6*ahead).setPosition(side*(.135+.012*hop),-.085+hop*.025*raised,.02+hop*.055*ahead).scale(sized.set(1,1+.15*hop,1-.15*hop));this.set('haunch',i*2+s,limb.premultiply(body));knee.set(0,-.06,.03).applyMatrix4(limb);
+   this.set('shin',i*2+s,bone(knee,ankle,SHIN,hop))}
   part.makeRotationFromEuler(turn.set(mix(mix(-.42,.02,up),-.3,lie)+.06*sin(t*3+i)*hop,.25*sin(t*.9+i*3)*(1-hop*.5),0,'YXZ')).setPosition(0,mix(mix(.25-.1*sit,.075,up),.15,lie),mix(-.15,-.2,up));this.set('tail',i,part);
-  // Цветок стоит в лапах у самого рта и понемногу убывает.
-  const held=m.flower&&eat>.35?mix(.45,1,m.left):0;part.makeRotationX(-.12).setPosition(0,.6+.012*sin(t*17),.44).scale(sized.setScalar(max(1e-4,held)));this.set('stem',i,part);this.set('bloom',i,part);if(m.flower&&m.flower!==m.shown){m.shown=m.flower;this.parts.bloom.setColorAt(i,new THREE.Color(m.flower));this.parts.bloom.instanceColor.needsUpdate=true}
+  // Верх цветка всегда у самых губ, поэтому сквозь мордочку он не проходит.
+  const shown=m.flower?smooth(.35,.6,eat):0;fist.sub(lips).normalize();ankle.copy(lips).addScaledVector(fist,.045*petals);knee.copy(ankle).addScaledVector(fist,max(.001,stalk));this.set('stem',i,bone(ankle,knee,STALK,shown));this.set('bloom',i,bone(ankle,knee,1,max(1e-4,shown*petals),max(1e-4,shown*petals)));if(m.flower&&m.flower!==m.shown){m.shown=m.flower;this.parts.bloom.setColorAt(i,new THREE.Color(m.flower));this.parts.bloom.instanceColor.needsUpdate=true}
   const above=m.u<OUT?smooth(RISE,OUT,m.u):1;part.set(1,0,0,0,m.y>.05?0:gx,1,m.y>.05?0:gz,0,0,0,1,0,0,0,0,1).multiply(whole.makeRotationY(m.yaw)).setPosition(m.x+sin(m.yaw)*.16*(1-up)*size,land+.05+m.y+(m.y>.05?0:climb*.16*(1-up)*size),m.z+cos(m.yaw)*.16*(1-up)*size).scale(sized.set(.34*size,1,mix(.62,.4,up)*size).multiplyScalar(max(1e-4,above)));this.shadow.setMatrixAt(i,part);this.shadow.instanceMatrix.needsUpdate=true}
  set(name,i,m){const o=this.parts[name];o.setMatrixAt(i,whole.multiplyMatrices(root,m));o.instanceMatrix.needsUpdate=true}
 }
+/** Матрица кости, которая начинается в точке a и смотрит в точку b. long — длина самой модели, thick — толщина. Если tall не задан, кость растягивается ровно до b. */
+const bone=(a,b,long,thick,tall)=>{way.copy(b).sub(a);const far=way.length()||1e-4;return part.compose(a,spin.setFromUnitVectors(DOWN,way.divideScalar(far)),sized.set(max(1e-4,thick),tall??(thick>1e-3?far/long:1e-4),max(1e-4,thick)))};
+const DOWN=new THREE.Vector3(0,-1,0),way=new THREE.Vector3(),spin=new THREE.Quaternion(),limb=new THREE.Matrix4(),lips=new THREE.Vector3(),fist=new THREE.Vector3(),shoulder=new THREE.Vector3(),knee=new THREE.Vector3(),ankle=new THREE.Vector3();
 const root=new THREE.Matrix4(),body=new THREE.Matrix4(),part=new THREE.Matrix4(),whole=new THREE.Matrix4(),turn=new THREE.Euler(),sized=new THREE.Vector3(),neck=new THREE.Vector3();
