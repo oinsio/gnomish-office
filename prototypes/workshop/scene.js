@@ -37,7 +37,7 @@ export class Scene{
  /** Показывает за окном выбранные горы. */
  view(mountains){this.out.show(mountains);if(this.theme)this.shine()}
  /** Свет в цехе и вид за окном в этот час. */
- shine(){const o=outlook(this.hour,this.out.course),q=this.theme.light,[c,p,at]=o.sun,[up,down,air]=o.air;this.out.set(o);this.sun.color.copy(c);this.sun.intensity=p*q.sun;this.sun.position.set(...at).setLength(this.far);this.air.color.copy(up);this.air.groundColor.copy(down);this.air.intensity=air*q.air;this.s.environmentIntensity=q.shine;this.lamps.forEach(l=>l.intensity=26*o.lamps*q.lamp);setLamps(o.lamps,q.lamp);setRays(o.sunAt.y>-.08?o.sunAt:o.moonAt,o.spread,o.ray[0],o.ray[1]*q.ray)}
+ shine(){const o=outlook(this.hour),q=this.theme.light,[c,p,at]=o.sun,[up,down,air]=o.air;this.out.set(o);this.sun.color.copy(c);this.sun.intensity=p*q.sun;this.sun.position.set(...at).setLength(this.far);this.air.color.copy(up);this.air.groundColor.copy(down);this.air.intensity=air*q.air;this.s.environmentIntensity=q.shine;this.lamps.forEach(l=>l.intensity=26*o.lamps*q.lamp);setLamps(o.lamps,q.lamp);setRays(o.sunAt.y>-.08?o.sunAt:o.moonAt,o.ray[0],o.ray[1]*q.ray)}
  size(){const w=this.el.clientWidth,h=this.el.clientHeight;this.r.setSize(w,h);this.cam.aspect=w/h;this.cam.updateProjectionMatrix();if(this.mode==='all')this.overview(true)}
  lens(f){if(this.cam.fov!==f||this.cam.near!==.5){this.cam.fov=f;this.cam.near=.5;this.cam.updateProjectionMatrix()}}
  /** Как далеко отходит камера, чтобы зал поместился в кадр целиком. */

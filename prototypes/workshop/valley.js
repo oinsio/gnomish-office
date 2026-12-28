@@ -1,7 +1,6 @@
-// Сказочная долина: придуманные горы. Они сложены из шума, за дальней стеной низкие, чтобы было видно солнце, а по сторонам высокие.
+// Сказочная долина: придуманные горы. Они сложены из шума, за озером низкие, а с остальных сторон высокие.
 import * as THREE from 'three';
 import {mix,smooth} from './soft.js';
-import {COURSES} from './daytime.js';
 import {bearing,calm,dug,hash,noise,ridge} from './land.js';
 
 const {abs,hypot,floor}=Math;
@@ -18,6 +17,4 @@ export const valley={height,paint,
  // На сколько подняты облака и в скольких шагах от цеха летает дирижабль.
  air:{clouds:0,ship:128},
  // Сколько дымки на дальних горах.
- veil:.6,
- // Солнце и луна ходят невысоко за дальней стеной, чтобы их всегда было видно.
- course:COURSES.ahead};
+ veil:.6};
