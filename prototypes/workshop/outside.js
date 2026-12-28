@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {dice,mix,smooth} from './soft.js';import {LAKE,MILL,VILLAGE,bearing,calm,hash,inLake,noise} from './land.js';import {valley} from './valley.js';import {mynzhilki} from './mynzhilki.js';import {almaty} from './almaty.js';
+import {ball,cone,cube,placed,posy,shade,tinted,tube,tuft} from './facets.js';import {Marmots} from './marmots.js';
 
 const {PI,sin,cos,max,min,abs,hypot,floor}=Math,TURN=2*PI;
 /** Пол цеха выше земли, поэтому у двери есть ступени. */
@@ -21,7 +22,14 @@ const LIGHT=`uniform vec3 sunDir,sunCol,above,below,haze;`;
 const SHARED={sunDir:{value:new THREE.Vector3(0,1,0)},sunCol:{value:new THREE.Color()},above:{value:new THREE.Color()},below:{value:new THREE.Color()},haze:{value:new THREE.Color()},windows:{value:0},veil:{value:0},time:{value:0},stretch:{value:1},hall:{value:new THREE.Vector2(20,12)}};
 /** Земля, горы, деревья и дома: своя краска у каждой грани, свет солнца и неба, а вдали дымка. Метка lit показывает окна, которые вечером загораются. */
 const land=new THREE.ShaderMaterial({uniforms:SHARED,
- vertexShader:`attribute vec3 tint;attribute float lit;varying vec3 vTint,vN,vP;varying float vLit;void main(){vTint=tint;vLit=lit;vN=mat3(modelMatrix)*normal;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ vertexShader:`attribute vec3 tint;attribute float lit;varying vec3 vTint,vN,vP;varying float vLit;void main(){mat4 at=modelMatrix;vTint=tint;
+ #ifdef USE_INSTANCING
+ at*=instanceMatrix;
+ #endif
+ #ifdef USE_INSTANCING_COLOR
+ vTint*=instanceColor;
+ #endif
+ vLit=lit;vN=mat3(at)*normal;vec4 w=at*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
  fragmentShader:LIGHT+`uniform float windows,stretch,veil;uniform vec2 hall;varying vec3 vTint,vN,vP;varying float vLit;
 float box(vec2 p){vec2 d=abs(p)-hall;return length(max(d,0.))+min(max(d.x,d.y),0.);}
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -69,12 +77,6 @@ const starPaint=new THREE.ShaderMaterial({transparent:true,depthWrite:false,unif
 }`});
 
 // ─── Из чего собран пейзаж ───
-/** Красит форму целиком в один цвет или в цвет, который зависит от грани. lit отмечает окна. */
-const tinted=(g,color,lit=0)=>{const q=g.index?g.toNonIndexed():g;q.computeVertexNormals();q.deleteAttribute('uv');const p=q.attributes.position,n=p.count,t=new Float32Array(n*3),l=new Float32Array(n).fill(lit),c=new THREE.Color();for(let i=0;i<n;i+=3){if(typeof color==='function')color(c,(p.getX(i)+p.getX(i+1)+p.getX(i+2))/3,(p.getY(i)+p.getY(i+1)+p.getY(i+2))/3,(p.getZ(i)+p.getZ(i+1)+p.getZ(i+2))/3,q.attributes.normal.getY(i));else c.set(color);for(let j=0;j<3;j++)c.toArray(t,(i+j)*3)}q.setAttribute('tint',new THREE.BufferAttribute(t,3));q.setAttribute('lit',new THREE.BufferAttribute(l,1));return q};
-const cone=(r,h,n,y=0)=>new THREE.ConeGeometry(r,h,n,1,true).translate(0,y+h/2,0),tube=(a,b,h,n,y=0)=>new THREE.CylinderGeometry(a,b,h,n,1,true).translate(0,y+h/2,0),cube=(w,h,d,x=0,y=0,z=0)=>new THREE.BoxGeometry(w,h,d).translate(x,y+h/2,z),ball=(r,k=1)=>new THREE.IcosahedronGeometry(r,k);
-const placed=(parts,x,y,z,{turn=0,size=1}={})=>parts.map(g=>g.scale(size,size,size).rotateY(turn).translate(x,y,z));
-const shade=(c,k)=>new THREE.Color(c).multiplyScalar(k);
-
 /** Поверхность из треугольников. Лицо у каждого должно смотреть вверх. */
 const sheet=at=>{for(let i=0;i<at.length;i+=9){const [ax,,az,bx,,bz,cx,,cz]=at.slice(i,i+9);if((bz-az)*(cx-ax)-(bx-ax)*(cz-az)<0)for(let k=0;k<3;k++)[at[i+3+k],at[i+6+k]]=[at[i+6+k],at[i+3+k]]}return new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(at,3))};
 /** Земля и горы из колец треугольников. Точки колец немного сдвинуты, чтобы грани были разными. */
@@ -123,6 +125,8 @@ const SPRUCES=6400,spruces=({wood:{slopes}},land)=>{const r=dice(41),out=[];for(
 const CUSHIONS=3600,BOULDERS=1300,litter=({cushions,boulders},land)=>{const out=[],strew=(seed,most,often,from,to,make)=>{const r=dice(seed);for(let i=0,n=0;often&&i<most*7&&n<most;i++){const a=r()*TURN,d=mix(from,to,r()),x=sin(a)*d,z=-cos(a)*d,k=r(),s=r(),turn=r()*TURN;if(calm(x,z)<.35||inLake(x,z)<1.2)continue;const spot=land(x,z);if(spot.hollow||k>=often(x,spot.y,z))continue;const g=make(s,i,spot.grass,d);if(g){out.push(g.rotateY(turn).translate(x,spot.y,z));n++}}};
  strew(47,CUSHIONS,cushions,104,206,(s,i,grass)=>grass&&tinted(cone(mix(.7,1.5,s),mix(.5,.95,s),5,-.15).scale(1.3,1,1),shade(['#4d7a3a','#41703a','#5a8740'][i%3],mix(.85,1.15,s))));
  strew(53,BOULDERS,boulders,66,214,(s,i,grass,d)=>{const q=mix(.3,1.5,s**3)*smooth(50,130,d)+.12;return tinted(new THREE.OctahedronGeometry(q).rotateX(i).scale(1.2,.75,1),shade(['#a39a90','#8f867f','#b39c8a'][i%3],mix(.8,1.15,hash(i,1,1))))});return out};
+/** Клетки ближних холмов, в которых что-то стоит: дерево, арча, валун или дом. */
+const crowded=parts=>{const cells=new Map();for(const {attributes:{position:p}} of parts)for(let i=0;i<p.count;i++){const x=floor(p.getX(i)),z=floor(p.getZ(i));if(hypot(x,z)<CLEARING*1.75)cells.set(`${x} ${z}`,[x+.5,z+.5])}return [...cells.values()]};
 /** Телебашня на Кок-Тобе: бетонный ствол, две площадки и красно-белая мачта. */
 const tower=()=>[tinted(tube(.42,.62,7.4,8),'#cfc3b2'),tinted(tube(.95,.6,.5,10,4.3),'#e6ddcf'),tinted(tube(.95,.95,.35,10,4.8),'#8f8a88'),tinted(tube(1.05,.6,.5,10,6.9),'#e6ddcf'),tinted(tube(1.05,1.05,.4,10,7.4),'#8f8a88'),...[0,1,2,3,4].map(i=>tinted(tube(.2-i*.035,.235-i*.035,1.15,6,7.8+i*1.15),i%2?'#f0ebe2':'#c8452f'))];
 /** Домик гномов: круглые стены, высокая шапка крыши, труба и окна, которые вечером светятся. */
@@ -143,20 +147,19 @@ const smoothed=g=>{const p=g.attributes.position,n=g.attributes.normal,sum=new M
 // ─── Двор ───
 /** Плоская лента вдоль линии: дорожка от двери к деревне. */
 const ribbon=(points,w,y)=>{const c=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,y,z))),n=60,at=[],side=t=>{const p=c.getPointAt(t),d=c.getTangentAt(t),k=w/2*(1+.12*sin(t*47)+.08*sin(t*91));return [[p.x-d.z*k,y,p.z+d.x*k],[p.x+d.z*k,y,p.z-d.x*k]]};for(let i=0;i<n;i++){const [a,b]=side(i/n),[d,e]=side((i+1)/n);at.push(...a,...d,...b,...b,...d,...e)}return [c,sheet(at)]};
-/** Что растёт и стоит вокруг цеха: дорожка с фонарями, трава, цветы, кусты и камни. Всё низкое, чтобы не закрывать цех. */
-const yard=({W,D,door,stretch})=>{const r=dice(9),out=[],w=W/2,d=D/2,gate=[-w-2.2,door.z],end=[-VILLAGE.x*stretch,-VILLAGE.z*stretch],bend=min(door.z,0)-6;
- const [way,path]=ribbon([gate,[-w-9,door.z],[-w-15,mix(door.z,bend,.45)],[mix(-w-15,end[0],.5),mix(bend,end[1],.55)],end],2.3,.05),line=Array.from({length:40},(_,i)=>way.getPointAt(i/39)),clear=(x,z,m=1.7)=>line.every(p=>hypot(p.x-x,p.z-z)>m);
+/** Что растёт и стоит вокруг цеха: дорожка с фонарями, трава, цветы, кусты и камни. Всё низкое, чтобы не закрывать цех. Вместе с формой двор отдаёт места цветов и всего, что надо обходить: их спрашивают сурки. */
+const yard=({W,D,door,stretch})=>{const r=dice(9),out=[],flowers=[],busy=[],w=W/2,d=D/2,gate=[-w-2.2,door.z],end=[-VILLAGE.x*stretch,-VILLAGE.z*stretch],bend=min(door.z,0)-6;
+ const [way,path]=ribbon([gate,[-w-9,door.z],[-w-15,mix(door.z,bend,.45)],[mix(-w-15,end[0],.5),mix(bend,end[1],.55)],end],2.3,.05),line=Array.from({length:40},(_,i)=>way.getPointAt(i/39)),clear=(x,z,m=1.7)=>line.every(p=>hypot(p.x-x,p.z-z)>m);busy.push(...line.map(p=>({x:p.x,z:p.z,r:1.6})));
  out.push(tinted(path,(c,x,y,z)=>c.set('#d8bf90').multiplyScalar(.9+.2*hash(floor(x*2),floor(z*2),1))));
  const spot=(from,to)=>{for(;;){const a=r()*TURN,k=from+r()*(to-from),x=sin(a)*(w+k),z=cos(a)*(d+k);if((abs(x)>w+1||abs(z)>d+1)&&clear(x,z))return [x,z]}};
- const blade=(c,h,n)=>Array.from({length:n},(_,i)=>tinted(cone(.09,h*mix(.7,1.1,r()),3).rotateX(mix(-.35,.35,r())).rotateZ(mix(-.35,.35,r())).translate((r()-.5)*.5,0,(r()-.5)*.5),shade(c,mix(.85,1.15,r()))));
- for(let i=0;i<430;i++){const [x,z]=spot(1.2,34);out.push(...placed(blade(['#5f9440','#8fbf57','#6fa648'][i%3],mix(.35,.75,r()),4),x,0,z))}
+ for(let i=0;i<430;i++){const [x,z]=spot(1.2,34);out.push(...placed(tuft(r,['#5f9440','#8fbf57','#6fa648'][i%3],mix(.35,.75,r()),4),x,0,z))}
  // Цветы растут полянками.
- for(let i=0;i<34;i++){const [x,z]=spot(2,26),c=['#ffd84d','#ff8fa8','#ffffff','#b79bff','#ff9d4d','#7fc8ff'][i%6];for(let k=0;k<11;k++){const p=x+(r()-.5)*4.4,q=z+(r()-.5)*4.4;if((abs(p)<w+1&&abs(q)<d+1)||!clear(p,q))continue;const h=mix(.28,.5,r());out.push(tinted(tube(.02,.02,h,3).translate(p,0,q),'#5f9440'),tinted(new THREE.OctahedronGeometry(.13).scale(1,.62,1).translate(p,h,q),c))}}
- for(let i=0;i<30;i++){const [x,z]=spot(.9,20),s=mix(.45,.85,r()),c=['#4f8a41','#5f9a45','#3f7d46'][i%3];out.push(...placed([tinted(ball(1).scale(1,.75,1).translate(0,.45,0),c),tinted(ball(.75).scale(1,.75,1).translate(.8,.3,.2),shade(c,.88)),tinted(ball(.65).scale(1,.75,1).translate(-.7,.25,.3),shade(c,1.1))],x,0,z,{turn:r()*6,size:s}))}
- for(let i=0;i<26;i++){const [x,z]=spot(1.5,30);out.push(...placed([tinted(new THREE.DodecahedronGeometry(1).scale(1,.62,.85).translate(0,.25,0),['#a9a29c','#8f8b8e','#b8afa2'][i%3])],x,0,z,{turn:r()*6,size:mix(.2,.62,r())}))}
+ for(let i=0;i<34;i++){const [x,z]=spot(2,26),c=['#ffd84d','#ff8fa8','#ffffff','#b79bff','#ff9d4d','#7fc8ff'][i%6];for(let k=0;k<11;k++){const p=x+(r()-.5)*4.4,q=z+(r()-.5)*4.4;if((abs(p)<w+1&&abs(q)<d+1)||!clear(p,q))continue;const h=mix(.28,.5,r());out.push(...placed(posy(h,c),p,0,q));flowers.push({x:p,z:q,color:c})}}
+ for(let i=0;i<30;i++){const [x,z]=spot(.9,20),s=mix(.45,.85,r()),c=['#4f8a41','#5f9a45','#3f7d46'][i%3];busy.push({x,z,r:1.7*s});out.push(...placed([tinted(ball(1).scale(1,.75,1).translate(0,.45,0),c),tinted(ball(.75).scale(1,.75,1).translate(.8,.3,.2),shade(c,.88)),tinted(ball(.65).scale(1,.75,1).translate(-.7,.25,.3),shade(c,1.1))],x,0,z,{turn:r()*6,size:s}))}
+ for(let i=0;i<26;i++){const [x,z]=spot(1.5,30);busy.push({x,z,r:.6});out.push(...placed([tinted(new THREE.DodecahedronGeometry(1).scale(1,.62,.85).translate(0,.25,0),['#a9a29c','#8f8b8e','#b8afa2'][i%3])],x,0,z,{turn:r()*6,size:mix(.2,.62,r())}))}
  // Фонари вдоль дорожки загораются вечером вместе с окнами деревни.
- for(let i=0;i<5;i++){const t=.05+i*.085,p=way.getPointAt(t),q=way.getTangentAt(t),s=i%2?1:-1;out.push(...placed([tinted(tube(.05,.08,2.1,6),'#5a4a48'),tinted(tube(.16,.2,.2,6),'#7a6a58'),tinted(tube(.17,.13,.4,6,2.1),'#d9b27a',1),tinted(cone(.26,.26,6,2.5),'#b5792f')],p.x-q.z*1.7*s,0,p.z+q.x*1.7*s))}
- return mergeGeometries(out)};
+ for(let i=0;i<5;i++){const t=.05+i*.085,p=way.getPointAt(t),q=way.getTangentAt(t),s=i%2?1:-1;busy.push({x:p.x-q.z*1.7*s,z:p.z+q.x*1.7*s,r:.5});out.push(...placed([tinted(tube(.05,.08,2.1,6),'#5a4a48'),tinted(tube(.16,.2,.2,6),'#7a6a58'),tinted(tube(.17,.13,.4,6,2.1),'#d9b27a',1),tinted(cone(.26,.26,6,2.5),'#b5792f')],p.x-q.z*1.7*s,0,p.z+q.x*1.7*s))}
+ return {shape:mergeGeometries(out),flowers,busy}};
 
 export class Outside{
  constructor(){
@@ -167,22 +170,24 @@ export class Outside{
   const lake=mesh(new THREE.CircleGeometry(1,48).rotateX(-PI/2),waterPaint);lake.scale.set(LAKE.w*1.4,1,LAKE.d*1.45);lake.position.set(LAKE.x,-.5,LAKE.z);
   this.sails=mesh(sails());const arm=this.arm=new THREE.Group();arm.rotation.y=PI-.75;arm.add(this.sails);this.ship=mesh(airship());this.puffs=mesh(clouds(),cloudPaint);far.add(lake,arm,this.ship,this.puffs);
   // Доска задач висит на дальней стене, и она смотрит на юг, на главные вершины. Поэтому пейзаж, записанный от севера, повёрнут на пол-оборота.
-  far.rotation.y=PI;far.position.y=GROUND;this.lawn=new THREE.Group();this.lawn.position.y=GROUND;g.add(this.sky,far,this.lawn);g.traverse(o=>o.frustumCulled=false);this.time=40;this.built={};this.lane=128;this.live(0);
+  far.rotation.y=PI;far.position.y=GROUND;this.lawn=new THREE.Group();this.marmots=new Marmots(land);this.lawn.position.y=this.marmots.g.position.y=GROUND;g.add(this.sky,far,this.lawn,this.marmots.g);g.traverse(o=>o.frustumCulled=false);this.time=40;this.built={};this.lane=128;this.live(0);
  }
  /** Показывает выбранные горы. Каждые горы строятся один раз, когда их выбрали впервые, поэтому переключать их можно сразу. */
- show(name){const m=MOUNTAINS[name]??MOUNTAINS.valley;if(!this.built[name]){const earth=overgrow(ground(m),m.patch??0),at=surface(earth),hill=at(MILL.x,MILL.z).y,g=this.built[name]=new THREE.Mesh(mergeGeometries([earth,...forest(m,at),...spruces(m,at),...litter(m,at),...(m.tower?placed(tower(),m.tower.x,at(m.tower.x,m.tower.z).y-.3,m.tower.z):[]),...village(m,at),...placed(mill(),MILL.x,hill-.3,MILL.z,{turn:PI-.75})]),land);g.userData.hill=hill;g.frustumCulled=false;this.far.add(g)}
-  for(const [n,g] of Object.entries(this.built))g.visible=n===name;this.arm.position.set(MILL.x+sin(.75)*2.6,this.built[name].userData.hill+8.6,MILL.z-cos(.75)*2.6);this.water=m.water;waterPaint.uniforms.mirror.value=m.water.mirror;SHARED.veil.value=m.veil;this.puffs.position.y=m.air.clouds;this.lane=m.air.ship}
+ show(name){const m=MOUNTAINS[name]??MOUNTAINS.valley;if(!this.built[name]){const earth=overgrow(ground(m),m.patch??0),at=surface(earth),hill=at(MILL.x,MILL.z).y,grown=[...forest(m,at),...spruces(m,at),...litter(m,at),...(m.tower?placed(tower(),m.tower.x,at(m.tower.x,m.tower.z).y-.3,m.tower.z):[]),...village(m,at),...placed(mill(),MILL.x,hill-.3,MILL.z,{turn:PI-.75})],thick=m.marmots?crowded(grown):null,g=this.built[name]=new THREE.Mesh(mergeGeometries([earth,...grown]),land);Object.assign(g.userData,{hill,at,thick});g.frustumCulled=false;this.far.add(g)}
+  for(const [n,g] of Object.entries(this.built))g.visible=n===name;this.arm.position.set(MILL.x+sin(.75)*2.6,this.built[name].userData.hill+8.6,MILL.z-cos(.75)*2.6);this.water=m.water;waterPaint.uniforms.mirror.value=m.water.mirror;SHARED.veil.value=m.veil;this.puffs.position.y=m.air.clouds;this.lane=m.air.ship;this.marmots.g.visible=!!m.marmots;this.shown=this.built[name].userData;this.inhabit()}
  /** Готовит пейзаж к залу: растягивает его, чтобы камера не упёрлась в лес, и заново строит двор. */
- fit({W,D,door},reach){const k=this.stretch=max(1,reach/CLEARING);this.far.scale.setScalar(k);SHARED.stretch.value=k;SHARED.hall.value.set(W/2+.3,D/2+.3);this.lawn.children.forEach(o=>o.geometry.dispose());this.lawn.clear();this.lawn.add(new THREE.Mesh(yard({W,D,door,stretch:k}),land));return 2*SKY*k}
+ fit({W,D,door},reach){const k=this.stretch=max(1,reach/CLEARING);this.far.scale.setScalar(k);SHARED.stretch.value=k;SHARED.hall.value.set(W/2+.3,D/2+.3);this.lawn.children.forEach(o=>o.geometry.dispose());this.lawn.clear();const {shape,flowers,busy}=yard({W,D,door,stretch:k});this.lawn.add(new THREE.Mesh(shape,land));this.around={W,D,flowers,busy};this.settled=null;this.inhabit();return 2*SKY*k}
+ /** Расселяет сурков, если они живут в этих горах. Дальний пейзаж повёрнут на пол-оборота и растянут, а сурки нет, поэтому места в холмах пересчитаны. */
+ inhabit(){const {around,shown,stretch:k}=this;if(!around||!this.marmots.g.visible||this.settled===shown)return;this.settled=shown;this.marmots.settle({...around,flat:CLEARING*k,slope:(x,z)=>shown.at(-x/k,-z/k).y*k,thick:shown.thick.map(([x,z])=>({x:-x*k,z:-z*k,r:.8*k}))})}
  /** Красит всё под этот час. look приходит из daytime.js. */
- set(look){const {sky,glow,haze,land:[a,b,c],cloud,sun:[,,[right,up,back]],sunAt,moonAt,stars,lights}=look,u=SHARED,s=skyPaint.uniforms;u.sunCol.value.copy(a).multiplyScalar(.82);u.above.value.copy(b).multiplyScalar(.62);u.below.value.copy(c).multiplyScalar(.6);u.haze.value.copy(haze);u.windows.value=lights;
+ set(look){const {sky,glow,haze,land:[a,b,c],cloud,sun:[,,[right,up,back]],sunAt,moonAt,stars,lights}=look,u=SHARED,s=skyPaint.uniforms;this.marmots.hour=look.hour;u.sunCol.value.copy(a).multiplyScalar(.82);u.above.value.copy(b).multiplyScalar(.62);u.below.value.copy(c).multiplyScalar(.6);u.haze.value.copy(haze);u.windows.value=lights;
   // В зал свет падает со стороны человека, чтобы гномы у доски не стояли в тени. А землю освещает солнце, которое видно на небе: днём оно стоит за дальней стеной.
   u.sunDir.value.set(right,up,-back).normalize();
   // Мутная вода светлая от неба, поэтому вечером и ночью она темнеет вместе с ним.
   const deep=waterPaint.uniforms.deep.value.set(...this.water.deep);if(this.water.milky)deep.multiply(new THREE.Vector3(b.r/NOON.r,b.g/NOON.g,b.b/NOON.b));
   s.top.value.copy(sky[0]);s.mid.value.copy(sky[1]);s.low.value.copy(sky[2]);s.glow.value.copy(glow[0]).multiplyScalar(glow[1]);s.sunAt.value.copy(sunAt);s.moonAt.value.copy(moonAt);s.disc.value.copy(glow[0]).lerp(new THREE.Color('#fffbe6'),.72);waterPaint.uniforms.star.value.copy(sunAt.y>-.08?sunAt:moonAt);cloudPaint.uniforms.litCol.value.copy(cloud[0]);cloudPaint.uniforms.dimCol.value.copy(cloud[1]);starPaint.uniforms.power.value=stars}
- /** Облака плывут, мельница крутится, дирижабль летит, звёзды мерцают. */
- live(dt){const t=this.time+=dt;SHARED.time.value=t;this.puffs.rotation.y=-t*.0016;this.sails.rotation.z=t*.45;const a=t*.018;this.ship.position.set(sin(a)*this.lane,31+sin(t*.35)*.7,-cos(a)*this.lane);this.ship.rotation.y=-a;this.ship.rotation.z=sin(t*.3)*.015}
+ /** Облака плывут, мельница крутится, дирижабль летит, звёзды мерцают, сурки гуляют. */
+ live(dt){const t=this.time+=dt;if(this.marmots.g.visible)this.marmots.live(dt);SHARED.time.value=t;this.puffs.rotation.y=-t*.0016;this.sails.rotation.z=t*.45;const a=t*.018;this.ship.position.set(sin(a)*this.lane,31+sin(t*.35)*.7,-cos(a)*this.lane);this.ship.rotation.y=-a;this.ship.rotation.z=sin(t*.3)*.015}
  /** Небо стоит вокруг камеры. */
  follow(cam,dots){this.sky.position.copy(cam.position);const k=min(1,(cam.far*.9)/SKY);this.sky.scale.setScalar(k);starPaint.uniforms.scale.value=dots}
 }
