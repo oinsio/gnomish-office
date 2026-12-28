@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {dice,mix,smooth} from './soft.js';import {hash} from './land.js';import {ball,placed,posy,tinted,tuft} from './facets.js';
 
-const {PI,sin,cos,acos,max,min,abs,hypot,floor,exp,atan2,sqrt}=Math,TURN=2*PI;
+const {PI,sin,cos,max,min,abs,hypot,floor,exp,atan2,sqrt}=Math,TURN=2*PI;
 
 // ─── Тело ───
 const FUR=Object.fromEntries(Object.entries({back:'#c79a63',side:'#e0b67c',grain:'#7a5a38',belly:'#e08a48',cap:'#7d5a39',cheek:'#dcae72',lips:'#fff0d0',paw:'#84603f',tip:'#4d3626',dark:'#1a1412',tooth:'#f6e7c4',ear:'#d3a56c'}).map(([k,v])=>[k,new THREE.Color(v)]));
@@ -30,9 +30,13 @@ const head=()=>mergeGeometries([loft([[-.15,.02,0,0,0],[-.125,.02,.085,.08,.08],
   (c,x,y,z)=>{c.copy(FUR.cheek).lerp(FUR.cap,smooth(.035,.085,y)*smooth(.27,.2,z)).lerp(FUR.cap,.4*smooth(.09,.15,abs(x))*smooth(0,.05,z)*smooth(-.09,-.03,y)).lerp(FUR.lips,smooth(.195,.25,z)*smooth(.03,-.01,y)).lerp(FUR.belly,.7*smooth(-.06,-.12,y)*smooth(.2,.1,z)).lerp(FUR.back,.8*smooth(.0,-.1,z)*smooth(-.08,0,y));ripple(c,x,y,z,.35*smooth(.2,.1,z))}),
  ...[-1,1].flatMap(s=>[egg([s*.128,.125,-.02],[.036,.046,.02],FUR.ear),egg([s*.128,.125,-.005],[.022,.03,.014],FUR.cap),egg([s*.118,.06,.135],[.02,.026,.026],FUR.dark),egg([s*.13,.071,.15],[.006,.007,.007],new THREE.Color('#ffffff'))]),
  egg([0,.008,.297],[.03,.02,.018],FUR.dark),egg([0,-.068,.268],[.017,.024,.008],FUR.tooth)]);
-/** Передняя лапа: начало в плече, кисть внизу. */
-const arm=()=>loft([[-.05,0,0,0,0],[-.04,0,.045,.045,.045],[.04,0,.058,.056,.056],[.14,0,.046,.044,.044],[.2,.008,.045,.04,.034],[.235,.016,.036,.034,.026],[.25,.016,0,0,0]],(c,x,y,z)=>{c.copy(FUR.side).lerp(FUR.belly,.45).lerp(FUR.paw,smooth(.15,.2,z))},{n:10,steps:2}).rotateX(PI/2);
-const foot=()=>egg([0,.042,.03],[.056,.044,.115],(c,x,y,z)=>c.copy(FUR.side).lerp(FUR.paw,smooth(-.04,.05,z)));
+/** Передняя лапа. Плечо толстое и прижато к боку, предплечье короткое, а кисть с пальцами стоит на земле всей ладошкой. У плеча и предплечья начало сверху, у кисти в запястье. */
+const UPPER=.135,upper=()=>loft([[-.08,0,0,0,0],[-.06,0,.034,.045,.045],[0,0,.052,.07,.07],[.07,0,.053,.06,.058],[.135,0,.042,.043,.042],[.165,0,.03,.03,.03],[.175,0,0,0,0]],(c,x,y,z)=>{c.copy(FUR.side).lerp(FUR.back,.35*smooth(.03,-.05,z)).lerp(FUR.belly,.42*smooth(.02,.12,z));ripple(c,x,y,z,.3*smooth(.12,.04,z))},{n:12,steps:2}).rotateX(PI/2);
+const FORE=.15,fore=()=>loft([[-.05,0,0,0,0],[-.035,0,.032,.033,.033],[0,0,.046,.047,.046],[.08,0,.04,.041,.038],[.13,0,.032,.031,.029],[.16,0,.026,.025,.024],[.172,0,0,0,0]],(c,x,y,z)=>c.copy(FUR.side).lerp(FUR.belly,.42).lerp(FUR.paw,smooth(.09,.15,z)),{n:12,steps:2}).rotateX(PI/2);
+/** Пальцы веером: spread — расстояние между ними, far — где кончается ладонь, floor — высота их середины. */
+const toes=(n,spread,far,floor)=>Array.from({length:n},(_,i)=>i-(n-1)/2).flatMap(k=>[egg([k*spread,floor,far-.004*k*k],[spread*.6,.014,.025],c=>c.copy(FUR.paw).lerp(FUR.tip,.3),{n:6,steps:1}),egg([k*spread*1.05,floor-.005,far+.026-.004*k*k],[.0045,.006,.01],FUR.tip,{n:5,steps:1})]);
+const PALM=.036,hand=()=>mergeGeometries([egg([0,-.012,.026],[.036,.024,.048],FUR.paw,{n:8,steps:1}),...toes(4,.0195,.072,-.021)]);
+const foot=()=>mergeGeometries([egg([0,.042,.03],[.056,.044,.115],(c,x,y,z)=>c.copy(FUR.side).lerp(FUR.paw,smooth(-.04,.05,z))),...toes(5,.021,.13,.017)]);
 /** Хвост: начало у крестца, кончик сзади. */
 const tail=()=>loft([[-.34,0,0,0,0],[-.32,0,.03,.024,.024],[-.23,0,.062,.05,.05],[-.12,0,.056,.046,.046],[0,0,.04,.036,.036],[.03,0,0,0,0]],(c,x,y,z)=>{c.copy(FUR.back).lerp(FUR.tip,smooth(-.15,-.26,z));ripple(c,x,y,z,.5)},{n:10,steps:2});
 /** Цветок в лапах: стебель идёт вниз от венчика, а венчик красится отдельно. */
@@ -91,7 +95,7 @@ const ON_FOURS={up:0,sit:0,graze:0,eat:0,lie:0,low:0,alert:.3},GRAZE={...ON_FOUR
 const wrap=a=>a-TURN*Math.round(a/TURN);
 
 class Marmot{
- constructor(town,home,seed,rank,cub){const r=this.r=dice(seed);Object.assign(this,{town,home,rank,size:BIG*(cub?mix(.56,.66,r()):mix(.95,1.1,r())),tone:new THREE.Color('#fff0dc').multiplyScalar(mix(1,1.28,r())),pose:{...ON_FOURS},want:ON_FOURS,u:0,inward:false,x:home.x,y:0,z:home.z,yaw:home.face,seat:null,gait:0,stride:0,look:0,glance:0,next:0,slope:0,area:null,pace:0,left:0,flower:null,clock:r()*50});this.story=this.life();this.step=null}
+ constructor(town,home,seed,rank,cub){const r=this.r=dice(seed);Object.assign(this,{town,home,rank,size:BIG*(cub?mix(.56,.66,r()):mix(.95,1.1,r())),tone:new THREE.Color('#fff0dc').multiplyScalar(mix(1,1.28,r())),pose:{...ON_FOURS},want:ON_FOURS,u:0,inward:false,x:home.x,y:0,z:home.z,yaw:home.face,seat:null,gait:0,stride:0,rush:0,look:0,glance:0,next:0,slope:0,area:null,pace:0,left:0,flower:null,clock:r()*50});this.story=this.life();this.step=null}
  get out(){return this.rank<awake(this.town.hour)}
  /** Точка на траве перед входом. */
  get porch(){const {x,z,face}=this.home;return {x:x+sin(face)*1.55*BIG,z:z+cos(face)*1.55*BIG}}
@@ -136,7 +140,7 @@ class Marmot{
  *bed(){if(this.home.door===this)this.home.door=null;if(this.y>0)yield* this.down();this.leave();if(this.u<OUT){this.want=ON_FOURS;yield this.crawl(0,2.6)}else yield* this.retire(true);this.late=false;yield* this.life()}
  live(dt){if(!this.out&&this.u>0&&!this.late){this.late=true;this.story=this.bed();this.step=null}
   if(!this.step||this.step(dt))this.step=this.story.next().value;
-  const k=1-exp(-7*dt);for(const n in this.pose)this.pose[n]+=(this.want[n]-this.pose[n])*k;this.clock+=dt;this.gait+=dt*this.pace*9.5/this.size;this.stride+=(min(1,this.pace/1.1)-this.stride)*(1-exp(-12*dt));
+  const k=1-exp(-7*dt);for(const n in this.pose)this.pose[n]+=(this.want[n]-this.pose[n])*k;this.clock+=dt;this.rush+=(smooth(TROT,HURRY,this.pace)-this.rush)*(1-exp(-6*dt));this.gait+=dt*this.pace*mix(9.5,6.5,this.rush)/this.size;this.stride+=(min(1,this.pace/1.1)-this.stride)*(1-exp(-12*dt));
   // Взгляд не плавает, а перескакивает: посмотрел, задержался, посмотрел в другую сторону.
   if((this.next-=dt)<0){this.next=mix(.7,2.4,this.r());this.glance=(this.r()-.5)*2}this.look+=(this.glance*this.pose.alert-this.look)*(1-exp(-9*dt))}
 }
@@ -151,7 +155,7 @@ const HILLS=[[-.42,84],[.1,80],[.6,86]],FAMILY=4;
 /** Сколько на лугу камней поменьше, полянок и пучков травы. Полянки и трава посчитаны для обычного зала, а у большого луг шире, и их больше. */
 const STONES=16,GLADES=185,TUFTS=620,PETALS=['#ffd84d','#b79bff','#ffffff','#ff9d4d','#7fc8ff','#ff8fa8'];
 const CELL=.5;
-const PARTS={torso:[torso,1],head:[head,1],arm:[arm,2],haunch:[haunch,2],shin:[shin,2],foot:[foot,2],tail:[tail,1],stem:[stem,1],bloom:[bloom,1]};
+const PARTS={torso:[torso,1],head:[head,1],upper:[upper,2],fore:[fore,2],hand:[hand,2],haunch:[haunch,2],shin:[shin,2],foot:[foot,2],tail:[tail,1],stem:[stem,1],bloom:[bloom,1]};
 /** Мягкая тень под сурком. */
 const shade=new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:`varying vec2 vAt;void main(){vAt=position.xz;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 vAt;void main(){gl_FragColor=vec4(.05,.09,.03,.42*smoothstep(1.,.25,length(vAt)));}`});
 
@@ -212,19 +216,23 @@ export class Marmots{
  live(dt){if(this.fresh){this.fresh=false;this.since=this.hour;for(let i=0;i<1500;i++)for(const m of this.all)m.live(.08)}else if(this.calm){if(awake(this.hour)===awake(this.since))return;this.fresh=true;return this.live(dt)}else for(const m of this.all)m.live(min(dt,.1));
   this.all.forEach((m,i)=>this.put(m,i))}
  /** Ставит части одного сурка по его позе. */
- put(m,i){const {pose:{up,sit,graze,eat,lie,low},gait,stride,size,clock:t}=m,[,y,tip]=m.u<OUT?tunnel(m.u):[0,0,0],hop=stride*(1-up),lift=up*1.24+.42*sit-.2*graze*(1-up)+.08*lie*(1-low),{land,tilt:[gx,gz]}=this.under(m),climb=m.y>.05?0:atan2(gx*sin(m.yaw)+gz*cos(m.yaw),1)*(1-up),nose=(m.inward?-tip:tip)+climb;
+ put(m,i){const {pose:{up,sit,graze,eat,lie,low},gait,stride,rush,size,clock:t}=m,[,y,tip]=m.u<OUT?tunnel(m.u):[0,0,0],hop=stride*(1-up),lift=up*1.24+.42*sit-.2*graze*(1-up)+.08*lie*(1-low),{land,tilt:[gx,gz]}=this.under(m),climb=m.y>.05?0:atan2(gx*sin(m.yaw)+gz*cos(m.yaw),1)*(1-up),nose=(m.inward?-tip:tip)+climb;
   root.makeRotationFromEuler(turn.set(-nose,m.yaw,0,'YXZ')).setPosition(m.x,land+y*BIG+m.y,m.z).scale(sized.setScalar(m.u>.02?size:1e-4));
-  // На ходу сурок приподнимается на лапах и переваливается с боку на бок.
-  const bob=hop*(.03+.018*sin(gait*2)),breath=1+.012*sin(t*2.4),pitch=.05*low-(lift+hop*.04*sin(gait*2+1));body.makeRotationFromEuler(turn.set(pitch,hop*.06*sin(gait),hop*.07*sin(gait),'YXZ')).setPosition(0,mix(mix(.27-.03*graze-.065*sit,.225,up),.19,lie)+bob,mix(0,-.06,up));part.copy(body).scale(sized.set(breath,breath,1));this.set('torso',i,part);
+  // На ходу сурок приподнимается на лапах и переваливается с боку на бок, а на бегу скачет: отталкивается обеими задними лапами и приземляется на передние.
+  const bound=hop*rush,bob=hop*(.04+.018*sin(gait*2)*(1-rush))+bound*.045*cos(gait+1),breath=1+.012*sin(t*2.4),pitch=.05*low-(lift+hop*.04*sin(gait*2+1)*(1-rush)+bound*(.05-.1*sin(gait+.2)));body.makeRotationFromEuler(turn.set(pitch,hop*.06*sin(gait)*(1-rush),hop*.07*sin(gait)*(1-rush),'YXZ')).setPosition(0,mix(mix(.27-.03*graze-.065*sit,.225,up),.19,lie)+bob,mix(0,-.06,up));part.copy(body).scale(sized.set(breath,breath,1));this.set('torso',i,part);
   // Голова держится ровно, как бы ни наклонялось тело, и время от времени поворачивается.
   const chew=eat*.05*sin(t*17)+graze*.07*sin(t*11),aside=m.look*.95;neck.set(0,mix(.07,.02,up),.6).applyMatrix4(body);
   part.makeRotationFromEuler(turn.set(mix(-.02,.74,graze*(1-up))+eat*.26+low*.2+chew+max(-.3,nose*.75),aside,.12*sin(t*.4+i)*(1-hop)*(1-graze),'YXZ')).setPosition(neck);this.set('head',i,part);lips.set(0,-.078,.292).applyMatrix4(part);
   // Сначала сурок объедает лепестки, а потом втягивает стебель. Лапы подносят его ко рту.
   const left=max(0,m.left),petals=smooth(.5,1,left),stalk=.17*min(1,left*2);fist.set(0,0,0);
-  for(const s of [0,1]){const side=s?1:-1,step=gait+(s?0:PI),ahead=sin(step),raised=max(0,cos(step)),reach=sin(step-2.6),held=max(0,cos(step-2.6)),swing=-hop*.62*reach;
-   // Передняя лапа. Она шагает навстречу задней и касается земли, как бы низко сурок ни наклонился. У лежащего она вытянута вперёд.
-   shoulder.set(side*.125,mix(mix(-.05,-.085,lie),-.075,up),.47).applyMatrix4(body);const flat=-acos(max(0,min(1,(shoulder.y-.034)/.235)))-pitch,brace=(1-hop)*acos(max(0,min(1,shoulder.y/.215))),planted=shoulder.y/.25/cos(swing-brace)*mix(1,.8,held*hop);
-   limb.makeRotationFromEuler(turn.set(mix(mix(swing-brace-pitch*(1-up),mix(1,mix(-.42,.3,left),eat),up),flat,lie),0,side*mix(.06,mix(-.24,-.42,eat),up),'YXZ')).setPosition(side*.125,mix(mix(-.05,-.085,lie),-.075,up),.47).scale(sized.set(1,mix(1,planted,(1-up)*(1-lie)),1));this.set('arm',i*2+s,limb.premultiply(body));fist.add(shoulder.set(0,-.225,.016).applyMatrix4(limb).multiplyScalar(.5));
+  const paws=min(1,up/.86),stretch=.165+.04*rush;
+  for(const s of [0,1]){const side=s?1:-1,step=gait+(s?0:PI*(1-.8*rush)),ahead=sin(step),raised=max(0,cos(step)),phase=step-mix(2.6,3.3,rush),reach=sin(phase),held=max(0,cos(phase));
+   // Передняя лапа. Сначала решаем, где кисть, а локоть сгибается сам: смотрит назад и немного вбок. На весу кисть подогнута, а опирается сурок на всю ладошку.
+   shoulder.set(side*.112,mix(-.045-.015*lie-.055*sit,-.07,up)+.05*graze,.45).applyMatrix4(body);const bent=hop*(.75*max(0,-reach)**2+.95*held*smooth(.95,-.3,reach)),crouch=max(lie,.85*graze*(1-hop)),splay=max(low,graze)*crouch;
+   wrist.set(side*mix(.1,.07,crouch),PALM+hop*.075*held+.07*sin(bent),shoulder.z+mix(.03+.035*bound+hop*stretch*reach,.13+.035*s,crouch));elbow.set(shoulder.x+side*mix(.05,.12,splay),mix(mix(shoulder.y-.1,.06,crouch),shoulder.y+.015,splay),shoulder.z-mix(.12,.05,crouch));
+   if(paws){grip.set(side*.055,-.215,.365).applyMatrix4(body).lerp(way.set(side*.062,mix(-.05,-.14,left),-.04).add(lips),eat);wrist.lerp(grip,paws);elbow.lerp(way.set(side*.05,-.15,-.05).add(shoulder),paws)}
+   bend(shoulder,elbow,wrist,UPPER,FORE);this.set('upper',i*2+s,bone(shoulder,elbow,UPPER,1));this.set('fore',i*2+s,bone(elbow,wrist,FORE,1));
+   limb.makeRotationFromEuler(turn.set(mix(bent,mix(1.05,-.45,eat),paws),side*mix(.08,mix(-.35,-.95,eat),max(crouch,paws)),-side*.9*eat*paws,'YXZ')).setPosition(wrist);this.set('hand',i*2+s,limb);fist.addScaledVector(grip.set(0,-.02,.05).applyMatrix4(limb),.5);
    // Задняя лапа: бедро качается, голень тянется за ступнёй, а пятка отрывается от земли раньше пальцев.
    const heel=hop*(.75*max(0,-ahead)-.3*max(0,ahead)*raised);limb.makeRotationX(heel).setPosition(side*mix(mix(.135,.16,max(up,sit)),.2,lie),hop*.055*raised+.13*max(0,sin(heel)),mix(mix(-.02+hop*(.175*ahead-.03),.13,max(up,sit)),-.12,lie));this.set('foot',i*2+s,limb);ankle.set(0,.055,-.045).applyMatrix4(limb);
    limb.makeRotationX(-hop*.6*ahead).setPosition(side*(.135+.012*hop),-.085+hop*.025*raised,.02+hop*.055*ahead).scale(sized.set(1,1+.15*hop,1-.15*hop));this.set('haunch',i*2+s,limb.premultiply(body));knee.set(0,-.06,.03).applyMatrix4(limb);
@@ -237,5 +245,7 @@ export class Marmots{
 }
 /** Матрица кости, которая начинается в точке a и смотрит в точку b. long — длина самой модели, thick — толщина. Если tall не задан, кость растягивается ровно до b. */
 const bone=(a,b,long,thick,tall)=>{way.copy(b).sub(a);const far=way.length()||1e-4;return part.compose(a,spin.setFromUnitVectors(DOWN,way.divideScalar(far)),sized.set(max(1e-4,thick),tall??(thick>1e-3?far/long:1e-4),max(1e-4,thick)))};
-const DOWN=new THREE.Vector3(0,-1,0),way=new THREE.Vector3(),spin=new THREE.Quaternion(),limb=new THREE.Matrix4(),lips=new THREE.Vector3(),fist=new THREE.Vector3(),shoulder=new THREE.Vector3(),knee=new THREE.Vector3(),ankle=new THREE.Vector3();
+/** Сгибает лапу. На входе joint показывает, куда смотреть локтю, а на выходе он стоит так, чтобы плечо и предплечье сохранили длину. Если до to лапа не достаёт, как в прыжке, кисть остаётся в воздухе. */
+const bend=(from,joint,to,first,second)=>{way.copy(to).sub(from);const far=max(abs(first-second)+.01,min(way.length(),first+second-.001)),along=(first*first-second*second+far*far)/(2*far);way.normalize();to.copy(from).addScaledVector(way,far);joint.sub(from);joint.addScaledVector(way,-joint.dot(way)).normalize().multiplyScalar(sqrt(first*first-along*along)).addScaledVector(way,along).add(from)};
+const DOWN=new THREE.Vector3(0,-1,0),elbow=new THREE.Vector3(),wrist=new THREE.Vector3(),grip=new THREE.Vector3(),way=new THREE.Vector3(),spin=new THREE.Quaternion(),limb=new THREE.Matrix4(),lips=new THREE.Vector3(),fist=new THREE.Vector3(),shoulder=new THREE.Vector3(),knee=new THREE.Vector3(),ankle=new THREE.Vector3();
 const root=new THREE.Matrix4(),body=new THREE.Matrix4(),part=new THREE.Matrix4(),whole=new THREE.Matrix4(),turn=new THREE.Euler(),sized=new THREE.Vector3(),neck=new THREE.Vector3();
