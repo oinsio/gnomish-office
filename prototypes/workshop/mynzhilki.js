@@ -4,7 +4,7 @@
 // Горы стоят рядами. Впереди зелёные отроги пониже, за ними склоны ущелья, а на юге ещё скалистые отроги и снежные вершины вокруг ледника Туюксу.
 import * as THREE from 'three';
 import {mix,smooth} from './soft.js';
-import {LAKE,along,bearing,calm,dug,hash,noise,outlined,ridge} from './land.js';
+import {LAKE,along,bearing,calm,dug,hash,noise,outlined,ridge} from './land.js';import {cliffs} from './crags.js';
 
 const {PI,abs,atan2,hypot,floor,max,min,sin,cos,tan}=Math;
 /** Высота глаз, от которой отсчитаны углы. */
@@ -19,10 +19,8 @@ const SKYLINE=[
  [16,3.4],[18,2.6],[21,1.6],[24,3.4],[27,6],[30,7.3],[32,6.9],[34,5.6],[37,4.4],
  // Пик Абая: острая пирамида.
  [39,5.2],[41,6.4],[43,8],[45,9.8],[46,9.3],[48,7.9],[49,7.4],
- // Пик Хрищатого, прежде Йошкар-Ола: скальная башня над зубчатым гребнем. Слева у неё плечо, а справа гребень без провала тянется до Амангельды.
- [51,7.9],[53,9.5],[54,10.3],[55,10],[56,9.4],[57,10.4],[58,11.7],[59,12.2],[60,12.6],[61,13.3],[62,12.8],[63,12.3],[64,11.3],[65,10],[66,10.3],[67,9.7],[68,10.1],[69,9.5],[70,9.9],[71,9.5],
- // Амангельды: скальный замок с ровным зубчатым верхом. Слева отдельно стоит скала Парус, справа ступени вниз.
- [72,11.2],[73,11],[74,10],[75,10.9],[76,11.1],[77,12],[78,12.3],[79,11.6],[80,12.1],[81,11.5],[82,11.8],[83,11],[84,9.3],[85,9.2],[86,8],[87,7.6],
+ // Гребень от Хрищатого до Амангельды. Здесь записан только осыпной склон, а сами скалы стоят на нём отдельно, в списке CRAGS.
+ [51,7.7],[53,9.2],[55,10.1],[56,9.6],[57,10],[59,11],[61,11.5],[63,11.4],[65,10.9],[67,10.8],[69,11],[71,11.4],[73,11.7],[75,11.7],[77,12],[79,12],[80,11.8],[81,11.4],[82,10.8],[83,10.3],[84,9.7],[85,9],[86,8],[87,7.3],
  // Пионер и Учитель.
  [88,8.3],[89,8.7],[90,8.2],[92,7.1],[93,7.5],[94,8.1],[96,7.1],[99,6.1],
  // Маншук Маметовой: тёмный бурый массив. За ним снежная седловина.
@@ -116,18 +114,18 @@ const nearest=at=>NEAR+mix(16,-20,south(at))+(noise(at*.09,3,21)-.5)*16*smooth(1
 const bent=(r,at)=>r+(nearest(at)-NEAR)*smooth(112,NEAR,r)*smooth(MID,NEAR,r);
 /** Где начинается подъём. Между цехом и горами лежит широкий луг с холмами, поэтому горы не нависают. */
 const foot=at=>mix(146,128,smooth(16,60,aside(at)));
-/** Скальная стена от Хрищатого до Амангельды: на сколько она выше склона, на котором стоит. Сначала идёт склон, а над ним поднимается стена. */
-const LEDGE=7.4,crown=at=>at>49&&at<87?max(0,skyline(at)-LEDGE):0,tower=at=>rise(LEDGE+crown(at),nearest(at))-rise(LEDGE,nearest(at)),wall=t=>smooth(.83,.96,t)*smooth(1.2,1.04,t);
 /** На юге склон ущелья опускается, и над ним видны дальние вершины. */
 const open=at=>smooth(94,106,at)*smooth(232,222,at);
-const brow=at=>skyline(at)-crown(at)+jag(at,34,.5)*smooth(2,7,skyline(at))*(crown(at)?0:1),sideTop=at=>rise(mix(brow(at),0,open(at)),nearest(at));
+const brow=at=>skyline(at)+jag(at,34,.5)*smooth(2,7,skyline(at)),sideTop=at=>rise(mix(brow(at),0,open(at)),nearest(at));
+/** Гребень от Хрищатого до Амангельды: под его скалами лежит ровный осыпной склон, а у остальных гор склон круче к вершине. */
+const scarp=at=>smooth(49,54,at)*smooth(87,83,at);
 /** Просвет за озером: там ущелье уходит вниз, к предгорьям. */
 const vale=at=>smooth(26,12,aside(at));
 
 /** Точка на земле по азимуту и расстоянию. */
 const point=(at,r)=>{const a=(at-WATER)*PI/180+bearing(LAKE.x,LAKE.z);return {at,x:sin(a)*r,z:-cos(a)*r}};
 /** Место точки отрога: чем ниже она на снимке, тем ближе к цеху. from и to — расстояния до подножия и до гребня, floor_ — угол у подножия. */
-const down=(from,to,low)=>([at,e])=>{const sky=skyline(at)-crown(at),up=min(e,sky),r=from(at)+(to(at)-2-from(at))*clamp((up-low)/(sky-low))**.85;return {...point(at,r),y:rise(up,r)}};
+const down=(from,to,low)=>([at,e])=>{const sky=skyline(at),up=min(e,sky),r=from(at)+(to(at)-2-from(at))*clamp((up-low)/(sky-low))**.85;return {...point(at,r),y:rise(up,r)}};
 /** Горы пониже: гребень стоит на одном расстоянии, а от каждой макушки к цеху расходятся три отрога. */
 const level=far=>([at,e,r=far])=>({...point(at,r),y:rise(e,r)});
 const tops=line=>line.filter(([,e],i)=>i&&i<line.length-1&&e>line[i-1][1]&&e>=line[i+1][1]);
@@ -139,19 +137,21 @@ lay(SLOPES,'side',[.75,1.2],down(foot,nearest,-4));lay(ARETES,'peak',[1.1,1.7],d
 lay([FRONT,...tops(FRONT).flatMap(fan(FORE,122,-2.6,5))],'front',[.42,.72],level(FORE));lay([SPURS,...tops(SPURS).flatMap(fan(MID,190,-.5,3.4))],'spur',[.8,1.3],level(MID));
 
 /** Что видно в этом месте: чьи это горы, высота земли и близко ли острый край отрога: единица на самом краю, ноль в стороне от него. */
-const relief=(x,z,r,at)=>{const near=nearest(at),from=foot(at),sky=skyline(at),t=(r-from)/(near-from),rough=(noise(x*.13,z*.13,71)-.5)*smooth(128,170,r);
- let top={row:'side',y:sideTop(at)*clamp(t)**3.8*(1-.5*smooth(near,near+.35*(near-from),r)),edge:0};
+const relief=(x,z,r,at,only)=>{const near=nearest(at),from=foot(at),sky=skyline(at),t=(r-from)/(near-from),rough=(noise(x*.13,z*.13,71)-.5)*smooth(128,170,r);
+ let top={row:'side',y:sideTop(at)*clamp(t)**mix(3.8,2.5,scarp(at))*(1-.5*smooth(near,near+.35*(near-from),r)),edge:0};
  if(at>88&&at<232){const y=rise(sky,FAR)*clamp((r-ROOTS)/(FAR-ROOTS))**1.8*(1-.45*smooth(FAR,FAR+18,r));if(y>top.y)top={row:'peak',y,edge:0}}
- for(const {a,b,dx,dz,long,row,steep} of RIBS[floor(at)]){const q=clamp(((x-a.x)*dx+(z-a.z)*dz)/long),h=mix(a.y,b.y,q),d=hypot(x-a.x-dx*q,z-a.z-dz*q),y=h-d*mix(...steep,clamp(h/60));if(y>top.y)top={row,y,edge:clamp(1-d/9)}}
+ for(const {a,b,dx,dz,long,row,steep} of RIBS[floor(at)]){if(only&&row!==only)continue;const q=clamp(((x-a.x)*dx+(z-a.z)*dz)/long),h=mix(a.y,b.y,q),d=hypot(x-a.x-dx*q,z-a.z-dz*q),y=h-d*mix(...steep,clamp(h/60));if(y>top.y)top={row,y,edge:clamp(1-d/9)}}
  // Отрог не поднимается над линией горизонта, поэтому очертания вершин остаются такими, как на фотографиях.
  if(top.row==='front')top.y*=1-vale(at);else if(top.row!=='spur')top.y=min(top.y+rough*3.2*smooth(.98,.9,r/(top.row==='side'?near:FAR)),max(0,rise(top.row==='side'?brow(at):sky,r)));
- if(top.row==='side')top.y+=tower(at)*wall(clamp(t));return {...top,t:clamp(t)}};
-const height=(x,z)=>{const r=hypot(x,z),at=around(x,z),hills=smooth(70,112,r)*(2+9*noise(x*.028,z*.028,1))*smooth(158,122,r)+vale(at)*smooth(138,200,r)*(1+11*noise(x*.022,z*.022,9));return dug(((r>108?max(0,relief(x,z,r,at).y):0)+hills)*calm(x,z),x,z)};
+ return {...top,t:clamp(t)}};
+/** Скалистый участок от Хрищатого до Амангельды вылеплен отдельно, в crags. Обычная земля под ним опущена, чтобы не торчать наружу. */
+const FROM=50,TO=86.5,seen=(x,z,r,at)=>{const {row,y}=relief(x,z,r,at);return y-(row==='side'&&at>FROM&&at<TO?4*smooth(0,1.2,min(at-FROM,TO-at)):0)};
+const height=(x,z)=>{const r=hypot(x,z),at=around(x,z),hills=smooth(70,112,r)*(2+9*noise(x*.028,z*.028,1))*smooth(158,122,r)+vale(at)*smooth(138,200,r)*(1+11*noise(x*.022,z*.022,9));return dug(((r>108?max(0,seen(x,z,r,at)):0)+hills)*calm(x,z),x,z)};
 
 // ─── Краски ───
 const paints=(l,k=1)=>l.map(c=>new THREE.Color(c).multiplyScalar(k)),grass=paints(['#86b24e','#7ba545','#93b356','#6c9a42']),alpine=paints(['#8fae50','#7f9f48','#a3b45c'],1.12),juniper=new THREE.Color('#4f7a3c'),cool=new THREE.Color('#2f5f5a');
 /** Осыпи у Мынжилок розовато-бурые, скалы ущелья бурые, а дальние вершины почти чёрные. Камень и снег ярче обычного, потому что днём вершины стоят против солнца и видна их теневая сторона. */
-const scree=paints(['#c39a80','#b48b74','#d0ab90'],1.3),brown=paints(['#86705f','#776459','#94796a','#6b5d58'],1.1),stone=paints(['#a4825e','#8a6a48','#b8946a','#765a40'],1.15),dark=paints(['#5a5560','#4c4954','#66606a','#524c52']),gravel=paints(['#a89f96','#968d86','#b8aea4'],1.12),snow=new THREE.Color('#fbfbfc').multiplyScalar(1.75),frost=new THREE.Color('#cfe2f6').multiplyScalar(1.45),glacier=new THREE.Color('#bfe0f2').multiplyScalar(1.4),tint=new THREE.Color();
+const scree=paints(['#c39a80','#b48b74','#d0ab90'],1.3),brown=paints(['#86705f','#776459','#94796a','#6b5d58'],1.1),dark=paints(['#5a5560','#4c4954','#66606a','#524c52']),gravel=paints(['#a89f96','#968d86','#b8aea4'],1.12),snow=new THREE.Color('#fbfbfc').multiplyScalar(1.75),frost=new THREE.Color('#cfe2f6').multiplyScalar(1.45),glacier=new THREE.Color('#bfe0f2').multiplyScalar(1.4),tint=new THREE.Color();
 const pick=(list,k)=>list[floor(k*(list.length-.01))];
 /** Скалы, которые видны среди снега дальних вершин. Они обведены по фотографиям: у каждой точки азимут и угол, как на линии горизонта. */
 const outcrop=outlined([
@@ -201,10 +201,7 @@ const valleySide=(c,at,up,place,k,x,z)=>{const {edge,sun,t}=place,sky=skyline(at
  if(bare>.5){rubble(tint,{edge:edge*mix(1,.55,soft)+.4*dim+.25*smooth(.86,.96,high)*(1-soft),sun},k,dim>.5?dark:brown,x,z);c.copy(tint);
   // От макушки Памяти вниз спускается тёмный гребень.
   if(abs(at-287.3-(1-high)*5)<1.1&&high>.45)c.copy(pick(dark,k));
-  c.lerp(snow,smooth(.84,.93,high+(k-.5)*.1)*smooth(.3,.1,edge)*smooth(7,8.2,sky-crown(at))*(1-soft)*.9)}
- const on=smooth(.05,.6,crown(at))*smooth(.8,.85,t);if(on>.4){const rib=noise(at*1.7,t*2.2,55),face=clamp(.5+(noise(at*1.7+.5,t*2.2,55)-rib)*1.6);c.copy(pick(stone,k)).lerp(pick(brown,k),.7*smooth(64,72,at)).multiplyScalar(mix(.6,1.2,face)*mix(.86,1.1,rib))}
- // Под стеной до середины лета лежат снежники.
- else if(crown(at)&&t>.6&&t<.86&&edge<.3&&noise(at*.5,t*9,58)>.56)c.copy(snow).multiplyScalar(.62)};
+  c.lerp(snow,smooth(.84,.93,high+(k-.5)*.1)*smooth(.3,.1,edge)*smooth(7,8.2,sky)*(1-soft)*.9)}};
 /** Зелёные горы пониже: на освещённых боках светлый луг, в тени гуще арча, на гребнях проступают скалы. */
 const foothill=(c,at,y,{edge,sun},k,x,z)=>{c.lerp(pick(alpine,k),.7).lerp(juniper,max(.75*archa(x,z),.3*(1-sun)));shaded(c,sun,.7,1.08);
  if(edge>.5&&y>10&&noise(x*.12,z*.12,92)>.64)rubble(c,{edge:edge+.25,sun},k,brown,x,z);else if(edge<.2&&y>4&&noise(at*.8,y*.03,37)>.76)c.copy(pick(scree,k)).lerp(pick(brown,k),.45).multiplyScalar(mix(.6,.9,sun));
@@ -224,7 +221,38 @@ const paint=(c,x,y,z)=>{const r=hypot(x,z),at=around(x,z),k=hash(floor(x*3),floo
  // Восток и запад освещены сбоку, поэтому им хватает обычной яркости.
  c.multiplyScalar((.95+k*.1)*(place.row==='front'?1:mix(.74,1,south(at))))};
 
-export const mynzhilki={height,paint,patch:4,
+// ─── Скалы ───
+/** Скалы на гребне от Хрищатого до Амангельды и под ним: азимут и угол от левого подножия через макушку к правому. Общие очертания гребня сняты в PeakFinder с того же места, откуда смотрит цех, а башни и уступы добавлены по фотографиям. */
+const CRAGS={
+ // Пик Хрищатого, прежде Йошкар-Ола: широкий купол со скальным замком наверху. Слева у него плечо, а ниже по осыпи стоят две глыбы.
+ khrishchaty:[
+  {line:[[57.2,6],[57.6,9.8],[58.2,11.5],[59.1,12.3],[60,12.8],[60.7,13.5],[61.2,13.7],[61.8,13.3],[62.6,12.9],[63.5,12.5],[64.3,11.8],[65,10.4],[65.6,6]],deep:9,edge:-.1,torn:.4},
+  {line:[[52.4,5],[52.9,8.6],[53.6,9.9],[54.5,10.6],[55.4,10.5],[56.1,9.7],[56.8,8.4],[57.3,5]],deep:6,edge:.1,torn:.2},
+  {line:[[58.4,3],[59.1,6.4],[60.2,7.9],[61.3,7.2],[62.1,3]],deep:6,edge:-.2},{line:[[62.5,3.4],[63.2,6.9],[64.1,8.3],[65.1,7.3],[65.9,3.4]],deep:5,edge:-.2},
+  // Пологая седловина с невысокими глыбами.
+  {line:[[65.2,7],[65.8,10.9],[66.6,11.5],[67.5,11.4],[68.2,10.7],[68.7,7]],deep:5,edge:-.1,torn:.6},{line:[[68.6,7],[69.1,11.1],[70,12],[71,11.9],[71.7,11.4],[72.2,7]],deep:6,edge:.1,torn:.6},{line:[[66.8,2.5],[67.5,5.4],[68.4,6.6],[69.4,5.7],[70.2,2.5]],deep:5}],
+ // Амангельды: длинная вершина с неровным верхом. Чуть левее середины над ней поднимается башня, а вправо гребень долго и ровно спускается к перевалу.
+ amangeldy:[
+  {line:[[74.1,7],[74.6,11.3],[75.4,12.3],[76.4,12.5],[77.1,13],[77.7,13.5],[78.4,13.3],[79,12.9],[80,12.8],[80.9,12.4],[81.8,11.8],[82.6,11],[83.3,10],[83.9,8.4],[84.3,6.5]],deep:9,edge:-.15,torn:.6},
+  {line:[[75.1,3.6],[75.8,7.1],[76.9,8.6],[77.9,7.6],[78.6,3.6]],deep:6,edge:-.1},{line:[[79.1,4.5],[79.7,8.1],[80.8,9.3],[81.8,8],[82.4,4.5]],deep:6,edge:-.2},{line:[[72.7,2.2],[73.4,5],[74.4,6.1],[75.3,2.2]],deep:4}],
+ // Парус: тонкая скала, мимо которой идёт тропа.
+ parus:[{line:[[72,7.5],[72.5,11.5],[73.1,12.4],[73.8,11.8],[74.3,7.5]],deep:4,edge:.3,torn:.1}]};
+/** На каком расстоянии осыпной склон поднимается до угла up. Склон обходят от цеха к гребню один раз на каждую десятую долю градуса. */
+const slopes=()=>{const lines=new Map(),climb=at=>{const out=[];let best=-9;for(let r=foot(at)-8;r<=nearest(at);r+=.6){const {x,z}=point(at,r),up=atan2(relief(x,z,r,at,'side').y-EYE,r)*180/PI;if(up>best){best=up;out.push([up,r])}}return out};
+ return (at,up)=>{const key=Math.round(at*10);if(!lines.has(key))lines.set(key,climb(key/10));const line=lines.get(key),i=line.findIndex(([u])=>u>=up);return i<0?nearest(at):i?mix(line[i-1][1],line[i][1],(up-line[i-1][0])/(line[i][0]-line[i-1][0])):line[0][1]}};
+/** Кулуары, в которых до середины лета лежит снег: справа от купола Хрищатого, на седловине и по бокам Амангельды. У каждой точки азимут, угол и полуширина в градусах. */
+const COULOIRS=[[[66.1,9.6,.35],[66.5,7.2,.5]],[[72.2,10,.4],[71.5,8,.65],[70.9,5.6,.4]],[[78.9,7.6,.4],[78.5,5,.45]]];
+const gully=(at,up)=>COULOIRS.some(line=>line.some(([a,u,w],i)=>{const [b,v,q]=line[i+1]??[];if(b===undefined||up>u||up<v)return false;const k=(u-up)/(u-v);return abs(at-mix(a,b,k))<mix(w,q,k)}));
+/** Краски скал. Хрищатый серо-бурый и жёлтый, а Амангельды красно-бурая. В трещинах камень тёмный, у подножия серый, а на пологих полках лежит осыпь и кое-где снег. */
+const ochre=paints(['#a98a66','#957655','#b99a74','#84694e'],1.2),russet=paints(['#a8765c','#93634d','#b98a6c','#7f5646'],1.06),slate=paints(['#8d847b','#7c736c','#9b9187'],1.1);
+const cliff=(c,{hit,at,up,x,z,tilt,k,sun})=>{const tone=noise(x*.12,z*.12+up*.4,76);
+ if(hit){c.copy(pick(hit.main,hit.tone)).lerp(pick(slate,hit.tone),.5*smooth(.35,.05,hit.high)).lerp(dark[0],.45*smooth(.4,1.05,hit.crack));if(tilt>.72)c.lerp(pick(scree,k),.5);return shaded(c,sun,.62,1.08).multiplyScalar(.97+k*.06)}
+ // Осыпь светлая и гладкая. В кулуарах на ней лежит снег, а внизу её постепенно сменяет трава.
+ const grassy=smooth(.35,.65,noise(at*.35,up*.5,77)+.5-(up-1)/5);c.copy(pick(scree,tone)).lerp(pick(brown,tone),.18);if(gully(at,up))c.copy(snow).multiplyScalar(.75);c.lerp(pick(alpine,tone),grassy);
+ return shaded(c,sun,.68,.98).multiplyScalar(.97+k*.06)};
+const crags=()=>cliffs({from:FROM,to:TO,low:-1,skyline:at=>brow(at)-.7*smooth(1.2,0,min(at-FROM,TO-at)),slope:slopes(),rocks:Object.entries({khrishchaty:ochre,amangeldy:russet,parus:russet}).flatMap(([name,main])=>CRAGS[name].map(one=>({...one,main}))),spot:(at,up,r)=>{const {x,z}=point(at,r);return [x,rise(up,r),z]}},cliff);
+
+export const mynzhilki={height,paint,crags,patch:4,
  // Чем дальше кольцо, тем мельче клетки, иначе узнаваемые силуэты сгладятся: у вершин клетка в полградуса. Кольца немного заходят друг на друга, поэтому щелей между крупными и мелкими клетками нет.
  rings:[[168,[0,20,40,54,64,72,80,88,97,106,115,124,133]],[360,[126,132,138,144,150,155,FORE,166,172,178,184]],[720,[180,184,188,192,NEAR,200,204,208.5,213,217.5,MID,226.5,231,235.5,240,244,FAR,262]]],
  place:(r,a)=>bent(r,turn(a)),
