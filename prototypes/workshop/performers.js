@@ -53,7 +53,7 @@ class ModelPerformer{
  /** Выполняет команду сцены. low — гном сидит на полу у своего куба. */
  do(cmd,low=false){if(this.cmd===cmd&&this.low===low)return;this.cmd=cmd;this.low=low;const m=this.p.moves[cmd];this.series=Array.isArray(m)?m:null;this.play(this.series?this.series[this.turn%this.series.length]:cmd)}
  play(cmd){const m=described(this.p.moves[cmd]),low=this.low&&m.seated,a=this.mix.clipAction(this.clips[low||m.clip]),fade=m.lies||this.lay?.6:low||this.sat?.4:.2;this.move=low&&m.seatedTools?{...m,tools:m.seatedTools}:m;this.sat=!!low;this.lay=!!m.lies;this.since=0;
-  if(a!==this.now){a.reset().setLoop(m.once?THREE.LoopOnce:THREE.LoopRepeat).setEffectiveTimeScale(m.rate??1).fadeIn(fade).play();a.clampWhenFinished=true;this.now?.fadeOut(fade);this.now=a}
+  if(a!==this.now){a.reset().setLoop(m.once?THREE.LoopOnce:THREE.LoopRepeat).setEffectiveTimeScale(m.rate??1).fadeIn(fade).play();a.time=m.from??0;a.clampWhenFinished=true;this.now?.fadeOut(fade);this.now=a}
   if(m.hands){this.hands=m.hands;fold(this.body,m.hands)}if(this.wardrobe)setFace(this.body,m);this.equip();if(this.book)this.book.visible=cmd==='judge'}
  /** Показывает предметы текущего движения и убирает остальные. */
  equip(){const {tools=[],after=0}=this.move,ready=this.now.time>=after*this.now.getClip().duration;for(const n of tools)if(!this.tools[n]){const t=this.tools[n]=make[n]();this.body.getObjectByName(HELD_BY[n]??'handslotr').add(t)}for(const n in this.tools)this.tools[n].visible=ready&&tools.includes(n)}

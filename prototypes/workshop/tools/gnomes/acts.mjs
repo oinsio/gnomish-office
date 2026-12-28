@@ -1,7 +1,7 @@
 // Движения, которых у KayKit нет или которые гномам не подошли: работа за верстаком и на полу, жесты и отдых.
 // Каждое движение — это функция: по доле времени она говорит, где таз, куда наклонён корпус и что держат руки. Повороты рук и ног считаются по этим точкам, поэтому инструмент попадает точно в куб.
 // Мерки в единицах лепки: X — влево от гнома, Y — вверх, Z — вперёд. Повороты [наклон вперёд, поворот влево, крен вправо] в градусах.
-import {D,clamp,add,sub,mul,dot,cross,size,unit,qmul,conj,turn,around,between,facing,pose,length} from './motion.mjs';import {SCALE,PLACE,JUMP,SCROLL} from '../../moves.js';
+import {D,clamp,add,sub,mul,dot,cross,size,unit,qmul,conj,turn,around,between,facing,pose,length} from './motion.mjs';import {SCALE,PLACE,SET,JUMP,SCROLL} from '../../moves.js';
 const {sin,sqrt,atan2,abs,max,min,ceil,PI}=Math;
 const RATE=24,UP=[0,1,0],AHEAD=[0,0,1],SIDES=[['l',1],['r',-1]];
 const mirror=([x,y,z])=>[-x,y,z],spin=([p,y,r])=>qmul(around(UP,y*D),qmul(around([1,0,0],p*D),around(AHEAD,r*D)));
@@ -56,7 +56,9 @@ const film=({bones,clips,seats},G)=>{const id=Object.fromEntries(bones.map((b,i)
   return {name,once,tracks:Object.values(tracks).map(t=>({...t,v:Float32Array.from(t.v)}))}}};
 // ─── Движения ───
 /** Куб перед гномом: где ближняя грань и половина стороны. SEAT — насколько ниже таз, когда гном сидит, PENCIL и IRON — сколько от пальцев до острия карандаша и до жала паяльника. */
-const FRONT=(PLACE.reach-PLACE.cube/2)/SCALE,HALF=PLACE.cube/2/SCALE,SEAT=.67,PENCIL=.115,IRON=.23;
+const FRONT=(PLACE.reach-PLACE.cube/2)/SCALE,HALF=PLACE.cube/2/SCALE,SEAT=.67,PENCIL=.115,IRON=.23,
+ /** На каком расстоянии от себя гном держит лупу и чертёж. От куба он для этого отступает (PLACE.back), поэтому между ними и кубом остаётся просвет. */
+ LENS=.6,SHEET=.5;
 /** Рука, которая упёрлась в пояс. */
 const hip=k=>({on:'hips',wrist:[k*.32,1.02,.03],fingers:[-k*.5,-.75,.35],back:[k*.8,-.45,.2],elbow:[k,-.1,-.6]});
 /** far — насколько дальше от себя и от середины дед держит руки: впереди у него живот и борода. bust — насколько гномиха отводит вперёд руки, которые проходят перед грудью. */
@@ -78,15 +80,22 @@ export const acts=(rig,G)=>{const make=film(rig,G),far=G.belly?.1:0,bust=G.bust?
  // Паяльник держит, как ручку: жало смотрит вниз и от себя, как на рисунках, и идёт вдоль нижней рамки куба.
  work('Solder',4.2,(u,at)=>{const {Y}=at,x=key(u,[.04,-.17],[.42,.01,1],[.54,.01],[.94,-.17,1]),off=key(u,[.04,0],[.42,0],[.48,.06],[.54,0],[.94,0],[1,.05]),iron=unit([.62,-.42,.66]),tip=[x-far*1.2,Y(1.2)+.012*wave(u,3),FRONT-.006-off];
   return {body:[14,-6+x*22,-3],head:[17,5+x*50,-6],right:{held:'pen',grip:sub(tip,mul(iron,IRON)),point:iron,thumb:[.6,.75,0],elbow:[-.9,-.7,-.1]},left:steady(at)}});
- // Чертёж держит на вытянутых руках у пояса: гном не близорукий, а очки у него защитные. От куба он отступает, чтобы листу хватило места.
- work('Read',5,(u,{Y,low})=>{const lift=low?.13:0,off=low?0:.07+far*.5,scan=key(u,[0,8],[.27,-8,1],[.34,8],[.6,-8,1],[.67,8],[.93,-8,1],[1,8]),near=key(u,[0,0],[.6,0],[.74,1],[.9,1],[1,0]),grip=k=>({on:'hold',grip:[k*.3,-.07,0],thumb:[0,1,0],elbow:[k*.9,-.7,-.2]}),foot=q=>({...stand[q],p:add(stand[q].p,[0,0,-off])});
-  return {body:[(low?-11:-3)+near*3,scan*.12,0],head:[(low?15:23)+u*2,scan,0],hips:[0,-.03,-off],feet:{l:foot('l'),r:foot('r')},hold:{p:[0,Y(1)+lift+near*.03+.006*wave(u,2),FRONT-.24],r:[48-near*4,scan*.1,0]},left:grip(1),right:grip(-1)}});
+ // Чертёж держит на вытянутых руках у пояса: гном не близорукий, а очки у него защитные.
+ work('Read',5,(u,{Y,low})=>{const lift=low?.13:0,off=low?0:far*.5,scan=key(u,[0,8],[.27,-8,1],[.34,8],[.6,-8,1],[.67,8],[.93,-8,1],[1,8]),near=key(u,[0,0],[.6,0],[.74,1],[.9,1],[1,0]),grip=k=>({on:'hold',grip:[k*.3,-.07,0],thumb:[0,1,0],elbow:[k*.9,-.7,-.2]}),foot=q=>({...stand[q],p:add(stand[q].p,[0,0,-off])});
+  return {body:[(low?-11:-3)+near*3,scan*.12,0],head:[(low?15:23)+u*2,scan,0],hips:[0,-.03,-off],feet:{l:foot('l'),r:foot('r')},hold:{p:[0,Y(1)+lift+near*.03+.006*wave(u,2),SHEET],r:[48-near*4,scan*.1,0]},left:grip(1),right:grip(-1)}});
  work('Inspect',4.6,(u,{Y,low})=>{const x=key(u,[0,-.13],[.3,.1],[.5,.12],[.75,-.05],[1,-.13]),y=key(u,[0,.03],[.3,.05],[.5,-.08],[.75,-.06],[1,.03]);
-  return {body:[3-y*30,x*50,x*18],head:[13-y*80,x*70,6],hips:[x*.12,-.04,0],right:{grip:[x*(1-far*4)-.04-far*1.6,Y(1.24)+y,FRONT-.11],thumb:[.12,.97,.18],elbow:[-.8,-.8,-.1]},left:low?{wrist:[.34,Y(1.17),.28],fingers:[.1,-.45,.9],back:[.1,.9,.4]}:hip(1)}});
+  return {body:[3-y*30,x*50,x*18],head:[13-y*80,x*70,6],hips:[x*.12,-.04,0],right:{grip:[x*(1-far*4)-.04-far*1.6,Y(1.24)+y,LENS],thumb:[.12,.97,.18],elbow:[-.8,-.8,-.1]},left:low?{wrist:[.34,Y(1.17),.28],fingers:[.1,-.45,.9],back:[.1,.9,.4]}:hip(1)}});
  // Между делами: гном сидит у своего куба и ждёт проверку.
  list.push(make('Idle_Floor',4,u=>{const knee=k=>({wrist:[k*.35,.475+.006*wave(u),.3],fingers:[k*.15,-.55,.8],back:[k*.1,.85,.5],elbow:[k,-.3,-.3]});return {hips:[0,-SEAT,0],body:[4+1.5*wave(u),2*wave(u,1,.2),0],head:[8+2*wave(u,1,.1),key(u,[0,-10],[.4,-10],[.55,12],[.85,12],[1,-10]),3],feet:floor,left:knee(1),right:knee(-1)}}));
  // Куб в руках. Ноги идут, как при ходьбе, а корпус откинут назад из-за тяжести.
  list.push(make('Carry',1.0667,u=>{const bob=.012*wave(u,2,.1),z=.265+far+HALF,grip=k=>({on:'hold',wrist:[k*(HALF+.06),-.06,-.2-far],fingers:[-k*.06,.12,1],back:[k,0,0],elbow:[k*.8,-.6,-.4]});return {body:[-8,2.5*wave(u),1.5*wave(u,1,.25)],head:[-2,-2*wave(u),0],hold:{p:[0,.97+bob,z],r:[-5,0,2*wave(u)]},left:grip(1),right:grip(-1)}},{base:'Walking_A'}));
+ // Ставит куб на стол. Сначала несёт его выше края (HIGH), потом тянется вперёд, опускает (THERE), отпускает и выпрямляется. Берёт тем же движением наоборот. Hoist: идёт с кубом, поднятым над столом.
+ {const HIGH=[0,(PLACE.top+PLACE.cube/2)/SCALE+.06,.3+far+HALF],THERE=[0,(PLACE.top+PLACE.cube/2)/SCALE,PLACE.reach/SCALE],f=SET.free/SET.long,
+   grip=(k,free=0)=>({on:'hold',wrist:[k*(HALF+.06+.12*free),-.14-.2*free,-.25-far*.4-.35*free],fingers:[-k*.06,.3-.5*free,1],back:[k,0,0],elbow:[k*.8,-.7,-.3]}),
+   set=u=>{const go=key(u,[0,0],[f*.75,1],[f+.06,1],[1,0]),free=key(u,[0,0],[f,0],[f+.25,1],[1,1]),over=add(HIGH,mul(sub([THERE[0],HIGH[1],THERE[2]],HIGH),key(u,[0,0],[f*.75,1],[1,1]))),y=key(u,[0,HIGH[1]],[f*.55,HIGH[1]],[f,THERE[1]],[1,THERE[1]]);
+    return {stand:{body:key(u,[0,0],[f,0],[1,1]),arms:key(u,[0,0],[f+.12,0],[1,1])},hips:[0,-.03-.03*go,.13*go],body:[-5+23*go,0,0],head:[-2+14*go,0,0],feet:stand,hold:{p:[0,y,over[2]]},left:grip(1,free),right:grip(-1,free)}};
+  list.push(make('Set',SET.long,set,{once:true}),make('Grab',SET.long,u=>set(1-u),{once:true}),
+   make('Hoist',1.0667,u=>({body:[-5,2*wave(u),1.2*wave(u,1,.25)],head:[-2,-2*wave(u),0],hold:{p:add(HIGH,[0,.01*wave(u,2,.1),0]),r:[0,0,1.5*wave(u)]},left:grip(1),right:grip(-1)}),{base:'Walking_A'}))}
  // Прыжок. Высоту полёта добавляет цех, здесь только само тело: присел, распрямился, поджал ноги, приземлился.
  // Прыжок начинается с обычной стойки и ею заканчивается. Руки отходят назад в приседе, взмахивают вперёд при толчке, а к касанию пола уже висят расслабленно. В цехе следующее движение начинается сразу после касания, поэтому позже опускать их нельзя.
  {const T=JUMP.ready+JUMP.fly+JUMP.land,a=JUMP.ready/T,b=(JUMP.ready+JUMP.fly)/T,m=v=>a+(b-a)*v,soft=b+(1-b)*.35,foot=(k,p,r)=>({p:[k*p[0],p[1],p[2]],r:[r,k*8,0]});

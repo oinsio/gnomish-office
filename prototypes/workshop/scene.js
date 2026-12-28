@@ -4,14 +4,17 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {performer} from './performers.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {make} from './shapes.js';
-import {WORKERS,CATS,CLOCK_PAIR,DECOR} from './catalog.js';import {PLACE} from './moves.js';import {cubeLamps} from './cube.js';import {ui} from './i18n.js';import {setBench} from './brass.js';import {Outside} from './outside.js';import {HOURS,named,outlook} from './daytime.js';import {BAY,DOORWAY,arrowPlate,ceiling,cornerBlock,doorLeaf,foundation,setLamps,setRays,setRoom,windowRays,zoneFloor} from './room.js';import {BOARD,boardFrame,stageSign} from './wallware.js';import {stopSign} from './signs.js';import {stopReason} from './sim.js';
+import {WORKERS,CATS,CLOCK_PAIR,DECOR} from './catalog.js';import {PLACE} from './moves.js';import {cubeLamps} from './cube.js';import {ui} from './i18n.js';import {setBench} from './brass.js';import {Outside} from './outside.js';import {HOURS,named,outlook} from './daytime.js';import {BAY,DOORWAY,arrowPlate,ceiling,cornerBlock,doorLeaf,foundation,setLamps,setRays,setRoom,windowRays,zoneFloor} from './room.js';import {BOARD,boardFrame,floorSign,stageSign} from './wallware.js';import {beltway,returnTrail} from './belt.js';import {stopSign} from './signs.js';import {stopReason} from './sim.js';
 
 export const COLS=['queue','work','wait','done'];
 const FONT='"Yanone Kaffeesatz",sans-serif',texture=cv=>{const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
 /** Знак причины: просвет между ним и серединой верха куба, половина высоты самого знака и расстояние, дальше которого знак растёт, но не больше чем в most раз. Иначе из дальнего угла цеха его не разглядеть. */
 const SIGN={clear:.34,half:.43,far:24,most:1.8};
+/** Глубина полосы с названием этапа на полу. */
+const NAME={h:1.05};
 /** Насколько низко камера опускается к полу и на сколько после этого поднимает взгляд, в радианах. */
 const LOWEST=1.48,LOOK_UP=.36;
+const HALF_TURN=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
 export class Scene{
  mode='all';actors={};parcels={};signs={};fx=[];frame=0;
  constructor(el,model){
@@ -56,7 +59,7 @@ export class Scene{
    for(const {m,role,list} of batch.values()){const o=new THREE.InstancedMesh(m.geometry,m.material,list.length);list.forEach((x,k)=>o.setMatrixAt(k,x));o.castShadow=casts&&role!=='floor';o.receiveShadow=true;into.add(o)}};
   const nx=W/4,nz=D/4,floor=[];for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)floor.push({role:'floor',x:-W/2+2+i*4,z:-D/2+2+j*4});place(room,[...floor,...L.items]);
   // Подвижные части колокола, указателей, машины, шестерёнок и часов.
-  this.alive=[];const placeLive=(items,into,casts)=>{for(const i of items){const {live}=set.props[i.role];if(!live)continue;const o=add(live(),into);o.traverse(q=>q.castShadow=casts&&q.isMesh&&!q.material.transparent);o.position.set(i.x,i.y||0,i.z);o.rotation.y=i.yaw||0;this.alive.push({o,role:i.role})}};placeLive(L.items,room,true);
+  this.alive=[];const placeLive=(items,into,casts)=>{for(const i of items){const {live}=set.props[i.role];if(!live)continue;const o=add(live(),into);o.traverse(q=>q.castShadow=casts&&q.isMesh&&!q.material.transparent);o.position.set(i.x,i.y||0,i.z);o.rotation.y=i.yaw||0;this.alive.push({o,...i})}};placeLive(L.items,room,true);
   add(foundation(L));
   // Четыре стены. Та, что загораживает обзор снаружи, прячется; изнутри видны все. Тени стены не бросают, иначе свет в цехе менялся бы от поворота камеры.
   const windows=[];this.walls=[['back',0,-1,nx,0],['front',0,1,nx,Math.PI],['left',-1,0,nz,Math.PI/2],['right',1,0,nz,-Math.PI/2]].map(([side,sx,sz,n,yaw])=>{const g=new THREE.Group(),it=[],blind=[];room.add(g);
@@ -73,10 +76,12 @@ export class Scene{
   this.leaves=set.own?[1,-1].map(s=>{const o=add(doorLeaf(),this.walls[2].g);o.position.set(-W/2+.2,0,L.door.z+s*DOORWAY.w);o.userData.turn=k=>o.rotation.y=Math.PI/2+(s>0?k:Math.PI-k);o.userData.turn(0);return o}):[];this.ajar=0;
   if(set.own)add(windowRays(windows,L,lift+.022));
   const roof=this.roof=add(ceiling(L));
-  // Каждый этап стоит на своём полу и подписан вывеской.
+  // Каждый этап стоит на своём полу. Его название написано на полу перед верстаками, а для прогулки ещё и на вывеске под потолком.
   add(zoneFloor(L.zones)).position.y=lift;sim.stages.forEach((s,i)=>{const z=L.zones[i],o=add(stageSign(i+1,s.name),roof);o.traverse(q=>q.userData.once=q.isMesh&&!!q.material.emissiveMap);o.position.set(z.x+z.w/2,.42,z.z+.15)});
-  // Стрелки показывают, куда задача идёт дальше.
-  for(let i=1;i<L.zones.length;i++){const a=L.zones[i-1],b=L.zones[i],same=Math.abs(a.z-b.z)<1,m=add(arrowPlate());m.position.set(same?(a.x<b.x?b.x-.4:a.x-.4):Math.max(b.x,a.x)+Math.min(a.w,b.w)/2,lift+.002,same?a.z+a.d*.5:b.z-.65);m.rotation.y=same?(a.x<b.x?0:Math.PI):-Math.PI/2}
+  this.names=sim.stages.map((s,i)=>{const z=L.zones[i],o=add(floorSign(i+1,s.name,z.w-.5,NAME.h,theme.letters));o.traverse(q=>q.userData.once=q.isMesh);o.position.set(z.x+z.w/2,lift+.03,z.z+z.d-NAME.h/2-.15);return o});
+  // Куда задача идёт дальше, показывает лента, а без неё стрелки в полу. Узкая дорожка ведёт назад, к этапу, где переделывают.
+  this.belt=L.belt&&add(beltway(L.belt));this.belt?.traverse(o=>o.castShadow=!!o.userData.casts||o.isMesh&&!o.isInstancedMesh);if(L.returns.length)add(returnTrail(L.returns)).position.y=lift;
+  if(!L.belt)for(let i=1;i<L.zones.length;i++){const a=L.zones[i-1],b=L.zones[i],same=Math.abs(a.z-b.z)<1,m=add(arrowPlate());m.position.set(same?(a.x<b.x?b.x-.4:a.x-.4):Math.max(b.x,a.x)+Math.min(a.w,b.w)/2,lift+.002,same?a.z+a.d*.5:b.z-.65);m.rotation.y=same?(a.x<b.x?0:Math.PI):-Math.PI/2}
   const R=Math.hypot(W,D)/2+3;this.far=2*R;Object.assign(this.sun.shadow.camera,{left:-R,right:R,top:R,bottom:-R,far:4*R});this.sun.shadow.camera.updateProjectionMatrix();
   this.lamps.forEach((l,i)=>{l.position.set((i<2?-1:1)*(W/2-4.5),3.2,i%2?L.door.z:-D*.2);l.distance=15});
   this.cam.far=this.out.fit(L,this.reach());this.cam.updateProjectionMatrix();
@@ -101,14 +106,21 @@ export class Scene{
  /** Знак смотрит на человека и на экране стоит прямо над кубом, откуда бы ни смотрела камера. К человеку он сдвинут настолько, чтобы висеть над кубом, а не внутри гнома, который стоит за ним. */
  face(){const cam=this.cam,above=new THREE.Vector3(0,1,0).applyQuaternion(cam.quaternion);for(const n in this.signs){const o=this.signs[n],s=o.userData,at=this.parcels[n].position.clone();at.y+=PLACE.cube;const see=cam.position.clone().sub(at),size=Math.min(Math.max(1,see.length()/SIGN.far),SIGN.most),clear=SIGN.clear+SIGN.half*size;see.normalize();
   o.position.copy(at).addScaledVector(above,clear).addScaledVector(see,Math.min(clear*Math.max(0,see.y)/Math.hypot(see.x,see.z),size));o.quaternion.copy(cam.quaternion);o.scale.setScalar(Math.max(.001,s.k)*size);s.tip=above.clone().multiplyScalar(SIGN.half*size).add(o.position)}}
- /** Колокол звонит, пока кто-то ждёт ответа. Шестерёнки крутятся, пока куют код, а флюгер мечется, пока арбитр выбирает. Часы идут всегда, даже на паузе, потому что время на них настоящее. */
- enliven(sim,dt){const folk=Object.values(sim.people),busy={bell:folk.some(p=>p.waiting),gears:folk.some(p=>p.cmd==='forge'),signpost:folk.some(p=>p.kind==='arbiter'&&p.task),machine:true};for(const q of this.alive){const to=busy[q.role]?1:0;q.k=q.k==null?to:q.k+(to-q.k)*(1-Math.exp(-2.5*dt));q.o.userData.live(q.k,this.calm?0:dt,this.calm)}}
+ /** Названия на полу поворачиваются к человеку, когда он смотрит на цех с другой стороны. На прогулке они лежат неподвижно. */
+ turnNames(){const side=this.mode==='walk'?1:this.cam.position.z-this.ctl.target.z;if(Math.abs(side)>.5)for(const o of this.names)o.rotation.y=side<0?Math.PI:0}
+ /** Маяк колокола горит, пока кто-то ждёт ответа, а звонит колокол, когда ждущих стало больше. Флюгер мечется, пока арбитр выбирает. Часы идут всегда, даже на паузе, потому что время на них настоящее. */
+ enliven(sim,dt){const folk=Object.values(sim.people),busy={bell:folk.some(p=>p.waiting),signpost:folk.some(p=>p.kind==='arbiter'&&p.task),machine:true};
+  const ease=(was,to,rate,dt)=>was==null?to:was+(to-was)*(1-Math.exp(-rate*dt));
+  for(const q of this.alive){const gate=q.gate!=null,passed=sim.now-sim.passed[q.gate]<1.1;q.k=ease(q.k,busy[q.role]||passed?1:0,2.5,dt);
+   // Луч арки загорается быстро, чтобы успеть до куба, а гаснет плавно.
+   if(gate){const on=sim.scans(q.gate);q.scan=ease(q.scan,on?1:0,on?7:3,dt)}
+   q.o.userData.live(q.k,this.calm?0:dt,this.calm,gate?q.scan:sim.now-sim.rang)}}
  /** Дверь ждёт гостя: открывается, когда к ней подходят, и закрывается следом. */
  openDoor(sim,dt){if(!this.leaves.length)return;const {W}=this.L,z=this.L.door.z,near=(x,q)=>Math.hypot(x+W/2,q-z)<2.7,open=Object.values(sim.people).some(p=>near(p.x,p.z))||this.mode==='walk'&&near(this.cam.position.x,this.cam.position.z);this.ajar+=((open?1:0)-this.ajar)*(1-Math.exp(-5*dt));this.leaves.forEach(o=>o.userData.turn(this.ajar*1.75))}
  /** Где сейчас куб, который гном держит в руках: место его дна и поворот. */
  inHands(p){const a=this.actors[p.id],m=a.carried(),at=new THREE.Vector3(),turn=new THREE.Quaternion();if(m){m.decompose(at,turn,new THREE.Vector3());at.add(new THREE.Vector3(0,-PLACE.cube/2,0).applyQuaternion(turn))}else{turn.copy(a.root.quaternion);at.set(0,.5,.6).applyQuaternion(turn).add(a.root.position)}return {x:at.x,y:at.y,z:at.z,turn}}
- /** Ведёт куб к его месту. owner — чьё это место: когда хозяин меняется, куб не прыгает, а переезжает за четверть секунды. */
- move(o,{x,y,z,turn,yaw=0,size=1},owner,dt){const s=o.userData,to=new THREE.Vector3(x,y,z),q=turn??new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw);if(s.owner!==owner){s.t=s.owner?0:1;s.from=o.position.clone();s.was=o.quaternion.clone();s.big=o.scale.x;s.owner=owner}s.t=Math.min(1,s.t+dt/.25);const k=s.t*s.t*(3-2*s.t);o.scale.setScalar(k<1?s.big+(size-s.big)*k:size);if(k<1){o.position.lerpVectors(s.from,to,k);o.quaternion.slerpQuaternions(s.was,q,k)}else{o.position.copy(to);o.quaternion.copy(q)}}
+ /** Ведёт куб к его месту. owner — чьё это место: когда хозяин меняется, куб не прыгает, а плавно переезжает. Если он стоит к новому месту задом, то так и остаётся (half): иначе он крутился бы в руках. */
+ move(o,{x,y,z,turn,yaw=0,tilt=0,size=1},owner,dt){const s=o.userData,to=new THREE.Vector3(x,y,z),q=turn?.clone()??new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt,yaw,0));if(s.owner!==owner){s.t=s.owner?0:1;s.from=o.position.clone();s.was=o.quaternion.clone();s.big=o.scale.x;s.owner=owner;s.half=o.quaternion.angleTo(q)>Math.PI/2}if(s.half)q.multiply(HALF_TURN);s.t=Math.min(1,s.t+dt/.35);const soft=v=>{const u=Math.max(0,Math.min(1,v));return u*u*(3-2*u)},k=soft(s.t);o.scale.setScalar(k<1?s.big+(size-s.big)*k:size);if(k<1){const up=to.y>s.from.y,first=soft(s.t/.65),later=soft((s.t-.35)/.65);o.position.lerpVectors(s.from,to,up?later:first);o.position.y=s.from.y+(to.y-s.from.y)*(up?first:later);o.quaternion.slerpQuaternions(s.was,q,k)}else{o.position.copy(to);o.quaternion.copy(q)}}
  burst({type,x,z}){const n=type==='party'?60:20,g=new THREE.BufferGeometry(),pos=new Float32Array(n*3),col=new Float32Array(n*3),v=[],c=new THREE.Color(),pal=type==='bad'?['#ff4d3d']:type==='ok'?['#ffe08a','#fff']:['#ff7a2f','#4fb3bf','#f2c14e','#d95d8b','#fff'];
   for(let i=0;i<n;i++){pos.set([x,1.4,z],i*3);c.set(pal[i%pal.length]).toArray(col,i*3);const a=Math.random()*6.3,r=Math.random()*2.2;v.push([Math.cos(a)*r,2+Math.random()*2,Math.sin(a)*r])}
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));const o=new THREE.Points(g,new THREE.PointsMaterial({size:.12,vertexColors:true,transparent:true}));o.frustumCulled=false;this.s.add(o);this.fx.push({o,v,t:0})}
@@ -123,7 +135,7 @@ export class Scene{
    const t=this.ctl.target,x=Math.max(-this.L.W/2,Math.min(this.L.W/2,t.x))-t.x,z=Math.max(-this.L.D/2,Math.min(this.L.D/2,t.z))-t.z;t.x+=x;t.z+=z;this.rig.position.x+=x;this.rig.position.z+=z;this.aim()}
   const c=this.cam.position,{W,D}=this.L;for(const w of this.walls)w.g.visible=this.mode==='walk'||(w.sx?c.x*w.sx<W/2-.8:c.z*w.sz<D/2-.8);for(const {o,a,b} of this.corners)o.visible=this.walls.some(w=>w.g.visible&&(w.sx?w.sx===a:w.sz===b));this.roof.visible=this.mode==='walk';this.out.follow(this.cam,this.r.getPixelRatio());
   const m=this.marked&&this.parcels[this.marked];this.mark.visible=!!m;const tip=this.signs[this.marked]?.userData.tip;if(m){this.mark.position.copy(tip??m.position);this.mark.position.y+=(tip?.35:.95)+Math.sin(performance.now()/250)*.08}
-  this.face();this.r.render(this.s,this.cam)}
+  this.face();this.turnNames();this.r.render(this.s,this.cam)}
  screen(x,y,z){const v=new THREE.Vector3(x,y,z).project(this.cam);return [(v.x+1)/2*this.el.clientWidth,(1-v.y)/2*this.el.clientHeight,v.z<1]}
  pick(e){const b=this.r.domElement.getBoundingClientRect(),c=new THREE.Raycaster();c.setFromCamera(new THREE.Vector2((e.clientX-b.x)/b.width*2-1,1-(e.clientY-b.y)/b.height*2),this.cam);
   const hits=[],ray=c.ray,near=(pos,r,o)=>{const q=ray.distanceToPoint(pos);if(q<r)hits.push({...o,far:pos.distanceTo(this.cam.position)-(o.task?.6:0)})};

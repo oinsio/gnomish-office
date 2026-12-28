@@ -8,15 +8,16 @@ import {boxed,dice,mix,smooth,soft,timber,velvet} from './soft.js';
 import {spareCubes} from './cube.js';
 import {CUBE_COLORS,SHOWCASE} from './moves.js';
 
-const {PI,sin,cos,abs,max,min,sqrt}=Math,TURN=2*PI,BOTH=[-1,1],up=part=>turn(part,PI/2),plate=(paint,shape,depth)=>up(put(sheet(paint,shape,depth),0,-depth/2,0)),side=part=>turn(part,0,0,PI/2);
-const round=(part,n,from=0)=>Array.from({length:n},(_,i)=>turn(part(i),0,from+i*TURN/n)).flat();
-const four=(x,z,f)=>BOTH.flatMap(a=>BOTH.flatMap(b=>f(a*x,b*z,a,b)));
+const {PI,sin,cos,abs,max,min}=Math,TURN=2*PI;
+export const BOTH=[-1,1],up=part=>turn(part,PI/2),plate=(paint,shape,depth)=>up(put(sheet(paint,shape,depth),0,-depth/2,0)),side=part=>turn(part,0,0,PI/2);
+export const round=(part,n,from=0)=>Array.from({length:n},(_,i)=>turn(part(i),0,from+i*TURN/n)).flat();
+export const four=(x,z,f)=>BOTH.flatMap(a=>BOTH.flatMap(b=>f(a*x,b*z,a,b)));
 const plain=(color,o)=>()=>new THREE.MeshStandardMaterial({color,vertexColors:true,roughness:.32,metalness:.1,...o});
-const DARK=(x,y)=>mix(.66,1,smooth(0,.35,y)),EXTRA={dial,...paints('enamel','bulb','leaf','bloom')};
+export const DARK=(x,y)=>mix(.66,1,smooth(0,.35,y)),EXTRA={dial,...paints('enamel','bulb','leaf','bloom')};
 /** Красит светлую деталь в нужный цвет. */
 const tinted=(part,color)=>{const k=new THREE.Color(color);for(const [,g] of part){const c=g.attributes.color;for(let i=0;i<c.count;i++)c.setXYZ(i,c.getX(i)*k.r,c.getY(i)*k.g,c.getZ(i)*k.b)}return part};
 /** Линза прибора: латунная оправа и голубое стекло, лицом к Z. */
-const lens=(r,[x,y,z],paint='cyan')=>face([...turned('brass',[[r*1.42,0],[r*1.46,.012],[r*1.46,.04],[r*1.3,.06],[r*1.1,.06],[r,.045]],{n:22}),...turned('steel',[[r*1.12,.03],[r*1.12,.072],[r*.98,.072],[r*.98,.04]],{n:22}),...turned(paint,[[r,.045],[r*.7,.07],[0,.082]],{n:20,edge:1}),...round(()=>bolt('brass',r*.12,[0,.05,r*1.28],'y',{n:6}),6)],'z',[x,y,z]);
+export const lens=(r,[x,y,z],paint='cyan')=>face([...turned('brass',[[r*1.42,0],[r*1.46,.012],[r*1.46,.04],[r*1.3,.06],[r*1.1,.06],[r,.045]],{n:22}),...turned('steel',[[r*1.12,.03],[r*1.12,.072],[r*.98,.072],[r*.98,.04]],{n:22}),...turned(paint,[[r,.045],[r*.7,.07],[0,.082]],{n:20,edge:1}),...round(()=>bolt('brass',r*.12,[0,.05,r*1.28],'y',{n:6}),6)],'z',[x,y,z]);
 /** Предмет, в котором лежат кубы без номера. */
 const withCubes=(make,cubes)=>{let built;return ()=>{built??=cubes();const o=make();for(const [m,...list] of built)for(const g of list){const q=new THREE.Mesh(g,m);q.castShadow=q.receiveShadow=true;o.add(q)}return o}};
 /** Свиток с чертежом стоит торчком. */
@@ -26,7 +27,7 @@ const drawing=picture(512,512,x=>{const g=x.createLinearGradient(0,0,0,512);g.ad
  x.lineWidth=3;x.strokeStyle='#7a5a34a0';path([20,20],[492,20],[492,492],[20,492],[20,20]);for(let i=0;i<4;i++)path([270,420+i*18],[270+[90,60,80,40][i],420+i*18])},{roughness:.95});
 
 const ask=picture(256,256,x=>{x.fillStyle='#fff4dc';x.font='700 236px "Yanone Kaffeesatz",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('?',128,142)},{glow:.35});
-const PAPER={drawing},ENAMEL={...EXTRA,ask,blue:plain('#2c62ad'),cream:plain('#fff1cf',{roughness:.5})};
+export const PAPER={drawing},ENAMEL={...EXTRA,ask,blue:plain('#2c62ad'),cream:plain('#fff1cf',{roughness:.5})};
 
 // ─── Колокол ───
 const BELL={span:.92,hang:2.2,column:2};
@@ -51,11 +52,13 @@ const clapper=roomItem(()=>[...link('steel',[0,-.1,0],[0,-.92,0],.018),...ball('
 const cage=roomItem(()=>[...round(()=>pipe('brass',[[0,0,.155],[0,.2,.175],[0,.36,.06]],{r:.011,bend:.1,n:6,rings:null}),6),...put(turned('brass',[[.09,0],[.1,.012],[.1,.035],[.05,.065],[.025,.08],[.035,.1],[.02,.125],[0,.125]],{n:20}),0,.35,0),...put(collar('brass',.185,.02,{n:26}),0,.12,0)]);
 const lampBody=item(()=>turned('bulb',[[.13,0],[.145,.03],[.145,.18],[.11,.28],[.05,.34],[0,.35]],{n:22,edge:1}),null,{bulb:()=>new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false})});
 const wave=()=>{const o=new THREE.Mesh(new THREE.RingGeometry(.9,1,72).rotateX(-PI/2),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,toneMapped:false}));o.position.y=.075;o.renderOrder=3;return o};
-/** Пока кто-то ждёт ответа, колокол звонит, маяк мигает, а по полу расходятся круги. */
+/** Сколько секунд колокол молчит между напоминаниями и насколько напоминание слабее первого звона. */
+const RING={quiet:60,soft:.45};
+/** Колокол звонит один раз, когда к нему приходит гном с вопросом, и по полу расходятся два круга. Потом маяк горит ровно, а раз в минуту колокол слегка качается. since: сколько секунд прошло с прихода последнего гнома. */
 const ringing=()=>{const o=new THREE.Group(),bell=bellBody(),tongue=clapper(),beacon=new THREE.Group(),lamp=lampBody(),halo=new THREE.Mesh(new THREE.SphereGeometry(.95,24,18),haloPaint()),waves=[wave(),wave()],shine=lamp.children[0].material=lamp.children[0].material.clone(),top=BELL.column+.68+.12;
- bell.position.y=tongue.position.y=BELL.hang;beacon.position.y=top;halo.position.y=.17;beacon.add(lamp,cage(),halo);o.add(bell,tongue,beacon,...waves);let t=1.1;
- o.userData.live=(k,dt)=>{t+=dt;const beat=t%4.6,loud=k*smooth(0,.25,beat)*(1-smooth(2.1,3.6,beat)),blink=.62+.38*cos(t*5.5);bell.rotation.z=.27*loud*sin(t*7.2);tongue.rotation.z=.36*loud*sin(t*7.2-1);shine.color.copy(ACCENT).lerp(new THREE.Color('#fff0c0'),.3*k*blink).multiplyScalar(mix(.4,1.12,k*blink));halo.material.uniforms.tone.value.copy(ACCENT);halo.material.uniforms.power.value=k*blink*.75;halo.visible=k>.02;
-  waves.forEach((w,i)=>{const p=(beat-i*.75)/2.6;w.visible=k>.02&&p>0&&p<1;w.scale.setScalar(mix(.9,2.75,max(0,p)));w.material.color.copy(ACCENT);w.material.opacity=k*.75*(1-p)**1.5*smooth(0,.12,p)})};return o};
+ bell.position.y=tongue.position.y=BELL.hang;beacon.position.y=top;halo.position.y=.17;beacon.add(lamp,cage(),halo);o.add(bell,tongue,beacon,...waves);
+ o.userData.live=(k,dt,calm,since)=>{const beat=since%RING.quiet,loud=calm?0:k*(since<RING.quiet?1:RING.soft)*smooth(0,.25,beat)*(1-smooth(1.4,3,beat)),bright=.6+.4*loud;bell.rotation.z=.27*loud*sin(beat*7.2);tongue.rotation.z=.36*loud*sin(beat*7.2-1);shine.color.copy(ACCENT).lerp(new THREE.Color('#fff0c0'),.3*k*bright).multiplyScalar(mix(.4,1.12,k*bright));halo.material.uniforms.tone.value.copy(ACCENT);halo.material.uniforms.power.value=k*bright*.6;halo.visible=k>.02;
+  waves.forEach((w,i)=>{const p=(since-i*.75)/2.6;w.visible=!calm&&k>.02&&p>0&&p<1;w.scale.setScalar(mix(.9,2.75,max(0,p)));w.material.color.copy(ACCENT);w.material.opacity=k*.75*(1-p)**1.5*smooth(0,.12,p)})};return o};
 
 // ─── Растение ───
 /** Большое растение в медной кадке с прибором, который показывает, пора ли поливать. */
@@ -85,6 +88,9 @@ const blinker=item(()=>[...turned('bulb',[[.045,0],[.05,.03],[.035,.075],[0,.09]
 const choosing=()=>{const o=new THREE.Group(),top=vane(),lamps=[[.62,1.95,-.075],[-.62,2.37,.13]].map(([x,y,z])=>{const q=blinker();q.position.set(x,y,z);q.children[0].material=q.children[0].material.clone();o.add(q);return q.children[0].material});top.position.y=2.52;o.add(top);let t=0;
  o.userData.live=(k,dt)=>{t+=dt;top.rotation.y=mix(.35*sin(t*.4),PI/2+1.45*sin(t*2.4),k)-PI*.1;lamps.forEach((m,i)=>m.color.set('#ffb347').multiplyScalar(mix(.32,i===(sin(t*4.8)>0?1:0)?1.5:.4,k)))};return o};
 
+/** Герб с зелёной галочкой. Он висит там, где стоят готовые задачи. */
+export const doneBadge=()=>[...up(turned('brass',[[.2,-.045],[.27,-.04],[.27,.04],[.2,.045]],{n:36})),...up(turned('emerald',[[0,-.038],[.2,-.038],[.225,-.03],[.225,.03],[.2,.038],[0,.038]],{n:32,edge:1.1})),...BOTH.flatMap(s=>put(turn(plate('cream',[[-.12,.01],[-.07,.06],[-.025,.015],[.085,.125],[.13,.08],[-.025,-.08]].map(([x,y])=>[x,y-.02]),.02),0,s>0?0:PI),0,0,s*.046))];
+
 // ─── Витрина ───
 /** Стеклянный шкаф с двумя ступенями. Кубы готовых задач ставит сцена на места из SHOWCASE. */
 const vitrine=()=>{const {w,d,slots}=SHOWCASE,a=w/2-.07,b=d/2-.07,top=1.46,rail=(l,at,o={})=>block('brass',l,at,{bevel:.012,...o});return [...block('steel',[w-.12,.32,d-.12],[0,.27,0],{bevel:.01}),...four(a,b,(x,z)=>[...block('brass',[.2,.2,.2],[x,.1,z],{bevel:.018,flare:.1}),...block('brass',[.18,.12,.18],[x,.44,z],{bevel:.015}),...put(collar('brass',.045,top-.5,{n:14}),x,(top+.5)/2,z),...[.62,top-.12].flatMap(y=>put(collar('copper',.062,.045,{n:14}),x,y,z)),...block('brass',[.18,.15,.18],[x,top,z],{bevel:.016}),...bolt('steel',.034,[x,top,z+Math.sign(z)*.09],z>0?'z':'-z'),...bolt('steel',.034,[x+Math.sign(x)*.09,top,z],x>0?'x':'-x'),...bolt('steel',.03,[x,.44,z+Math.sign(z)*.09],z>0?'z':'-z')]),
@@ -95,7 +101,7 @@ const vitrine=()=>{const {w,d,slots}=SHOWCASE,a=w/2-.07,b=d/2-.07,top=1.46,rail=
  ...BOTH.flatMap(s=>[...block('glass',[w-.24,top-.55,.012],[0,(top+.46)/2,s*b],{bevel:.002,edge:1}),...block('glass',[.012,top-.55,d-.24],[s*a,(top+.46)/2,0],{bevel:.002,edge:1})]),...block('glass',[w-.24,.012,d-.24],[0,top+.02,0],{bevel:.002,edge:1}),...put(side(collar('warm',.022,w-.36,{n:10,edge:1})),0,top-.07,-b+.02),
  ...put(gear('brass',.17,{teeth:13,depth:.05}),0,.27,d/2-.03),...BOTH.flatMap(s=>[...block('brass',[.5,.18,.03],[s*.5,.28,d/2-.05],{bevel:.01}),...block('steel',[.42,.11,.03],[s*.5,.28,d/2-.042],{bevel:.006,tone:.8}),...put(side(collar('brass',.016,.16,{n:8})),s*.5,.28,d/2+.0),...bolt('steel',.022,[s*.3,.28,d/2-.028],'z')]),
  // Герб с галочкой: здесь стоят готовые задачи.
- ...put(up(turned('brass',[[.2,-.045],[.27,-.04],[.27,.04],[.2,.045]],{n:36})),0,top+.24,-b),...put(up(turned('emerald',[[0,-.038],[.2,-.038],[.225,-.03],[.225,.03],[.2,.038],[0,.038]],{n:32,edge:1.1})),0,top+.24,-b),...BOTH.flatMap(s=>put(turn(plate('cream',[[-.12,.01],[-.07,.06],[-.025,.015],[.085,.125],[.13,.08],[-.025,-.08]].map(([x,y])=>[x,y-.02]),.02),0,s>0?0:PI),0,top+.24,-b+s*.046)),...block('brass',[.7,.08,.1],[0,top+.06,-b],{bevel:.014}),...BOTH.flatMap(s=>pipe('brass',[[s*.72,top+.05,-b],[s*.6,top+.2,-b],[s*.28,top+.24,-b]],{r:.022,bend:.09,n:8,rings:null})),
+ ...put(doneBadge(),0,top+.24,-b),...block('brass',[.7,.08,.1],[0,top+.06,-b],{bevel:.014}),...BOTH.flatMap(s=>pipe('brass',[[s*.72,top+.05,-b],[s*.6,top+.2,-b],[s*.28,top+.24,-b]],{r:.022,bend:.09,n:8,rings:null})),
  ...BOTH.flatMap(s=>put(turned('brass',[[.07,0],[.08,.012],[.05,.03],[.035,.05],[.055,.075],[.06,.1],[.04,.13],[0,.14]],{n:18}),s*a,top+.075,b)),
  // Сбоку голубая колба со шлангом, как у витрины на рисунке.
  ...put(collar('cyan',.05,.42,{n:14}),w/2+.08,.98,-.05),...[.76,1.2].flatMap(y=>[...put(turned('brass',[[.07,-.05],[.08,-.04],[.08,.04],[.07,.05],[0,.05]],{n:16}),w/2+.08,y,-.05),...link('brass',[w/2-.08,y,-.05],[w/2+.08,y,-.05],.024)]),...put(collar('brass',.035,.1,{n:12}),w/2+.08,1.28,-.05),...hose([[w/2+.08,.72,-.05],[w/2+.1,.55,-.02],[w/2+.06,.3,.05],[w/2-.06,.24,.05]],{r:.036,glow:[.25,.55]})]};
@@ -144,7 +150,8 @@ const machine=()=>{const {x:X,y:Y,r:R,h:H}=FLASK,W=2.3,D=1.3,t=.62,top=Y+H,leg=(
   ...hose([[.1,top+.58,0],[.42,top+.62,-.06],[.76,top+.5,-.12],[.82,2.14,-.12]],{r:.06,rib:.06}),...hose([[.94,1.9,-.16],[1.16,1.84,-.22],[1.2,1.5,-.24],[1.18,1.0,-.24],[1.02,.64,-.24]],{r:.045,rib:.05,glow:[.42,.6]}),...put(side(collar('brass',.08,.12,{n:16})),.18,top+.58,0),...gauge(.088,.7,[X,top+.22,R-.022]),
   // Свиток лежит на краю стола.
   ...put(turn(put(roll(.1,.62),0,-.31,0),0,0,PI/2-.06),.7,.78,D/2-.2)]};
-const beamPaint=()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,128);g.addColorStop(0,'#9af4ff');g.addColorStop(.3,'#2ab8e8');g.addColorStop(1,'#0a5a86');x.fillStyle=g;x.fillRect(0,0,128,128);x.fillStyle='#d6fbff';for(let i=0;i<8;i++){x.fillRect(i*16,0,2,128);x.fillRect(0,i*16+6,128,2)}const map=new THREE.CanvasTexture(c);map.wrapS=THREE.RepeatWrapping;map.repeat.set(3,1);map.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshBasicMaterial({map,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide,toneMapped:false})};
+/** Голубой луч с сеткой: им сканер осматривает куб. */
+export const beamPaint=()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,128);g.addColorStop(0,'#9af4ff');g.addColorStop(.3,'#2ab8e8');g.addColorStop(1,'#0a5a86');x.fillStyle=g;x.fillRect(0,0,128,128);x.fillStyle='#d6fbff';for(let i=0;i<8;i++){x.fillRect(i*16,0,2,128);x.fillRect(0,i*16+6,128,2)}const map=new THREE.CanvasTexture(c);map.wrapS=THREE.RepeatWrapping;map.repeat.set(3,1);map.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshBasicMaterial({map,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide,toneMapped:false})};
 const driver=item(()=>gear('brass',.3,{teeth:16,depth:.09}));
 /** Луч с сеткой обходит образец куба, а образец медленно поворачивается. */
 const scanning=()=>{const {x,y,h}=FLASK,o=new THREE.Group(),cube=new THREE.Group(),spin=driver(),ray=new THREE.Mesh(new THREE.CylinderGeometry(.08,.36,.36,40,1,true),beamPaint()),line=new THREE.Mesh(new THREE.TorusGeometry(.4,.008,6,48).rotateX(PI/2),new THREE.MeshBasicMaterial({color:'#8ff2ff',transparent:true,toneMapped:false}));
@@ -155,24 +162,7 @@ const scanning=()=>{const {x,y,h}=FLASK,o=new THREE.Group(),cube=new THREE.Group
 const scrolls=()=>{const R=.36,H=.74;return [...turned('copper',[[R*.92,.02],[R*.94,.03],[R,H-.02],[R*.93,H-.02],[R*.86,.2],[0,.2]],{n:12}),...[[0,.12],[H-.11,.13]].flatMap(([y,h])=>put(turned('brass',[[R*.98,0],[R*1.08,.012],[R*1.08,h-.012],[R*.98,h]],{n:36}),0,y,0)),...[.06,H-.045].flatMap(y=>round(()=>bolt('steel',.024,[0,y,R*1.075],'z'),10)),...round(()=>block('bronze',[.045,H-.24,.02],[0,H/2,R*.965],{bevel:.006}),6,PI/6),...round(()=>[.25,.5].flatMap(y=>bolt('brass',.011,[0,y,R*.985],'z',{n:6})),6,PI/6),
  ...[[.1,1.0,-.12,.06,.15,.12],[.085,.86,.13,.03,-.17,.05],[.09,.95,.02,-.15,.04,-.17],[.07,.78,-.15,-.12,.2,-.1],[.075,.9,.16,-.11,-.12,-.14]].flatMap(([r,l,x,z,tx,tz],i)=>put(turn(turn(roll(r,l),0,i*1.9),tz,0,tx),x,.24,z))]};
 
-// ─── Шестерёнки ───
-/** Передача у участка, где куют код: три колеса зацеплены зубьями, а поршень крутит большое. Середины колёс посчитаны так, чтобы зубья сходились. */
-const near=(a,b)=>a+.8*b+.014,polar=([x,y],d,a)=>[x+cos(a)*d,y+sin(a)*d];
-const WHEELS=(()=>{const big={r:.62,n:20,at:[-.22,1.02]},mid={r:.372,n:12},low={r:.248,n:8},a=50/180*PI,b=152/180*PI;mid.at=polar(big.at,near(big.r,mid.r),a);low.at=polar(mid.at,near(mid.r,low.r),b);return {big,mid,low,a,b}})(),CRANK={r:.2,rod:.5,z:.17};
-const stand=()=>{const {big,mid,low}=WHEELS,W=1.7,top=2.5,axle=([x,y])=>[...face(collar('steel',.05,.34,{n:14}),'z',[x,y,0]),...BOTH.flatMap(s=>face(collar('brass',.085,.05,{n:16}),'z',[x,y,s*.16]))];return [...block('steel',[W+.14,.12,.62],[0,.06,0],{bevel:.016}),...block('brass',[W+.2,.05,.68],[0,.03,0],{bevel:.012}),...four(W/2,.24,(x,z)=>bolt('brass',.034,[x,.12,z])),
- // Задняя рама: стойки, балки и подкосы. Колёса сидят перед ней.
- ...BOTH.flatMap(s=>[...block('steel',[.13,top-.1,.14],[s*(W/2-.04),(top+.1)/2,-.16],{bevel:.012}),...[.2,1.05,top-.1].flatMap(y=>block('brass',[.19,.16,.2],[s*(W/2-.04),y,-.16],{bevel:.016})),...[.2,1.05,top-.1].flatMap(y=>bolt('steel',.034,[s*(W/2-.04),y,-.06],'z')),...link('brass',[s*(W/2-.04),.95,-.13],[s*(W/2-.04),.14,.22],.032),...block('brass',[.14,.08,.14],[s*(W/2-.04),.15,.22],{bevel:.014})]),...block('brass',[W,.14,.16],[0,top,-.16],{bevel:.016}),...[-.5,0,.5].flatMap(x=>bolt('steel',.03,[x,top,-.08],'z')),...[big,mid,low].flatMap(q=>[...block('steel',[W-.1,.09,.08],[0,q.at[1],-.18],{bevel:.01}),...axle(q.at)]),
- // Цилиндр с поршнем справа, над ним прибор, а сверху свисток.
- ...put(side(collar('copper',.13,.34,{n:20})),.68,big.at[1],CRANK.z+.03),...[.52,.85].flatMap(x=>put(side(collar('brass',.155,.05,{n:20})),x,big.at[1],CRANK.z+.03)),...block('brass',[.12,.16,.34],[.8,big.at[1],0],{bevel:.014}),...pipe('copper',[[.7,big.at[1]-.1,CRANK.z+.03],[.7,.42,CRANK.z+.03],[.7,.42,-.05]],{r:.035,bend:.08,n:9}),...gauge(.085,.66,[.3,.3,.2]),...block('brass',[.2,.24,.12],[.3,.24,.14],{bevel:.016}),...link('copper',[.3,.24,.12],[.68,.42,0],.026),
- ...put([...turned('brass',[[.06,0],[.07,.01],[.07,.05],[.04,.07],[.04,.16],[.075,.18],[.075,.3],[.04,.36],[0,.36]],{n:16}),...put(collar('steel',.05,.03,{n:14}),0,.17,0)],.55,top+.06,-.16),...put(collar('cyan',.045,.3,{n:14}),-.5,top+.24,-.16),...[.09,.39].flatMap(y=>put(collar('brass',.062,.05,{n:16}),-.5,top+y,-.16))]};
-const wheelOf=(paint,{r,n},pin)=>item(()=>[...gear(paint,r,{teeth:n,depth:.1,spokes:r>.5?6:r>.3?5:0}),...(pin?[...face(turned('steel',[[.3,0],[.31,.012],[.31,.04],[.28,.05],[0,.05]],{n:32}),'z',[0,0,.04]),...face(collar('brass',.045,.14,{n:14}),'z',[CRANK.r,0,.14])]:[])]);
-const bigWheel=wheelOf('brass',WHEELS.big,true),midWheel=wheelOf('copper',WHEELS.mid),lowWheel=wheelOf('iron',WHEELS.low);
-const rod=item(()=>[...up(sheet('iron',[[0,-.045],[CRANK.rod,-.032],[CRANK.rod,.032],[0,.045]],.04)),...[0,CRANK.rod].flatMap(x=>face(collar('brass',.06,.06,{n:16}),'z',[x,0,0]))]),slider=item(()=>[...block('brass',[.1,.1,.08],[0,0,-.02],{bevel:.012}),...link('iron',[0,0,-.01],[.42,0,-.01],.026)]);
-/** Колёса крутятся, пока на участке куют код. */
-const turning=()=>{const {big,mid,low,a,b}=WHEELS,o=new THREE.Group(),[A,B,C,arm,slide]=[bigWheel(),midWheel(),lowWheel(),rod(),slider()],step=q=>TURN/q.n;for(const [g,q] of [[A,big],[B,mid],[C,low]])g.position.set(...q.at,0);arm.position.z=slide.position.z=CRANK.z+.03;slide.position.y=big.at[1];o.add(A,B,C,arm,slide);let t=.4;
- o.userData.live=(k,dt)=>{t+=dt*k*1.15;const next=(turn,from,to,dir)=>dir+PI+step(to)/2-(turn-dir)*from.n/to.n,A1=-t,B1=next(A1,big,mid,a),C1=next(B1,mid,low,b);A.rotation.z=A1;B.rotation.z=B1;C.rotation.z=C1;const x=big.at[0]+cos(A1)*CRANK.r,y=big.at[1]+sin(A1)*CRANK.r,rise=big.at[1]-y,run=sqrt(CRANK.rod**2-rise**2);arm.position.x=x;arm.position.y=y;arm.rotation.z=Math.atan2(rise,run);slide.position.x=x+run};return o};
-
 // ─── Сборка ───
-export const LANDMARKS={bell:roomItem(arch,DARK,ENAMEL),plant:roomItem(plant,DARK,{...EXTRA,soil:plain('#4a3022',{roughness:1})}),signpost:roomItem(signpost,DARK,ENAMEL),vitrine:item(vitrine,DARK,{...ENAMEL,lining:velvet('#22335f')}),chest:withCubes(item(chest,DARK,{oak:timber('#74452a')}),blanks),machine:item(machine,DARK,{...EXTRA,...PAPER,flask:()=>new THREE.MeshStandardMaterial({color:'#7fe4ff',vertexColors:true,transparent:true,opacity:.2,roughness:.05,metalness:.1,emissive:'#0a7fb0',emissiveIntensity:.5,depthWrite:false})}),scrolls:item(scrolls,DARK,PAPER),gears:item(stand,DARK,EXTRA)};
+export const LANDMARKS={bell:roomItem(arch,DARK,ENAMEL),plant:roomItem(plant,DARK,{...EXTRA,soil:plain('#4a3022',{roughness:1})}),signpost:roomItem(signpost,DARK,ENAMEL),vitrine:item(vitrine,DARK,{...ENAMEL,lining:velvet('#22335f')}),chest:withCubes(item(chest,DARK,{oak:timber('#74452a')}),blanks),machine:item(machine,DARK,{...EXTRA,...PAPER,flask:()=>new THREE.MeshStandardMaterial({color:'#7fe4ff',vertexColors:true,transparent:true,opacity:.2,roughness:.05,metalness:.1,emissive:'#0a7fb0',emissiveIntensity:.5,depthWrite:false})}),scrolls:item(scrolls,DARK,PAPER)};
 /** Подвижные части. У того, что собрано, есть userData.live(насколько место занято, сколько прошло секунд). */
-export const LIVE={bell:ringing,signpost:choosing,machine:scanning,gears:turning};
+export const LIVE={bell:ringing,signpost:choosing,machine:scanning};

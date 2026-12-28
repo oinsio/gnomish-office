@@ -30,7 +30,7 @@ const PAINTS={
 // ─── Формы ───
 const Y=new THREE.Vector3(0,1,0),v3=a=>new THREE.Vector3(...a);
 /** Собирает форму из многоугольников [точки, яркость, нормали]. Без нормалей грань плоская. */
-const solid=faces=>{const at=[],up=[],tone=[];for(const [p,k,ns] of faces){const n=ns||Array(p.length).fill(p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0])).normalize());for(let i=2;i<p.length;i++)for(const j of [0,i-1,i]){at.push(...p[j]);up.push(...n[j]);tone.push(k,k,k)}}
+export const solid=faces=>{const at=[],up=[],tone=[];for(const [p,k,ns] of faces){const n=ns||Array(p.length).fill(p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0])).normalize());for(let i=2;i<p.length;i++)for(const j of [0,i-1,i]){at.push(...p[j]);up.push(...n[j]);tone.push(k,k,k)}}
  const g=new THREE.BufferGeometry();for(const [name,a] of [['position',at],['normal',up],['color',tone]])g.setAttribute(name,new THREE.Float32BufferAttribute(a,3));return g};
 const S=[1,-1],facing=p=>{const c=p.reduce((a,q)=>a.add(q),new THREE.Vector3()),n=p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0]));return n.dot(c)<0?[...p].reverse():p};
 /** Брусок с фасками. Фаски ярче граней, потому что на рисунках рёбра металла стёрты до блеска. flare расширяет брусок книзу. */
