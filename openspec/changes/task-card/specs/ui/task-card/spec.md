@@ -103,6 +103,7 @@
 - **GIVEN** найдена фабрика `bakery`
 - **AND** снимок фабрики `bakery` записан 10 секунд назад с состоянием `running`
 - **AND** конвейер проекта `bakery` состоит из этапов `specify`, `implement` и `deliver`
+- **AND** у этапа `implement` проекта `bakery` есть проверка с командой `npm test` и комментарием `Тесты`
 - **AND** фабрика `bakery` ведёт задачу `github:anna/bakery#170` на этапе `implement`
 - **AND** в текстовом журнале фабрики `bakery` записано, что проверка `command:npm test` задачи `github:anna/bakery#170` на этапе `implement` началась в попытке `0`
 - **AND** открыт цех фабрики `bakery`
