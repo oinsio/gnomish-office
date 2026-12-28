@@ -47,7 +47,12 @@ test.each([
 const now = Temporal.Instant.from("2026-01-15T14:05:00Z");
 const before = "2026-01-15T14:00:00Z";
 const list = (...numbers: string[]) => ({
-  tasks: numbers.map((taskNumber) => ({ taskNumber, title: "", stopReason: null })),
+  tasks: numbers.map((taskNumber) => ({
+    taskId: `t#${taskNumber}`,
+    taskNumber,
+    title: "",
+    stopReason: null,
+  })),
   mayBeIncomplete: false,
 });
 const silent: AskingTrouble = { reason: "silent" };

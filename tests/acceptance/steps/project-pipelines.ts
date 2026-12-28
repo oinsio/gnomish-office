@@ -261,3 +261,13 @@ Given(
       stage.checks = [{ lines: commandLines(commandOfLength(Number(length))) }];
     }),
 );
+
+/** Первая проверка без названия, поэтому по названию второй видно, что проверки не перепутаны. */
+Given(
+  "в основной ветке клона фабрики {value} на этапе {value} вторая проверка названа {text}",
+  ({ projectPipelines }, project: string, stageName: string, name: string) =>
+    projectPipelines.changeStage(project, stageName, (stage) => {
+      const first = { lines: ["type: builtin", "checkId: npm-test"] };
+      stage.checks = [first, { comment: [name], lines: linesOfKind("judge") }];
+    }),
+);

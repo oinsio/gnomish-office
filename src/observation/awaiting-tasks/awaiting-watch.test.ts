@@ -111,7 +111,10 @@ test("Пока ответа нет, приложение узнаёт, а пот
     factory: bakery,
     knowledge: {
       state: "known",
-      list: { tasks: [{ taskNumber: "155", title: "", stopReason: null }], mayBeIncomplete: false },
+      list: {
+        tasks: [{ taskId: "t#155", taskNumber: "155", title: "", stopReason: null }],
+        mayBeIncomplete: false,
+      },
       receivedAt: "2026-01-15T12:00:05Z",
     },
     isAsking: false,

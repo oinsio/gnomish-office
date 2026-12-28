@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { ValueOf } from "../shared/named-values.ts";
 import { CheckKeeper, CheckKind, ExecutorKind, type Pipeline } from "../workshop/pipeline.ts";
 import { factorySchema, Knowledge } from "./contract.ts";
+import { GitTrouble, gitTroubleSchemas } from "./git-contract.ts";
 
 const executorSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal(ExecutorKind.agent) }),
@@ -36,22 +37,18 @@ const pipelineSchema = z.object({
 export const PipelineTrouble = {
   noClones: "noClones",
   cloneNotChosen: "cloneNotChosen",
-  noRepository: "noRepository",
   mainBranchUnknown: "mainBranchUnknown",
   branchMissing: "branchMissing",
   noPipeline: "noPipeline",
   brokenFile: "brokenFile",
   unfamiliarFormat: "unfamiliarFormat",
   unnamedFormat: "unnamedFormat",
-  gitFailed: "gitFailed",
-  gitMissing: "gitMissing",
-  gitSilent: "gitSilent",
+  ...GitTrouble,
 } as const;
 
 const pipelineTroubleSchema = z.discriminatedUnion("reason", [
   z.object({ reason: z.literal(PipelineTrouble.noClones) }),
   z.object({ reason: z.literal(PipelineTrouble.cloneNotChosen) }),
-  z.object({ reason: z.literal(PipelineTrouble.noRepository), path: z.string() }),
   z.object({ reason: z.literal(PipelineTrouble.mainBranchUnknown) }),
   z.object({ reason: z.literal(PipelineTrouble.branchMissing), branch: z.string() }),
   z.object({ reason: z.literal(PipelineTrouble.noPipeline) }),
@@ -59,9 +56,7 @@ const pipelineTroubleSchema = z.discriminatedUnion("reason", [
   z.object({ reason: z.literal(PipelineTrouble.brokenFile), file: z.string() }),
   z.object({ reason: z.literal(PipelineTrouble.unfamiliarFormat), version: z.string() }),
   z.object({ reason: z.literal(PipelineTrouble.unnamedFormat) }),
-  z.object({ reason: z.literal(PipelineTrouble.gitFailed), message: z.string() }),
-  z.object({ reason: z.literal(PipelineTrouble.gitMissing) }),
-  z.object({ reason: z.literal(PipelineTrouble.gitSilent) }),
+  ...gitTroubleSchemas,
 ]);
 export type PipelineTrouble = z.infer<typeof pipelineTroubleSchema>;
 

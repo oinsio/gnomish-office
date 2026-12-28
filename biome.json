@@ -84,6 +84,16 @@
       ]
     },
     {
+      "includes": [
+        "src/**",
+        "!src/app/**",
+        "!src/tracker/github/**",
+        "!**/*.test.ts",
+        "!**/*.test.tsx"
+      ],
+      "plugins": ["./tools/tracker-names.grit"]
+    },
+    {
       "includes": ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts"],
       "linter": {
         "rules": {

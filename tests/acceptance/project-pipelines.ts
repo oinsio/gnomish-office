@@ -29,6 +29,13 @@ function createClones(computer: HumanComputer) {
   };
 }
 
+function keepDescribed(pipeline: WrittenPipeline, earlier?: WrittenPipeline): WrittenPipeline {
+  for (const [name, described] of earlier?.stages ?? []) {
+    if (pipeline.stages.has(name)) pipeline.stages.set(name, described);
+  }
+  return pipeline;
+}
+
 /** Хранилища Git в клонах проектов и конвейеры в их ветках. */
 export function createProjectPipelines(computer: HumanComputer, factoryFiles: FactoryFiles) {
   const open = createClones(computer);
@@ -45,9 +52,14 @@ export function createProjectPipelines(computer: HumanComputer, factoryFiles: Fa
     computer.remember(clone);
   }
 
-  /** Заменяет конвейер ветки другим, у этапов которого обычный исполнитель и нет проверок. */
+  /**
+   * Заменяет конвейер ветки другим. У нового этапа обычный исполнитель и нет проверок, а этап,
+   * который сценарий уже описал, остаётся прежним.
+   */
   function setStages(clone: string, names: readonly string[], branch = mainBranch) {
-    open(clone).branches.set(branch, { pipeline: simplePipeline(names), damaged: new Map() });
+    const { branches } = open(clone);
+    const pipeline = keepDescribed(simplePipeline(names), branches.get(branch)?.pipeline);
+    branches.set(branch, { pipeline, damaged: new Map() });
     commit(clone, branch);
   }
 

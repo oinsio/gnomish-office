@@ -32,6 +32,9 @@ import { PageAddress } from "./page-addresses.ts";
 import { usePageNavigation } from "./page-navigation.ts";
 import { SettingsPageView } from "./settings-page/settings-page-view.tsx";
 import { useSettingsPage } from "./settings-page/settings-page-view-model.ts";
+import { useOpenedTask } from "./task-card/task-card.ts";
+import { TaskCardView } from "./task-card/task-card-view.tsx";
+import { useTaskCard } from "./task-card/task-card-view-model.ts";
 import { WorkshopHallView } from "./workshop/workshop-hall-view.tsx";
 import { useWorkshopHall } from "./workshop/workshop-hall-view-model.ts";
 import { WorkshopPageView } from "./workshop/workshop-page-view.tsx";
@@ -136,17 +139,39 @@ type WorkshopPageProps = Parameters<typeof useWorkshopPage>[0] &
   Pick<OfficePagesProps, "connectionStatus" | "clock" | "chance"> & {
     details: ReceivedNews["details"];
     awaiting: ReceivedNews["awaiting"];
+    documents: ReceivedNews["documents"];
+    requests: OfficeRequests;
     look: Look;
     theme: SceneTheme;
   };
 
-function WorkshopHall(settings: Parameters<typeof useWorkshopHall>[0]) {
-  return <WorkshopHallView hall={useWorkshopHall(settings)} />;
+type WorkshopHallProps = Omit<Parameters<typeof useWorkshopHall>[0], "chooseTask" | "isCardOpen"> &
+  Pick<Parameters<typeof useTaskCard>[0], "documents" | "requests">;
+
+function WorkshopHall(settings: WorkshopHallProps) {
+  const { taskNumber, open, close } = useOpenedTask();
+  const isCardOpen = taskNumber !== undefined;
+  const hall = useWorkshopHall({ ...settings, chooseTask: open, isCardOpen });
+  const { factory, known, details, awaiting, documents, requests, clock } = settings;
+  const { pipeline } = known;
+  const card = isCardOpen && (
+    <TaskCard
+      key={taskNumber}
+      {...{ taskNumber, factory, pipeline, details, awaiting, documents, requests, clock, close }}
+      shownTasks={hall.shownTasks}
+    />
+  );
+  return <WorkshopHallView hall={hall} card={card} />;
 }
 
-function WorkshopPage({ connectionStatus, details, awaiting, ...settings }: WorkshopPageProps) {
+function TaskCard(settings: Parameters<typeof useTaskCard>[0]) {
+  return <TaskCardView card={useTaskCard(settings)} />;
+}
+
+function WorkshopPage(props: WorkshopPageProps) {
+  const { connectionStatus, details, awaiting, documents, ...settings } = props;
   const page = useWorkshopPage(settings);
-  const { scene, look, theme, clock, chance } = settings;
+  const { scene, look, theme, clock, chance, requests } = settings;
   const { ready } = page;
   const report =
     ready &&
@@ -156,7 +181,8 @@ function WorkshopPage({ connectionStatus, details, awaiting, ...settings }: Work
       {ready && (
         <WorkshopHall
           key={factoryKey(ready.factory)}
-          {...{ ...ready, details, awaiting, report, scene, look, theme, clock, chance }}
+          {...{ ...ready, details, awaiting, documents, requests, report }}
+          {...{ scene, look, theme, clock, chance }}
           modelSet={findModelSet(look["model-set"])}
         />
       )}
@@ -183,6 +209,7 @@ function OfficePages(props: OfficePagesProps) {
         list={news?.list}
         details={news?.details}
         awaiting={news?.awaiting}
+        documents={news?.documents}
         pipelines={news?.pipelines}
         chooseFactory={selectedFactory.getState().choose}
         leave={leaveWorkshop}

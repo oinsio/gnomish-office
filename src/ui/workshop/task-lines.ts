@@ -9,6 +9,9 @@ import {
   type WorkshopSituation,
 } from "../../workshop/workshop-situation.ts";
 
+/** Строка о задаче. Без номера она говорит не об одной задаче, и карточки у неё нет. */
+export type TaskLine = { text: string; taskNumber?: string };
+
 export type ShownTasks = { situation: WorkshopSituation; staging: Staging };
 
 function describeWaiting(task: WaitingTask, place: PlaceKind | undefined, t: TFunction): string {
@@ -45,12 +48,19 @@ function describeGnomePlace(progress: StageProgress, place: PlaceKind | undefine
   return [t(place === PlaceKind.bench ? "workshop.task.atBench" : "workshop.task.onFloor")];
 }
 
+/** Чем заняты у куба прямо сейчас. Теми же словами говорит карточка задачи. */
+export const describeCurrentWork = (
+  work: StageWork,
+  place: PlaceKind | undefined,
+  t: TFunction,
+): string =>
+  [...describeProgress(work, t), ...describeGnomePlace(work.progress, place, t)].join(", ");
+
 function describeWork(task: TaskAtStation, place: PlaceKind | undefined, t: TFunction): string {
   const { taskNumber: number, stage, stationIndex, work } = task;
   return [
     t("workshop.task.atStation", { number, station: stationIndex + 1, stage }),
-    ...describeProgress(work, t),
-    ...describeGnomePlace(work.progress, place, t),
+    describeCurrentWork(work, place, t),
   ].join(", ");
 }
 
@@ -69,23 +79,30 @@ function describeResting({ situation, staging }: ShownTasks, t: TFunction): stri
 // Requirement: scene/task-cubes / Задачи для программы чтения с экрана
 // Requirement: scene/task-cubes / Свежесть цеха
 /** Строка о каждой задаче цеха: сначала ждущие, потом в работе. Последними идут отдыхающие. */
-export function describeTasks(shown: ShownTasks, t: TFunction): string[] {
+export function describeTasks(shown: ShownTasks, t: TFunction): TaskLine[] {
   const { situation, staging } = shown;
   const places = new Map(staging.cubes.map(({ taskNumber, place }) => [taskNumber, place.kind]));
   return [
-    ...situation.awaitingTasks.map((task) => describeWaiting(task, places.get(task.taskNumber), t)),
-    ...(situation.isAwaitingKnown ? [] : [t("workshop.task.awaitingUnknown")]),
-    ...situation.tasksAtStations.map((task) => describeWork(task, places.get(task.taskNumber), t)),
-    ...describeResting(shown, t),
+    ...situation.awaitingTasks.map((task) => ({
+      taskNumber: task.taskNumber,
+      text: describeWaiting(task, places.get(task.taskNumber), t),
+    })),
+    ...(situation.isAwaitingKnown ? [] : [{ text: t("workshop.task.awaitingUnknown") }]),
+    ...situation.tasksAtStations.map((task) => ({
+      taskNumber: task.taskNumber,
+      text: describeWork(task, places.get(task.taskNumber), t),
+    })),
+    ...describeResting(shown, t).map((text) => ({ text })),
   ];
 }
 
 // Requirement: scene/task-cubes / Строка о задаче вне конвейера
 // Requirement: scene/task-cubes / Строка о неизвестных задачах в работе
 /** Строки поверх цеха о том, чего в нём не показать. */
-export const describeNotices = (situation: WorkshopSituation, t: TFunction): string[] => [
-  ...(situation.isWorkKnown ? [] : [t("workshop.task.workUnknown")]),
-  ...situation.offPipelineTasks.map(({ taskNumber: number, stage }) =>
-    t("workshop.task.offPipeline", { number, stage }),
-  ),
+export const describeNotices = (situation: WorkshopSituation, t: TFunction): TaskLine[] => [
+  ...(situation.isWorkKnown ? [] : [{ text: t("workshop.task.workUnknown") }]),
+  ...situation.offPipelineTasks.map(({ taskNumber, stage }) => ({
+    taskNumber,
+    text: t("workshop.task.offPipeline", { number: taskNumber, stage }),
+  })),
 ];

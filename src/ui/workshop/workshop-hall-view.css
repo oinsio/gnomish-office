@@ -82,6 +82,16 @@
   text-align: center;
 }
 
+/* Строка о задаче открывает её карточку, хотя выглядит как остальные строки. */
+.workshop-notices button {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  text-align: left;
+  text-decoration: underline;
+  pointer-events: auto;
+}
+
 /* Описание слышно в программе чтения с экрана, а на экране вместо него сцена. */
 .workshop-description {
   position: absolute;

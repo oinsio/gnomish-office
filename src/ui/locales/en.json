@@ -284,6 +284,79 @@
       }
     }
   },
+  "taskCard": {
+    "openInTracker": "Open in tracker",
+    "noTrackerLink": "No link to the tracker: the task ID has an unfamiliar form",
+    "title": "Task {{number}}",
+    "close": "Close",
+    "inWork": "In progress",
+    "waiting": "Awaiting a human",
+    "waitingBecause": "Awaiting a human: {{reason}}",
+    "stage": "Stage: {{stage}}",
+    "stageOffPipeline": "Stage: {{stage}}, which is not in the pipeline",
+    "attempt": "Attempt: {{attempt}}",
+    "now": "Now: {{work}}",
+    "stoppedAt": "Stopped at stage: {{stage}}",
+    "waitingSince": "Awaiting since {{time}}",
+    "reading": "Reading the task documents",
+    "notRead": "Task documents not read: {{reason}}",
+    "serverCopy": "This comes from the server copy of the branch. Its last record was made {{time}}",
+    "trouble": {
+      "cloneNotChosen": "No clone is chosen",
+      "noRepository": "There is no Git repository at the clone path",
+      "branchMissing": "The clone has no branch for this task",
+      "noDocuments": "The task branch has no documents",
+      "brokenDocument": "Document {{document}} is damaged",
+      "unfamiliarFormat": "Document {{document}} has an unfamiliar format {{version}}",
+      "unnamedFormat": "Document {{document}} does not name its format number",
+      "gitMissing": "The git program was not found",
+      "gitSilent": "Git did not answer within 30 seconds",
+      "gitFailed": "Git ended with an error"
+    },
+    "whatFactoryAwaits": "What the factory awaits",
+    "stop": {
+      "decisionNeeded": "The gnome asks",
+      "attemptsExhausted": "Out of attempts. Limit: {{limit}}",
+      "budgetExhausted": "Out of budget: {{bound}}",
+      "cannotVerify": "Could not verify",
+      "cannotExecute": "Could not execute",
+      "pipelineMismatch": "The pipeline has changed",
+      "awaitingApproval": "Stage {{stage}} is done and awaits approval",
+      "aborted": "The factory could not save the work",
+      "unknown": "The factory gave the reason {{word}}"
+    },
+    "options": "Answer options",
+    "consult": {
+      "cannotDecide": "The arbiter could not choose: {{reason}}",
+      "cannotConsult": "The arbiter could not be asked: {{reason}}"
+    },
+    "failedCheck": "Check: {{check}}",
+    "staleStage": "Stage {{stage}} no longer exists",
+    "executorVersion": "Executor {{executor}} was version {{recorded}} and is now {{current}}",
+    "round": "Round: {{round}}",
+    "details": "Details",
+    "description": "Description",
+    "noDescription": "No description",
+    "decisions": "Decisions",
+    "decisionStage": "stage {{stage}}",
+    "journey": "Task journey",
+    "partialJourney": "Part of the journey could not be read",
+    "noAttempts": "No attempts yet",
+    "recordedAttempt": "Attempt {{attempt}}: {{result}}",
+    "startedAttempt": "Attempt {{attempt}}: {{result}}, started {{time}}",
+    "attemptResult": {
+      "passed": "passed",
+      "qualityFailure": "work returned",
+      "cannotVerify": "could not verify",
+      "decisionNeeded": "the gnome asked a question",
+      "budgetExhausted": "out of budget"
+    },
+    "checkOutcome": {
+      "passed": "passed",
+      "failed": "failed",
+      "cannotVerify": "could not verify"
+    }
+  },
   "workshop": {
     "enter": "Enter the workshop",
     "leave": "Leave the workshop",

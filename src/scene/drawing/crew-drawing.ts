@@ -6,9 +6,10 @@ import type { Staging } from "../movement/staging.ts";
 import type { FloorPlan } from "../plan/floor-plan.ts";
 import type { SceneOrder } from "../scene-order.ts";
 import { createActor } from "./actor-drawing.ts";
+import type { Hands } from "./drawn-cubes.ts";
 import type { ActorModel, SceneModels } from "./model-files.ts";
 import { createSupportHeights } from "./support-height.ts";
-import { createTaskDrawing, type Hands } from "./task-drawing.ts";
+import { createTaskDrawing } from "./task-drawing.ts";
 
 /** Гном держит куб перед собой на этой высоте. */
 const hands = { ahead: 0.55, height: 0.5 };
@@ -106,6 +107,10 @@ export function createCrewDrawing(models: SceneModels, look: CrewLook, chance: C
   }
   return {
     group,
+    cubes: tasks.cubes,
+    outline: tasks.outline,
+    /** Что может заслонить куб: знаки причин и персонажи. */
+    obstacles: [tasks.signs, actors.group],
     show,
     advance,
     placeAtOnce,

@@ -336,3 +336,8 @@ Then(
   "в строке списка клонов фабрики {value} написано {text}",
   ({ site }, name: string, text: string) => expectClone(site, name, text),
 );
+
+Given("клон фабрики {value} не выбран", ({ factoryFiles }, name: string) =>
+  // Из двух клонов приложение само не выбирает.
+  factoryFiles.registerClones(name, [`/Users/anna/code/${name}`, `/Users/anna/second/${name}`]),
+);

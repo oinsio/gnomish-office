@@ -5,7 +5,12 @@ import { Temporal } from "../shared/clock.ts";
 import { followTask } from "./task-in-progress.ts";
 import type { TaskObservation } from "./task-observation.ts";
 
-const task = { taskNumber: "170", stage: "implement", attempt: 1 };
+const task = {
+  taskId: "github:anna/bakery#170",
+  taskNumber: "170",
+  stage: "implement",
+  attempt: 1,
+};
 const round: TaskObservation = {
   ...task,
   kind: "workRoundFinished",

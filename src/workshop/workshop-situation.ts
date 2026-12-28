@@ -1,5 +1,5 @@
 import { Temporal } from "../shared/clock.ts";
-import type { AwaitingTask, StopReason } from "./awaiting-task.ts";
+import type { AwaitingTask } from "./awaiting-task.ts";
 import { FactoryStatus } from "./factory-status.ts";
 import type { HandedTask } from "./handed-task.ts";
 import { CheckKeeper, type Pipeline } from "./pipeline.ts";
@@ -37,10 +37,11 @@ export type TaskAtStation = TaskInProgress & {
 export const Ownership = { own: "own", foreign: "foreign" } as const;
 
 /** Ждущая задача. Рядом со своей ждёт один работник, рядом с чужой никого нет. */
-export type WaitingTask = { taskNumber: string; stopReason: StopReason | null } & (
-  | { ownership: typeof Ownership.own; stage: string | null }
-  | { ownership: typeof Ownership.foreign }
-);
+export type WaitingTask = Pick<AwaitingTask, "taskId" | "taskNumber" | "stopReason"> &
+  (
+    | { ownership: typeof Ownership.own; stage: string | null }
+    | { ownership: typeof Ownership.foreign }
+  );
 
 /** Положения всех задач цеха и занятия работников. Задачи идут по возрастанию номера. */
 export type WorkshopSituation = {
@@ -106,11 +107,10 @@ function findWaiting({ awaitingTasks, awaitingKnownAt, handedTasks }: WorkshopFa
   const handedLater = handedTasks.filter(
     ({ handedAt }) => Temporal.Instant.compare(handedAt, awaitingKnownAt) >= 0,
   );
-  const reasons = new Map<string, StopReason | null>();
-  for (const { taskNumber, stopReason } of [...handedLater, ...(awaitingTasks ?? [])]) {
-    reasons.set(taskNumber, stopReason);
-  }
-  return Array.from(reasons, ([taskNumber, stopReason]) => ({ taskNumber, stopReason }));
+  const waiting = [...handedLater, ...(awaitingTasks ?? [])].map(
+    ({ taskId, taskNumber, stopReason }) => ({ taskId, taskNumber, stopReason }),
+  );
+  return [...new Map(waiting.map((task) => [task.taskNumber, task])).values()];
 }
 
 /** Описывает ждущие задачи. Когда о работниках ничего не известно, все они чужие на вид. */

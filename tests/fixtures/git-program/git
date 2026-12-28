@@ -8,7 +8,11 @@ answer="$GIT_ANSWERS_FOLDER/$(echo "$folder" | tr / _)"
   echo "$folder"
   printf '%s\n' "$@"
 } > "$GIT_RUNS_FOLDER/$$.part"
+input="$GIT_RUNS_FOLDER/$$.input"
+# Имена объектов Git получает не словами, а на вход, поэтому запоминаем и его.
+if [ "$1" = cat-file ]; then cat > "$input"; fi
 mv "$GIT_RUNS_FOLDER/$$.part" "$GIT_RUNS_FOLDER/$$.run"
 if [ -f "$answer.delay" ]; then sleep "$(cat "$answer.delay")"; fi
 if [ -f "$answer.error" ]; then cat "$answer.error" >&2; exit 128; fi
+if [ -f "$input" ]; then exec "$REAL_GIT" "$@" < "$input"; fi
 exec "$REAL_GIT" "$@"

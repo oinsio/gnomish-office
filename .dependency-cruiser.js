@@ -48,7 +48,7 @@ export default {
       from: { path: "^src/ui/" },
       to: {
         path: "^src/observation/",
-        pathNot: "^src/observation/(hiding-|pipeline-)?contract\\.ts$",
+        pathNot: "^src/observation/(hiding-|pipeline-|git-|documents-)?contract\\.ts$",
       },
     },
     {
@@ -67,13 +67,20 @@ export default {
       to: {
         pathNot: [
           observationModel,
-          "^src/observation/(hiding-|pipeline-)?contract\\.ts$",
+          "^src/observation/(hiding-|pipeline-|git-|documents-)?contract\\.ts$",
           "^src/observation/folder-reading/full-path\\.ts$",
           "^src/(shared|workshop)/",
           // Складывает пути как строки и к диску не обращается.
           "^(node:)?path$",
         ],
       },
+    },
+    {
+      name: "tracker-stands-alone",
+      comment: "«Трекер» не знает персонажей, сцены и форматов фабрики.",
+      severity: "error",
+      from: { path: "^src/tracker/", pathNot: "\\.test\\.ts$" },
+      to: { pathNot: "^src/(tracker|workshop|shared)/" },
     },
     {
       name: "contexts-do-not-know-app",

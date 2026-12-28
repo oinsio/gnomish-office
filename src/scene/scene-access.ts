@@ -12,6 +12,8 @@ type SceneEvents = {
   placeLabels: (points: (LabelPoint | undefined)[]) => void;
   /** Вид на цех сменился. Пока камера показывает обзор, вида нет. */
   keepView: (view: CameraView | undefined) => void;
+  /** Человек щёлкнул по кубу этой задачи. */
+  chooseTask: (taskNumber: string) => void;
 };
 
 export type SceneOpening = {
@@ -31,6 +33,10 @@ export type SceneOpening = {
 export type WorkshopScene = {
   update: (order: SceneOrder, staging: Staging | null) => void;
   showOverview: () => void;
+  /** Выбор с клавиатуры встал на строку этой задачи или ушёл со строк. */
+  focusOnTask: (taskNumber: string | undefined) => void;
+  /** Карточка открылась или закрылась. Пока она открыта, обводки в цехе нет. */
+  noticeCard: (isOpen: boolean) => void;
   close: () => void;
 };
 

@@ -27,6 +27,8 @@ const allowedCode: Record<string, string> = {
   "src/scene/model-sets/gnomes/bench.glb": "",
   "src/scene/drawing/draw.ts": `import { Scene } from "three"; import { catalog } from "../catalog/model-catalog.ts"; import { look } from "../look/scene-look.ts"; import { plan } from "../plan/floor-plan.ts"; export const draw = [Scene, catalog, look, plan];`,
   "src/shared/clock.ts": "export const clock = 1;",
+  "src/tracker/task-link.ts": `import { readAddress } from "./github/task-link.ts"; export const link = readAddress;`,
+  "src/tracker/github/task-link.ts": "export const readAddress = 1;",
   "src/workshop/task-journey.ts": `import { clock } from "../shared/clock.ts"; export const journey = clock;`,
 };
 
@@ -107,6 +109,20 @@ test.each([
     {
       "src/observation/factory-status/observed-factory.ts": `import type { read } from "./snapshot-format.ts"; export type Snapshot = typeof read;`,
       "src/observation/factory-status/snapshot-format.ts": "export const read = 1;",
+    },
+  ],
+  [
+    "«Трекер» зависит от сцены",
+    "tracker-stands-alone",
+    {
+      "src/tracker/task-link.ts": `import { PropRole } from "../scene/roles.ts"; export const link = PropRole;`,
+    },
+  ],
+  [
+    "контекст берёт адаптер трекера в обход его открытого файла",
+    "only-open-files",
+    {
+      "src/ui/choice-list/choice.ts": `import { readAddress } from "../../tracker/github/task-link.ts"; export const choice = readAddress;`,
     },
   ],
   [

@@ -9,8 +9,9 @@ const createPage = (changed: Partial<Page> = {}) => {
     acceptDetails: vi.fn(),
     acceptAwaiting: vi.fn(),
     acceptPipelines: vi.fn(),
+    acceptDocuments: vi.fn(),
   };
-  return { listener, openFactory: undefined, ...changed };
+  return { listener, openFactory: undefined, openTask: undefined, ...changed };
 };
 
 const bakery = factory("bakery");
@@ -88,4 +89,16 @@ test("Человек открыл другую фабрику: она откры
   expect(pages.isOpenSomewhere(factory("weather"))).toBe(false);
   pages.remove(second);
   expect(pages.isOpenSomewhere(bakery)).toBe(false);
+});
+
+// Scenario: observation/task-documents / Новая запись при открытой карточке
+test("Открыты карточки на трёх страницах: одинаковая задача названа один раз", () => {
+  const pages = createPages();
+  const task = (taskId: string, project = "bakery") => ({ factory: factory(project), taskId });
+  pages.add(createPage());
+  pages.add(createPage({ openTask: task("170") }));
+  pages.add(createPage({ openTask: task("170") }));
+  pages.add(createPage({ openTask: task("170", "weather") }));
+  pages.add(createPage({ openTask: task("171") }));
+  expect(pages.openTasks()).toEqual([task("170"), task("170", "weather"), task("171")]);
 });

@@ -50,7 +50,7 @@ export function createFakeGit(folder: string) {
     join(answersFolder, `${realFolder.replaceAll("/", "_")}.${part}`);
   const isSlow = (realFolder: string) => existsSync(answerFile(realFolder, "delay"));
 
-  /** Все запуски по порядку: папка, слова и номер процесса. */
+  /** Все запуски по порядку: папка, слова, вход, время начала и номер процесса. */
   const allRuns = () =>
     readdirSync(runsFolder)
       .filter((name) => runFile.test(name))
@@ -59,7 +59,10 @@ export function createFakeGit(folder: string) {
       .map((file) => {
         const [runFolder = "", ...words] = readFileSync(file, "utf8").split("\n").slice(0, -1);
         const pid = Number(basename(file, ".run"));
-        return { folder: runFolder, words, isAlive: () => isAlive(pid), pid };
+        const inputFile = join(runsFolder, `${pid}.input`);
+        const input = existsSync(inputFile) ? readFileSync(inputFile, "utf8") : "";
+        const startedMs = statSync(file).mtimeMs;
+        return { folder: runFolder, words, input, startedMs, isAlive: () => isAlive(pid), pid };
       });
 
   function runsIn(clone: string) {
@@ -98,6 +101,7 @@ export function createFakeGit(folder: string) {
       writeFileSync(answerFile(realpathSync(clone), "delay"), String(seconds)),
     beSilentIn: (clone: string) =>
       writeFileSync(answerFile(realpathSync(clone), "delay"), longerThanTest),
+    isSilentIn: (clone: string) => existsSync(clone) && isSlow(realpathSync(clone)),
     workAgainIn,
     stopRuns,
   };

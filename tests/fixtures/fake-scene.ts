@@ -9,6 +9,8 @@ export function createFakeScene() {
   const stagings: (Staging | null)[] = [];
   const views: (CameraView | undefined)[] = [];
   const opened: SceneOpening[] = [];
+  const focused: (string | undefined)[] = [];
+  const cards: boolean[] = [];
   let openCount = 0;
 
   async function open(opening: SceneOpening): Promise<WorkshopScene> {
@@ -23,6 +25,8 @@ export function createFakeScene() {
         stagings.push(staging);
       },
       showOverview: () => opening.events.keepView(undefined),
+      focusOnTask: (taskNumber) => focused.push(taskNumber),
+      noticeCard: (isOpen) => cards.push(isOpen),
       close: () => {
         openCount -= 1;
       },
@@ -40,6 +44,12 @@ export function createFakeScene() {
     views,
     /** Человек сдвинул камеру. */
     move: (view: CameraView) => opened.at(-1)?.events.keepView(view),
+    /** Человек щёлкнул по кубу. */
+    clickCube: (taskNumber: string) => opened.at(-1)?.events.chooseTask(taskNumber),
+    /** На строках каких задач по порядку стоял выбор с клавиатуры. */
+    focused,
+    /** Открыта ли карточка, по порядку перемен. */
+    cards,
     openCount: () => openCount,
   };
 }

@@ -10,6 +10,8 @@ export type StopReason = ValueOf<typeof StopReason>;
 
 /** Задача проекта, которая ждёт человека. */
 export type AwaitingTask = {
+  /** Идентификатор задачи в трекере, как его называет фабрика. */
+  taskId: string;
   taskNumber: string;
   title: string;
   /** `null`, если причина неизвестна. */

@@ -57,6 +57,7 @@ function openPage({ openPage: open }: ReturnType<typeof createObservation>) {
     acceptDetails: (message) => details.push(message),
     acceptAwaiting: (message) => awaiting.push(message),
     acceptPipelines: () => undefined,
+    acceptDocuments: () => undefined,
   };
   const page = open(listener);
   onTestFinished(page.close);

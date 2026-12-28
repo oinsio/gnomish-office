@@ -1,18 +1,15 @@
 // @vitest-environment jsdom
-import { act, cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import { annaHome, factory, factoryList } from "../../../tests/fixtures/factory-lists.ts";
-import { createFakeScene } from "../../../tests/fixtures/fake-scene.ts";
+import { factory } from "../../../tests/fixtures/factory-lists.ts";
+import { inWork, openWorkshop } from "../../../tests/fixtures/open-workshop.tsx";
 import {
   awaitingOf,
-  factoryDetails,
   knownPipeline,
   knownTasks,
   pipelinesOf,
-  showOffice,
 } from "../../../tests/fixtures/show-office.tsx";
 import { workWith } from "../../../tests/fixtures/situations.ts";
-import type { FactoryDetails } from "../../observation/contract.ts";
 
 afterEach(() => {
   cleanup();
@@ -20,8 +17,6 @@ afterEach(() => {
 });
 
 const bakery = factory("bakery");
-type Known = Partial<Omit<FactoryDetails["factories"][number], "executable">>;
-type Shown = Omit<NonNullable<Parameters<typeof showOffice>[0]>, "details"> & { known?: Known };
 
 const taskLines = () => {
   const list = screen.queryByRole("list", { name: "Задачи и гномы" });
@@ -37,36 +32,6 @@ const restingCheckers = (count: number) => [
   `Отдыхает судей: ${count}`,
   "Отдыхает арбитров: 1",
 ];
-
-/** Открывает цех с этапами `specify` и `deliver`, если тест не назвал других. */
-async function openWorkshop({ known = {}, ...shown }: Shown, workLimit = 10) {
-  const query = new URLSearchParams({ home: annaHome, project: "bakery", instance: "default" });
-  history.replaceState(null, "", `/workshop?${query}`);
-  const scene = createFakeScene();
-  const page = showOffice({
-    list: factoryList([bakery]),
-    pipelines: pipelinesOf([bakery, knownPipeline(["specify", "deliver"], workLimit)]),
-    awaiting: awaitingOf(knownTasks(0)),
-    scene: scene.access,
-    details: factoryDetails([known]),
-    ...shown,
-  });
-  await act(async () => undefined);
-  return {
-    ...page,
-    scene,
-    learn: (next: Known) => page.update({ details: factoryDetails([next]) }),
-  };
-}
-
-const inWork = (...numbers: string[]) => ({
-  tasksInProgress: numbers.map((taskNumber) => ({
-    taskNumber,
-    stage: "specify",
-    attempt: 0,
-    work: null,
-  })),
-});
 
 // Scenario: scene/task-cubes / Список задач без сцены
 test("В цехе нет ни одной задачи: только строки об отдыхающих", async () => {
@@ -93,7 +58,11 @@ test("В названии этапа есть знаки <b>: оно показ�
   const stage = "<b>сдача</b> & проверка";
   await openWorkshop({
     pipelines: pipelinesOf([bakery, knownPipeline([stage], 1)]),
-    known: { tasksInProgress: [{ taskNumber: "170", stage, attempt: 0, work: null }] },
+    known: {
+      tasksInProgress: [
+        { taskId: "github:anna/bakery#170", taskNumber: "170", stage, attempt: 0, work: null },
+      ],
+    },
   });
   expect(taskLines()[0]).toBe(`Задача 170: участок 1. ${stage}, гном работает у верстака`);
 });
@@ -118,6 +87,7 @@ test("Задаче не хватило места, и идут её провер
     lastOutcome: "cannotVerify",
   });
   const tasksInProgress = ["170", "171", "172"].map((taskNumber) => ({
+    taskId: `github:anna/bakery#${taskNumber}`,
     taskNumber,
     stage: "specify",
     attempt: 0,
@@ -137,6 +107,7 @@ test("Задаче не хватило места, и идут её провер
 });
 
 const handed = (taskNumber: string, stage: string | null) => ({
+  taskId: `github:anna/bakery#${taskNumber}`,
   taskNumber,
   stage,
   stopReason: "infra" as const,
@@ -198,6 +169,7 @@ test("Пришли те же сведения: сцена ничего не по
 // Scenario: scene/task-cubes / Строка на английском
 test("Две задачи вне конвейера и неизвестные задачи: строки видны поверх цеха", async () => {
   const lost = ["7", "8"].map((taskNumber) => ({
+    taskId: `github:anna/bakery#${taskNumber}`,
     taskNumber,
     stage: "lost",
     attempt: 0,

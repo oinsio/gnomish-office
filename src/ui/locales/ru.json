@@ -288,6 +288,79 @@
       }
     }
   },
+  "taskCard": {
+    "openInTracker": "Открыть в трекере",
+    "noTrackerLink": "Ссылки на трекер нет: вид идентификатора задачи незнаком",
+    "title": "Задача {{number}}",
+    "close": "Закрыть",
+    "inWork": "В работе",
+    "waiting": "Ждёт человека",
+    "waitingBecause": "Ждёт человека: {{reason}}",
+    "stage": "Этап: {{stage}}",
+    "stageOffPipeline": "Этап: {{stage}}, которого нет в конвейере",
+    "attempt": "Попытка: {{attempt}}",
+    "now": "Сейчас: {{work}}",
+    "stoppedAt": "Остановлена на этапе: {{stage}}",
+    "waitingSince": "Ждёт с {{time}}",
+    "reading": "Документы задачи читаются",
+    "notRead": "Документы задачи не прочитаны: {{reason}}",
+    "serverCopy": "Сведения взяты из копии ветки с сервера. Последняя запись в ней сделана {{time}}",
+    "trouble": {
+      "cloneNotChosen": "Клон не выбран",
+      "noRepository": "По пути клона нет хранилища Git",
+      "branchMissing": "Ветки задачи нет в клоне",
+      "noDocuments": "В ветке задачи нет документов",
+      "brokenDocument": "Документ {{document}} записан с ошибкой",
+      "unfamiliarFormat": "Документ {{document}} записан в незнакомом формате {{version}}",
+      "unnamedFormat": "Документ {{document}} не называет номер формата",
+      "gitMissing": "Программа git не найдена",
+      "gitSilent": "Git не ответил за 30 секунд",
+      "gitFailed": "Git завершился с ошибкой"
+    },
+    "whatFactoryAwaits": "Чего ждёт фабрика",
+    "stop": {
+      "decisionNeeded": "Гном спрашивает",
+      "attemptsExhausted": "Попытки кончились. Предел: {{limit}}",
+      "budgetExhausted": "Бюджет кончился: {{bound}}",
+      "cannotVerify": "Не удалось проверить",
+      "cannotExecute": "Не удалось выполнить",
+      "pipelineMismatch": "Конвейер изменился",
+      "awaitingApproval": "Этап {{stage}} пройден и ждёт одобрения",
+      "aborted": "Фабрика не смогла сохранить работу",
+      "unknown": "Фабрика назвала причину словом {{word}}"
+    },
+    "options": "Варианты ответа",
+    "consult": {
+      "cannotDecide": "Арбитр не смог выбрать: {{reason}}",
+      "cannotConsult": "Арбитра спросить не удалось: {{reason}}"
+    },
+    "failedCheck": "Проверка: {{check}}",
+    "staleStage": "Этапа {{stage}} больше нет",
+    "executorVersion": "Исполнитель {{executor}} был версии {{recorded}}, а стал {{current}}",
+    "round": "Круг: {{round}}",
+    "details": "Подробности",
+    "description": "Описание",
+    "noDescription": "Описания нет",
+    "decisions": "Решения",
+    "decisionStage": "этап {{stage}}",
+    "journey": "Путь задачи",
+    "partialJourney": "Часть пути прочитать не удалось",
+    "noAttempts": "Попыток ещё не было",
+    "recordedAttempt": "Попытка {{attempt}}: {{result}}",
+    "startedAttempt": "Попытка {{attempt}}: {{result}}, начата {{time}}",
+    "attemptResult": {
+      "passed": "пройдена",
+      "qualityFailure": "работу вернули",
+      "cannotVerify": "не удалось проверить",
+      "decisionNeeded": "гном задал вопрос",
+      "budgetExhausted": "кончился бюджет"
+    },
+    "checkOutcome": {
+      "passed": "прошла",
+      "failed": "не прошла",
+      "cannotVerify": "не удалось проверить"
+    }
+  },
   "workshop": {
     "enter": "Войти в цех",
     "leave": "Выйти из цеха",

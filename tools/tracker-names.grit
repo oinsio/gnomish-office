@@ -1,0 +1,11 @@
+language js(typescript, jsx)
+
+// Правило 3 карты контекстов. Название трекера знает только его адаптер в src/tracker.
+or {
+  JsStringLiteralExpression(),
+  JsTemplateExpression(),
+  JsRegexLiteralExpression()
+} as $text where {
+  $text <: r"(?i)[\s\S]*github[\s\S]*",
+  register_diagnostic(span=$text, message="Название трекера вне его адаптера. Перенеси правило в папку этого трекера внутри src/tracker.", severity="error")
+}

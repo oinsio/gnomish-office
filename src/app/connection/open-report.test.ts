@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { factory } from "../../../tests/fixtures/factory-lists.ts";
 import type { ConnectionState } from "./connection.ts";
-import { createOpenFactoryReport } from "./open-factory-report.ts";
+import { createOpenReport } from "./open-report.ts";
 
 function createReport() {
   const store = createStore<ConnectionState>(() => ({
@@ -10,7 +10,7 @@ function createReport() {
     isListUnclear: false,
   }));
   const send = vi.fn();
-  return { store, send, show: createOpenFactoryReport(store, send) };
+  return { store, send, show: createOpenReport(store, send) };
 }
 
 const bakery = factory("bakery");

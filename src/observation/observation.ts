@@ -13,14 +13,17 @@ import {
   RefreshOutcome,
 } from "./contract.ts";
 import { createDiscovery, type DiscoverySettings, type FactoryDiscovery } from "./discovery.ts";
+import type { OpenTask } from "./documents-contract.ts";
 import { createFactoryWatch } from "./factory-details/factory-watch.ts";
 import { createExecutables, type ExecutablesSettings } from "./factory-executable/executables.ts";
+import { createGitStart, hasRepository } from "./git/git-run.ts";
 import type { HidingAnswer } from "./hiding-contract.ts";
 import { createPages, type Page, type PageListener } from "./open-pages/open-pages.ts";
 import type { IntervalAnswer, Pipelines } from "./pipeline-contract.ts";
-import { createGitStart, hasRepository } from "./pipeline-reading/git-run.ts";
 import { createPipelineSource } from "./pipeline-reading/pipeline-source.ts";
 import { createPipelineWatch } from "./pipeline-reading/pipeline-watch.ts";
+import { createDocumentsSource } from "./task-documents/documents-source.ts";
+import { createDocumentsWatch, type DocumentsWatch } from "./task-documents/documents-watch.ts";
 
 export type { PageListener };
 
@@ -33,6 +36,8 @@ export type ObservationSettings = DiscoverySettings &
 export type OpenPage = {
   /** Называет фабрику, которая сейчас открыта на странице. */
   showFactory: (factory: Factory | undefined) => void;
+  /** Называет задачу, карточка которой сейчас открыта на странице. */
+  showTask: (task: OpenTask | undefined) => void;
   close: () => void;
 };
 
@@ -86,11 +91,12 @@ function createPageOpening(
   discovery: FactoryDiscovery,
   pages: ReturnType<typeof createPages>,
   watch: ReturnType<typeof createFactoryWatch>,
+  documents: DocumentsWatch,
 ) {
   let stopDiscovery: (() => void) | undefined;
 
   function openPage(listener: PageListener): OpenPage {
-    const page: Page = { listener, openFactory: undefined };
+    const page: Page = { listener, openFactory: undefined, openTask: undefined };
     const stopList = discovery.subscribe(listener.acceptList);
     pages.add(page);
     stopDiscovery ??= discovery.subscribe(watch.follow);
@@ -100,14 +106,20 @@ function createPageOpening(
       watch.followAwaiting();
     }
 
+    function showTask(task: OpenTask | undefined) {
+      page.openTask = task;
+      documents.followTasks(pages.openTasks());
+    }
+
     function close() {
       stopList();
       pages.remove(page);
+      documents.followTasks(pages.openTasks());
       if (pages.hasNone()) stopWatching();
       else watch.followAwaiting();
     }
 
-    return { showFactory, close };
+    return { showFactory, showTask, close };
   }
 
   function stopWatching() {
@@ -132,8 +144,20 @@ export function createObservation(
   const pipelines = createPipelines(settings, environment, clock, (news) =>
     watch.acceptPipelines(news),
   );
-  const watch = createFactoryWatch({ pages, executables, startBoard, pipelines, clock });
-  const openPage = createPageOpening(discovery, pages, watch);
+  const documents = createDocumentsWatch({
+    source: createDocumentsSource({ startGit: createGitStart(environment), hasRepository }),
+    clock,
+    tell: pages.documents.publish,
+  });
+  const watch = createFactoryWatch({
+    pages,
+    executables,
+    startBoard,
+    pipelines,
+    documents,
+    clock,
+  });
+  const openPage = createPageOpening(discovery, pages, watch, documents);
 
   const isFound = async (factory: Factory) => includesFactory(await readList(discovery), factory);
 
@@ -151,7 +175,11 @@ export function createObservation(
   }
 
   async function stopPrograms() {
-    await Promise.all([watch.awaiting.stopPrograms(), pipelines.stopPrograms()]);
+    await Promise.all([
+      watch.awaiting.stopPrograms(),
+      pipelines.stopPrograms(),
+      documents.stopPrograms(),
+    ]);
   }
 
   return {

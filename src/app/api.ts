@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { text } from "node:stream/consumers";
 import { z } from "zod";
 import { factorySchema, hiddenRecordSchema } from "../observation/contract.ts";
+import { openTaskSchema } from "../observation/documents-contract.ts";
 import type { Observation } from "../observation/observation.ts";
 import { streamEvents } from "./connection/event-stream.ts";
 import type { PageConnections } from "./connection/page-connections.ts";
@@ -56,6 +57,11 @@ const openFactoryWishSchema = z.object({
   /** `null`, если на странице не открыта ни одна фабрика. */
   factory: factorySchema.nullable(),
 });
+const openTaskWishSchema = z.object({
+  connection: z.string(),
+  /** `null`, если на странице не открыта ни одна карточка. */
+  task: openTaskSchema.nullable(),
+});
 const cloneWishSchema = z.object({ factory: factorySchema, clone: z.string() });
 const executableWishSchema = z.object({ factory: factorySchema, path: z.string() });
 /** Негодное значение доходит до правила, чтобы отказ был один и тот же. */
@@ -70,6 +76,11 @@ const answerFolder: RequestHandler = async ({ observation }, request, response) 
 /** Страница могла закрыться, пока шла её просьба. Тогда говорить уже не о чем. */
 const showFactory = ({ connections }: Office, wish: z.infer<typeof openFactoryWishSchema>) => {
   connections.find(wish.connection)?.showFactory(wish.factory ?? undefined);
+  return {};
+};
+
+const showTask = ({ connections }: Office, wish: z.infer<typeof openTaskWishSchema>) => {
+  connections.find(wish.connection)?.showTask(wish.task ?? undefined);
   return {};
 };
 
@@ -90,6 +101,7 @@ const answers: Record<string, RequestHandler> = {
     ({ observation }, { path }) => observation.removePlace(path),
   ),
   [`${HttpMethod.post} ${ApiAddress.openFactory}`]: answerWish(openFactoryWishSchema, showFactory),
+  [`${HttpMethod.post} ${ApiAddress.openTask}`]: answerWish(openTaskWishSchema, showTask),
   [`${HttpMethod.post} ${ApiAddress.factoryClone}`]: answerWish(
     cloneWishSchema,
     ({ observation }, { factory, clone }) => observation.chooseClone(factory, clone),

@@ -6,6 +6,7 @@ import type {
   PlaceChange,
   RefreshAnswer,
 } from "../observation/contract.ts";
+import type { OpenTask } from "../observation/documents-contract.ts";
 import type { HidingAnswer } from "../observation/hiding-contract.ts";
 import type { IntervalAnswer } from "../observation/pipeline-contract.ts";
 
@@ -21,6 +22,8 @@ export type OfficeRequests = {
   openFolder: (path?: string) => Promise<FolderView | NoAnswer>;
   /** Сообщает, какая фабрика открыта на странице. О ней приложение узнаёт чаще. */
   showFactory: (factory: Factory | undefined) => void;
+  /** Сообщает, карточка какой задачи открыта. Приложение читает её документы, пока она открыта. */
+  showTask: (task: OpenTask | undefined) => void;
   chooseClone: (factory: Factory, clone: string) => Promise<ExecutableChange | NoAnswer>;
   choosePath: (factory: Factory, path: string) => Promise<ExecutableChange | NoAnswer>;
   hide: (record: HiddenRecord) => Promise<HidingAnswer | NoAnswer>;

@@ -21,9 +21,10 @@ const outcomeSchema = z.object({
 export function translateLedgerLine(line: string): TaskOutcome | undefined {
   const written = outcomeSchema.safeParse(parseJson(line)).data;
   if (!written) return undefined;
-  const { finishedAt, stage, outcome, parkReason } = written;
-  const taskNumber = taskNumberIn(written.taskId);
+  const { taskId, finishedAt, stage, outcome, parkReason } = written;
+  const taskNumber = taskNumberIn(taskId);
   const handed = {
+    taskId,
     taskNumber,
     stage,
     stopReason: stopReasonNamed(parkReason),

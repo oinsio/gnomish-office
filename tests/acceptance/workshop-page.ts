@@ -70,6 +70,12 @@ function createGestures(page: Page) {
   };
 }
 
+/** Открытая карточка закрывает собой кнопку выхода, и тогда человек выходит кнопкой «Назад» браузера. */
+async function leaveWorkshop(page: Page) {
+  if (await page.getByRole("dialog").isVisible()) await page.goBack();
+  else await page.getByRole("button", { name: "Выйти из цеха" }).click();
+}
+
 /** Словесное описание сцены, которое получает программа чтения с экрана. */
 function findDescription(page: Page) {
   const area = page.getByRole("region", { name: /^(Описание цеха|Workshop description)$/ });
@@ -115,7 +121,7 @@ export function createWorkshopPage(page: Page, { site, savedChoices, application
 
   const enter = () =>
     page.getByRole("button", { name: /^(Войти в цех|Enter the workshop)$/ }).click();
-  const leave = () => page.getByRole("button", { name: "Выйти из цеха" }).click();
+  const leave = () => leaveWorkshop(page);
 
   /** Ждёт, пока страница покажет цех или скажет, почему не может. */
   const waitUntilShown = () => expect(description.area.or(failure).first()).toBeVisible();

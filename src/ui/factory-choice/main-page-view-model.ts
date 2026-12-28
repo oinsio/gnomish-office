@@ -8,6 +8,7 @@ import {
   isSameFactory,
   Knowledge,
 } from "../../observation/contract.ts";
+import type { TaskDocuments } from "../../observation/documents-contract.ts";
 import type { Pipelines } from "../../observation/pipeline-contract.ts";
 import type { SceneAccess } from "../../scene/scene-access.ts";
 import type { Clock, Temporal } from "../../shared/clock.ts";
@@ -39,6 +40,8 @@ export type ReceivedNews = {
   awaiting: AwaitingTasks | undefined;
   /** Конвейеров нет, пока приложение не прочитало свои настройки. */
   pipelines: Pipelines | undefined;
+  /** Документы задач, карточки которых открыты. */
+  documents: TaskDocuments | undefined;
   isConnected: boolean;
 };
 

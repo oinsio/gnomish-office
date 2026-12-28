@@ -1,0 +1,45 @@
+.task-documents,
+.task-documents-section,
+.task-documents-attempt,
+.task-documents-check,
+.task-documents-notes,
+.task-documents-decision {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+/* Переносы строк и отступы в текстах задачи такие же, как в документе. */
+.task-documents p {
+  max-width: 100%;
+  white-space: pre-wrap;
+}
+
+.task-documents :is(h3, h4, h5) {
+  margin: 0;
+}
+
+.task-documents h3 {
+  margin-top: 12px;
+}
+
+.task-documents h5 {
+  font-size: 1em;
+}
+
+.task-documents-attempt {
+  padding-left: 16px;
+}
+
+.task-documents-notes {
+  padding-left: 16px;
+}
+
+/* У проверки без замечаний лишнего промежутка нет. */
+.task-documents-notes:empty {
+  display: none;
+}
+
+.task-documents-decision {
+  gap: 2px;
+}

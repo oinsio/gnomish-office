@@ -40,6 +40,7 @@ export const atStation = (
   stationIndex: number,
   work: Partial<StageWork> = {},
 ): TaskAtStation => ({
+  taskId: `github:anna/bakery#${taskNumber}`,
   taskNumber,
   stage: `stage-${stationIndex + 1}`,
   attempt: 0,
@@ -50,12 +51,23 @@ export const atStation = (
 export const ownWaiting = (
   taskNumber: string,
   stopReason: WaitingTask["stopReason"] = "escalation",
-): WaitingTask => ({ ownership: "own", taskNumber, stopReason, stage: "stage-1" });
+): WaitingTask => ({
+  ownership: "own",
+  taskId: `github:anna/bakery#${taskNumber}`,
+  taskNumber,
+  stopReason,
+  stage: "stage-1",
+});
 
 export const foreignWaiting = (
   taskNumber: string,
   stopReason: WaitingTask["stopReason"] = "infra",
-): WaitingTask => ({ ownership: "foreign", taskNumber, stopReason });
+): WaitingTask => ({
+  ownership: "foreign",
+  taskId: `github:anna/bakery#${taskNumber}`,
+  taskNumber,
+  stopReason,
+});
 
 /** Цех, в котором обо всём известно, но никого нет. */
 export const situationWith = (changed: Partial<WorkshopSituation> = {}): WorkshopSituation => ({
