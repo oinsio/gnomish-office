@@ -48,7 +48,7 @@
     "follow": "Follow"
   },
   "walk": {
-    "hint": "Forward and back: W and S. Turn: A and D. Arrow keys work too. Look around: drag the mouse. Faster: Shift",
+    "hint": "Forward and back: W and S. Turn: A and D. Sidestep: Q and E. Jump: Space. Faster: Shift\nLook around: drag with the right mouse button. Walk forward: hold both buttons. Keep walking: press the wheel",
     "stand": "Stand up",
     "task": "View task {{n}}",
     "answer": "Look: {{name}} is waiting for you",

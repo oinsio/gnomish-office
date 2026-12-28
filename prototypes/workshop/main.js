@@ -22,7 +22,7 @@ try{
  const close=()=>{if(!open)return;open=null;sc.marked=sc.opened=null;$('panel').hidden=true;const o=opener;opener=null;(o?.isConnected&&o!==document.body?o:sc.r.domElement).focus({preventScroll:true})};
  const panel=(key,wide,title,...k)=>{const p=$('panel'),same=open&&(key===open||key.task&&key.task===open.task),top=same?$('pbody').scrollTop:0,held=document.activeElement===shut;if(!open)opener=document.activeElement;const first=!open;open=key;sc.opened=key;p.className=wide?'wide':'';
   title.id='ptitle';title.tabIndex=-1;shut.textContent='✕ '+ui('bar.close');const body=h('div',{id:'pbody'},...k.filter(Boolean));
-  p.replaceChildren(h('div',{className:'phead'},h('div',{},key.back&&h('button',{className:'back',onclick:showBoard},'← '+ui('bar.board')),title),shut),body);p.hidden=false;body.scrollTop=top;if(held)shut.focus();else if(first&&sc.mode!=='walk')title.focus({preventScroll:true});walk.keys.clear()};
+  p.replaceChildren(h('div',{className:'phead'},h('div',{},key.back&&h('button',{className:'back',onclick:showBoard},'← '+ui('bar.board')),title),shut),body);p.hidden=false;body.scrollTop=top;if(held)shut.focus();else if(first&&sc.mode!=='walk')title.focus({preventScroll:true});walk.halt()};
  const waiting=()=>sim.tasks.filter(t=>t.status==='wait'&&!t.ask.answer);
  function showTask(t,back=open?.task===t&&open.back){
   const p=where(t),st=sim.stages[t.stage],busy=t.status==='work'||t.status==='wait',fresh=t.status==='queue'&&!t.ask?.answer;sc.marked=t.n;
@@ -64,11 +64,24 @@ try{
 
  const label=()=>sims.forEach((s,i)=>{const w=s.tasks.filter(t=>t.status==='wait').length,f=`${s.factory.name}, ${s.factory.instance}`,t=w?ui('app.optionWaiting',{factory:f,n:w}):s.factory.stopped?ui('app.optionStopped',{factory:f}):f,o=$('factory').options[i];if(o.textContent!==t)o.textContent=t});
  $('ask').onclick=()=>{const w=waiting(),i=w.indexOf(open?.task);if(w.length)showTask(w[(i+1)%w.length])};for(const [id,key,f] of [['new','new',()=>edit()],['tasks','board',showBoard],['who','who',showWho],['gear','set',showSettings]])$(id).onclick=()=>open===key?close():f();$('prev').onclick=()=>next(-1);$('nxt').onclick=()=>next(1);$('chasewho').onclick=()=>chase&&showPerson(chase.id);$('pause').onclick=()=>pause(!paused);$('cams').onclick=e=>{if(e.target.dataset.c!=null)cam(e.target.dataset.c)};
- // Прогулка: клавиши, взгляд мышью или пальцем, рычажок на телефоне.
+ // Прогулка: клавиши, мышь или палец, рычажок на телефоне. Пока открыта доска или настройки, посетитель стоит.
+ const walking=()=>sc.mode==='walk',roams=()=>!open||open.task||open==='p';
  let aim=null;const use=()=>{if(!aim)return;if(aim.act)walk.stand();else if(aim.seat)walk.sit(aim.seat);else if(aim.board)showBoard();else if(aim.safe)showSafe(aim.safe);else if(aim.person)showPerson(aim.person);else showTask(aim.task)};$('use').onclick=use;
- addEventListener('keydown',e=>{if(e.key==='Escape')return close();if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||e.metaKey||e.ctrlKey)return;if(e.code==='Comma')return next(-1);if(e.code==='Period')return next(1);if(e.code==='KeyP'){pause(!paused);return}if(sc.mode!=='walk')return;if(e.code==='KeyE'){e.preventDefault();return use()}if(/^Arrow/.test(e.code))e.preventDefault();walk.keys.add(e.code)});addEventListener('keyup',e=>walk.keys.delete(e.code));addEventListener('blur',()=>walk.keys.clear());
- const cv=sc.r.domElement;cv.tabIndex=-1;let down;cv.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];if(document.activeElement!==cv)cv.focus({preventScroll:true});if(sc.mode==='walk')cv.setPointerCapture(e.pointerId)});
- cv.addEventListener('pointermove',e=>{if(sc.mode==='walk'&&e.buttons)walk.turn(e.movementX,e.movementY);else if(!e.buttons){hover=sc.pick(e);cv.style.cursor=hover?'pointer':''}});
+ addEventListener('keydown',e=>{if(e.key==='Escape')return close();if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||e.metaKey||e.ctrlKey)return;if(e.code==='Comma')return next(-1);if(e.code==='Period')return next(1);if(e.code==='KeyP'){pause(!paused);return}if(!walking())return;if(e.code==='KeyF'){e.preventDefault();return use()}
+  // Пробел на кнопке нажимает её, а в цехе это прыжок.
+  if(e.code==='Space'){if(document.activeElement.closest('button,summary'))return;e.preventDefault();if(!e.repeat&&roams())walk.jump();return}
+  if(/^Arrow/.test(e.code))e.preventDefault();walk.press(e.code,e.repeat)});addEventListener('keyup',e=>walk.keys.delete(e.code));addEventListener('blur',()=>walk.halt());
+ // Щелчок по кнопке на прогулке не забирает фокус у цеха, иначе следующий пробел нажал бы её ещё раз.
+ addEventListener('mousedown',e=>{if(walking()&&e.target.closest?.('button'))e.preventDefault()});
+ addEventListener('contextmenu',e=>{if(walking()&&!$('panel').contains(e.target))e.preventDefault()});
+ const cv=sc.r.domElement;cv.tabIndex=-1;let down;
+ // Левая кнопка открывает карточку, остальные только ведут. Вторую кнопку браузер показывает не новым нажатием, а движением, поэтому кнопки читаем в каждом событии.
+ // Подписи над гномами лежат поверх цеха, и повернуть взгляд должно быть можно, даже если нажать на подпись. Щелчок левой кнопкой остаётся за ней.
+ const lead=e=>{if(!walking())return;walk.mouse(e.buttons);if(walk.pushed)down=null;if(walk.pushed||e.type==='pointerdown'&&(e.button||e.currentTarget===cv))cv.setPointerCapture(e.pointerId)};
+ for(const el of [cv,$('tags')]){el.addEventListener('pointerdown',e=>{down=e.button?null:[e.clientX,e.clientY];if(document.activeElement!==cv)cv.focus({preventScroll:true});lead(e)});el.addEventListener('pointermove',lead);
+  el.addEventListener('mousedown',e=>{if(e.button!==1||!walking())return;e.preventDefault();if(roams())walk.wheel()})}
+ cv.addEventListener('lostpointercapture',()=>walk.mouse(0));
+ cv.addEventListener('pointermove',e=>{if(walking()&&e.buttons&3)walk.turn(e.movementX,e.movementY);else if(!e.buttons){hover=sc.pick(e);cv.style.cursor=hover?'pointer':''}});
  cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;const k=sc.pick(e);if(k?.board)showBoard();else if(k?.safe)showSafe(k.safe);else if(k?.task)showTask(byNum(k.task));else if(k)showPerson(k.person);else close()});
  const sk=$('stick'),mv=e=>{const b=sk.getBoundingClientRect(),x=(e.clientX-b.x)/b.width*2-1,y=1-(e.clientY-b.y)/b.height*2,m=Math.max(1,Math.hypot(x,y));walk.stick=[x/m,y/m];sk.firstElementChild.style.transform=`translate(${x/m*34}px,${-y/m*34}px)`};sk.onpointerdown=e=>{sk.setPointerCapture(e.pointerId);mv(e)};sk.onpointermove=e=>e.buttons&&mv(e);sk.onpointerup=sk.onpointercancel=()=>{walk.stick=[0,0];sk.firstElementChild.style.transform=''};
  const at=(e,x,y,z)=>{const [a,b,ok]=sc.screen(x,y,z);e.style.transform=`translate(${a|0}px,${b|0}px) translate(-50%,-100%)`;e.hidden=!ok||a<-80||b<-20||a>innerWidth+80||b>innerHeight+60};
@@ -81,7 +94,7 @@ try{
  look.time=named(look.time);let last,slow=0;build();window.lab={look,redo,sims,sc,walk,cam,get sim(){return sim}};
  // Время считается от первого кадра. Если считать от загрузки, первый кадр получит отрицательное время, и кубы полетят на места из середины цеха.
  function frame(now){const dt=Math.min(.05,(now-(last??now))/1000);last=now;if(!paused)sims.forEach(x=>x.tick(dt));sc.sync(sim,paused?0:dt,dt);
-  if(sc.mode==='walk'){if(!open||open.task||open==='p')walk.update(dt);aim=walk.near(sim);$('use').hidden=!aim;if(aim){const s=(matchMedia('(pointer:coarse)').matches?'':'E: ')+aim.text;if($('use').textContent!==s)$('use').textContent=s}}
+  if(walking()){if(roams())walk.update(dt,sc.ground());aim=walk.near(sim);$('use').hidden=!aim;if(aim){const s=(matchMedia('(pointer:coarse)').matches?'':'F: ')+aim.text;if($('use').textContent!==s)$('use').textContent=s}}
   sc.render(dt,walk);if(slow++%30===0){label();if(open==='who'&&!paused)wholist()}strip();tags();requestAnimationFrame(frame)}
  requestAnimationFrame(frame);$('load').hidden=true;
 }catch(e){console.error(e);$('lt').textContent=ui('app.failed');const able=document.createElement('canvas').getContext('webgl2');$('lp').textContent=ui(able?'app.failedInside':'app.failedWhy',{why:e.message})}
