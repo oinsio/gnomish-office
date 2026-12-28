@@ -37,7 +37,7 @@ export const StreamEvent = {
   awaiting: "awaiting",
   pipelines: "pipelines",
   documents: "documents",
-  /** Номер подключения. Называя его, страница сообщает, какая фабрика на ней открыта. */
+  /** Номер подключения. Называя его, страница сообщает, какая фабрика и карточка на ней открыты. */
   connected: "connected",
   alive: "alive",
 } as const;

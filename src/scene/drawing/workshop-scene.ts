@@ -268,7 +268,7 @@ export async function openWorkshopScene(opening: SceneOpening): Promise<Workshop
     update,
     showOverview: cameraman.showOverview,
     focusOnTask: pointing.focusOn,
-    noticeCard: pointing.openCard,
+    noticeCard: pointing.noticeCard,
     close,
   };
 }

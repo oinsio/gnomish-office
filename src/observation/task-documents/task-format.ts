@@ -69,26 +69,36 @@ const stoppedWith = (report: StopReport): RecordedOutcome => ({
 });
 
 /** Слова фабрики о том, чем кончилась работа. */
+const OutcomeWord = {
+  completed: "completed",
+  paused: "paused",
+  escalated: "escalated",
+  aborted: "aborted",
+} as const;
+
 const familiarOutcomeSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("completed") }),
-  z.object({ type: z.literal("paused"), passedStage: text }),
-  z.object({ type: z.literal("escalated"), report: reportSchema }),
-  z.object({ type: z.literal("aborted"), failedAt: optionalText, cause: text }),
+  z.object({ type: z.literal(OutcomeWord.completed) }),
+  z.object({ type: z.literal(OutcomeWord.paused), passedStage: text }),
+  z.object({ type: z.literal(OutcomeWord.escalated), report: reportSchema }),
+  z.object({ type: z.literal(OutcomeWord.aborted), failedAt: optionalText, cause: text }),
 ]);
 const outcomeWords = new Set<string>(
   familiarOutcomeSchema.options.map(({ shape }) => shape.type.value),
 );
 
 function translateOutcome(written: z.infer<typeof familiarOutcomeSchema>): RecordedOutcome {
-  if ("passedStage" in written) {
-    return stoppedWith({ kind: StopKind.awaitingApproval, stage: written.passedStage });
+  switch (written.type) {
+    case OutcomeWord.completed:
+      return { kind: WorkOutcome.completed };
+    case OutcomeWord.paused:
+      return stoppedWith({ kind: StopKind.awaitingApproval, stage: written.passedStage });
+    case OutcomeWord.escalated:
+      return stoppedWith(written.report);
+    case OutcomeWord.aborted: {
+      const { failedAt, cause } = written;
+      return stoppedWith({ kind: StopKind.aborted, round: failedAt, cause });
+    }
   }
-  if ("report" in written) return stoppedWith(written.report);
-  if ("cause" in written) {
-    const { failedAt, cause } = written;
-    return stoppedWith({ kind: StopKind.aborted, round: failedAt, cause });
-  }
-  return { kind: WorkOutcome.completed };
 }
 
 const outcomeSchema = z.union([

@@ -6,19 +6,22 @@ import {
 } from "../../observation/documents-contract.ts";
 import { composeJourney } from "../../workshop/task-journey.ts";
 import type { Decision, TaskRecord } from "../../workshop/task-record.ts";
-import { describeJourney, type JourneySection, type JourneyWording } from "./journey-section.ts";
+import type { CardWording } from "./card-wording.ts";
+import { describeJourney, type JourneySection } from "./journey-section.ts";
 import type { KnownDocuments } from "./known-documents.ts";
 import { describeStop, type StopSection } from "./stop-section.ts";
 import { listLines, onlyWritten, type TextLine } from "./text-lines.ts";
 
 type ShownDecision = { id: string; text: string; origin: string };
+type DescriptionSection = { title: string; text: string };
+type DecisionsSection = { title: string; list: ShownDecision[] };
 
 export type TaskDocumentsModel = {
   /** Откуда взяты сведения и почему их нет. */
   notes: TextLine[];
   stop: StopSection | undefined;
-  description: { title: string; text: string } | undefined;
-  decisions: { title: string; list: ShownDecision[] } | undefined;
+  description: DescriptionSection | undefined;
+  decisions: DecisionsSection | undefined;
   journey: JourneySection | undefined;
 };
 
@@ -44,7 +47,7 @@ function describeTrouble(trouble: AnyTrouble, t: TFunction): string {
 // Requirement: ui/task-card / Сведений из документов нет
 // Requirement: ui/task-card / Пока документы читаются
 // Requirement: ui/task-card / Сведения из копии ветки с сервера
-function describeReading(known: KnownDocuments, { t, tellTime }: JourneyWording): TextLine[] {
+function describeReading(known: KnownDocuments, { t, tellTime }: CardWording): TextLine[] {
   const { isReading, troubles, branch } = known;
   return listLines([
     ...(isReading ? [t("taskCard.reading")] : []),
@@ -58,7 +61,7 @@ function describeReading(known: KnownDocuments, { t, tellTime }: JourneyWording)
 const listDecision = (
   { text, author, stage, madeAt }: Decision,
   place: number,
-  { t, tellTime }: JourneyWording,
+  { t, tellTime }: CardWording,
 ): ShownDecision => ({
   id: String(place),
   text,
@@ -71,24 +74,28 @@ const listDecision = (
 
 // Requirement: ui/task-card / Описание и решения
 // Requirement: ui/task-card / Тексты задачи показаны обычным текстом
-const describeRecord = ({ body, decisions }: TaskRecord, wording: JourneyWording) => ({
-  description: {
-    title: wording.t("taskCard.description"),
-    text: body.trim() ? body : wording.t("taskCard.noDescription"),
-  },
-  decisions: decisions.length
-    ? {
-        title: wording.t("taskCard.decisions"),
-        list: decisions.map((decision, place) => listDecision(decision, place, wording)),
-      }
-    : undefined,
+const describeBody = ({ body }: TaskRecord, t: TFunction): DescriptionSection => ({
+  title: t("taskCard.description"),
+  text: body.trim() ? body : t("taskCard.noDescription"),
 });
+
+/** Раздела нет, если решений к задаче не записано. */
+function describeDecisions(
+  { decisions }: TaskRecord,
+  wording: CardWording,
+): DecisionsSection | undefined {
+  if (decisions.length === 0) return undefined;
+  return {
+    title: wording.t("taskCard.decisions"),
+    list: decisions.map((decision, place) => listDecision(decision, place, wording)),
+  };
+}
 
 /** Разделы карточки, сведения для которых записаны в ветке задачи. */
 export function describeDocuments(
   known: KnownDocuments,
   isAwaitingHuman: boolean,
-  wording: JourneyWording,
+  wording: CardWording,
 ): TaskDocumentsModel {
   const { record, attempts } = known;
   const { t, pipeline } = wording;
@@ -101,9 +108,8 @@ export function describeDocuments(
   return {
     notes: describeReading(known, wording),
     stop: stopReport && describeStop(stopReport, t),
-    description: undefined,
-    decisions: undefined,
-    ...(record && describeRecord(record, wording)),
+    description: record && describeBody(record, t),
+    decisions: record && describeDecisions(record, wording),
     journey: attempts && describeJourney(visits, attempts.isPartial, wording),
   };
 }

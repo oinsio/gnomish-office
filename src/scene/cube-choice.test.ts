@@ -132,9 +132,9 @@ describe("Когда обводки нет", () => {
   test("При открытой карточке обводки нет, а после закрытия куб снова обведён", () => {
     const choice = createCubeChoice();
     choice.pointAt("170");
-    choice.openCard(true);
+    choice.noticeCard(true);
     expect(choice.outlined(inHall)).toBeUndefined();
-    choice.openCard(false);
+    choice.noticeCard(false);
     expect(choice.outlined(inHall)).toBe("170");
   });
 

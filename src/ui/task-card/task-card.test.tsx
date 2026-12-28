@@ -8,10 +8,18 @@ import {
   inCard,
   inWork,
   lineOf,
+  openCard,
   openWorkshop,
 } from "../../../tests/fixtures/open-workshop.tsx";
-import { awaitingOf, knownPipeline, pipelinesOf } from "../../../tests/fixtures/show-office.tsx";
+import {
+  awaitingOf,
+  knownPipeline,
+  knownTasks,
+  pipelinesOf,
+} from "../../../tests/fixtures/show-office.tsx";
 import { workWith } from "../../../tests/fixtures/situations.ts";
+import type { FactoryDetails } from "../../observation/contract.ts";
+import type { FollowedTask } from "../../workshop/task-in-progress.ts";
 
 beforeAll(supportDialogs);
 afterEach(() => {
@@ -53,12 +61,10 @@ const shownLines = () =>
     .queryAllByRole("paragraph")
     .map((line) => line.textContent);
 
-/** Открывает цех с задачей 170 на этапе `specify` и её карточку. */
-async function openCard(shown: Parameters<typeof openWorkshop>[0] = { known: inWork("170") }) {
-  const page = await openWorkshop(shown);
-  await page.user.click(lineOf("170"));
-  return page;
-}
+/** Задача 170 в работе. Всё, чего тест не назвал, как у задачи на этапе `specify`. */
+const task170 = (changed: Partial<FollowedTask> = {}) => ({
+  tasksInProgress: inWork("170").tasksInProgress.map((task) => ({ ...task, ...changed })),
+});
 
 describe("Сцена и карточка", () => {
   // Scenario: scene/cube-choice / Щелчок по кубу открывает карточку
@@ -142,14 +148,7 @@ describe("Что карточка показывает сразу", () => {
 
   // Scenario: ui/task-card / Карточка задачи в работе
   test("Арбитр выбирает", async () => {
-    const work = workWith({ progress: "deciding" });
-    const task = {
-      taskId: "github:anna/bakery#170",
-      taskNumber: "170",
-      stage: "specify",
-      attempt: 0,
-    };
-    await openCard({ known: { tasksInProgress: [{ ...task, work }] } });
+    await openCard({ known: task170({ work: workWith({ progress: "deciding" }) }) });
     expect(shownLines().at(-1)).toBe("Сейчас: арбитр выбирает");
   });
 
@@ -172,14 +171,7 @@ describe("Ссылка на трекер", () => {
 
   // Scenario: ui/task-card / Ссылку построить нельзя
   test("Идентификатор незнаком: вместо ссылки стоят слова", async () => {
-    const task = {
-      taskId: "jira#170",
-      taskNumber: "170",
-      stage: "specify",
-      attempt: 0,
-      work: null,
-    };
-    await openCard({ known: { tasksInProgress: [task] } });
+    await openCard({ known: task170({ taskId: "jira#170" }) });
     expect(shownLines()).toContain("Ссылки на трекер нет: вид идентификатора задачи незнаком");
     expect(inCard().queryByRole("link")).toBeNull();
   });
@@ -187,14 +179,7 @@ describe("Ссылка на трекер", () => {
 
 // Scenario: ui/task-card / Задача вне конвейера
 test("Задача вне конвейера: попытка названа, а хода этапа нет", async () => {
-  const task = {
-    taskId: "github:anna/bakery#170",
-    taskNumber: "170",
-    stage: "polish",
-    attempt: 2,
-    work: null,
-  };
-  await openCard({ known: { tasksInProgress: [task] } });
+  await openCard({ known: task170({ stage: "polish", attempt: 2 }) });
   expect(shownLines()).toEqual([
     "В работе",
     "Этап: polish, которого нет в конвейере",
@@ -204,6 +189,7 @@ test("Задача вне конвейера: попытка названа, а 
 
 describe("Карточка ждущей задачи", () => {
   type Reason = "escalation" | "infra" | null;
+  type HandedInMessage = FactoryDetails["factories"][number]["handedTasks"][number];
   const waiting = (stopReason: Reason, title = "Починить тест") =>
     awaitingOf({
       state: "known",
@@ -213,7 +199,7 @@ describe("Карточка ждущей задачи", () => {
       },
       receivedAt: "2026-01-15T09:05:00Z",
     });
-  const handed = (stage: string | null) => ({
+  const handed = (stage: string | null, changed: Partial<HandedInMessage> = {}) => ({
     handedTasks: [
       {
         taskId: "github:anna/bakery#170",
@@ -221,6 +207,7 @@ describe("Карточка ждущей задачи", () => {
         stage,
         stopReason: null,
         handedAt: "2026-01-14T21:30:00Z",
+        ...changed,
       },
     ],
   });
@@ -242,16 +229,26 @@ describe("Карточка ждущей задачи", () => {
 
   // Scenario: ui/task-card / Своя ждущая задача
   test("Задачу передали, а списка ждущих ещё нет: названия нет, остальное показано", async () => {
-    const [task] = handed("deliver").handedTasks.map((written) => ({
-      ...written,
-      stopReason: "infra" as const,
-      handedAt: "2026-01-15T09:01:00Z",
-    }));
-    await openCard({ awaiting: undefined, known: { handedTasks: task ? [task] : [] } });
+    const known = handed("deliver", { stopReason: "infra", handedAt: "2026-01-15T09:01:00Z" });
+    await openCard({ awaiting: undefined, known });
     expect(shownLines()).toEqual([
       "Ждёт человека: сбой",
       "Остановлена на этапе: 2. deliver",
       "Ждёт с 2026-01-15 14:01",
+    ]);
+  });
+
+  // Scenario: ui/task-card / Своя ждущая задача
+  test.each([
+    ["Список получен раньше, чем задачу передали", awaitingOf(knownTasks(0))],
+    ["Приложение ещё не узнало список", awaitingOf({ state: "notYet" })],
+  ])("%s: названия нет, остальное показано", async (_case, awaiting) => {
+    const known = handed("deliver", { stopReason: "infra", handedAt: "2026-01-15T09:06:00Z" });
+    await openCard({ awaiting, known });
+    expect(shownLines()).toEqual([
+      "Ждёт человека: сбой",
+      "Остановлена на этапе: 2. deliver",
+      "Ждёт с 2026-01-15 14:06",
     ]);
   });
 
@@ -264,7 +261,7 @@ describe("Карточка ждущей задачи", () => {
 
   // Scenario: ui/task-card / Чужая ждущая задача
   test("Причина неизвестна: двоеточия и причины нет", async () => {
-    await openCard({ awaiting: waiting(null) });
+    await openCard({ known: {}, awaiting: waiting(null) });
     expect(shownLines()).toEqual(["Починить тест", "Ждёт человека"]);
   });
 
@@ -280,17 +277,7 @@ describe("Открытая карточка обновляется", () => {
   // Scenario: ui/task-card / Задача перешла на другой этап при открытой карточке
   test("Началась новая попытка: карточка показывает её номер", async () => {
     const { learn } = await openCard();
-    learn({
-      tasksInProgress: [
-        {
-          taskId: "github:anna/bakery#170",
-          taskNumber: "170",
-          stage: "deliver",
-          attempt: 3,
-          work: null,
-        },
-      ],
-    });
+    learn(task170({ stage: "deliver", attempt: 3 }));
     expect(shownLines()).toContain("Попытка: 3");
     expect(shownLines()).toContain("Этап: 2. deliver");
   });
@@ -298,17 +285,7 @@ describe("Открытая карточка обновляется", () => {
   // Scenario: ui/task-card / Задача ушла из цеха при открытой карточке
   test("Фабрику остановили: карточка осталась с последними сведениями", async () => {
     const { learn } = await openCard();
-    learn({
-      tasksInProgress: [
-        {
-          taskId: "github:anna/bakery#170",
-          taskNumber: "170",
-          stage: "deliver",
-          attempt: 3,
-          work: null,
-        },
-      ],
-    });
+    learn(task170({ stage: "deliver", attempt: 3 }));
     const before = shownLines();
     learn({ ...inWork("170"), report: { status: "stopped", writtenAt: "2026-01-15T09:00:00Z" } });
     expect(screen.queryByRole("button", { name: /^Задача 170/ })).toBeNull();
@@ -319,8 +296,7 @@ describe("Открытая карточка обновляется", () => {
   test("Ушедшая задача вернулась: карточка снова показывает сведения зала", async () => {
     const { learn } = await openCard();
     learn({ tasksInProgress: [] });
-    const [task] = inWork("170").tasksInProgress;
-    learn({ tasksInProgress: task ? [{ ...task, attempt: 4 }] : [] });
+    learn(task170({ attempt: 4 }));
     expect(shownLines()).toContain("Попытка: 4");
   });
 

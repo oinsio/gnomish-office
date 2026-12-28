@@ -38,14 +38,14 @@ export function createDocumentsWatch({ source, clock, tell }: Surroundings) {
   const schedule = createCheckSchedule(check, clock);
   schedule.changeInterval(checkIntervalSeconds);
 
-  /** Выбранный клон. `null`, если он не выбран, `undefined`, если о фабрике ещё ничего не известно. */
-  const cloneOf = (factory: Factory) =>
-    factories.find((known) => isSameFactory(known.factory, factory))?.executable.clone;
+  const findFactory = (factory: Factory) =>
+    factories.find((known) => isSameFactory(known.factory, factory));
 
   function knowDocumentsOf({ factory, taskId }: OpenTask): DocumentsKnowledge {
-    const clone = cloneOf(factory);
+    const known = findFactory(factory);
+    if (!known) return nothingRead;
+    const { clone } = known.executable;
     if (clone === null) return cloneNotChosen;
-    if (clone === undefined) return nothingRead;
     return followed.find(taskKey({ clone, taskId }))?.knowledge() ?? nothingRead;
   }
 
@@ -67,7 +67,7 @@ export function createDocumentsWatch({ source, clock, tell }: Surroundings) {
   function followBranches() {
     followed.replaceAll(
       openTasks.flatMap(({ factory, taskId }) => {
-        const clone = cloneOf(factory);
+        const clone = findFactory(factory)?.executable.clone;
         return clone ? [{ clone, taskId }] : [];
       }),
     );

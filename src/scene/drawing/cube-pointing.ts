@@ -67,19 +67,27 @@ export function followPointer(settings: PointingSettings) {
     askFrame();
   }
 
+  function press(event: PointerEvent) {
+    const point = pointOf(event);
+    const isMainButton = event.isPrimary && event.button === mainButton;
+    click.press({ point, cube: pickAt(point), isMainButton });
+  }
+
+  function move(event: PointerEvent) {
+    const point = pointOf(event);
+    click.move(point);
+    hover(point);
+  }
+
+  function release(event: PointerEvent) {
+    const chosen = click.release(pointOf(event));
+    if (chosen !== undefined) choose(chosen);
+  }
+
   const stop = listen(canvas, {
-    pointerdown: (event) => {
-      const isMainButton = event.isPrimary && event.button === mainButton;
-      click.press({ point: pointOf(event), cube: pickAt(pointOf(event)), isMainButton });
-    },
-    pointermove: (event) => {
-      click.move(pointOf(event));
-      hover(pointOf(event));
-    },
-    pointerup: (event) => {
-      const chosen = click.release(pointOf(event));
-      if (chosen !== undefined) choose(chosen);
-    },
+    pointerdown: press,
+    pointermove: move,
+    pointerup: release,
     pointercancel: click.cancel,
     pointerleave: () => hover(undefined),
   });
@@ -89,8 +97,8 @@ export function followPointer(settings: PointingSettings) {
     askFrame();
   }
 
-  function openCard(isOpen: boolean) {
-    choice.openCard(isOpen);
+  function noticeCard(isOpen: boolean) {
+    choice.noticeCard(isOpen);
     askFrame();
   }
 
@@ -99,5 +107,5 @@ export function followPointer(settings: PointingSettings) {
     isMoved = true;
   }
 
-  return { refresh, noticeCamera, focusOn, openCard, stop };
+  return { refresh, noticeCamera, focusOn, noticeCard, stop };
 }

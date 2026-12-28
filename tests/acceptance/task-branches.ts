@@ -2,6 +2,7 @@ import { writtenAttempt, writtenState, writtenTask } from "../fixtures/written-d
 import type { HumanComputer } from "./human-computer.ts";
 import type { ProjectPipelines } from "./project-pipelines.ts";
 import type { NamedAttempt } from "./scenario-test.ts";
+import { numberOfTask } from "./task-number.ts";
 
 const ownBranches = "refs/heads/";
 const serverCopies = "refs/remotes/origin/";
@@ -26,8 +27,6 @@ type TaskBranch = {
 
 /** Название ветки, как его строит фабрика. Идентификаторы в сценариях простые. */
 const branchNameOf = (taskId: string) => `gnomish/${taskId.replaceAll(/[:/#]/g, "-")}`;
-
-const numberOf = (taskId: string) => taskId.slice(taskId.lastIndexOf("#") + 1);
 
 function filesOf({ taskId, task, damagedTask }: TaskBranch, record: StateRecord) {
   return new Map([
@@ -142,7 +141,7 @@ export function createTaskBranches(computer: HumanComputer, pipelines: ProjectPi
 
   /** Ветка, о которой дальше говорит сценарий. */
   function addOwn(clone: string, taskId: string, name = branchNameOf(taskId)) {
-    branches.set(numberOf(taskId), add(clone, taskId, { ref: `${ownBranches}${name}` }));
+    branches.set(numberOfTask(taskId), add(clone, taskId, { ref: `${ownBranches}${name}` }));
   }
 
   /** Копия ветки с сервера. Если своей ветки нет, дальше сценарий говорит о копии. */
@@ -150,7 +149,7 @@ export function createTaskBranches(computer: HumanComputer, pipelines: ProjectPi
     const ref = `${serverCopies}${branchNameOf(taskId)}`;
     const copy = add(clone, taskId, { ref, task: { title } });
     lastCopy = copy;
-    if (!branches.has(numberOf(taskId))) branches.set(numberOf(taskId), copy);
+    if (!branches.has(numberOfTask(taskId))) branches.set(numberOfTask(taskId), copy);
   }
 
   function dateLastCopy(moment: string) {

@@ -150,8 +150,7 @@ describe("Служебный текст ошибки", () => {
   // Scenario: ui/task-card / Задача перешла на другой этап при открытой карточке
   test("Те же сведения пришли ещё раз: подробности не свернулись", async () => {
     const { user, update } = await openStopped({ kind: "cannotExecute", cause });
-    const button = detailsButton();
-    if (button) await user.click(button);
+    await user.click(inCard().getByRole("button", { name: "Подробности" }));
     update({ documents: stoppedWith({ kind: "cannotExecute", cause }) });
     expect(linesOf(title)).toContain(cause);
   });

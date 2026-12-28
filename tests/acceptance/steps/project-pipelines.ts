@@ -1,6 +1,10 @@
 import type { WrittenCheck } from "../../fixtures/pipeline-files.ts";
 import { Given, type NamedStage, valuesIn } from "../scenario-test.ts";
 
+/** Названия `stage-101`, `stage-102` и так далее. */
+const manyStages = (count: number) =>
+  Array.from({ length: count }, (_, index) => `stage-${101 + index}`);
+
 Given(
   "конвейер проекта {value} состоит из этапов {values}",
   ({ projectPipelines }, project: string, names: string[]) =>
@@ -9,10 +13,8 @@ Given(
 
 Given(
   /^конвейер проекта `(.+)` состоит из (\d+) этапов$/,
-  ({ projectPipelines }, project: string, count: string) => {
-    const names = Array.from({ length: Number(count) }, (_, index) => `stage-${101 + index}`);
-    projectPipelines.setStages(projectPipelines.cloneOf(project), names);
-  },
+  ({ projectPipelines }, project: string, count: string) =>
+    projectPipelines.setStages(projectPipelines.cloneOf(project), manyStages(Number(count))),
 );
 
 Given(
@@ -29,10 +31,8 @@ Given(
 
 Given(
   "в конвейере проекта {value} этапов: {value}",
-  ({ projectPipelines }, project: string, count: string) => {
-    const names = Array.from({ length: Number(count) }, (_, index) => `stage-${101 + index}`);
-    projectPipelines.setStages(projectPipelines.cloneOf(project), names);
-  },
+  ({ projectPipelines }, project: string, count: string) =>
+    projectPipelines.setStages(projectPipelines.cloneOf(project), manyStages(Number(count))),
 );
 
 Given(

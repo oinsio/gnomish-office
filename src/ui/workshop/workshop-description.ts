@@ -4,6 +4,7 @@ import { type PropRole, propRoles } from "../../scene/roles.ts";
 import type { SceneOrder } from "../../scene/scene-order.ts";
 import type { FloorPlan } from "../../scene/workshop-plan.ts";
 import type { AccentColor } from "../preferences/preferences.ts";
+import { labelStation } from "./station-label.ts";
 
 /** Словесное описание цеха для программы чтения с экрана. */
 export type WorkshopDescription = {
@@ -18,7 +19,7 @@ const singleThings: PropRole[] = ["waitingRug", "banner"];
 
 /** Подписи участков в порядке этапов. Название этапа не переводится. */
 const labelStations = ({ stations }: FloorPlan) =>
-  stations.map(({ name }, index) => `${index + 1}. ${name}`);
+  stations.map(({ name }, index) => labelStation(name, index));
 
 function describePlaces({ places, furniture }: FloorPlan, t: TFunction): string[] {
   const countOf = (role: PropRole) => furniture.filter((thing) => thing.role === role).length;

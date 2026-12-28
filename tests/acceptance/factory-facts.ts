@@ -1,11 +1,9 @@
 import { expect } from "@playwright/test";
 import type { FactoryDetails } from "../../src/observation/contract.ts";
 import type { Application } from "./application.ts";
+import { usualWaitMs } from "./usual-wait.ts";
 
 type KnownFactory = FactoryDetails["factories"][number];
-
-/** Сколько ждать сведений, если сценарий не назвал срок. */
-const usualWaitMs = 5000;
 
 /** То, что приложение присылает странице о задачах фабрик. */
 export function createFactoryFacts(application: Application) {

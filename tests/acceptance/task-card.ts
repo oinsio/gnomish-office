@@ -1,7 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-
-/** Сколько ждать текста, если сценарий не назвал срок. */
-const usualWaitMs = 5000;
+import { usualWaitMs } from "./usual-wait.ts";
 
 const escapeForSearch = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

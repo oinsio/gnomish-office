@@ -107,12 +107,21 @@ test("Камера сдвинулась под неподвижным указа
 
 // Scenario: scene/cube-choice / При открытой карточке обводки нет
 test("Карточка открыта и закрыта, указатель стоит над кубом: куб снова обведён", () => {
-  const { send, openCard, outlined } = showCanvas();
+  const { send, noticeCard, outlined } = showCanvas();
   send("pointermove", overCube);
-  openCard(true);
+  noticeCard(true);
   expect(outlined()).toBeUndefined();
-  openCard(false);
+  noticeCard(false);
   expect(outlined()).toBe("170");
+});
+
+// Scenario: scene/cube-choice / Щелчок по кубу открывает карточку
+test("Сцену закрыли: щелчок по прежнему холсту задачу не выбирает", () => {
+  const { choose, send, stop } = showCanvas();
+  stop();
+  send("pointerdown", overCube);
+  send("pointerup", overCube);
+  expect(choose).not.toHaveBeenCalled();
 });
 
 // Scenario: scene/cube-choice / Щелчок по кубу открывает карточку

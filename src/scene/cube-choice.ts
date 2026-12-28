@@ -57,13 +57,19 @@ export function createCubeChoice() {
   function aim(pointer: Pointer, taskNumber: string | undefined) {
     if (targets[pointer] === taskNumber) return;
     targets[pointer] = taskNumber;
-    if (taskNumber !== undefined) last = pointer;
+    last = pointer;
+  }
+
+  /** Карточка открылась или закрылась. */
+  function noticeCard(isOpen: boolean) {
+    isCardOpen = isOpen;
   }
 
   /** Задача обведённого куба. `inHall` называет задачи, кубы которых сейчас в зале. */
   function outlined(inHall: ReadonlySet<string>): string | undefined {
     const { mouse, keyboard } = targets;
     if (isCardOpen) return undefined;
+    // Выбор стоит на строке задачи без куба. Обводка у другого куба говорила бы не о ней.
     if (keyboard !== undefined && !inHall.has(keyboard)) return undefined;
     const aimed = targets[last] ?? mouse ?? keyboard;
     return aimed !== undefined && inHall.has(aimed) ? aimed : undefined;
@@ -73,9 +79,7 @@ export function createCubeChoice() {
     pointAt: (taskNumber: string | undefined) => aim(Pointer.mouse, taskNumber),
     /** Выбор с клавиатуры встал на строку задачи или ушёл с неё. */
     focusOn: (taskNumber: string | undefined) => aim(Pointer.keyboard, taskNumber),
-    openCard: (isOpen: boolean) => {
-      isCardOpen = isOpen;
-    },
+    noticeCard,
     outlined,
     /** Стоит ли над кубом этой задачи указатель мыши. */
     isPointed: (taskNumber: string) => targets.mouse === taskNumber,

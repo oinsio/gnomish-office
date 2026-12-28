@@ -4,11 +4,8 @@ import type {
   ReadDocuments,
 } from "../../src/observation/documents-contract.ts";
 import type { Application } from "./application.ts";
-
-/** Сколько ждать сведений, если сценарий не назвал срок. */
-const usualWaitMs = 5000;
-
-const numberOf = (taskId: string) => taskId.slice(taskId.lastIndexOf("#") + 1);
+import { numberOfTask } from "./task-number.ts";
+import { usualWaitMs } from "./usual-wait.ts";
 
 /** То, что приложение присылает странице из документов задачи, карточка которой открыта. */
 export function createTaskDocumentsFacts(application: Application) {
@@ -21,7 +18,7 @@ export function createTaskDocumentsFacts(application: Application) {
     const { last, connection } = events;
     const findFactory = () => last()?.factories.find((known) => known.project === project);
     await expect.poll(() => findFactory() && connection()).toBeTruthy();
-    lastTask = numberOf(taskId);
+    lastTask = numberOfTask(taskId);
     const wish = { connection: connection(), task: { factory: findFactory(), taskId } };
     await application.ask("POST", "/api/open-task", wish);
     expect(application.lastAnswer().status).toBe(200);
@@ -29,7 +26,7 @@ export function createTaskDocumentsFacts(application: Application) {
 
   function knowledgeOf(taskNumber: string): DocumentsKnowledge | undefined {
     const known = events?.documents() ?? [];
-    return known.find(({ taskId }) => numberOf(taskId) === taskNumber)?.knowledge;
+    return known.find(({ taskId }) => numberOfTask(taskId) === taskNumber)?.knowledge;
   }
 
   const waitUntilRead = (taskNumber: string) =>

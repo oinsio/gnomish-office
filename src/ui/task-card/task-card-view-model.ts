@@ -8,11 +8,14 @@ import type { Pipeline } from "../../workshop/pipeline.ts";
 import { Ownership } from "../../workshop/workshop-situation.ts";
 import type { OfficeRequests } from "../office-requests.ts";
 import type { TaskNews } from "../workshop/shown-situation.ts";
+import { labelStation } from "../workshop/station-label.ts";
 import { describeCurrentWork, type ShownTasks } from "../workshop/task-lines.ts";
+import type { CardWording } from "./card-wording.ts";
+import { findInHall, type HallKnowledge, Position } from "./hall-knowledge.ts";
 import { useDocumentsReading, useKnownDocuments } from "./known-documents.ts";
+import { useLastKnown } from "./last-known.ts";
 import { describeExactMoment } from "./moment.ts";
 import { nameStage } from "./stage-name.ts";
-import { findInHall, type HallKnowledge, Position, useLastKnown } from "./task-card.ts";
 import { describeDocuments, type TaskDocumentsModel } from "./task-documents-view-model.ts";
 
 export type TaskCardModel = {
@@ -42,7 +45,6 @@ type TaskCardSettings = TaskNews & {
 
 type InWork = Exclude<HallKnowledge, { position: typeof Position.waiting }>;
 type Waiting = Extract<HallKnowledge, { position: typeof Position.waiting }>;
-type CardWording = { t: TFunction; pipeline: Pipeline; tellTime: (moment: string) => string };
 
 // Requirement: ui/task-card / Название и ссылка на трекер
 function describeLink(taskId: string, t: TFunction): TaskCardModel["tracker"] {
@@ -62,7 +64,7 @@ function describeInWork(known: InWork, { t }: CardWording): string[] {
   const { task, place } = known;
   return [
     t("taskCard.inWork"),
-    t("taskCard.stage", { stage: `${task.stationIndex + 1}. ${stage}` }),
+    t("taskCard.stage", { stage: labelStation(stage, task.stationIndex) }),
     attemptText,
     t("taskCard.now", { work: describeCurrentWork(task.work, place, t) }),
   ];
@@ -83,6 +85,11 @@ function describeWaiting({ task, handedAt }: Waiting, wording: CardWording): str
   ];
 }
 
+const describeFacts = (known: HallKnowledge, wording: CardWording): string[] =>
+  known.position === Position.waiting
+    ? describeWaiting(known, wording)
+    : describeInWork(known, wording);
+
 // Requirement: ui/task-card / Язык карточки
 // Requirement: ui/task-card / Открытая карточка обновляется
 export function useTaskCard(settings: TaskCardSettings): TaskCardModel {
@@ -101,11 +108,7 @@ export function useTaskCard(settings: TaskCardSettings): TaskCardModel {
     name: documents.record?.title ?? (isWaiting ? known.title : undefined),
     close: { text: t("taskCard.close"), act: close },
     tracker: known && describeLink(known.task.taskId, t),
-    facts: known
-      ? known.position === Position.waiting
-        ? describeWaiting(known, wording)
-        : describeInWork(known, wording)
-      : [],
+    facts: known ? describeFacts(known, wording) : [],
     documents: describeDocuments(documents, isWaiting, wording),
   };
 }

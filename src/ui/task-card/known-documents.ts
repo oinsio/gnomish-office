@@ -9,7 +9,7 @@ import type {
   TaskDocuments,
 } from "../../observation/documents-contract.ts";
 import type { TaskRecord } from "../../workshop/task-record.ts";
-import { useLastKnown } from "./task-card.ts";
+import { useLastKnown } from "./last-known.ts";
 
 type KnownAttempts = Extract<ReadDocuments["attempts"], { state: typeof Knowledge.known }>;
 
@@ -22,8 +22,6 @@ export type KnownDocuments = {
   record: TaskRecord | undefined;
   attempts: KnownAttempts | undefined;
 };
-
-const isRead = (knowledge: DocumentsKnowledge | undefined) => knowledge?.state !== Knowledge.notYet;
 
 function troublesOf(knowledge: DocumentsKnowledge | undefined): KnownDocuments["troubles"] {
   if (knowledge?.state === Knowledge.unknown) return [knowledge.trouble];
@@ -43,7 +41,7 @@ export function useKnownDocuments(
   const found = documents?.find(
     (about) => about.taskId === taskId && isSameFactory(about.factory, factory),
   )?.knowledge;
-  const knowledge = useLastKnown(isRead(found) ? found : undefined);
+  const knowledge = useLastKnown(found?.state === Knowledge.notYet ? undefined : found);
   const read = knowledge?.state === Knowledge.known ? knowledge.documents : undefined;
   return {
     isReading: knowledge === undefined,

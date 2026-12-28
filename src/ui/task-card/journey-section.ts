@@ -1,8 +1,8 @@
 import type { TFunction } from "i18next";
-import type { Pipeline } from "../../workshop/pipeline.ts";
 import type { JourneyAttempt, StageVisit } from "../../workshop/task-journey.ts";
 import { CheckOutcome } from "../../workshop/task-observation.ts";
 import { AttemptResult } from "../../workshop/task-record.ts";
+import type { CardWording } from "./card-wording.ts";
 import { nameStage } from "./stage-name.ts";
 import { listLines, onlyWritten, type TextLine } from "./text-lines.ts";
 
@@ -17,16 +17,9 @@ export type JourneySection = {
   visits: ShownVisit[];
 };
 
-export type JourneyWording = {
-  t: TFunction;
-  pipeline: Pipeline;
-  /** Время в виде для человека. */
-  tellTime: (moment: string) => string;
-};
-
 const isKnownResult = (result: string): result is AttemptResult => result in AttemptResult;
 
-function describeAttempt({ attempt, result, startedAt }: JourneyAttempt, wording: JourneyWording) {
+function describeAttempt({ attempt, result, startedAt }: JourneyAttempt, wording: CardWording) {
   const { t, tellTime } = wording;
   const named = isKnownResult(result) ? t(`taskCard.attemptResult.${result}`) : result;
   return startedAt === null
@@ -53,7 +46,7 @@ function listCheck(
 const listAttempt = (
   attempt: JourneyAttempt,
   place: number,
-  wording: JourneyWording,
+  wording: CardWording,
 ): ShownAttempt => ({
   id: String(place),
   text: describeAttempt(attempt, wording),
@@ -64,7 +57,7 @@ const listAttempt = (
 export function describeJourney(
   visits: readonly StageVisit[],
   isPartial: boolean,
-  wording: JourneyWording,
+  wording: CardWording,
 ): JourneySection {
   const { t, pipeline } = wording;
   return {
