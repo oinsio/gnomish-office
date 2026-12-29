@@ -1,19 +1,17 @@
 import type { Chance } from "../shared/chance.ts";
 import type { CameraView } from "./camera-view.ts";
 import type { SceneOrder } from "./scene-order.ts";
+import type { HallThing } from "./thing-choice.ts";
 import type { Staging } from "./workshop-staging.ts";
-
-/** Где на экране подпись участка, в точках от левого верхнего угла сцены. */
-export type LabelPoint = { x: number; y: number };
 
 /** Что сцена сообщает странице. */
 type SceneEvents = {
-  /** Места подписей в порядке участков. Подписи нет, если участок вне кадра. */
-  placeLabels: (points: (LabelPoint | undefined)[]) => void;
   /** Вид на цех сменился. Пока камера показывает обзор, вида нет. */
   keepView: (view: CameraView | undefined) => void;
-  /** Человек щёлкнул по кубу этой задачи. */
-  chooseTask: (taskNumber: string) => void;
+  /** Человек щёлкнул по кубу или по подписи участка. */
+  choose: (thing: HallThing) => void;
+  /** Обведён другой предмет зала, или обводка пропала. */
+  noticeOutline: (thing: HallThing | undefined) => void;
 };
 
 export type SceneOpening = {
@@ -33,10 +31,10 @@ export type SceneOpening = {
 export type WorkshopScene = {
   update: (order: SceneOrder, staging: Staging | null) => void;
   showOverview: () => void;
-  /** Выбор с клавиатуры встал на строку этой задачи или ушёл со строк. */
-  focusOnTask: (taskNumber: string | undefined) => void;
-  /** Карточка открылась или закрылась. Пока она открыта, обводки в цехе нет. */
-  noticeCard: (isOpen: boolean) => void;
+  /** Выбор с клавиатуры встал на строку задачи или на кнопку участка или ушёл с них. */
+  focusOn: (thing: HallThing | undefined) => void;
+  /** Окно поверх зала открылось или закрылось. Пока оно открыто, обводки в цехе нет. */
+  noticeWindow: (isOpen: boolean) => void;
   close: () => void;
 };
 

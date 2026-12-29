@@ -1,17 +1,22 @@
 import { type PerspectiveCamera, Vector2 } from "three";
-import { createCubeChoice, createCubeClick, type ScreenPoint } from "../cube-choice.ts";
-import type { Look } from "./cube-picking.ts";
+import {
+  createThingChoice,
+  createThingClick,
+  type HallThing,
+  type ScreenPoint,
+} from "../thing-choice.ts";
+import type { Look } from "./thing-picking.ts";
 
 type PointingSettings = {
   canvas: HTMLCanvasElement;
   camera: PerspectiveCamera;
-  /** Задача куба, который видно в этой точке. */
-  pick: (look: Look) => string | undefined;
-  /** Задачи, кубы которых сейчас в зале. */
-  cubesInHall: () => ReadonlySet<string>;
-  outline: (taskNumber: string | undefined) => void;
-  /** Человек выбрал задачу щелчком. */
-  choose: (taskNumber: string) => void;
+  /** Куб или подпись участка, которые видно в этой точке. */
+  pick: (look: Look) => HallThing | undefined;
+  /** Есть ли этот предмет сейчас в зале. */
+  isInHall: (thing: HallThing) => boolean;
+  outline: (thing: HallThing | undefined) => void;
+  /** Человек выбрал предмет щелчком. */
+  choose: (thing: HallThing) => void;
   /** Нарисовать кадр, потому что обводка могла измениться. */
   askFrame: () => void;
 };
@@ -41,24 +46,24 @@ function listen(
   return () => stop.abort();
 }
 
-/** Следит за указателем над холстом: какой куб обвести и по какому щёлкнули. */
+/** Следит за указателем над холстом: какой предмет обвести и по какому щёлкнули. */
 export function followPointer(settings: PointingSettings) {
-  const { canvas, camera, pick, cubesInHall, outline, choose, askFrame } = settings;
-  const click = createCubeClick();
-  const choice = createCubeChoice();
+  const { canvas, camera, pick, isInHall, outline, choose, askFrame } = settings;
+  const click = createThingClick();
+  const choice = createThingChoice();
   let hovered: ScreenPoint | undefined;
-  /** Мог ли под указателем оказаться другой куб с прошлого кадра. */
+  /** Мог ли под указателем оказаться другой предмет с прошлого кадра. */
   let isMoved = false;
 
   const pickAt = (point: ScreenPoint) => pick({ camera, point: toCameraPoint(canvas, point) });
 
-  /** Обводит нужный куб. Вызывается перед каждым кадром, но луч пускает, только если что-то сдвинулось. */
+  /** Обводит нужный предмет. Вызывается перед каждым кадром, но луч пускает, только если что-то сдвинулось. */
   function refresh() {
     if (isMoved) choice.pointAt(hovered && pickAt(hovered));
     isMoved = false;
-    const outlined = choice.outlined(cubesInHall());
+    const outlined = choice.outlined(isInHall);
     outline(outlined);
-    canvas.style.cursor = outlined !== undefined && choice.isPointed(outlined) ? "pointer" : "";
+    canvas.style.cursor = outlined && choice.isPointed(outlined) ? "pointer" : "";
   }
 
   function hover(point: ScreenPoint | undefined) {
@@ -70,7 +75,7 @@ export function followPointer(settings: PointingSettings) {
   function press(event: PointerEvent) {
     const point = pointOf(event);
     const isMainButton = event.isPrimary && event.button === mainButton;
-    click.press({ point, cube: pickAt(point), isMainButton });
+    click.press({ point, thing: pickAt(point), isMainButton });
   }
 
   function move(event: PointerEvent) {
@@ -81,7 +86,7 @@ export function followPointer(settings: PointingSettings) {
 
   function release(event: PointerEvent) {
     const chosen = click.release(pointOf(event));
-    if (chosen !== undefined) choose(chosen);
+    if (chosen) choose(chosen);
   }
 
   const stop = listen(canvas, {
@@ -92,13 +97,13 @@ export function followPointer(settings: PointingSettings) {
     pointerleave: () => hover(undefined),
   });
 
-  function focusOn(taskNumber: string | undefined) {
-    choice.focusOn(taskNumber);
+  function focusOn(thing: HallThing | undefined) {
+    choice.focusOn(thing);
     askFrame();
   }
 
-  function noticeCard(isOpen: boolean) {
-    choice.noticeCard(isOpen);
+  function noticeWindow(isOpen: boolean) {
+    choice.noticeWindow(isOpen);
     askFrame();
   }
 
@@ -107,5 +112,5 @@ export function followPointer(settings: PointingSettings) {
     isMoved = true;
   }
 
-  return { refresh, noticeCamera, focusOn, noticeCard, stop };
+  return { refresh, noticeCamera, focusOn, noticeWindow, stop };
 }

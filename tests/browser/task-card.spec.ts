@@ -87,7 +87,7 @@ test("Человек щёлкнул по тексту и нажал Esc: кар�
 });
 
 /** Прокручиваемая часть окна. Выбор встаёт на неё, чтобы её можно было прокрутить клавишами. */
-const scrolledPart = (page: Page) => card(page).locator(".task-card-content");
+const scrolledPart = (page: Page) => card(page).locator(".hall-window-content");
 
 // Scenario: ui/task-card / Выбор не выходит из окна
 test("Выбор ходит по кругу в обе стороны", async ({ page, office }) => {

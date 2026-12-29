@@ -16,6 +16,18 @@ test("Полный набор собирается: код, паспорта с 
   expect(set.texts.en).toMatchObject({ name: "Robots" });
 });
 
+// Scenario: scene/model-sets / Оба набора полные
+test("Набор называет вид подписей на полу", () => {
+  expect(buildModelSet(completeSet()).stationLabelStyle).toBe("painted");
+});
+
+// Scenario: scene/model-sets / Оба набора полные
+test("Незнакомый вид подписей: набор не собирается", () => {
+  const { description, ...folder } = completeSet();
+  const unknownStyle = { ...folder, description: { ...description, stationLabel: "neon" } };
+  expect(() => buildModelSet(unknownStyle)).toThrow("Набор robots описан неверно");
+});
+
 const roles = [
   ["floor", "пол"],
   ["wall", "стена"],

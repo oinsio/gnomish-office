@@ -6,6 +6,7 @@ import { type Clock, Temporal } from "../../shared/clock.ts";
 import { LinkOutcome, linkToTask } from "../../tracker/task-link.ts";
 import type { Pipeline } from "../../workshop/pipeline.ts";
 import { Ownership } from "../../workshop/workshop-situation.ts";
+import { useLastKnown } from "../last-known.ts";
 import type { OfficeRequests } from "../office-requests.ts";
 import type { TaskNews } from "../workshop/shown-situation.ts";
 import { labelStation } from "../workshop/station-label.ts";
@@ -13,7 +14,6 @@ import { describeCurrentWork, type ShownTasks } from "../workshop/task-lines.ts"
 import type { CardWording } from "./card-wording.ts";
 import { findInHall, type HallKnowledge, Position } from "./hall-knowledge.ts";
 import { useDocumentsReading, useKnownDocuments } from "./known-documents.ts";
-import { useLastKnown } from "./last-known.ts";
 import { describeExactMoment } from "./moment.ts";
 import { nameStage } from "./stage-name.ts";
 import { describeDocuments, type TaskDocumentsModel } from "./task-documents-view-model.ts";

@@ -1,0 +1,23 @@
+.stage-window-law {
+  margin: 0;
+  opacity: 0.8;
+}
+
+.unfold-everything {
+  justify-self: end;
+}
+
+.stage-window-new-law {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--chip);
+}
+
+.stage-window-new-law p {
+  margin: 0;
+}

@@ -1,22 +1,28 @@
 import type { RefCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type { Factory } from "../../observation/contract.ts";
-import type { LabelPoint, SceneAccess } from "../../scene/scene-access.ts";
+import type { SceneAccess } from "../../scene/scene-access.ts";
+import { type HallThing, ThingKind } from "../../scene/thing-choice.ts";
 import { translateSetText } from "../interface-texts.ts";
 import { useKeptView } from "./kept-view.ts";
 import { SceneState, useOpenedScene } from "./opened-scene.ts";
 import { findSituation, type TaskNews } from "./shown-situation.ts";
 import { useStaging } from "./shown-staging.ts";
+import { labelStation } from "./station-label.ts";
 import { useSteady } from "./steady-value.ts";
 import { describeNotices, describeTasks, type ShownTasks, type TaskLine } from "./task-lines.ts";
-import { describeWorkshop, type WorkshopDescription } from "./workshop-description.ts";
+import {
+  describeOutlined,
+  describeWorkshop,
+  type WorkshopDescription,
+} from "./workshop-description.ts";
 import { type OrderSettings, useSceneOrder } from "./workshop-order.ts";
 
-/** Строка описания цеха. Строка о задаче открывает её карточку. */
+/** Строка описания цеха. Строка о задаче открывает её карточку, а подпись участка окно этапа. */
 export type HallLine = {
   key: string;
   text: string;
-  task:
+  thing:
     | {
         choose: () => void;
         /** Выбор с клавиатуры встал на строку. */
@@ -37,9 +43,12 @@ export type WorkshopHallModel = {
   /** Всё, что видно, когда сцена открыта. */
   shown:
     | {
-        labels: { text: string; point: LabelPoint | undefined }[];
         overview: { text: string; isShown: boolean; show: () => void };
         description: WorkshopDescription;
+        /** Участки в порядке этапов. */
+        stations: HallLine[];
+        /** Какой предмет зала обведён. */
+        outlined: string | undefined;
         /** Задачи и гномы словами. Их нет, если состояние фабрики не позволяет их показывать. */
         tasks: { title: string; lines: HallLine[] };
         /** Строки поверх цеха о том, чего в нём не показать. */
@@ -53,55 +62,58 @@ type WorkshopHallSettings = OrderSettings &
   TaskNews & {
     factory: Factory;
     scene: SceneAccess;
-    /** Человек выбрал задачу: щёлкнул по её кубу или нажал её строку. */
-    chooseTask: (taskNumber: string) => void;
-    /** Открыта ли карточка какой-нибудь задачи. */
-    isCardOpen: boolean;
+    /** Человек выбрал задачу или этап: щёлкнул по предмету зала или нажал его строку. */
+    choose: (thing: HallThing) => void;
+    /** Открыто ли окно поверх зала. */
+    isWindowOpen: boolean;
   };
 
-/**
- * Ключ строки о задаче не меняется вместе с текстом, поэтому выбор с клавиатуры остаётся на ней.
- */
-function toHallLine(
-  { text, taskNumber }: TaskLine,
-  chooseTask: (taskNumber: string) => void,
-  focusOnTask: ((taskNumber: string | undefined) => void) | undefined,
-): HallLine {
-  if (taskNumber === undefined) return { key: text, text, task: undefined };
-  return {
-    key: taskNumber,
+type Aim = (thing: HallThing | undefined) => void;
+
+/** Строки, которые открывают окна. `focusOn` нет, пока сцена не открыта. */
+function createHallLines(choose: (thing: HallThing) => void, focusOn: Aim | undefined) {
+  /** Ключ строки не меняется вместе с текстом, поэтому выбор с клавиатуры остаётся на ней. */
+  const toThingLine = (text: string, thing: HallThing): HallLine => ({
+    key: thing.name,
     text,
-    task: {
-      choose: () => chooseTask(taskNumber),
-      focus: () => focusOnTask?.(taskNumber),
-      blur: () => focusOnTask?.(undefined),
+    thing: {
+      choose: () => choose(thing),
+      focus: () => focusOn?.(thing),
+      blur: () => focusOn?.(undefined),
     },
-  };
+  });
+
+  const toTaskLine = ({ text, taskNumber }: TaskLine): HallLine =>
+    taskNumber === undefined
+      ? { key: text, text, thing: undefined }
+      : toThingLine(text, { kind: ThingKind.cube, name: taskNumber });
+
+  return { toThingLine, toTaskLine };
 }
 
 // Requirement: scene/workshop-hall / Модели не загрузились
 /** Зал открытого цеха: сцена, подписи участков и описание словами. */
 export function useWorkshopHall(settings: WorkshopHallSettings): WorkshopHallModel {
-  const { factory, scene: access, look, modelSet } = settings;
+  const { factory, scene: access, look, modelSet, choose } = settings;
   const { t, i18n } = useTranslation();
   const order = useSceneOrder(settings);
   const { hall } = order.plan;
   const situation = useSteady(findSituation(settings, factory, settings.known));
   const staging = useStaging(situation, order.plan);
   const { initial, isOverview, keep } = useKeptView(factory, hall);
-  const { place, opened, labelPoints } = useOpenedScene({
+  const { place, opened, outlined } = useOpenedScene({
     access,
     order,
     staging,
     view: initial,
     keepView: (view) => keep(view, hall),
     chance: settings.chance,
-    chooseTask: settings.chooseTask,
-    isCardOpen: settings.isCardOpen,
+    choose,
+    isWindowOpen: settings.isWindowOpen,
   });
-  const focusOnTask = opened.state === SceneState.shown ? opened.scene.focusOnTask : undefined;
+  const focusOn = opened.state === SceneState.shown ? opened.scene.focusOn : undefined;
 
-  const describeLine = (line: TaskLine) => toHallLine(line, settings.chooseTask, focusOnTask);
+  const { toThingLine, toTaskLine } = createHallLines(choose, focusOn);
   const shownTasks = situation && staging ? { situation, staging } : undefined;
   const setName = translateSetText(i18n, modelSet.code, "name");
   const description = describeWorkshop(order, { setName, accentColor: look["accent-color"] }, t);
@@ -113,21 +125,24 @@ export function useWorkshopHall(settings: WorkshopHallSettings): WorkshopHallMod
     shown:
       opened.state === SceneState.shown
         ? {
-            labels: description.stations.map((text, index) => ({
-              text,
-              point: labelPoints[index],
-            })),
             overview: {
               text: t("workshop.overview"),
               isShown: isOverview,
               show: opened.scene.showOverview,
             },
             description,
+            stations: order.plan.stations.map(({ name }, index) =>
+              toThingLine(labelStation(name, index), {
+                kind: ThingKind.stationLabel,
+                name,
+              }),
+            ),
+            outlined: describeOutlined(outlined, order, t),
             tasks: {
               title: t("workshop.task.list"),
-              lines: shownTasks ? describeTasks(shownTasks, t).map(describeLine) : [],
+              lines: shownTasks ? describeTasks(shownTasks, t).map(toTaskLine) : [],
             },
-            notices: situation ? describeNotices(situation, t).map(describeLine) : [],
+            notices: situation ? describeNotices(situation, t).map(toTaskLine) : [],
             sign: order.sign,
           }
         : undefined,

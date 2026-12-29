@@ -14,9 +14,9 @@ Then("открыта карточка задачи {value}", ({ taskCard }, task
   taskCard.expectOpen(taskNumber),
 );
 
-Then("карточки нет", async ({ page, taskCard }) => {
+Then("карточки нет", async ({ page }) => {
   await expect(page.getByRole("main")).toBeVisible();
-  await taskCard.expectClosed();
+  await expect(page.getByRole("dialog", { name: /^(Задача|Task) / })).toHaveCount(0);
 });
 
 Then("в карточке есть текст {text}", ({ taskCard }, text: string) => taskCard.expectText(text));
@@ -36,8 +36,8 @@ When("человек щёлкает мимо окна карточки", ({ task
 
 When(
   "человек щёлкает мимо окна карточки по кубу {value}",
-  async ({ cubePoints, taskCard }, taskNumber: string) =>
-    taskCard.clickOutside(await cubePoints.find(taskNumber)),
+  async ({ hallPoints, taskCard }, taskNumber: string) =>
+    taskCard.clickOutside(await hallPoints.find(taskNumber)),
 );
 
 Given(

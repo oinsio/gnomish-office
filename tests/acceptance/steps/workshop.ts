@@ -20,6 +20,11 @@ When("человек открывает адрес цеха фабрики {valu
 
 When("человек входит в цех", ({ workshopPage }) => workshopPage.enter());
 
+When("человек входит в цех фабрики {value}", async ({ site, workshopPage }, project: string) => {
+  await site.chooseFactory(project);
+  await workshopPage.enter();
+});
+
 When("человек выходит из цеха", ({ workshopPage }) => workshopPage.leave());
 
 Then("открыт цех фабрики {value}", async ({ page, site, workshopPage }, project: string) => {
@@ -110,10 +115,7 @@ Then("на странице не виден текст {text}", async ({ page, w
   const line = workshopPage.description.area.getByText(text, { exact: true });
   await expect(line).toBeAttached();
   await expect(page.getByText(text, { exact: true })).toHaveCount(1);
-  // Описание для программы чтения с экрана сжато в точку, и всё, что не поместилось, обрезано.
-  const { width = 0, height = 0 } = (await workshopPage.description.area.boundingBox()) ?? {};
-  expect(width * height).toBeLessThanOrEqual(1);
-  await expect(workshopPage.description.area).toHaveCSS("overflow", "hidden");
+  await workshopPage.description.expectHidden();
 });
 
 Then("на странице нет текста {text}", async ({ page, workshopPage }, text: string) => {
@@ -122,9 +124,7 @@ Then("на странице нет текста {text}", async ({ page, workshop
 });
 
 Then("участок {value} подписан {text}", async ({ workshopPage }, name: string, label: string) => {
-  const shown = workshopPage.labels.filter({ hasText: name });
-  await expect(shown).toHaveText(label);
-  await expect(shown).toBeInViewport({ ratio: 1 });
+  await expect(workshopPage.description.stations.filter({ hasText: name })).toHaveText(label);
 });
 
 /** Сколько верстаков стоит на каждом участке: «На каждом участке 5 верстаков». */

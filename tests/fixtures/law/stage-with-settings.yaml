@@ -1,0 +1,50 @@
+# Цель этапа видит гном.
+purpose: Выполнить изменение и не сломать сборку
+# Что этап оставляет после себя.
+outputs:
+  - id: implementation-diff
+executor:
+  type: agent-cli
+  agent: claude
+  model: sonnet
+  settings:
+    # Ходов агента за круг.
+    # 80 не хватило на задаче 18.
+    maxTurns: 320
+    allowedTools:
+      - Read
+      - Edit
+      - Bash
+instructions: stages/implement/instructions.md
+verify:
+  # Все задачи изменения отмечены.
+  # Иначе гном считает работу готовой раньше времени.
+  - type: command
+    command: |
+      change=$(sed -n 's/^Change: *//p' docs/change.md | head -1)
+      tasks="openspec/changes/$change/tasks.md"
+      if grep -nE '^- \[ \]' "$tasks"; then
+        echo "<b>Остались задачи</b>: **отметь** их после проверки"
+
+        exit 1
+      fi
+  # Код соответствует спецификации
+  - type: judge
+    criteriaFile: stages/implement/acceptance.md
+    executor:
+      type: agent-cli
+      agent: claude
+      model: opus
+      settings:
+        maxTurns: 240
+advancement: auto
+autonomy:
+  attemptLimit: 12
+decisions:
+  executor:
+    type: agent-cli
+    agent: claude
+    model: sonnet
+  rulesFile: stages/implement/decision-rules.md
+  maxDecisions: 5
+  scope: stage

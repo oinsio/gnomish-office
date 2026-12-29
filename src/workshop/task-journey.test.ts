@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
+import { plainCheck, plainStage } from "../../tests/fixtures/plain-stage.ts";
 import type { Check, Pipeline } from "./pipeline.ts";
 import { collectAttempts, composeJourney, type JourneySources } from "./task-journey.ts";
 import type { RecordedAttempt, RecordedCheck, RecordedOutcome, StopReport } from "./task-record.ts";
@@ -25,16 +26,12 @@ const recordedCheck = (name: string): RecordedCheck => ({
   findings: [],
 });
 const pipelineCheck = (label: string | null, keeper: Check["keeper"] = "kitten"): Check => ({
+  ...plainCheck(),
   label,
-  kind: "command",
-  kindWord: "command",
   keeper,
-  command: null,
-  givenName: null,
-  isAdvisory: false,
 });
 const pipelineWith = (name: string, checks: Check[]): Pipeline => ({
-  stages: [{ name, executor: { kind: "agent" }, checks, hasArbiter: false, hasCheckpoint: false }],
+  stages: [plainStage(name, { checks })],
 });
 
 /** Путь, который цех складывает из этих записей состояния. */

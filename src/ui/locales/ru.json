@@ -288,6 +288,71 @@
       }
     }
   },
+  "stageWindow": {
+    "label": "Этап {{station}}",
+    "close": "Закрыть",
+    "law": "Закон для новых задач",
+    "purpose": "Цель",
+    "worker": "Гном-работник",
+    "qualityControl": "Контроль качества",
+    "arbiter": "Гном-арбитр",
+    "stageSettings": "Настройки этапа",
+    "settings": "Настройки",
+    "command": "Команда",
+    "unfoldAll": "Развернуть всё",
+    "foldAll": "Свернуть всё",
+    "nothingAboutWorker": "Инструкции и настроек у исполнителя нет",
+    "instructions": "Инструкция",
+    "criteria": "Критерии судьи",
+    "rules": "Правила арбитра",
+    "reading": "Закон читается",
+    "back": "Назад",
+    "outsideLaw": "Этот файл не входит в закон. Гном читает его из ветки своей задачи, и там он может быть другим",
+    "newLaw": {
+      "text": "В ветке для новых задач появился новый коммит",
+      "show": "Показать новый закон",
+      "noStage": "В новом законе этого этапа нет"
+    },
+    "trouble": {
+      "fileMissing": "Файла {{path}} нет в коммите закона",
+      "outsideLaw": "Путь {{path}} выходит из папки закона",
+      "notText": "Файл {{path}} не текст",
+      "tooLarge": "Файл {{path}} больше 1 000 000 байт",
+      "git": "Git не дал прочитать закон",
+      "noAnswer": "Приложение не ответило. Попробуйте ещё раз."
+    },
+    "executor": {
+      "agent": "агент",
+      "namedAgent": "агент {{name}}",
+      "model": "модель {{model}}",
+      "noModel": "модель не названа",
+      "command": "команда",
+      "program": "программа {{name}}",
+      "unknown": "исполнитель неизвестен: {{word}}"
+    },
+    "attempts_one": "до {{count}} попытки",
+    "attempts_few": "до {{count}} попыток",
+    "attempts_many": "до {{count}} попыток",
+    "attempts_other": "до {{count}} попыток",
+    "decisions_one": "до {{count}} решения",
+    "decisions_few": "до {{count}} решений",
+    "decisions_many": "до {{count}} решений",
+    "decisions_other": "до {{count}} решений",
+    "votes": "голосов: {{votes}}",
+    "checkCount": "проверок: {{checks}}",
+    "kittenCount": "котёнок: {{checks}}",
+    "judgeCount": "судья: {{checks}}",
+    "unknownCount": "вид неизвестен: {{checks}}",
+    "noChecksLine": "проверок нет",
+    "noChecks": "Проверок нет",
+    "keeper": {
+      "kitten": "котёнок",
+      "judge": "судья",
+      "unknown": "вид неизвестен, {{word}}"
+    },
+    "check": "{{number}}. {{keeper}}: {{name}}",
+    "namelessCheck": "{{number}}. {{keeper}}"
+  },
   "taskCard": {
     "openInTracker": "Открыть в трекере",
     "noTrackerLink": "Ссылки на трекер нет: вид идентификатора задачи незнаком",
@@ -393,7 +458,10 @@
       "daytime": "Время суток: {{name}}",
       "theme": "Тема: {{name}}",
       "accentColor": "Цвет акцента: {{name}}",
-      "landscape": "За окнами: холмы, лес, {{sky}}, {{light}}"
+      "landscape": "За окнами: холмы, лес, {{sky}}, {{light}}",
+      "stationLabels": "Подписи участков лежат на полу перед верстаками",
+      "outlinedCube": "Обведён куб задачи {{number}}",
+      "outlinedStation": "Обведена подпись участка {{station}}"
     },
     "task": {
       "list": "Задачи и гномы",

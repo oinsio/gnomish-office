@@ -10,8 +10,12 @@ import type { HumanComputer } from "./human-computer.ts";
 
 const mainBranch = "main";
 
-/** Конвейер одной ветки и файлы, которые сценарий испортил. */
-type Branch = { pipeline: WrittenPipeline; damaged: Map<string, string> };
+/** Конвейер одной ветки, файлы, которые сценарий испортил, и остальные файлы по путям от корня. */
+type Branch = {
+  pipeline: WrittenPipeline;
+  damaged: Map<string, string>;
+  others: Map<string, string>;
+};
 
 type KnownClone = { git: GitClone; branches: Map<string, Branch> };
 
@@ -36,6 +40,13 @@ function keepDescribed(pipeline: WrittenPipeline, earlier?: WrittenPipeline): Wr
   return pipeline;
 }
 
+/** Всё, что лежит в коммите ветки. Пути считаются от корня проекта. */
+function allFiles({ pipeline, damaged, others }: Branch): Map<string, string> {
+  const files = new Map([...pipelineFiles(pipeline), ...damaged]);
+  const factoryFiles = Array.from(files, ([path, text]) => [`.gnomish/${path}`, text] as const);
+  return new Map([...factoryFiles, ...others]);
+}
+
 /** Хранилища Git в клонах проектов и конвейеры в их ветках. */
 export function createProjectPipelines(computer: HumanComputer, factoryFiles: FactoryFiles) {
   const open = createClones(computer);
@@ -44,11 +55,7 @@ export function createProjectPipelines(computer: HumanComputer, factoryFiles: Fa
     const { git, branches } = open(clone);
     const branch = branches.get(name);
     if (!branch) throw new Error(`Сценарий не описал ветку ${name} клона ${clone}`);
-    const files = new Map([...pipelineFiles(branch.pipeline), ...branch.damaged]);
-    git.commitTo(
-      name,
-      new Map(Array.from(files, ([path, text]) => [`.gnomish/${path}`, text] as const)),
-    );
+    git.commitTo(name, allFiles(branch));
     computer.remember(clone);
   }
 
@@ -59,7 +66,8 @@ export function createProjectPipelines(computer: HumanComputer, factoryFiles: Fa
   function setStages(clone: string, names: readonly string[], branch = mainBranch) {
     const { branches } = open(clone);
     const pipeline = keepDescribed(simplePipeline(names), branches.get(branch)?.pipeline);
-    branches.set(branch, { pipeline, damaged: new Map() });
+    const others = branches.get(branch)?.others ?? new Map<string, string>();
+    branches.set(branch, { pipeline, damaged: new Map(), others });
     commit(clone, branch);
   }
 
@@ -89,11 +97,15 @@ export function createProjectPipelines(computer: HumanComputer, factoryFiles: Fa
       Object.assign(pipeline, { order, stages });
     });
 
-  function changeStage(project: string, name: string, act: (stage: WrittenStage) => void) {
-    change(project, ({ pipeline }) => {
-      const stage = pipeline.stages.get(name);
+  function changeStage(
+    project: string,
+    name: string,
+    act: (stage: WrittenStage, branch: Branch) => void,
+  ) {
+    change(project, (branch) => {
+      const stage = branch.pipeline.stages.get(name);
       if (!stage) throw new Error(`В конвейере проекта ${project} нет этапа ${name}`);
-      act(stage);
+      act(stage, branch);
     });
   }
 

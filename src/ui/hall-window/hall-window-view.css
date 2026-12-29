@@ -1,5 +1,5 @@
 /* Окно стоит у правого края, чтобы слева остались видны кубы и гномы. */
-.task-card {
+.hall-window {
   width: min(600px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   margin: 16px 16px auto auto;
@@ -11,18 +11,18 @@
 }
 
 /* Зал под окном остаётся виден. */
-.task-card::backdrop {
+.hall-window::backdrop {
   background: rgb(28 42 64 / 25%);
 }
 
-.task-card-window {
+.hall-window-frame {
   display: flex;
   flex-direction: column;
   max-height: inherit;
 }
 
 /* Заголовок стоит на месте, а прокручивается только содержимое. */
-.task-card-title {
+.hall-window-title {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px 16px;
@@ -32,16 +32,16 @@
   overflow-wrap: anywhere;
 }
 
-.task-card-title p {
+.hall-window-title p {
   grid-column: 1 / -1;
 }
 
-.task-card-content a {
+.hall-window-content a {
   justify-self: start;
   color: inherit;
 }
 
-.task-card-content {
+.hall-window-content {
   display: grid;
   gap: 8px;
   min-height: 0;

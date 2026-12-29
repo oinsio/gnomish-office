@@ -7,16 +7,11 @@ import type {
   WaitingTask,
   WorkshopSituation,
 } from "../../src/workshop/workshop-situation.ts";
+import { plainStage } from "./plain-stage.ts";
 
 /** Конвейер из этапов с этими названиями. */
 export const pipelineOf = (names: string[]): Pipeline => ({
-  stages: names.map((name) => ({
-    name,
-    executor: { kind: "agent" },
-    checks: [],
-    hasArbiter: false,
-    hasCheckpoint: false,
-  })),
+  stages: names.map((name) => plainStage(name)),
 });
 
 /** Этапы `stage-1`, `stage-2` и так далее. */

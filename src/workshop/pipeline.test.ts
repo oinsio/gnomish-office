@@ -9,6 +9,8 @@ const described = {
   command: null as string | null,
   givenName: null,
   isAdvisory: false,
+  judgement: null,
+  settings: [],
 };
 const labelOf = (named: { comment?: string; command?: string }) =>
   createCheck({ ...described, ...named }).label;
@@ -27,8 +29,8 @@ test.each([
 });
 
 test("О проверке остаётся известно всё, что сказала фабрика", () => {
-  const { comment: _comment, ...kept } = { ...described, givenName: "build", isAdvisory: true };
-  expect(createCheck({ ...kept, comment: null })).toEqual({
+  const kept = { ...described, givenName: "build", isAdvisory: true };
+  expect(createCheck(kept)).toEqual({
     ...kept,
     label: null,
     keeper: "kitten",
@@ -40,6 +42,8 @@ describe("Название из комментария", () => {
   test.each([
     ["Все тесты проходят", "Все тесты проходят"],
     ["Все тесты проходят.", "Все тесты проходят"],
+    ["Все тесты\nпроходят. Иначе\nпопытка сгорает", "Все тесты проходят"],
+    ["Проверить:\n\n  - тесты", "Проверить: - тесты"],
     ["Все тесты проходят. Иначе попытка сгорает", "Все тесты проходят"],
     ["Версия 1.18 собирается. Остальное потом", "Версия 1.18 собирается"],
     ["stage.yaml проверен", "stage.yaml проверен"],

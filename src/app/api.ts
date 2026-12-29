@@ -3,6 +3,7 @@ import { text } from "node:stream/consumers";
 import { z } from "zod";
 import { factorySchema, hiddenRecordSchema } from "../observation/contract.ts";
 import { openTaskSchema } from "../observation/documents-contract.ts";
+import { lawFileWishSchema, openStageSchema } from "../observation/law-contract.ts";
 import type { Observation } from "../observation/observation.ts";
 import { streamEvents } from "./connection/event-stream.ts";
 import type { PageConnections } from "./connection/page-connections.ts";
@@ -62,6 +63,11 @@ const openTaskWishSchema = z.object({
   /** `null`, если на странице не открыта ни одна карточка. */
   task: openTaskSchema.nullable(),
 });
+const openStageWishSchema = z.object({
+  connection: z.string(),
+  /** `null`, если на странице не открыто ни одно окно этапа. */
+  stage: openStageSchema.nullable(),
+});
 const cloneWishSchema = z.object({ factory: factorySchema, clone: z.string() });
 const executableWishSchema = z.object({ factory: factorySchema, path: z.string() });
 /** Негодное значение доходит до правила, чтобы отказ был один и тот же. */
@@ -84,6 +90,11 @@ const showTask = ({ connections }: Office, wish: z.infer<typeof openTaskWishSche
   return {};
 };
 
+const showStage = ({ connections }: Office, wish: z.infer<typeof openStageWishSchema>) => {
+  connections.find(wish.connection)?.showStage(wish.stage ?? undefined);
+  return {};
+};
+
 // Requirement: observation/factory-executable / Менять клон и исполняемый файл можно только с этого компьютера
 /** Всё, о чём страница может просить приложение. Новая просьба добавляется строкой здесь. */
 const answers: Record<string, RequestHandler> = {
@@ -102,6 +113,11 @@ const answers: Record<string, RequestHandler> = {
   ),
   [`${HttpMethod.post} ${ApiAddress.openFactory}`]: answerWish(openFactoryWishSchema, showFactory),
   [`${HttpMethod.post} ${ApiAddress.openTask}`]: answerWish(openTaskWishSchema, showTask),
+  [`${HttpMethod.post} ${ApiAddress.openStage}`]: answerWish(openStageWishSchema, showStage),
+  [`${HttpMethod.post} ${ApiAddress.lawFile}`]: answerWish(
+    lawFileWishSchema,
+    ({ observation }, wish) => observation.readLawFile(wish),
+  ),
   [`${HttpMethod.post} ${ApiAddress.factoryClone}`]: answerWish(
     cloneWishSchema,
     ({ observation }, { factory, clone }) => observation.chooseClone(factory, clone),

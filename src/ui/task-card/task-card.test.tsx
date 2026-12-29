@@ -72,7 +72,7 @@ describe("Сцена и карточка", () => {
     const { scene } = await openWorkshop({ known: inWork("170") });
     act(() => scene.clickCube("170"));
     expect(cardTitle()).toBe("Задача 170");
-    expect(scene.cards).toEqual([false, true]);
+    expect(scene.windows).toEqual([false, true]);
   });
 
   // Scenario: scene/cube-choice / Обводка под указателем
@@ -80,7 +80,7 @@ describe("Сцена и карточка", () => {
     const { scene } = await openWorkshop({ known: inWork("170") });
     act(() => lineOf("170").focus());
     act(() => lineOf("170").blur());
-    expect(scene.focused).toEqual(["170", undefined]);
+    expect(scene.focused).toEqual([{ kind: "cube", name: "170" }, undefined]);
   });
 });
 

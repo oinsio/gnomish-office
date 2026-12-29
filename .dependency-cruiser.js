@@ -13,6 +13,7 @@ const observationModels = [
   "hidden-factories/hidden-list",
   "pipeline-reading/pipeline-knowledge",
   "pipeline-reading/check-interval",
+  "law-reading/law-paths",
   "factory-executable/factory-executable",
   "awaiting-tasks/awaiting-knowledge",
   "awaiting-tasks/asking-schedule",
@@ -48,7 +49,7 @@ export default {
       from: { path: "^src/ui/" },
       to: {
         path: "^src/observation/",
-        pathNot: "^src/observation/(hiding-|pipeline-|git-|documents-)?contract\\.ts$",
+        pathNot: "^src/observation/(hiding-|pipeline-|git-|documents-|law-)?contract\\.ts$",
       },
     },
     {
@@ -67,7 +68,7 @@ export default {
       to: {
         pathNot: [
           observationModel,
-          "^src/observation/(hiding-|pipeline-|git-|documents-)?contract\\.ts$",
+          "^src/observation/(hiding-|pipeline-|git-|documents-|law-)?contract\\.ts$",
           "^src/observation/folder-reading/full-path\\.ts$",
           "^src/(shared|workshop)/",
           // Складывает пути как строки и к диску не обращается.
@@ -108,6 +109,8 @@ export default {
           "-view-model\\.ts$",
           "^src/ui/keyboard\\.ts$",
           "node_modules/(@types/)?react/",
+          // Строит из разметки элементы React. Решение 0019.
+          "node_modules/(react-markdown|remark-gfm)/",
         ],
       },
     },
@@ -132,6 +135,13 @@ export default {
       severity: "error",
       from: { path: "^src/", pathNot: "^src/scene/drawing/" },
       to: { path: "node_modules/(@types/)?three/" },
+    },
+    {
+      name: "markdown-only-in-formatted-text",
+      comment: "Чужую разметку показывает только «Оформленный текст». Решение 0019.",
+      severity: "error",
+      from: { path: "^src/", pathNot: "^src/ui/formatted-text/" },
+      to: { path: "node_modules/(react-markdown|remark-gfm)/" },
     },
     {
       name: "scene-plan-stands-alone",

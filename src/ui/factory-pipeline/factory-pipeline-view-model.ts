@@ -5,16 +5,13 @@ import {
   type Pipelines,
   PipelineTrouble,
 } from "../../observation/pipeline-contract.ts";
-import { type Clock, Temporal } from "../../shared/clock.ts";
-import { describeDay, useWording, type Wording } from "../wording.ts";
+import type { Clock } from "../../shared/clock.ts";
+import { describeCommit, useWording, type Wording } from "../wording.ts";
 import { findPipelineKnowledge } from "./pipeline-knowledge.ts";
 import { describePipelineTrouble, isAboutClone } from "./pipeline-trouble-text.ts";
 import { type ListedStage, listStage } from "./stage-texts.ts";
 
 export type { ListedCheck, ListedStage } from "./stage-texts.ts";
-
-/** По стольким знакам коммит узнают в Git. */
-const shortCommitLength = 7;
 
 type FactoryPipelineSettings = {
   factory: Factory;
@@ -54,17 +51,11 @@ const describeUnknown = (trouble: PipelineTrouble, factory: Factory, { t }: Word
   gitMessage: (trouble.reason === PipelineTrouble.gitFailed && trouble.message) || undefined,
 });
 
-function describeKnown(
-  { pipeline, commit, committedAt }: Extract<PipelineKnowledge, { state: "known" }>,
-  wording: Wording,
-) {
+function describeKnown(known: Extract<PipelineKnowledge, { state: "known" }>, wording: Wording) {
   const { t } = wording;
   return {
-    countText: t("pipeline.count", { count: pipeline.stages.length }),
-    commitText: t("pipeline.commit", {
-      commit: commit.slice(0, shortCommitLength),
-      date: describeDay(Temporal.Instant.from(committedAt), wording),
-    }),
+    countText: t("pipeline.count", { count: known.pipeline.stages.length }),
+    commitText: describeCommit(known, wording),
   };
 }
 

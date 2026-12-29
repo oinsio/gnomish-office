@@ -34,10 +34,10 @@ function projectToScreen(point: Vector3, { hall }: FloorPlan, frame: Frame): Poi
 }
 
 /**
- * Где на экране стоят кубы открытого цеха. Страница этого не говорит, поэтому место считается по
+ * Где на экране стоят кубы и лежат подписи открытого цеха. Страница этого не говорит, поэтому место считается по
  * тому же плану и тому же обзору, которыми пользуется сцена.
  */
-export function createCubePoints(page: Page, application: Application, pipelines: PipelineFacts) {
+export function createHallPoints(page: Page, application: Application, pipelines: PipelineFacts) {
   async function frameOfScene(): Promise<Frame> {
     const frame = await page.locator("canvas").boundingBox();
     if (!frame) throw new Error("Сцены на странице нет");
@@ -74,7 +74,15 @@ export function createCubePoints(page: Page, application: Application, pipelines
     return projectToScreen(seen, plan, await frameOfScene());
   }
 
-  return { find, findFloor };
+  /** Середина подписи, которая лежит на полу участка. */
+  async function findLabel(stage: string): Promise<Point> {
+    const { plan } = await openedPlan();
+    const label = plan.stations.find(({ name }) => name === stage)?.label;
+    if (!label) throw new Error(`Участка ${stage} в цехе нет`);
+    return projectToScreen(new Vector3(label.x, 0, label.z), plan, await frameOfScene());
+  }
+
+  return { find, findFloor, findLabel };
 }
 
-export type CubePoints = ReturnType<typeof createCubePoints>;
+export type HallPoints = ReturnType<typeof createHallPoints>;

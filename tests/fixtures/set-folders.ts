@@ -45,6 +45,7 @@ export const completeSet = () => ({
   name: "robots",
   description: {
     code: "robots",
+    stationLabel: "painted",
     props: passportsOf(roles.props),
     actors: { ...passportsOf(roles.actors), kitten } as Record<string, WrittenPassport>,
   },

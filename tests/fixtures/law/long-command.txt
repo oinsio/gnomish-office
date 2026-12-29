@@ -1,0 +1,7 @@
+change=$(sed -n 's/^Change: *//p' docs/change.md | head -1)
+tasks="openspec/changes/$change/tasks.md"
+if grep -nE '^- \[ \]' "$tasks"; then
+  echo "<b>Остались задачи</b>: **отметь** их после проверки"
+
+  exit 1
+fi

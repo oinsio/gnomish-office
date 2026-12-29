@@ -5,13 +5,28 @@ import { factorySchema, Knowledge } from "./contract.ts";
 import { GitTrouble, gitTroubleSchemas } from "./git-contract.ts";
 
 const executorSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal(ExecutorKind.agent) }),
+  z.object({
+    kind: z.literal(ExecutorKind.agent),
+    name: z.string().nullable(),
+    model: z.string().nullable(),
+  }),
   z.object({ kind: z.literal(ExecutorKind.command) }),
   z.object({ kind: z.literal(ExecutorKind.program), name: z.string() }),
   z.object({ kind: z.literal(ExecutorKind.unknown), word: z.string() }),
 ]);
 
+const lawSettingsSchema = z.array(
+  z.object({ name: z.string(), values: z.array(z.string()), comment: z.string().nullable() }),
+);
+
+const judgementSchema = z.object({
+  executor: executorSchema.nullable(),
+  votes: z.number().nullable(),
+  criteriaPath: z.string().nullable(),
+});
+
 const checkSchema = z.object({
+  comment: z.string().nullable(),
   label: z.string().nullable(),
   kind: z.enum(CheckKind).nullable(),
   kindWord: z.string(),
@@ -19,16 +34,30 @@ const checkSchema = z.object({
   command: z.string().nullable(),
   givenName: z.string().nullable(),
   isAdvisory: z.boolean(),
+  judgement: judgementSchema.nullable(),
+  settings: lawSettingsSchema,
+});
+
+const arbiterSchema = z.object({
+  executor: executorSchema.nullable(),
+  decisionLimit: z.number().nullable(),
+  rulesPath: z.string().nullable(),
+  settings: lawSettingsSchema,
 });
 
 const pipelineSchema = z.object({
   stages: z.array(
     z.object({
       name: z.string(),
+      purpose: z.string().nullable(),
       executor: executorSchema,
+      executorSettings: lawSettingsSchema,
+      attemptLimit: z.number().nullable(),
+      instructionsPath: z.string().nullable(),
       checks: z.array(checkSchema),
-      hasArbiter: z.boolean(),
+      arbiter: arbiterSchema.nullable(),
       hasCheckpoint: z.boolean(),
+      settings: lawSettingsSchema,
     }),
   ),
 }) satisfies z.ZodType<Pipeline>;

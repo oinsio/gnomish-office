@@ -4,6 +4,7 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
+  type Object3D,
   PerspectiveCamera,
   Vector2,
   Vector3,
@@ -13,10 +14,10 @@ import { planWith } from "../../../tests/fixtures/situations.ts";
 import { findModelSet } from "../model-sets.ts";
 import type { ShownCube } from "../movement/crew-hall.ts";
 import { type PropRole, propRoles } from "../roles.ts";
-import { pickCube } from "./cube-picking.ts";
 import type { Hands } from "./drawn-cubes.ts";
 import type { PropModels } from "./model-files.ts";
 import { createTaskDrawing } from "./task-drawing.ts";
+import { type Look, pickThing } from "./thing-picking.ts";
 
 const plan = planWith(1, 1);
 const cubeSize = 0.6;
@@ -43,6 +44,10 @@ function clickAt(target: Vector3, from: Vector3) {
   camera.updateMatrixWorld();
   return { point: new Vector2(0, 0), camera };
 }
+
+/** Зал, на полу которого подписей нет. */
+const pickCube = (cubes: ReadonlyMap<string, Object3D>, obstacles: Object3D[], look: Look) =>
+  pickThing({ cubes, stationLabels: new Map(), obstacles }, look)?.name;
 
 const drawing = () => createTaskDrawing(models, findModelSet("gnomes").passports);
 type Drawing = ReturnType<typeof drawing>;

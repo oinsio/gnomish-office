@@ -73,8 +73,8 @@ describe("Образец настроек настоящего проекта", 
 // Scenario: workshop/pipeline / Вид исполнителя
 // Scenario: workshop/pipeline / Исполнитель незнакомого вида
 test.each([
-  ["{type: agent-cli}", { kind: "agent" }],
-  ["{type: api, name: claude}", { kind: "agent" }],
+  ["{type: agent-cli}", { kind: "agent", name: null, model: null }],
+  ["{type: api, name: claude}", { kind: "agent", name: null, model: null }],
   ["{type: command, command: make}", { kind: "command" }],
   ["{type: program, name: aider}", { kind: "program", name: "aider" }],
   ["{type: robot, name: r2}", { kind: "unknown", word: "robot" }],
@@ -88,20 +88,33 @@ test.each([
   ["manual", true],
 ])("Переход к следующему этапу назван %s", (word, hasCheckpoint) => {
   const text = `executor: {type: api}\nadvancement: ${word}\n`;
-  expect(stageOf(text)).toMatchObject({ hasCheckpoint, hasArbiter: false });
+  expect(stageOf(text)).toMatchObject({ hasCheckpoint, arbiter: null });
 });
 
 // Scenario: observation/pipeline-reading / Этап с арбитром и контрольной точкой
-test("Незнакомые ключи пропущены, а арбитр назначен, если есть ключ decisions", () => {
+test("Незнакомые ключи известны как настройки, а арбитр назначен, если есть ключ decisions", () => {
   const text = `${agent}mood: good\ndecisions:\n  rulesFile: no-such-file.md\n  magic: 7\n`;
   expect(translateStage(text)).toEqual({
     stages: [
       {
         name: "implement",
-        executor: { kind: "agent" },
+        purpose: null,
+        executor: { kind: "agent", name: null, model: null },
+        executorSettings: [],
+        attemptLimit: null,
+        instructionsPath: null,
         checks: [],
-        hasArbiter: true,
+        arbiter: {
+          executor: null,
+          decisionLimit: null,
+          rulesPath: "no-such-file.md",
+          settings: [{ name: "magic", values: ["7"], comment: null }],
+        },
         hasCheckpoint: false,
+        settings: [
+          { name: "advancement", values: ["auto"], comment: null },
+          { name: "mood", values: ["good"], comment: null },
+        ],
       },
     ],
   });

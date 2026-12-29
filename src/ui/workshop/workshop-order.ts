@@ -9,6 +9,7 @@ import { countCheckersStaff } from "../../workshop/staff.ts";
 import { readCoatOrder } from "../look-settings/coat-order.ts";
 import type { Look } from "../look-settings/look-choice.ts";
 import { useShownDaytime } from "./shown-daytime.ts";
+import { numberStation } from "./station-label.ts";
 import { useSteady } from "./steady-value.ts";
 import type { KnownPipeline } from "./workshop-obstacle.ts";
 import { useWorkshopSign } from "./workshop-sign.ts";
@@ -34,6 +35,11 @@ export function useSceneOrder(settings: OrderSettings): SceneOrder {
   const { coats } = modelSet.passports.kitten;
   return useSteady({
     plan,
+    stationLabels: plan.stations.map(({ name }, index) => ({
+      number: numberStation(index),
+      name,
+    })),
+    stationLabelStyle: modelSet.stationLabelStyle,
     passports: modelSet.passports,
     coatOrder: readCoatOrder(look["coat-orders"], { code: modelSet.code, coats }),
     theme,

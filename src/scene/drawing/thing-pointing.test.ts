@@ -1,23 +1,26 @@
 // @vitest-environment jsdom
 import { PerspectiveCamera } from "three";
 import { expect, test, vi } from "vitest";
-import type { Look } from "./cube-picking.ts";
-import { followPointer } from "./cube-pointing.ts";
+import type { HallThing } from "../thing-choice.ts";
+import type { Look } from "./thing-picking.ts";
+import { followPointer } from "./thing-pointing.ts";
+
+const cube = (name: string): HallThing => ({ kind: "cube", name });
 
 /** Холст 200 на 100 точек, который стоит в 10 точках от края. В его левой половине виден куб 170. */
 function showCanvas() {
   const canvas = document.createElement("canvas");
   canvas.getBoundingClientRect = () => new DOMRect(10, 0, 200, 100);
   const choose = vi.fn();
-  const pick = vi.fn(({ point }: Look) => (point.x < 0 ? "170" : undefined));
+  const pick = vi.fn(({ point }: Look) => (point.x < 0 ? cube("170") : undefined));
   let outlined: string | undefined;
   const pointing = followPointer({
     canvas,
     camera: new PerspectiveCamera(),
     pick,
-    cubesInHall: () => new Set(["170", "171"]),
-    outline: (taskNumber) => {
-      outlined = taskNumber;
+    isInHall: ({ name }) => ["170", "171"].includes(name),
+    outline: (thing) => {
+      outlined = thing?.name;
     },
     choose,
     askFrame: () => pointing?.refresh(),
@@ -37,7 +40,7 @@ test.each(["mouse", "touch"])("Нажали и отпустили над куб�
   const { choose, send } = showCanvas();
   send("pointerdown", overCube, { pointerType });
   send("pointerup", overCube, { pointerType });
-  expect(choose.mock.calls).toEqual([["170"]]);
+  expect(choose.mock.calls).toEqual([[cube("170")]]);
 });
 
 // Scenario: scene/cube-choice / Граница между щелчком и осмотром
@@ -83,7 +86,7 @@ test("Над кубом указатель имеет вид руки, а над
 test("Куб обведён с клавиатуры, а мышь стоит над полом: указатель обычный", () => {
   const { canvas, send, focusOn, outlined } = showCanvas();
   send("pointermove", overFloor);
-  focusOn("171");
+  focusOn(cube("171"));
   expect([outlined(), canvas.style.cursor]).toEqual(["171", ""]);
 });
 
@@ -107,11 +110,11 @@ test("Камера сдвинулась под неподвижным указа
 
 // Scenario: scene/cube-choice / При открытой карточке обводки нет
 test("Карточка открыта и закрыта, указатель стоит над кубом: куб снова обведён", () => {
-  const { send, noticeCard, outlined } = showCanvas();
+  const { send, noticeWindow, outlined } = showCanvas();
   send("pointermove", overCube);
-  noticeCard(true);
+  noticeWindow(true);
   expect(outlined()).toBeUndefined();
-  noticeCard(false);
+  noticeWindow(false);
   expect(outlined()).toBe("170");
 });
 

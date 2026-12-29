@@ -3,29 +3,28 @@ import {
   type Group,
   type PerspectiveCamera,
   Scene,
-  Vector3,
   WebGLRenderer,
 } from "three";
 import { describeLook } from "../look/scene-look.ts";
-import { type FloorPlan, WallSide } from "../plan/floor-plan.ts";
+import { WallSide } from "../plan/floor-plan.ts";
 import { findHiddenWalls } from "../plan/hidden-walls.ts";
-import type { LabelPoint, SceneOpening, WorkshopScene } from "../scene-access.ts";
+import type { SceneOpening, WorkshopScene } from "../scene-access.ts";
 import type { SceneOrder } from "../scene-order.ts";
 import type { Staging } from "../workshop-staging.ts";
 import { createCameraman } from "./cameraman.ts";
 import { createCrewDrawing } from "./crew-drawing.ts";
-import { type Look, pickCube } from "./cube-picking.ts";
-import { followPointer } from "./cube-pointing.ts";
+import { heightOf } from "./cube-model.ts";
 import { drawHall, type HallDrawing } from "./hall-drawing.ts";
+import { createHallThings } from "./hall-things.ts";
 import { drawLandscape, removeLandscape, skyRadius } from "./landscape.ts";
 import { createLights, removeLights } from "./lights.ts";
 import { loadModels, type SceneModels } from "./model-files.ts";
+import { drawStationLabels, type StationLabels } from "./station-label.ts";
+import { followPointer } from "./thing-pointing.ts";
 
 const exposure = 1.05;
 /** Больше точек на экране глаз уже не различает, а рисовать их долго. */
 const mostPixelRatio = 2;
-/** Подпись висит над дальним краем участка и не закрывает верстаки. */
-const labelHeight = 0.9;
 /** До этого расстояния от середины зала деревьев нет, если пейзаж не растянут. */
 const clearing = 60;
 
@@ -67,30 +66,28 @@ function createStage(place: HTMLElement) {
 }
 
 type Stage = ReturnType<typeof createStage>;
-type Drawn = { hall: HallDrawing; landscape: Group; lights: Group };
+type Drawn = { hall: HallDrawing; labels: StationLabels; landscape: Group; lights: Group };
 
 function drawAll(order: SceneOrder, models: SceneModels["props"]): Drawn {
   const look = describeLook(order.theme, order.daytime);
   return {
     hall: drawHall(order, models, look.room),
+    labels: drawStationLabels(
+      order.plan.stations,
+      order.stationLabels,
+      { style: order.stationLabelStyle, colors: look.room.stationLabel },
+      heightOf(models.floor, order.passports.floor),
+    ),
     landscape: drawLandscape(look.outside),
     lights: createLights(order.plan, look),
   };
 }
 
-function removeAll({ hall, landscape, lights }: Drawn) {
+function removeAll({ hall, labels, landscape, lights }: Drawn) {
   hall.remove();
+  labels.remove();
   removeLandscape(landscape);
   removeLights(lights);
-}
-
-/** Где на экране подписи участков. */
-function findLabelPoints({ stations }: FloorPlan, camera: PerspectiveCamera, place: HTMLElement) {
-  return stations.map(({ area }): LabelPoint | undefined => {
-    const { x, y, z } = new Vector3(area.x, labelHeight, area.z - area.depth / 2).project(camera);
-    if (Math.abs(x) > 1 || Math.abs(y) > 1 || z > 1) return undefined;
-    return { x: ((x + 1) / 2) * place.clientWidth, y: ((1 - y) / 2) * place.clientHeight };
-  });
 }
 
 /**
@@ -121,8 +118,7 @@ function playFrames(stage: Stage, crew: ReturnType<typeof createCrewDrawing>, pr
 
 /** Рисует заказ и рисует его заново, когда он изменился. */
 function createPicture(opening: SceneOpening, models: SceneModels, prepare: () => void) {
-  const { place, events } = opening;
-  const stage = createStage(place);
+  const stage = createStage(opening.place);
   let { order } = opening;
   let drawn = drawAll(order, models.props);
   const crew = createCrewDrawing(models, order, opening.chance);
@@ -130,7 +126,7 @@ function createPicture(opening: SceneOpening, models: SceneModels, prepare: () =
   const askFrame = playFrames(stage, crew, prepare);
 
   function putOnStage() {
-    stage.scene.add(drawn.hall.group, drawn.landscape, drawn.lights);
+    stage.scene.add(drawn.hall.group, drawn.labels.group, drawn.landscape, drawn.lights);
     stage.renderer.shadowMap.needsUpdate = true;
   }
   putOnStage();
@@ -150,13 +146,13 @@ function createPicture(opening: SceneOpening, models: SceneModels, prepare: () =
     camera.updateProjectionMatrix();
   }
 
-  /** Показывает цех с места камеры: скрывает стены, которые его заслоняют, и расставляет подписи. */
+  /** Показывает цех с места камеры: скрывает стены, которые его заслоняют, и поворачивает подписи. */
   function showFrom(camera: PerspectiveCamera) {
     const hidden = findHiddenWalls(camera.position, order.plan.hall);
     for (const side of Object.values(WallSide)) {
       drawn.hall.walls[side].visible = !hidden.includes(side);
     }
-    events.placeLabels(findLabelPoints(order.plan, camera, place));
+    drawn.labels.faceCamera(camera);
     crew.faceCamera(camera);
     askFrame(camera);
   }
@@ -166,6 +162,7 @@ function createPicture(opening: SceneOpening, models: SceneModels, prepare: () =
     stage.renderer.shadowMap.needsUpdate = true;
   }
 
+  const things = createHallThings(crew, () => drawn, opening.events.noticeOutline);
   const fill = (width: number, height: number) => stage.renderer.setSize(width, height);
 
   function close() {
@@ -176,9 +173,7 @@ function createPicture(opening: SceneOpening, models: SceneModels, prepare: () =
   return {
     canvas: stage.renderer.domElement,
     askFrame,
-    cubesInHall: () => new Set(crew.cubes().keys()),
-    outline: crew.outline,
-    pick: (look: Look) => pickCube(crew.cubes(), [...crew.obstacles, drawn.hall.group], look),
+    ...things,
     replace,
     showCrew,
     placeCrew: crew.placeAtOnce,
@@ -225,7 +220,7 @@ export async function openWorkshopScene(opening: SceneOpening): Promise<Workshop
   const cameraman = createCameraman({ canvas, hall, view, onMove, onChosen: events.keepView });
   const { camera } = cameraman;
   const askFrame = () => picture.askFrame(camera);
-  const pointing = followPointer({ ...picture, camera, choose: events.chooseTask, askFrame });
+  const pointing = followPointer({ ...picture, camera, choose: events.choose, askFrame });
 
   function show() {
     picture.stretchLandscape(cameraman.camera, cameraman.measureReach());
@@ -267,8 +262,8 @@ export async function openWorkshopScene(opening: SceneOpening): Promise<Workshop
   return {
     update,
     showOverview: cameraman.showOverview,
-    focusOnTask: pointing.focusOn,
-    noticeCard: pointing.noticeCard,
+    focusOn: pointing.focusOn,
+    noticeWindow: pointing.noticeWindow,
     close,
   };
 }

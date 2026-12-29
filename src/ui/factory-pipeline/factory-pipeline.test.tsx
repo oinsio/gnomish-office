@@ -2,10 +2,11 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
 import { factory, factoryList } from "../../../tests/fixtures/factory-lists.ts";
+import { plainArbiter, plainCheck, plainStage } from "../../../tests/fixtures/plain-stage.ts";
 import { factoryDetails, openSettings } from "../../../tests/fixtures/show-office.tsx";
 import type { Factory } from "../../observation/contract.ts";
 import type { PipelineKnowledge, PipelineTrouble } from "../../observation/pipeline-contract.ts";
-import { type Check, createCheck, type Stage } from "../../workshop/pipeline.ts";
+import type { Check, DescribedCheck, Stage } from "../../workshop/pipeline.ts";
 
 afterEach(() => {
   cleanup();
@@ -16,24 +17,8 @@ afterEach(() => {
 const bakery = factory("bakery");
 const weather = factory("weather");
 
-const stage = (name: string, changed: Partial<Stage> = {}): Stage => ({
-  name,
-  executor: { kind: "agent" },
-  checks: [],
-  hasArbiter: false,
-  hasCheckpoint: false,
-  ...changed,
-});
-const check = (changed: Partial<Parameters<typeof createCheck>[0]> = {}): Check =>
-  createCheck({
-    comment: "Все тесты проходят",
-    kind: "command",
-    kindWord: "command",
-    command: null,
-    givenName: null,
-    isAdvisory: false,
-    ...changed,
-  });
+const check = (changed: Partial<DescribedCheck> = {}): Check =>
+  plainCheck({ comment: "Все тесты проходят", ...changed });
 
 /** На часах человека время на пять часов больше, поэтому у него уже пятнадцатое января. */
 const knownOf = (stages: Stage[]): PipelineKnowledge => ({
@@ -43,7 +28,7 @@ const knownOf = (stages: Stage[]): PipelineKnowledge => ({
   commit: "3bb10ebb00000000000000000000000000000000",
   committedAt: "2026-01-14T21:30:00Z",
 });
-const known = (...names: string[]) => knownOf(names.map((name) => stage(name)));
+const known = (...names: string[]) => knownOf(names.map((name) => plainStage(name)));
 const unknown = (trouble: PipelineTrouble): PipelineKnowledge => ({ state: "unknown", trouble });
 
 const about = (...factories: [Factory, PipelineKnowledge][]) => ({
@@ -145,12 +130,12 @@ describe("Список этапов", () => {
 describe("Этап в списке", () => {
   // Scenario: ui/factory-pipeline / Пометки об арбитре и контрольной точке
   test.each([
-    [false, false, []],
-    [true, false, ["арбитр"]],
-    [false, true, ["контрольная точка"]],
-    [true, true, ["арбитр", "контрольная точка"]],
-  ])("Арбитр %s, контрольная точка %s", async (hasArbiter, hasCheckpoint, expected) => {
-    await openStages(knownOf([stage("specify", { hasArbiter, hasCheckpoint })]));
+    ["нет", null, false, []],
+    ["есть", plainArbiter(), false, ["арбитр"]],
+    ["нет", null, true, ["контрольная точка"]],
+    ["есть", plainArbiter(), true, ["арбитр", "контрольная точка"]],
+  ])("Арбитр: %s, контрольная точка %s", async (_case, arbiter, hasCheckpoint, expected) => {
+    await openStages(knownOf([plainStage("specify", { arbiter, hasCheckpoint })]));
     expect(marks()).toEqual(["1", "работает агент", ...expected]);
   });
 
@@ -170,7 +155,7 @@ describe("Этап в списке", () => {
 
 describe("Проверка в списке", () => {
   const show = (described: Parameters<typeof check>[0], language?: string) =>
-    openStages(knownOf([stage("implement", { checks: [check(described)] })]), language);
+    openStages(knownOf([plainStage("implement", { checks: [check(described)] })]), language);
 
   // Scenario: ui/factory-pipeline / Проверки этапа в списке
   test("Судья, который только советует: обе пометки", async () => {

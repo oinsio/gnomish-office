@@ -1,7 +1,12 @@
 import type { Temporal } from "../../shared/clock.ts";
 import type { GitTrouble } from "../git-contract.ts";
 import { PipelineTrouble } from "../pipeline-contract.ts";
-import { createObjectReading, describeRefusal, secondsToMoment } from "./git-objects.ts";
+import {
+  createObjectReading,
+  createSizeReading,
+  describeRefusal,
+  secondsToMoment,
+} from "./git-objects.ts";
 import type { GitAnswer, GitRuns } from "./git-run.ts";
 import { isTrouble } from "./git-trouble.ts";
 
@@ -19,6 +24,8 @@ const wordsFor = {
   /** Время коммита в секундах. Подпись не проверяем, потому что для этого Git запустил бы другую программу. */
   time: (commit: string) => ["log", "-1", "--no-show-signature", "--format=%ct", commit],
   objects: () => ["cat-file", "--batch"],
+  /** О каждом объекте только заголовок, без содержимого. */
+  headers: () => ["cat-file", "--batch-check"],
   /** Коммиты, которые меняли файл, от первого к последнему. */
   changesOf: (commit: string, path: string) => [
     "log",
@@ -95,6 +102,7 @@ export function createGitRepository({ run }: GitRuns, clone: string, reader = cl
     readTime,
     findChanges,
     ...createObjectReading((input) => ask(wordsFor.objects(), input)),
+    ...createSizeReading((input) => ask(wordsFor.headers(), input)),
   };
 }
 export type GitRepository = ReturnType<typeof createGitRepository>;

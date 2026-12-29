@@ -5,6 +5,7 @@ import { createPageConnections } from "./page-connections.ts";
 const openPage = (): OpenPage => ({
   showFactory: () => undefined,
   showTask: () => undefined,
+  showStage: () => undefined,
   close: () => undefined,
 });
 

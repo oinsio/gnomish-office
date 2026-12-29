@@ -1,0 +1,39 @@
+.opened-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.opened-file > button {
+  justify-self: start;
+}
+
+.opened-file h3 {
+  margin: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.opened-file p {
+  margin: 0;
+}
+
+.opened-file pre,
+.formatted-text pre {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--page);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+.opened-file a {
+  color: var(--accent);
+}
+
+.outside-law {
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--chip);
+}

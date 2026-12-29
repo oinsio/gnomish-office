@@ -1,0 +1,121 @@
+.fold {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+/* Щелчок по строке рядом с названием тоже разворачивает раздел. */
+.fold-title {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 10px 12px;
+}
+
+.fold-title button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Стрелку рисует фон, поэтому программа чтения с экрана её не произносит. */
+.fold-title::before {
+  width: 8px;
+  height: 10px;
+  background: var(--soft);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  content: "";
+}
+
+.fold-title:has([aria-expanded="true"])::before {
+  transform: rotate(90deg);
+}
+
+.fold-title button::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.fold-title button:focus-visible {
+  outline: none;
+}
+
+.fold-title button:focus-visible::after {
+  border-radius: 8px;
+  outline: 3px solid var(--accent);
+}
+
+.fold-line {
+  color: var(--soft);
+}
+
+.fold-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.fold-content p {
+  margin: 0;
+}
+
+.law-words {
+  white-space: pre-wrap;
+}
+
+.fold-content pre {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--page);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+.law-settings,
+.law-settings ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.law-settings {
+  display: grid;
+  gap: 8px;
+}
+
+.setting-name,
+.setting-value {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+.setting-name {
+  margin-right: 8px;
+  font-weight: 600;
+}
+
+.law-settings li li {
+  padding-left: 16px;
+}
+
+/* Слова автора отличаются от значения видом. */
+.setting-comment {
+  color: var(--soft);
+  font-style: italic;
+  white-space: pre-wrap;
+}
+
+.fold-title :is(h3, h4, h5) {
+  margin: 0;
+  font-size: inherit;
+}

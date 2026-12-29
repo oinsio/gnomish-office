@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { defineParameterType } from "playwright-bdd";
 import type { PipelineFacts } from "../pipeline-facts.ts";
 import { Given, type NamedStage, Then } from "../scenario-test.ts";
-import { commandOfLength } from "./project-pipelines.ts";
+import { commandOfLength } from "./written-checks.ts";
 
 async function expectStages(
   facts: PipelineFacts,
@@ -58,7 +58,7 @@ Then(
   /^работу этапа `([^`]+)` фабрики `([^`]+)` выполняет (агент|команда)$/,
   async ({ pipelineFacts }, name: string, project: string, who: keyof typeof executors) => {
     const { executor } = await pipelineFacts.stage(project, name);
-    expect(executor).toEqual({ kind: executors[who] });
+    expect(executor.kind).toBe(executors[who]);
   },
 );
 
@@ -81,14 +81,14 @@ Then(
 Then(
   "на этапе {value} фабрики {value} назначен арбитр",
   async ({ pipelineFacts }, name: string, project: string) => {
-    expect((await pipelineFacts.stage(project, name)).hasArbiter).toBe(true);
+    expect((await pipelineFacts.stage(project, name)).arbiter).not.toBeNull();
   },
 );
 
 Then(
   "на этапе {value} фабрики {value} арбитра нет",
   async ({ pipelineFacts }, name: string, project: string) => {
-    expect((await pipelineFacts.stage(project, name)).hasArbiter).toBe(false);
+    expect((await pipelineFacts.stage(project, name)).arbiter).toBeNull();
   },
 );
 

@@ -1,5 +1,6 @@
 {
   "code": "gnomes",
+  "stationLabel": "painted",
   "props": {
     "floor": {
       "file": "floor.glb",

@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
+import { plainArbiter } from "../../../tests/fixtures/plain-stage.ts";
 import { manyStages, pipelineOf, planFor, planWith } from "../../../tests/fixtures/situations.ts";
 import { type Area, type FloorPlan, WallSide } from "./floor-plan.ts";
 
@@ -258,8 +259,48 @@ describe("Один конвейер даёт один план", () => {
   test("Арбитр и контрольная точка этапа план не меняют", () => {
     const plain = manyStages(2);
     const other = {
-      stages: plain.stages.map((stage) => ({ ...stage, hasArbiter: true, hasCheckpoint: true })),
+      stages: plain.stages.map((stage) => ({
+        ...stage,
+        arbiter: plainArbiter(),
+        hasCheckpoint: true,
+      })),
     };
     expect(planFor(other, 10)).toEqual(planFor(plain, 10));
   });
+});
+
+// Scenario: scene/workshop-hall / Подписи с номерами
+test.each([
+  ["один верстак", 3, 3],
+  ["верстаки в два ряда", 3, 10],
+  ["много верстаков", 1, 100],
+])("Подпись лежит на своём участке перед местами работников: %s", (_case, stages, workLimit) => {
+  const { stations } = planWith(stages, workLimit);
+  const rounding = 0.001;
+  const isInFront = stations.map(({ area, benches, label }) => {
+    const nearestWorker = Math.max(...benches.map(({ gnome }) => gnome.z));
+    return (
+      label.x === area.x &&
+      label.z - label.depth / 2 > nearestWorker &&
+      label.z + label.depth / 2 <= area.z + area.depth / 2 + rounding &&
+      label.width <= area.width
+    );
+  });
+  expect(isInFront).toEqual(stations.map(() => true));
+});
+
+// Scenario: scene/workshop-hall / Подписи с номерами
+test("Подписи десяти участков не пересекаются", () => {
+  const { stations } = planWith(10, 10);
+  const labels = stations.map(({ label }) => label);
+  const pairs = labels.flatMap((first, index) =>
+    labels.slice(index + 1).map((second) => ({ first, second })),
+  );
+  const crossed = pairs.filter(
+    ({ first, second }) =>
+      Math.abs(first.x - second.x) < (first.width + second.width) / 2 &&
+      Math.abs(first.z - second.z) < (first.depth + second.depth) / 2,
+  );
+  expect(pairs).toHaveLength(45);
+  expect(crossed).toEqual([]);
 });
