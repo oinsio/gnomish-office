@@ -3,7 +3,8 @@ import { text } from "node:stream/consumers";
 import { z } from "zod";
 import { factorySchema, hiddenRecordSchema } from "../observation/contract.ts";
 import { openTaskSchema } from "../observation/documents-contract.ts";
-import type { Observation } from "../observation/observation.ts";
+import { lawFileWishSchema, openStageSchema } from "../observation/law-contract.ts";
+import type { Observation, OpenPage } from "../observation/observation.ts";
 import { streamEvents } from "./connection/event-stream.ts";
 import type { PageConnections } from "./connection/page-connections.ts";
 import { CacheControl, ContentType, HttpHeader, HttpMethod, HttpStatus } from "./http.ts";
@@ -62,6 +63,11 @@ const openTaskWishSchema = z.object({
   /** `null`, если на странице не открыта ни одна карточка. */
   task: openTaskSchema.nullable(),
 });
+const openStageWishSchema = z.object({
+  connection: z.string(),
+  /** `null`, если на странице не открыто ни одно окно этапа. */
+  stage: openStageSchema.nullable(),
+});
 const cloneWishSchema = z.object({ factory: factorySchema, clone: z.string() });
 const executableWishSchema = z.object({ factory: factorySchema, path: z.string() });
 /** Негодное значение доходит до правила, чтобы отказ был один и тот же. */
@@ -73,16 +79,15 @@ const answerFolder: RequestHandler = async ({ observation }, request, response) 
   sendJson(response, JSON.stringify(await observation.openFolder(path)));
 };
 
-/** Страница могла закрыться, пока шла её просьба. Тогда говорить уже не о чем. */
-const showFactory = ({ connections }: Office, wish: z.infer<typeof openFactoryWishSchema>) => {
-  connections.find(wish.connection)?.showFactory(wish.factory ?? undefined);
-  return {};
-};
-
-const showTask = ({ connections }: Office, wish: z.infer<typeof openTaskWishSchema>) => {
-  connections.find(wish.connection)?.showTask(wish.task ?? undefined);
-  return {};
-};
+/** Запоминает, что открыто на странице, которая об этом сообщила. */
+const noteOpened =
+  <Wish extends { connection: string }>(note: (page: OpenPage, wish: Wish) => void) =>
+  ({ connections }: Office, wish: Wish) => {
+    const page = connections.find(wish.connection);
+    // Страница могла закрыться, пока шла её просьба. Тогда говорить уже не о чем.
+    if (page) note(page, wish);
+    return {};
+  };
 
 // Requirement: observation/factory-executable / Менять клон и исполняемый файл можно только с этого компьютера
 /** Всё, о чём страница может просить приложение. Новая просьба добавляется строкой здесь. */
@@ -100,8 +105,22 @@ const answers: Record<string, RequestHandler> = {
     placeWishSchema,
     ({ observation }, { path }) => observation.removePlace(path),
   ),
-  [`${HttpMethod.post} ${ApiAddress.openFactory}`]: answerWish(openFactoryWishSchema, showFactory),
-  [`${HttpMethod.post} ${ApiAddress.openTask}`]: answerWish(openTaskWishSchema, showTask),
+  [`${HttpMethod.post} ${ApiAddress.openFactory}`]: answerWish(
+    openFactoryWishSchema,
+    noteOpened((page, { factory }) => page.showFactory(factory ?? undefined)),
+  ),
+  [`${HttpMethod.post} ${ApiAddress.openTask}`]: answerWish(
+    openTaskWishSchema,
+    noteOpened((page, { task }) => page.showTask(task ?? undefined)),
+  ),
+  [`${HttpMethod.post} ${ApiAddress.openStage}`]: answerWish(
+    openStageWishSchema,
+    noteOpened((page, { stage }) => page.showStage(stage ?? undefined)),
+  ),
+  [`${HttpMethod.post} ${ApiAddress.lawFile}`]: answerWish(
+    lawFileWishSchema,
+    ({ observation }, wish) => observation.readLawFile(wish),
+  ),
   [`${HttpMethod.post} ${ApiAddress.factoryClone}`]: answerWish(
     cloneWishSchema,
     ({ observation }, { factory, clone }) => observation.chooseClone(factory, clone),

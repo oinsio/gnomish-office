@@ -10,8 +10,15 @@ const createPage = (changed: Partial<Page> = {}) => {
     acceptAwaiting: vi.fn(),
     acceptPipelines: vi.fn(),
     acceptDocuments: vi.fn(),
+    acceptLaws: vi.fn(),
   };
-  return { listener, openFactory: undefined, openTask: undefined, ...changed };
+  return {
+    listener,
+    openFactory: undefined,
+    openTask: undefined,
+    openStage: undefined,
+    ...changed,
+  };
 };
 
 const bakery = factory("bakery");
@@ -101,4 +108,45 @@ test("Открыты карточки на трёх страницах: один
   pages.add(createPage({ openTask: task("170", "weather") }));
   pages.add(createPage({ openTask: task("171") }));
   expect(pages.openTasks()).toEqual([task("170"), task("170", "weather"), task("171")]);
+});
+
+// Scenario: observation/law-reading / Раздел развернули дважды
+test("Одно окно этапа открыто на двух страницах: этап назван один раз", () => {
+  const pages = createPages();
+  const stage = { factory: bakery, stage: "implement", commit: "a".repeat(40), files: ["a.md"] };
+  const [first, second] = [
+    createPage({ openStage: stage }),
+    createPage({ openStage: structuredClone(stage) }),
+  ];
+  pages.add(first);
+  pages.add(second);
+  expect(pages.openStages()).toEqual([stage]);
+  pages.laws.publish([]);
+  expect(first.listener.acceptLaws).toHaveBeenCalledExactlyOnceWith([]);
+  expect(second.listener.acceptLaws).toHaveBeenCalledExactlyOnceWith([]);
+});
+
+// Scenario: observation/law-reading / Окно закрыто
+test("Страница закрылась без сообщения о закрытии окна: её этапа больше нет", () => {
+  const pages = createPages();
+  const stage = { factory: bakery, stage: "implement", commit: "a".repeat(40), files: ["a.md"] };
+  const page = createPage({ openStage: stage });
+  pages.add(createPage());
+  pages.add(page);
+  pages.remove(page);
+  expect(pages.openStages()).toEqual([]);
+});
+
+// Scenario: observation/law-reading / Раздел развернули дважды
+test("Открыты окна разных этапов: каждое отличие называет свой этап", () => {
+  const pages = createPages();
+  const stage = { factory: bakery, stage: "implement", commit: "a".repeat(40), files: ["a.md"] };
+  const others = [
+    { ...stage, factory: factory("weather") },
+    { ...stage, stage: "deliver" },
+    { ...stage, commit: "b".repeat(40) },
+    { ...stage, files: ["b.md"] },
+  ];
+  for (const openStage of [stage, ...others]) pages.add(createPage({ openStage }));
+  expect(pages.openStages()).toEqual([stage, ...others]);
 });

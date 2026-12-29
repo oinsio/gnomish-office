@@ -2,13 +2,14 @@ import { test as base, createBdd, defineParameterType } from "playwright-bdd";
 import { type CheckedProject, createCheckedProject } from "../fixtures/checked-project.ts";
 import { drawRarely } from "../fixtures/rare-frames.ts";
 import { type Application, createApplication } from "./application.ts";
-import { type CubePoints, createCubePoints } from "./cube-points.ts";
 import { createDevice, type Device } from "./device.ts";
 import { createFactoryFacts, type FactoryFacts } from "./factory-facts.ts";
 import { createFactoryFiles, type FactoryFiles } from "./factory-files.ts";
 import { createFactoryLogs, type FactoryLogs } from "./factory-logs.ts";
+import { createHallPoints, type HallPoints } from "./hall-points.ts";
 import { createHumanComputer, type HumanComputer } from "./human-computer.ts";
 import { createJournalTimes, type JournalTimes } from "./journal-times.ts";
+import { createLawFacts, type LawFacts } from "./law-facts.ts";
 import { createLedgers, type Ledgers } from "./ledgers.ts";
 import { changeFile, createLinkedProject, type LinkedProject } from "./linked-project.ts";
 import { createLocaleChecks, type LocaleChecks } from "./locale-checks.ts";
@@ -18,6 +19,7 @@ import { type ReceivedMessages, recordMessages } from "./received-messages.ts";
 import { createSavedChoices, type SavedChoices } from "./saved-choices.ts";
 import { createSite, type Site } from "./site.ts";
 import { createSnapshots, type Snapshots } from "./snapshots.ts";
+import { createStageWindow, type StageWindow } from "./stage-window.ts";
 import { createTaskBranches, type TaskBranches } from "./task-branches.ts";
 import { createTaskCard, type TaskCard } from "./task-card.ts";
 import { createTaskDocumentsFacts, type TaskDocumentsFacts } from "./task-documents-facts.ts";
@@ -45,6 +47,8 @@ type World = {
   factoryFacts: FactoryFacts;
   /** Что приложение сообщает о конвейерах фабрик. */
   pipelineFacts: PipelineFacts;
+  /** Тексты закона, которые приложение прислало странице. */
+  lawFacts: LawFacts;
   site: Site;
   /** То же приложение во втором окне браузера. */
   secondSite: Site;
@@ -57,8 +61,9 @@ type World = {
   receivedMessages: ReceivedMessages;
   workshopPage: WorkshopPage;
   taskCard: TaskCard;
-  /** Где на экране стоят кубы открытого цеха. */
-  cubePoints: CubePoints;
+  stageWindow: StageWindow;
+  /** Где на экране стоят кубы и лежат подписи открытого цеха. */
+  hallPoints: HallPoints;
   localeChecks: LocaleChecks;
   /** Фабрики, которые сценарий уже назвал найденными. */
   namedFactories: Set<string>;
@@ -131,6 +136,8 @@ export const test = base.extend<World>({
   site: async ({ page, application }, use) => use(createSite(page, application)),
   factoryFacts: async ({ application }, use) => use(createFactoryFacts(application)),
   pipelineFacts: async ({ application }, use) => use(createPipelineFacts(application)),
+  lawFacts: async ({ pipelineFacts, receivedMessages }, use) =>
+    use(createLawFacts(receivedMessages, pipelineFacts)),
   secondSite: async ({ application, context }, use) =>
     use(createSite(await context.newPage(), application)),
   device: async ({ page }, use) => use(await createDevice(page)),
@@ -144,8 +151,9 @@ export const test = base.extend<World>({
   workshopPage: async ({ site, savedChoices, application, page }, use) =>
     use(createWorkshopPage(page, { site, savedChoices, application })),
   taskCard: async ({ page }, use) => use(createTaskCard(page)),
-  cubePoints: async ({ page, application, pipelineFacts }, use) =>
-    use(createCubePoints(page, application, pipelineFacts)),
+  stageWindow: async ({ page }, use) => use(createStageWindow(page)),
+  hallPoints: async ({ page, application, pipelineFacts }, use) =>
+    use(createHallPoints(page, application, pipelineFacts)),
   localeChecks: async ({ application }, use) => use(createLocaleChecks(application.changes)),
   // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
   namedFactories: async ({}, use) => use(new Set()),

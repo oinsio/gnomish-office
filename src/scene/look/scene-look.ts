@@ -5,6 +5,9 @@ export type Tint = { red: number; green: number; blue: number };
 /** Точка или направление: вправо, вверх и к ближней стене. */
 type Direction = { x: number; y: number; z: number };
 
+/** Цвет букв подписи и цвет того, на чём они написаны. */
+export type StationLabelColors = { ink: string; paper: string };
+
 /** Комната зависит от темы, а не от времени суток. */
 export type RoomLook = {
   floorTint: Tint;
@@ -15,6 +18,7 @@ export type RoomLook = {
   sunlight: number;
   airlight: number;
   lamplight: number;
+  stationLabel: StationLabelColors;
 };
 
 /** Небо, земля и свет за окнами зависят от времени суток, а не от темы. */
@@ -39,6 +43,7 @@ const rooms: Record<SceneTheme, RoomLook> = {
     sunlight: 1,
     airlight: 1,
     lamplight: 0.5,
+    stationLabel: { ink: "#33211a", paper: "#fff1cf" },
   },
   dark: {
     floorTint: { red: 0.27, green: 0.31, blue: 0.46 },
@@ -47,6 +52,7 @@ const rooms: Record<SceneTheme, RoomLook> = {
     sunlight: 0.8,
     airlight: 0.65,
     lamplight: 1,
+    stationLabel: { ink: "#ffe3b0", paper: "#2b2742" },
   },
 };
 

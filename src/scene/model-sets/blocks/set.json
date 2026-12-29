@@ -1,5 +1,6 @@
 {
   "code": "blocks",
+  "stationLabel": "plate",
   "props": {
     "floor": {
       "file": "floor.glb",

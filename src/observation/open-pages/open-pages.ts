@@ -7,6 +7,7 @@ import {
   isSameFactory,
 } from "../contract.ts";
 import type { OpenTask, TaskDocuments } from "../documents-contract.ts";
+import type { OpenStage, StageLaws } from "../law-contract.ts";
 import type { Pipelines } from "../pipeline-contract.ts";
 
 /** Что получает открытая страница. Каждое сообщение несёт сведения целиком. */
@@ -16,6 +17,7 @@ export type PageListener = {
   acceptAwaiting: (tasks: AwaitingTasks) => void;
   acceptPipelines: (pipelines: Pipelines) => void;
   acceptDocuments: (documents: TaskDocuments) => void;
+  acceptLaws: (laws: StageLaws) => void;
 };
 
 export type Page = {
@@ -23,10 +25,20 @@ export type Page = {
   openFactory: Factory | undefined;
   /** Задача, карточка которой открыта на странице. */
   openTask: OpenTask | undefined;
+  /** Этап, окно которого открыто на странице. */
+  openStage: OpenStage | undefined;
 };
 
 const openTaskKey = ({ factory, taskId }: OpenTask) =>
   JSON.stringify([factoryKey(factory), taskId]);
+
+const openStageKey = ({ factory, stage, commit, files }: OpenStage) =>
+  JSON.stringify([factoryKey(factory), stage, commit, files]);
+
+/** Из одинаковых, то есть с одним ключом, остаётся одно. */
+const withoutRepeats = <Opened>(all: readonly Opened[], keyOf: (opened: Opened) => string) => [
+  ...new Map(all.map((opened) => [keyOf(opened), opened])).values(),
+];
 
 /** Рассылает страницам сведения одного вида и помнит последние. */
 function createBroadcast<Message>(
@@ -68,7 +80,10 @@ export function createPages() {
   const documents = createBroadcast<TaskDocuments>(pages, (listener, message) =>
     listener.acceptDocuments(message),
   );
-  const broadcasts = [details, awaiting, pipelines, documents];
+  const laws = createBroadcast<StageLaws>(pages, (listener, message) =>
+    listener.acceptLaws(message),
+  );
+  const broadcasts = [details, awaiting, pipelines, documents, laws];
 
   /** Отдаёт новой странице последние сведения. Дальше она получает их вместе с остальными. */
   function add(page: Page) {
@@ -87,10 +102,18 @@ export function createPages() {
     [...pages].some(({ openFactory }) => openFactory && isSameFactory(openFactory, factory));
 
   /** Задачи, карточки которых открыты хотя бы на одной странице. */
-  const openTasks = () => {
-    const tasks = [...pages].flatMap(({ openTask }) => openTask ?? []);
-    return [...new Map(tasks.map((task) => [openTaskKey(task), task])).values()];
-  };
+  const openTasks = () =>
+    withoutRepeats(
+      [...pages].flatMap(({ openTask }) => openTask ?? []),
+      openTaskKey,
+    );
+
+  /** Этапы, окна которых открыты хотя бы на одной странице. */
+  const openStages = () =>
+    withoutRepeats(
+      [...pages].flatMap(({ openStage }) => openStage ?? []),
+      openStageKey,
+    );
 
   const hasNone = () => pages.size === 0;
 
@@ -99,10 +122,12 @@ export function createPages() {
     awaiting,
     pipelines,
     documents,
+    laws,
     add,
     remove,
     isOpenSomewhere,
     openTasks,
+    openStages,
     hasNone,
   };
 }

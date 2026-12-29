@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import { luminaryOf } from "../../scene/look.ts";
 import { type PropRole, propRoles } from "../../scene/roles.ts";
 import type { SceneOrder } from "../../scene/scene-order.ts";
+import { type HallThing, ThingKind } from "../../scene/thing-choice.ts";
 import type { FloorPlan } from "../../scene/workshop-plan.ts";
 import type { AccentColor } from "../preferences/preferences.ts";
 import { labelStation } from "./station-label.ts";
@@ -10,16 +11,11 @@ import { labelStation } from "./station-label.ts";
 export type WorkshopDescription = {
   title: string;
   stationsTitle: string;
-  stations: string[];
   facts: string[];
 };
 
 /** Предметы, которых в зале по одному. */
 const singleThings: PropRole[] = ["waitingRug", "banner"];
-
-/** Подписи участков в порядке этапов. Название этапа не переводится. */
-const labelStations = ({ stations }: FloorPlan) =>
-  stations.map(({ name }, index) => labelStation(name, index));
 
 function describePlaces({ places, furniture }: FloorPlan, t: TFunction): string[] {
   const countOf = (role: PropRole) => furniture.filter((thing) => thing.role === role).length;
@@ -49,9 +45,9 @@ export function describeWorkshop(
   return {
     title: t("workshop.description.title"),
     stationsTitle: t("workshop.description.stations"),
-    stations: labelStations(plan),
     facts: [
       ...describePlaces(plan, t),
+      t("workshop.description.stationLabels"),
       t("workshop.description.others", { things: nameThings(singleThings) }),
       t("workshop.description.modelSet", { name: setName }),
       t("workshop.description.daytime", { name: t(`workshop.daytime.${daytime}`) }),
@@ -66,4 +62,18 @@ export function describeWorkshop(
       }),
     ],
   };
+}
+
+// Requirement: scene/station-choice / Обводка подписи
+/** Какой предмет зала обведён. */
+export function describeOutlined(
+  outlined: HallThing | undefined,
+  { plan }: SceneOrder,
+  t: TFunction,
+): string | undefined {
+  if (!outlined) return undefined;
+  const { kind, name } = outlined;
+  if (kind === ThingKind.cube) return t("workshop.description.outlinedCube", { number: name });
+  const index = plan.stations.findIndex((station) => station.name === name);
+  return t("workshop.description.outlinedStation", { station: labelStation(name, index) });
 }

@@ -74,7 +74,7 @@ const startCourse = (progress: StageProgress): Course => ({
 });
 
 const isSubmitted = (course: Course, stage: Stage) =>
-  !course.hasAsked && stage.checks.length > 0 && !stage.hasArbiter;
+  !course.hasAsked && stage.checks.length > 0 && !stage.arbiter;
 
 const startCheck = (course: Course, keeper: CheckKeeper | null): Course => ({
   ...course,
@@ -102,7 +102,7 @@ function follow(course: Course, observation: TaskObservation, stage: Stage): Cou
       return { ...course, progress, hasAsked: false };
     }
     case Happening.questionAsked:
-      return stage.hasArbiter ? startCourse(StageProgress.deciding) : { ...course, hasAsked: true };
+      return stage.arbiter ? startCourse(StageProgress.deciding) : { ...course, hasAsked: true };
     case Happening.arbiterConsulted:
       return course.progress === StageProgress.deciding
         ? startCourse(StageProgress.working)

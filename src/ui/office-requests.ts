@@ -8,6 +8,7 @@ import type {
 } from "../observation/contract.ts";
 import type { OpenTask } from "../observation/documents-contract.ts";
 import type { HidingAnswer } from "../observation/hiding-contract.ts";
+import type { LawFile, LawFileWish, OpenStage } from "../observation/law-contract.ts";
 import type { IntervalAnswer } from "../observation/pipeline-contract.ts";
 
 /** Приложение не ответило или ответило непонятно. */
@@ -24,6 +25,10 @@ export type OfficeRequests = {
   showFactory: (factory: Factory | undefined) => void;
   /** Сообщает, карточка какой задачи открыта. Приложение читает её документы, пока она открыта. */
   showTask: (task: OpenTask | undefined) => void;
+  /** Сообщает, окно какого этапа открыто. Приложение читает его тексты, пока окно открыто. */
+  showStage: (stage: OpenStage | undefined) => void;
+  /** Просит файл, на который ссылается текст закона. */
+  readLawFile: (wish: LawFileWish) => Promise<LawFile | NoAnswer>;
   chooseClone: (factory: Factory, clone: string) => Promise<ExecutableChange | NoAnswer>;
   choosePath: (factory: Factory, path: string) => Promise<ExecutableChange | NoAnswer>;
   hide: (record: HiddenRecord) => Promise<HidingAnswer | NoAnswer>;

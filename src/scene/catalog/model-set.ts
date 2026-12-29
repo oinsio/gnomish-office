@@ -7,7 +7,7 @@ import {
   type SingleModelRole,
   singleModelRoles,
 } from "../roles.ts";
-import { signStatuses } from "../scene-order.ts";
+import { type StationLabelStyle, signStatuses, stationLabelStyles } from "../scene-order.ts";
 import {
   type ActorPassport,
   type KittenPassport,
@@ -44,6 +44,7 @@ export const roleNames: Record<PropRole | ActorRole, string> = {
 
 const descriptionSchema = z.strictObject({
   code: z.string().min(1),
+  stationLabel: z.enum(stationLabelStyles),
   props: z.partialRecord(z.enum(propRoles), z.unknown()),
   actors: z.partialRecord(z.enum(actorRoles), z.unknown()),
 });
@@ -78,6 +79,8 @@ export type Passports = Record<PropRole, ModelPassport> &
 export type ModelSet = {
   code: string;
   passports: Passports;
+  /** Как выглядят подписи участков на полу. */
+  stationLabelStyle: StationLabelStyle;
   texts: Record<string, SetTexts> & { en: SetTexts };
 };
 
@@ -119,7 +122,7 @@ function findTextGaps(
 // Requirement: scene/model-sets / Лицензия модели
 /** Собирает набор из его папки. Неполный набор не собирается, и ошибка называет всё, чего в нём нет. */
 export function buildModelSet(folder: SetFolder): ModelSet {
-  const { code, props, actors } = readDescription(folder);
+  const { code, stationLabel, props, actors } = readDescription(folder);
   const gaps: string[] = [];
 
   function readAll<Role extends PropRole | ActorRole, Passport>(
@@ -148,5 +151,5 @@ export function buildModelSet(folder: SetFolder): ModelSet {
   const texts = readTexts(folder);
   gaps.push(...findTextGaps(texts.en ?? {}, passports.kitten));
   if (gaps.length > 0) throw new Error(gaps.map((gap) => `Набор ${code}: ${gap}`).join("\n"));
-  return { code, passports, texts } as ModelSet;
+  return { code, passports, stationLabelStyle: stationLabel, texts } as ModelSet;
 }

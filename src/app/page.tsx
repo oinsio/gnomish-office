@@ -11,7 +11,7 @@ import { ConnectionStatusView } from "./connection/connection-status-view.tsx";
 import { useConnectionStatus } from "./connection/connection-status-view-model.ts";
 import { ConnectionStatus } from "./connection/connection-transitions.ts";
 import { createOpenReport } from "./connection/open-report.ts";
-import { requests, sendOpenFactory, sendOpenTask } from "./connection/requests.ts";
+import { requests, sendOpenFactory, sendOpenStage, sendOpenTask } from "./connection/requests.ts";
 
 const texts = preparePageTexts();
 const { store } = openConnection();
@@ -19,6 +19,7 @@ const officeRequests = {
   ...requests,
   showFactory: createOpenReport(store, sendOpenFactory),
   showTask: createOpenReport(store, sendOpenTask),
+  showStage: createOpenReport(store, sendOpenStage),
 };
 
 /** Тексты даёт `Office`, поэтому модель запускается внутри него. */
@@ -28,13 +29,13 @@ function ConnectionArea({ connection }: { connection: ConnectionState }) {
 
 function Page() {
   const connection = useStore(store);
-  const { status, received, details, awaiting, pipelines, documents } = connection;
+  const { status, received, details, awaiting, pipelines, documents, laws } = connection;
   const isConnected = status === ConnectionStatus.connected;
   return (
     <Office
       texts={texts}
       connectionStatus={<ConnectionArea connection={connection} />}
-      news={received && { ...received, details, awaiting, pipelines, documents, isConnected }}
+      news={received && { ...received, details, awaiting, pipelines, documents, laws, isConnected }}
       requests={officeRequests}
       clock={systemClock}
       scene={browserScene}

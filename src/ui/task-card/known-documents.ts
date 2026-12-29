@@ -9,7 +9,7 @@ import type {
   TaskDocuments,
 } from "../../observation/documents-contract.ts";
 import type { TaskRecord } from "../../workshop/task-record.ts";
-import { useLastKnown } from "./last-known.ts";
+import { useLastKnown } from "../last-known.ts";
 
 type KnownAttempts = Extract<ReadDocuments["attempts"], { state: typeof Knowledge.known }>;
 

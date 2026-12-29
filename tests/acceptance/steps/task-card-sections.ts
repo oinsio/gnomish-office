@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Locator } from "@playwright/test";
+import { isLastLetterShown } from "../last-letter.ts";
 import { Then, When } from "../scenario-test.ts";
 
 const description = "Описание";
@@ -85,19 +86,6 @@ When("человек прокручивает карточку до конца",
   await taskCard.section(description).hover({ position: { x: 5, y: 5 } });
   await page.mouse.wheel(0, 1_000_000);
 });
-
-/** Последний знак стоит внутри окна, а не за его краем. */
-const isLastLetterShown = (text: Element) => {
-  const letters = document.createRange();
-  const node = text.lastChild;
-  const length = node?.textContent?.length ?? 0;
-  if (!node || length === 0) return false;
-  letters.setStart(node, length - 1);
-  letters.setEnd(node, length);
-  const letter = letters.getBoundingClientRect();
-  const window = text.closest("dialog")?.getBoundingClientRect();
-  return window !== undefined && letter.top >= window.top && letter.bottom <= window.bottom;
-};
 
 Then("в карточке виден последний знак описания", ({ taskCard }) =>
   expect

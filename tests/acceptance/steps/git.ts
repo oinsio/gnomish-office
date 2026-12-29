@@ -34,6 +34,15 @@ Given(
 );
 
 Given(
+  "Git в клоне фабрики {value} не отвечает",
+  async ({ computer, pipelineFacts, projectPipelines }, project: string) => {
+    // Без этапов в цех не войти, поэтому приложение узнаёт их до того, как Git замолчал.
+    await pipelineFacts.known(project);
+    computer.git.beSilentIn(computer.real(projectPipelines.cloneOf(project)));
+  },
+);
+
+Given(
   "Git в клоне фабрики {value} отвечает через {seconds}",
   ({ computer, projectPipelines }, project: string, delayMs: number) =>
     computer.git.answerAfter(computer.real(projectPipelines.cloneOf(project)), delayMs / 1000),

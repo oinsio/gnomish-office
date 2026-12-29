@@ -60,6 +60,28 @@ function describeTip({ id, kind, text }: GitObject): BranchTip | undefined {
   return { commit: id, committedAt: secondsToMoment(time) };
 }
 
+/** Узнаёт размеры файлов, не читая их. Имена функция `ask` передаёт на вход Git, по одному в строке. */
+export function createSizeReading(ask: (input: string) => Promise<GitAnswer | GitTrouble>) {
+  /** Размеры файлов коммита в байтах. Папки и того, чего в коммите нет, нет и в ответе. */
+  async function readSizes(
+    commit: string,
+    paths: readonly string[],
+  ): Promise<Map<string, number> | GitTrouble> {
+    const answer = await ask(paths.map((path) => `${fileIn(commit, path)}\n`).join(""));
+    if (isTrouble(answer)) return answer;
+    const headers = answer.output.split("\n").slice(0, -1);
+    if (answer.code !== 0 || headers.length !== paths.length) return describeRefusal(answer);
+    return new Map(
+      paths.flatMap((path, place) => {
+        const [, , kind, size] = objectHeader.exec(headers[place] ?? "") ?? [];
+        return kind === ObjectKind.blob ? [[path, Number(size)] as const] : [];
+      }),
+    );
+  }
+
+  return { readSizes };
+}
+
 /** Читает объекты хранилища. Их имена функция `ask` передаёт на вход Git, по одному в строке. */
 export function createObjectReading(ask: (input: string) => Promise<GitAnswer | GitTrouble>) {
   /** Объекты хранилища по именам. Имени, по которому ничего нет, нет и в ответе. */

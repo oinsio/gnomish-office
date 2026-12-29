@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import type { Application } from "./application.ts";
 import { annaHome } from "./human-computer.ts";
+import { dragMouse, type ScreenPoint } from "./mouse-drag.ts";
 import type { SavedChoices } from "./saved-choices.ts";
 import type { Site } from "./site.ts";
 
@@ -13,9 +14,6 @@ export type SavedView = {
   target: Point;
 };
 
-/** Точка на экране, от которой человек тянет цех. */
-type ScreenPoint = { x: number; y: number };
-
 /** Движения мыши и пальцев по цеху. */
 function createGestures(page: Page) {
   const canvas = page.locator("canvas");
@@ -26,13 +24,8 @@ function createGestures(page: Page) {
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   }
 
-  async function drag(button: "left" | "right", { x, y }: ScreenPoint) {
-    const start = await centre();
-    await page.mouse.move(start.x, start.y);
-    await page.mouse.down({ button });
-    await page.mouse.move(start.x + x, start.y + y, { steps: 8 });
-    await page.mouse.up({ button });
-  }
+  const drag = async (button: "left" | "right", shift: ScreenPoint) =>
+    dragMouse(page, await centre(), shift, button);
 
   /** Отрицательное число приближает цех, положительное отдаляет. */
   async function scroll(distance: number) {
@@ -84,8 +77,16 @@ function findDescription(page: Page) {
   /** Строка описания, которая начинается этими словами: `Мест судей: 2`. */
   const fact = (caption: string) => facts.filter({ hasText: new RegExp(`^${caption}: `) });
 
+  /** Описание сжато в точку, и всё, что не поместилось, обрезано. */
+  async function expectHidden() {
+    const { width = 0, height = 0 } = (await area.boundingBox()) ?? {};
+    expect(width * height).toBeLessThanOrEqual(1);
+    await expect(area).toHaveCSS("overflow", "hidden");
+  }
+
   return {
     area,
+    expectHidden,
     facts,
     stations: area.getByRole("list", { name: /^(Участки|Stations)$/ }).getByRole("listitem"),
     /** Задачи цеха и отдыхающие гномы. */
@@ -97,6 +98,7 @@ function findDescription(page: Page) {
       expect(fact(caption)).toHaveText(`${caption}: ${value}`),
     bigLine: area.locator(".sign-phrase"),
     smallLine: area.locator(".sign-status"),
+    outlined: area.locator(".outlined-thing"),
   };
 }
 
@@ -166,7 +168,6 @@ export function createWorkshopPage(page: Page, { site, savedChoices, application
     /** Причина, по которой в цех не войти, на главной странице и на странице цеха. */
     obstacle: page.locator(".workshop-obstacle"),
     canvas: page.locator("canvas"),
-    labels: page.locator(".station-label"),
     overviewButton,
     remembered,
     open,

@@ -6,6 +6,7 @@ import {
   type Stage,
   type StageExecutor,
 } from "../../workshop/pipeline.ts";
+import { nameCheck } from "../check-name.ts";
 
 /** Проверка в списке. Названия нет, если фабрика ничего о ней не сказала, кроме незнакомого вида. */
 export type ListedCheck = { id: string; name: string | undefined; marks: string[] };
@@ -31,13 +32,6 @@ function describeExecutor(executor: StageExecutor, t: TFunction): string {
   }
 }
 
-/** Проверку без названия называем видом и именем, которое дала ей фабрика. */
-function nameCheck({ label, kind, givenName }: Check, t: TFunction): string | undefined {
-  if (label !== null) return label;
-  const words = [kind && t(`pipeline.kind.${kind}`), givenName];
-  return words.filter(Boolean).join(" ") || undefined;
-}
-
 // Requirement: ui/factory-pipeline / Проверка в списке
 const listCheck = (check: Check, place: number, t: TFunction): ListedCheck => ({
   id: String(place),
@@ -55,7 +49,7 @@ export const listStage = (stage: Stage, place: number, t: TFunction): ListedStag
   name: stage.name,
   marks: [
     describeExecutor(stage.executor, t),
-    ...(stage.hasArbiter ? [t("pipeline.arbiter")] : []),
+    ...(stage.arbiter ? [t("pipeline.arbiter")] : []),
     ...(stage.hasCheckpoint ? [t("pipeline.checkpoint")] : []),
   ],
   checks: stage.checks.map((check, index) => listCheck(check, index, t)),

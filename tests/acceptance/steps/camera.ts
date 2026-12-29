@@ -67,12 +67,15 @@ Then("камера показывает обзор", async ({ workshopPage }) =>
 });
 
 /** Весь ли зал в кадре, считает быстрый тест обзора. Здесь видно, что в кадре стоит каждый участок. */
-Then("весь зал помещается в кадр", async ({ workshopPage }) => {
-  const count = await workshopPage.description.stations.count();
-  expect(count).toBeGreaterThan(0);
-  await expect(workshopPage.labels).toHaveCount(count);
-  for (const label of await workshopPage.labels.all()) {
-    await expect(label).toBeInViewport({ ratio: 1 });
+Then("весь зал помещается в кадр", async ({ page, hallPoints, workshopPage }) => {
+  const { stations, outlined } = workshopPage.description;
+  const labels = await stations.allTextContents();
+  expect(labels).not.toEqual([]);
+  for (const label of labels) {
+    // Сцена обводит подпись под указателем, поэтому подпись видна в этой точке кадра.
+    const { x, y } = await hallPoints.findLabel(label.replace(/^\d+\. /, ""));
+    await page.mouse.move(x, y);
+    await expect(outlined).toContainText(label);
   }
 });
 

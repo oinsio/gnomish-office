@@ -3,10 +3,17 @@ export type WrittenCheck = { comment?: string[]; lines: string[] };
 
 /** Файл этапа. Чего в нём нет, того тест не назвал. */
 export type WrittenStage = {
+  /** Текст файла целиком. Всё остальное тогда не нужно. */
+  source?: string;
+  purpose?: string;
+  /** Путь к инструкции работника от папки `.gnomish`. */
+  instructions?: string;
+  attemptLimit?: string;
   /** `undefined` значит, что исполнитель не назван. */
   executor?: Record<string, string> | undefined;
   advancement?: string | undefined;
-  hasDecisions?: boolean;
+  /** Строки блока арбитра. Без них арбитра нет. */
+  decisions?: string[];
   checks?: WrittenCheck[];
 };
 
@@ -32,17 +39,20 @@ const describeChecks = (checks: WrittenCheck[]) =>
   ]);
 
 export function stageFile(stage: WrittenStage): string {
-  const { executor, advancement = "auto", hasDecisions = false, checks = [] } = stage;
+  if (stage.source !== undefined) return stage.source;
+  const { purpose, instructions, attemptLimit } = stage;
+  const { executor, advancement = "auto", decisions, checks = [] } = stage;
   const executorLines = Object.entries(executor ?? {}).map(
     ([key, value]) => `  ${key}: ${text(value)}`,
   );
   return [
-    "purpose: do the work of the stage",
+    ...(purpose === undefined ? [] : [`purpose: ${text(purpose)}`]),
     ...(executor ? ["executor:", ...executorLines] : []),
-    "instructions: stages/any/instructions.md",
+    ...(instructions === undefined ? [] : [`instructions: ${text(instructions)}`]),
+    ...(attemptLimit === undefined ? [] : ["autonomy:", `  attemptLimit: ${attemptLimit}`]),
     ...(checks.length > 0 ? ["verify:", ...describeChecks(checks)] : []),
     `advancement: ${advancement}`,
-    ...(hasDecisions ? ["decisions:", "  rulesFile: rules.md"] : []),
+    ...(decisions ? ["decisions:", ...decisions.map((line) => `  ${line}`)] : []),
     "",
   ].join("\n");
 }

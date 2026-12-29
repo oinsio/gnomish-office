@@ -18,6 +18,9 @@ import { createFactoryWatch } from "./factory-details/factory-watch.ts";
 import { createExecutables, type ExecutablesSettings } from "./factory-executable/executables.ts";
 import { createGitStart, hasRepository } from "./git/git-run.ts";
 import type { HidingAnswer } from "./hiding-contract.ts";
+import type { LawFile, LawFileWish, OpenStage } from "./law-contract.ts";
+import { createLawSource } from "./law-reading/law-source.ts";
+import { createOpenedStages, type OpenedStages } from "./law-reading/opened-stages.ts";
 import { createPages, type Page, type PageListener } from "./open-pages/open-pages.ts";
 import type { IntervalAnswer, Pipelines } from "./pipeline-contract.ts";
 import { createPipelineSource } from "./pipeline-reading/pipeline-source.ts";
@@ -38,6 +41,8 @@ export type OpenPage = {
   showFactory: (factory: Factory | undefined) => void;
   /** Называет задачу, карточка которой сейчас открыта на странице. */
   showTask: (task: OpenTask | undefined) => void;
+  /** Называет этап, окно которого сейчас открыто на странице. */
+  showStage: (stage: OpenStage | undefined) => void;
   close: () => void;
 };
 
@@ -49,6 +54,8 @@ export type Observation = Omit<FactoryDiscovery, "subscribe" | "hide"> & {
   refreshAwaiting: (factory: Factory) => Promise<RefreshAnswer>;
   /** Просьба приходит снаружи, поэтому вместо числа секунд в ней бывает что угодно. */
   setCheckInterval: (seconds: unknown) => Promise<IntervalAnswer>;
+  /** Читает файл, который человек открыл по ссылке из текста закона. */
+  readLawFile: (wish: LawFileWish) => Promise<LawFile>;
   /** Останавливает исполняемые файлы и Git, которые ещё не ответили. */
   stopPrograms: () => Promise<void>;
 };
@@ -91,12 +98,17 @@ function createPageOpening(
   discovery: FactoryDiscovery,
   pages: ReturnType<typeof createPages>,
   watch: ReturnType<typeof createFactoryWatch>,
-  documents: DocumentsWatch,
+  { documents, laws }: { documents: DocumentsWatch; laws: OpenedStages },
 ) {
   let stopDiscovery: (() => void) | undefined;
 
   function openPage(listener: PageListener): OpenPage {
-    const page: Page = { listener, openFactory: undefined, openTask: undefined };
+    const page: Page = {
+      listener,
+      openFactory: undefined,
+      openTask: undefined,
+      openStage: undefined,
+    };
     const stopList = discovery.subscribe(listener.acceptList);
     pages.add(page);
     stopDiscovery ??= discovery.subscribe(watch.follow);
@@ -111,15 +123,21 @@ function createPageOpening(
       documents.followTasks(pages.openTasks());
     }
 
+    function showStage(stage: OpenStage | undefined) {
+      page.openStage = stage;
+      laws.followStages(pages.openStages());
+    }
+
     function close() {
       stopList();
       pages.remove(page);
       documents.followTasks(pages.openTasks());
+      laws.followStages(pages.openStages());
       if (pages.hasNone()) stopWatching();
       else watch.followAwaiting();
     }
 
-    return { showFactory, showTask, close };
+    return { showFactory, showTask, showStage, close };
   }
 
   function stopWatching() {
@@ -129,6 +147,22 @@ function createPageOpening(
   }
 
   return openPage;
+}
+
+/** Чтение того, что нужно открытым окнам: документов задач и текстов закона. */
+function createOpenedReadings(
+  environment: NodeJS.ProcessEnv,
+  clock: Clock,
+  pages: ReturnType<typeof createPages>,
+) {
+  const git = { startGit: createGitStart(environment), hasRepository };
+  const documents = createDocumentsWatch({
+    source: createDocumentsSource(git),
+    clock,
+    tell: pages.documents.publish,
+  });
+  const laws = createOpenedStages(createLawSource(git), pages.laws.publish);
+  return { documents, laws };
 }
 
 /** Всё, что приложение знает о фабриках компьютера и о чём его могут попросить. */
@@ -144,20 +178,17 @@ export function createObservation(
   const pipelines = createPipelines(settings, environment, clock, (news) =>
     watch.acceptPipelines(news),
   );
-  const documents = createDocumentsWatch({
-    source: createDocumentsSource({ startGit: createGitStart(environment), hasRepository }),
-    clock,
-    tell: pages.documents.publish,
-  });
+  const { documents, laws } = createOpenedReadings(environment, clock, pages);
   const watch = createFactoryWatch({
     pages,
     executables,
     startBoard,
     pipelines,
     documents,
+    laws,
     clock,
   });
-  const openPage = createPageOpening(discovery, pages, watch, documents);
+  const openPage = createPageOpening(discovery, pages, watch, { documents, laws });
 
   const isFound = async (factory: Factory) => includesFactory(await readList(discovery), factory);
 
@@ -179,6 +210,7 @@ export function createObservation(
       watch.awaiting.stopPrograms(),
       pipelines.stopPrograms(),
       documents.stopPrograms(),
+      laws.stopPrograms(),
     ]);
   }
 
@@ -194,6 +226,7 @@ export function createObservation(
     choosePath: (factory, typed) =>
       changeExecutable(factory, () => executables.choosePath(factory, typed)),
     refreshAwaiting,
+    readLawFile: laws.readFile,
     setCheckInterval: pipelines.setCheckInterval,
     stopPrograms,
   };

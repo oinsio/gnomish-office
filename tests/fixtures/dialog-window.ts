@@ -6,6 +6,7 @@ export function supportDialogs() {
   HTMLDialogElement.prototype.close = function close() {
     if (!this.open) return;
     this.open = false;
-    this.dispatchEvent(new Event("close"));
+    // Браузер сообщает о закрытии не сразу, а следующей задачей.
+    setTimeout(() => this.dispatchEvent(new Event("close")));
   };
 }

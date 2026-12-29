@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import type { Clock, Temporal } from "../shared/clock.ts";
+import { type Clock, Temporal } from "../shared/clock.ts";
 
 /** Всё, что нужно, чтобы превратить сведения в текст для человека. */
 export type Wording = {
@@ -23,7 +23,7 @@ export const describeMoment = (moment: Temporal.Instant, { language, clock }: Wo
   });
 
 /** День в виде, принятом для языка. */
-export const describeDay = (moment: Temporal.Instant, { language, clock }: Wording): string =>
+const describeDay = (moment: Temporal.Instant, { language, clock }: Wording): string =>
   moment.toLocaleString(language, { timeZone: clock.timeZone(), dateStyle: "medium" });
 
 /** Время без даты. Годится, только если понятно, какой это день. */
@@ -40,3 +40,16 @@ export function isToday(moment: Temporal.Instant, clock: Clock): boolean {
     instant.toZonedDateTimeISO(clock.timeZone()).toPlainDate();
   return dayOf(moment).equals(dayOf(clock.now()));
 }
+
+/** По стольким знакам коммит узнают в Git. */
+const shortCommitLength = 7;
+
+/** Коммит, из которого прочитан конвейер, и день этого коммита. */
+export const describeCommit = (
+  { commit, committedAt }: { commit: string; committedAt: string },
+  wording: Wording,
+): string =>
+  wording.t("pipeline.commit", {
+    commit: commit.slice(0, shortCommitLength),
+    date: describeDay(Temporal.Instant.from(committedAt), wording),
+  });

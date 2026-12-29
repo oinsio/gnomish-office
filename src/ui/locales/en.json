@@ -284,6 +284,67 @@
       }
     }
   },
+  "stageWindow": {
+    "label": "Stage {{station}}",
+    "close": "Close",
+    "law": "Law for new tasks",
+    "purpose": "Purpose",
+    "worker": "Worker gnome",
+    "qualityControl": "Quality control",
+    "arbiter": "Arbiter gnome",
+    "stageSettings": "Stage settings",
+    "settings": "Settings",
+    "command": "Command",
+    "unfoldAll": "Expand all",
+    "foldAll": "Collapse all",
+    "nothingAboutWorker": "The executor has no instructions and no settings",
+    "instructions": "Instructions",
+    "criteria": "Judge criteria",
+    "rules": "Arbiter rules",
+    "reading": "Reading the law",
+    "back": "Back",
+    "outsideLaw": "This file is not part of the law. The gnome reads it from the branch of its task, and it can be different there",
+    "newLaw": {
+      "text": "The branch for new tasks has a new commit",
+      "show": "Show the new law",
+      "noStage": "The new law does not have this stage"
+    },
+    "trouble": {
+      "fileMissing": "The law commit has no file {{path}}",
+      "outsideLaw": "The path {{path}} leaves the law folder",
+      "notText": "The file {{path}} is not a text",
+      "tooLarge": "The file {{path}} is larger than 1,000,000 bytes",
+      "git": "Git did not let us read the law",
+      "noAnswer": "The application did not answer. Try again."
+    },
+    "executor": {
+      "agent": "agent",
+      "namedAgent": "agent {{name}}",
+      "model": "model {{model}}",
+      "noModel": "model not named",
+      "command": "command",
+      "program": "program {{name}}",
+      "unknown": "unknown executor: {{word}}"
+    },
+    "attempts_one": "up to {{count}} attempt",
+    "attempts_other": "up to {{count}} attempts",
+    "decisions_one": "up to {{count}} decision",
+    "decisions_other": "up to {{count}} decisions",
+    "votes": "votes: {{votes}}",
+    "checkCount": "checks: {{checks}}",
+    "kittenCount": "kitten: {{checks}}",
+    "judgeCount": "judge: {{checks}}",
+    "unknownCount": "unknown kind: {{checks}}",
+    "noChecksLine": "no checks",
+    "noChecks": "No checks",
+    "keeper": {
+      "kitten": "kitten",
+      "judge": "judge",
+      "unknown": "unknown kind, {{word}}"
+    },
+    "check": "{{number}}. {{keeper}}: {{name}}",
+    "namelessCheck": "{{number}}. {{keeper}}"
+  },
   "taskCard": {
     "openInTracker": "Open in tracker",
     "noTrackerLink": "No link to the tracker: the task ID has an unfamiliar form",
@@ -387,7 +448,10 @@
       "daytime": "Time of day: {{name}}",
       "theme": "Theme: {{name}}",
       "accentColor": "Accent color: {{name}}",
-      "landscape": "Outside the windows: hills, forest, {{sky}}, {{light}}"
+      "landscape": "Outside the windows: hills, forest, {{sky}}, {{light}}",
+      "stationLabels": "Station labels lie on the floor in front of the workbenches",
+      "outlinedCube": "The cube of task {{number}} is outlined",
+      "outlinedStation": "The label of station {{station}} is outlined"
     },
     "task": {
       "list": "Tasks and gnomes",

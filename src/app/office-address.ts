@@ -18,6 +18,8 @@ export const ApiAddress = {
   searchPlaces: `${apiRoot}search-places`,
   openFactory: `${apiRoot}open-factory`,
   openTask: `${apiRoot}open-task`,
+  openStage: `${apiRoot}open-stage`,
+  lawFile: `${apiRoot}law-file`,
   factoryClone: `${apiRoot}factory-clone`,
   factoryExecutable: `${apiRoot}factory-executable`,
   hidden: `${apiRoot}hidden`,
@@ -37,7 +39,8 @@ export const StreamEvent = {
   awaiting: "awaiting",
   pipelines: "pipelines",
   documents: "documents",
-  /** Номер подключения. Называя его, страница сообщает, какая фабрика и карточка на ней открыты. */
+  laws: "laws",
+  /** Номер подключения. Называя его, страница сообщает, что на ней открыто. */
   connected: "connected",
   alive: "alive",
 } as const;

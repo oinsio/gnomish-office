@@ -8,6 +8,7 @@ import {
 } from "../../observation/contract.ts";
 import type { OpenTask } from "../../observation/documents-contract.ts";
 import { hidingAnswerSchema } from "../../observation/hiding-contract.ts";
+import { lawFileSchema, type OpenStage } from "../../observation/law-contract.ts";
 import { intervalAnswerSchema } from "../../observation/pipeline-contract.ts";
 import type { ValueOf } from "../../shared/named-values.ts";
 import { type NoAnswer, noAnswer, type OfficeRequests } from "../../ui/office-requests.ts";
@@ -15,16 +16,18 @@ import { ContentType, HttpHeader, HttpMethod } from "../http.ts";
 import { ApiAddress, folderPathParameter } from "../office-address.ts";
 
 const answerLimitMs = 5000;
+/** Приложение само ждёт Git до 30 секунд и потом называет причину. */
+const lawAnswerLimitMs = 35_000;
 
 async function ask<Answer>(
   schema: z.ZodType<Answer>,
   address: string,
-  options: RequestInit = {},
+  { limitMs = answerLimitMs, ...options }: RequestInit & { limitMs?: number } = {},
 ): Promise<Answer | NoAnswer> {
   try {
     const response = await fetch(address, {
       ...options,
-      signal: AbortSignal.timeout(answerLimitMs),
+      signal: AbortSignal.timeout(limitMs),
     });
     return schema.parse(await response.json());
   } catch {
@@ -38,15 +41,18 @@ function folderAddress(path?: string) {
   return `${ApiAddress.folders}?${new URLSearchParams({ [folderPathParameter]: path })}`;
 }
 
+type SendingOptions = { method?: ValueOf<typeof HttpMethod>; limitMs?: number };
+
 /** Просьба, которая что-то меняет. Другой сайт такую отправить не может, потому что в ней JSON. */
 const send = <Answer>(
   schema: z.ZodType<Answer>,
   address: string,
   wish: object,
-  method: ValueOf<typeof HttpMethod> = HttpMethod.post,
+  { method = HttpMethod.post, limitMs }: SendingOptions = {},
 ) =>
   ask(schema, address, {
     method,
+    ...(limitMs && { limitMs }),
     headers: { [HttpHeader.contentType]: ContentType.json },
     body: JSON.stringify(wish),
   });
@@ -59,18 +65,25 @@ export const sendOpenFactory = (connection: string, factory: Factory | undefined
 export const sendOpenTask = (connection: string, task: OpenTask | undefined) =>
   send(z.object({}), ApiAddress.openTask, { connection, task: task ?? null });
 
+/** Называет приложению этап, окно которого открыто на странице с этим подключением. */
+export const sendOpenStage = (connection: string, stage: OpenStage | undefined) =>
+  send(z.object({}), ApiAddress.openStage, { connection, stage: stage ?? null });
+
 /** Просьбы страницы к приложению. */
-export const requests: Omit<OfficeRequests, "showFactory" | "showTask"> = {
+export const requests: Omit<OfficeRequests, "showFactory" | "showTask" | "showStage"> = {
   addPlace: (path) => send(placeChangeSchema, ApiAddress.searchPlaces, { path }),
   removePlace: (path) =>
-    send(placeChangeSchema, ApiAddress.searchPlaces, { path }, HttpMethod.delete),
+    send(placeChangeSchema, ApiAddress.searchPlaces, { path }, { method: HttpMethod.delete }),
   openFolder: (path) => ask(folderViewSchema, folderAddress(path)),
   chooseClone: (factory, clone) =>
     send(executableChangeSchema, ApiAddress.factoryClone, { factory, clone }),
   choosePath: (factory, path) =>
     send(executableChangeSchema, ApiAddress.factoryExecutable, { factory, path }),
   hide: (record) => send(hidingAnswerSchema, ApiAddress.hidden, record),
-  reveal: (record) => send(hidingAnswerSchema, ApiAddress.hidden, record, HttpMethod.delete),
+  reveal: (record) =>
+    send(hidingAnswerSchema, ApiAddress.hidden, record, { method: HttpMethod.delete }),
   setCheckInterval: (seconds) => send(intervalAnswerSchema, ApiAddress.checkInterval, { seconds }),
+  readLawFile: (wish) =>
+    send(lawFileSchema, ApiAddress.lawFile, wish, { limitMs: lawAnswerLimitMs }),
   refreshAwaiting: (factory) => send(refreshAnswerSchema, ApiAddress.awaitingTasks, { factory }),
 };

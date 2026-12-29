@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
+import { plainArbiter } from "../../../tests/fixtures/plain-stage.ts";
 import { stageWith } from "../../../tests/fixtures/stage-checks.ts";
 import { Temporal } from "../../shared/clock.ts";
 import type { TaskObservation } from "../task-observation.ts";
@@ -36,7 +37,7 @@ const started = { kind: "checkStarted" } as const;
 const finished = { kind: "checkFinished" } as const;
 
 const plain = stageWith(["command", "judgement"]);
-const withArbiter = stageWith(["command", "judgement"], { hasArbiter: true });
+const withArbiter = stageWith(["command", "judgement"], { arbiter: plainArbiter() });
 const uncheckedStage = stageWith([]);
 const task = { taskNumber: "170", stage: "implement", attempt: 0 };
 

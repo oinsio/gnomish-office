@@ -1,0 +1,5 @@
+if npm test; then
+    echo "готово"   # три пробела
+
+	echo "# не заголовок"
+fi

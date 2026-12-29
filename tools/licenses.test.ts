@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { build } from "vite";
-import { expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 type Built = { output: { map?: { sources: string[] } | null }[] };
 
@@ -19,6 +19,10 @@ async function findBundledLibraries(configFile: string): Promise<string[]> {
     .flatMap(({ output }) => output.flatMap(({ map }) => map?.sources ?? []));
   return [...new Set(sources.flatMap((source) => libraryOf(source) ?? []))].sort();
 }
+
+// Без этого Vite собрал бы отладочную страницу, а в ней есть библиотеки, которых человек не получает.
+beforeEach(() => vi.stubEnv("NODE_ENV", "production"));
+afterEach(() => vi.unstubAllEnvs());
 
 const listedLibraries = (file: string) =>
   [...readFileSync(file, "utf8").matchAll(/^## (\S+)/gm)].map(([, name]) => name).sort();

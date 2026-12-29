@@ -1,33 +1,16 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import type { HallLine, WorkshopHallModel } from "./workshop-hall-view-model.ts";
 import "./workshop-hall-view.css";
 
 type Shown = NonNullable<WorkshopHallModel["shown"]>;
 
-/** Подпись стоит над точкой сцены. Стили не дают ей выйти за край окна. */
-function StationLabelsView({ labels }: Pick<Shown, "labels">) {
-  return (
-    <div className="station-labels" aria-hidden="true">
-      {labels.map(({ text, point }) => (
-        <span
-          key={text}
-          className="station-label"
-          hidden={!point}
-          style={{ "--x": `${point?.x}px`, "--y": `${point?.y}px` } as CSSProperties}
-        >
-          {text}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 // Requirement: scene/cube-choice / Строка задачи открывает карточку
 // Requirement: scene/cube-choice / Задача без куба
-function LineView({ line: { text, task } }: { line: HallLine }) {
-  if (!task) return text;
+// Requirement: scene/station-choice / Участок открывает окно с клавиатуры
+function LineView({ line: { text, thing } }: { line: HallLine }) {
+  if (!thing) return text;
   return (
-    <button type="button" onClick={task.choose} onFocus={task.focus} onBlur={task.blur}>
+    <button type="button" onClick={thing.choose} onFocus={thing.focus} onBlur={thing.blur}>
       {text}
     </button>
   );
@@ -49,15 +32,18 @@ function NoticesView({ notices }: Pick<Shown, "notices">) {
   );
 }
 
-type DescriptionProps = Pick<Shown, "description" | "tasks" | "sign">;
+type DescriptionProps = Pick<Shown, "description" | "stations" | "outlined" | "tasks" | "sign">;
 
-function DescriptionView({ description, tasks, sign }: DescriptionProps) {
-  const { title, stationsTitle, stations, facts } = description;
+function DescriptionView(props: DescriptionProps) {
+  const { description, stations, outlined, tasks, sign } = props;
+  const { title, stationsTitle, facts } = description;
   return (
     <section className="workshop-description" aria-label={title}>
       <ol aria-label={stationsTitle}>
         {stations.map((station) => (
-          <li key={station}>{station}</li>
+          <li key={station.key}>
+            <LineView line={station} />
+          </li>
         ))}
       </ol>
       <ul>
@@ -65,6 +51,7 @@ function DescriptionView({ description, tasks, sign }: DescriptionProps) {
           <li key={fact}>{fact}</li>
         ))}
       </ul>
+      {outlined && <p className="outlined-thing">{outlined}</p>}
       {tasks.lines.length > 0 && (
         <ul aria-label={tasks.title}>
           {tasks.lines.map((line) => (
@@ -84,19 +71,24 @@ function DescriptionView({ description, tasks, sign }: DescriptionProps) {
   );
 }
 
-// Requirement: scene/workshop-hall / Подпись участка
 // Requirement: scene/status-sign / Вывеска для программы чтения с экрана
-export function WorkshopHallView({ hall, card }: { hall: WorkshopHallModel; card: ReactNode }) {
+type WorkshopHallViewProps = {
+  hall: WorkshopHallModel;
+  /** Открыто ли поверх зала окно, пусть даже нарисованное не здесь. */
+  isWindowOpen: boolean;
+  children: ReactNode;
+};
+
+export function WorkshopHallView({ hall, isWindowOpen, children }: WorkshopHallViewProps) {
   const { place, waitingText, failureText, shown } = hall;
   const element = useRef<HTMLDivElement>(null);
-  const isCardOpen = Boolean(card);
   useEffect(() => {
-    // Браузер возвращает выбор на строку задачи сам. Если её больше нет, выбор остался ни на чём.
-    if (!isCardOpen) return;
+    // Браузер возвращает выбор на строку задачи или кнопку участка сам. Если её больше нет, выбор остался ни на чём.
+    if (!isWindowOpen) return;
     return () => {
       if (document.activeElement === document.body) element.current?.focus();
     };
-  }, [isCardOpen]);
+  }, [isWindowOpen]);
   return (
     <div className="workshop-hall" ref={element} tabIndex={-1}>
       {!failureText && <div className="workshop-scene" aria-hidden="true" ref={place} />}
@@ -108,7 +100,6 @@ export function WorkshopHallView({ hall, card }: { hall: WorkshopHallModel; card
       )}
       {shown && (
         <>
-          <StationLabelsView labels={shown.labels} />
           <button
             type="button"
             className="overview"
@@ -118,10 +109,10 @@ export function WorkshopHallView({ hall, card }: { hall: WorkshopHallModel; card
             {shown.overview.text}
           </button>
           <NoticesView notices={shown.notices} />
-          <DescriptionView description={shown.description} tasks={shown.tasks} sign={shown.sign} />
+          <DescriptionView {...shown} />
         </>
       )}
-      {card}
+      {children}
     </div>
   );
 }
