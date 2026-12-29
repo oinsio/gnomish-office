@@ -46,7 +46,7 @@ class ModelPerformer{
   o.traverse(m=>{if(!m.isMesh)return;m.castShadow=true;if(p.hide?.test(m.name))m.visible=false;if(/Spellbook_open/.test(m.name)){this.book=m;m.visible=false}});
   this.mix=new THREE.AnimationMixer(o);this.clips=Object.fromEntries(clips.map(a=>[a.name,a]));
   this.do('idle');this.mix.update(.01);o.updateMatrixWorld(true);
-  const all=top(o,()=>true);o.scale.setScalar(p.scale??p.height/(all.max.y-all.min.y));o.updateMatrixWorld(true);
+  const all=top(o,()=>true);this.span=all.getBoundingSphere(new THREE.Sphere());this.span.radius*=1.5;this.enclose();o.scale.setScalar(p.scale??p.height/(all.max.y-all.min.y));o.updateMatrixWorld(true);
   const bone=n=>o.getObjectByName(n);
   if(p.recolor)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material=repaint(m.material,p.recolor)});
   if(p.coat)o.traverse(m=>{if(m.isMesh&&m.material.map)m.material=fur(m.material,p.coat)});
@@ -56,7 +56,9 @@ class ModelPerformer{
   this.hold=bone('hold');
  }
  /** Переодевает гнома. Движение при этом не прерывается. */
- wear(outfit){dress(this.body,this.wardrobe.scene,this.p.model,outfit);setFace(this.body,this.move??{});setBack(this.body,this.move?.bare);if(this.hands)fold(this.body,this.hands)}
+ wear(outfit){dress(this.body,this.wardrobe.scene,this.p.model,outfit);setFace(this.body,this.move??{});setBack(this.body,this.move?.bare);if(this.hands)fold(this.body,this.hands);if(this.span)this.enclose()}
+ /** Даёт всем частям тела один шар, в котором персонаж помещается в любой позе. По нему three.js решает, видна ли часть. Сам он меряет каждую часть один раз, в первой позе, поэтому вблизи у спящего пропадали веки и брови. */
+ enclose(){this.body.traverse(m=>{if(m.isSkinnedMesh)m.boundingSphere=this.span})}
  /** Выполняет команду сцены. low — гном сидит на полу у своего куба. */
  do(cmd,low=false){if(this.cmd===cmd&&this.low===low)return;this.cmd=cmd;this.low=low;const m=this.p.moves[cmd];this.series=Array.isArray(m)?m:null;this.play(this.series?this.series[this.turn%this.series.length]:cmd)}
  play(cmd){const m=described(this.p.moves[cmd]),low=this.low&&m.seated,a=this.mix.clipAction(this.clips[low||m.clip]),fade=m.lies||this.lay?.6:low||this.sat?.4:.2;this.move=low&&m.seatedTools?{...m,tools:m.seatedTools}:m;this.sat=!!low;this.lay=!!m.lies;this.since=0;
