@@ -104,6 +104,15 @@ export function createLawSource({ startGit, hasRepository }: GitAccess) {
     return { isLaw, text: isTrouble(texts) ? unknown(texts) : (texts.get(path) ?? missing) };
   }
 
-  return { readTexts, readFile, stopAll: runs.stopAll };
+  /** Пути файлов коммита в названных местах проекта. */
+  async function listFiles(
+    { clone, commit }: LawCommit,
+    places: readonly string[],
+  ): Promise<string[] | GitTrouble> {
+    const trouble = await findRepositoryTrouble(clone);
+    return trouble ?? createGitRepository(runs, clone).listFiles(commit, places);
+  }
+
+  return { readTexts, readFile, readFiles, listFiles, stopAll: runs.stopAll };
 }
 export type LawSource = ReturnType<typeof createLawSource>;

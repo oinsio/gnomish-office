@@ -68,7 +68,7 @@ function FoldContent({ fold, folding, level }: FoldingProps & { fold: Fold; leve
 }
 
 /** Заголовок блока и под ним содержимое, если блок развёрнут. */
-function FoldView({ fold, folding, level }: FoldingProps & { fold: Fold; level: Level }) {
+export function FoldView({ fold, folding, level }: FoldingProps & { fold: Fold; level: Level }) {
   const lineId = useId();
   const Heading = level;
   const { id, title, line } = fold;

@@ -3,6 +3,8 @@ import { useEffect, useEffectEvent } from "react";
 /** Как браузер называет клавиши в `event.key`. */
 export const Key = {
   arrowDown: "ArrowDown",
+  arrowLeft: "ArrowLeft",
+  arrowRight: "ArrowRight",
   arrowUp: "ArrowUp",
   enter: "Enter",
   escape: "Escape",

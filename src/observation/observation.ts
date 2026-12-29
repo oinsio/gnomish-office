@@ -18,7 +18,15 @@ import { createFactoryWatch } from "./factory-details/factory-watch.ts";
 import { createExecutables, type ExecutablesSettings } from "./factory-executable/executables.ts";
 import { createGitStart, hasRepository } from "./git/git-run.ts";
 import type { HidingAnswer } from "./hiding-contract.ts";
-import type { LawFile, LawFileWish, LawStage, LawStageWish, OpenStage } from "./law-contract.ts";
+import type {
+  LawFile,
+  LawFileWish,
+  LawStage,
+  LawStageWish,
+  OpenStage,
+  SharedInstructions,
+  SharedInstructionsWish,
+} from "./law-contract.ts";
 import { createLawSource } from "./law-reading/law-source.ts";
 import { createLawStages, type LawStages } from "./law-reading/law-stages.ts";
 import { createOpenedStages, type OpenedStages } from "./law-reading/opened-stages.ts";
@@ -63,6 +71,8 @@ export type Observation = Omit<FactoryDiscovery, "subscribe" | "hide"> & {
   setCheckInterval: (seconds: unknown) => Promise<IntervalAnswer>;
   /** Читает файл, который человек открыл по ссылке из текста закона. */
   readLawFile: (wish: LawFileWish) => Promise<LawFile>;
+  /** Общие инструкции агентов из коммита закона. Приложение читает их только по этой просьбе. */
+  readSharedInstructions: (wish: SharedInstructionsWish) => Promise<SharedInstructions>;
   /** Читает этап из коммита, по которому идёт задача. */
   readLawStage: (wish: LawStageWish) => Promise<LawStage>;
   /** Останавливает исполняемые файлы и Git, которые ещё не ответили. */
@@ -261,6 +271,7 @@ export function createObservation(
       changeExecutable(factory, () => executables.choosePath(factory, typed)),
     refreshAwaiting,
     readLawFile: laws.readFile,
+    readSharedInstructions: laws.readShared,
     readLawStage: lawStages.read,
     setCheckInterval: pipelines.setCheckInterval,
     stopPrograms,

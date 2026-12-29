@@ -55,6 +55,7 @@ const silentRequests: OfficeRequests = {
   showLawSwitch: () => undefined,
   readLawFile: noAnswer,
   readLawStage: noAnswer,
+  readSharedInstructions: noAnswer,
   chooseClone: noAnswer,
   choosePath: noAnswer,
   hide: noAnswer,

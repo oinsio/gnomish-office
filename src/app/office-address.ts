@@ -22,6 +22,7 @@ export const ApiAddress = {
   openLawSwitch: `${apiRoot}open-law-switch`,
   lawFile: `${apiRoot}law-file`,
   lawStage: `${apiRoot}law-stage`,
+  sharedInstructions: `${apiRoot}shared-instructions`,
   factoryClone: `${apiRoot}factory-clone`,
   factoryExecutable: `${apiRoot}factory-executable`,
   hidden: `${apiRoot}hidden`,

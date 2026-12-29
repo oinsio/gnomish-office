@@ -11,12 +11,15 @@ type HallWindowProps = {
   underTitle: ReactNode;
   /** Что получает выбор с клавиатуры при открытии. Без этого его выбирает браузер. */
   focusFirst?: RefObject<HTMLElement | null>;
+  /** Вкладка, содержимым которой служит прокручиваемая часть окна. */
+  tab?: { id: string; panelId: string };
   children: ReactNode;
 };
 
 /** Окно поверх зала. Выбор с клавиатуры внутри держит и потом возвращает сам браузер. */
 export function HallWindowView(props: HallWindowProps) {
-  const { title, label, close, underTitle, focusFirst, children } = props;
+  const { title, label, close, underTitle, focusFirst, tab, children } = props;
+  const panel = tab && { role: "tabpanel", id: tab.panelId, "aria-labelledby": tab.id };
   const element = useRef<HTMLDialogElement>(null);
   const isPressedOutside = useRef(false);
   useEffect(() => {
@@ -69,7 +72,7 @@ export function HallWindowView(props: HallWindowProps) {
         </div>
         {/* Без выбора длинное содержимое не прокрутить клавишами. */}
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: прокручиваемой части нужен выбор */}
-        <div className="hall-window-content" tabIndex={0}>
+        <div className="hall-window-content" tabIndex={0} {...panel}>
           {children}
         </div>
       </div>

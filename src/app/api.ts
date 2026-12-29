@@ -7,6 +7,7 @@ import {
   lawFileWishSchema,
   lawStageWishSchema,
   openStageSchema,
+  sharedInstructionsWishSchema,
 } from "../observation/law-contract.ts";
 import type { Observation, OpenPage } from "../observation/observation.ts";
 import { openLawSwitchSchema } from "../observation/task-law-contract.ts";
@@ -138,6 +139,10 @@ const answers: Record<string, RequestHandler> = {
   [`${HttpMethod.post} ${ApiAddress.lawStage}`]: answerWish(
     lawStageWishSchema,
     ({ observation }, wish) => observation.readLawStage(wish),
+  ),
+  [`${HttpMethod.post} ${ApiAddress.sharedInstructions}`]: answerWish(
+    sharedInstructionsWishSchema,
+    ({ observation }, wish) => observation.readSharedInstructions(wish),
   ),
   [`${HttpMethod.post} ${ApiAddress.factoryClone}`]: answerWish(
     cloneWishSchema,

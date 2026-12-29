@@ -96,6 +96,27 @@ export function createSizeReading(ask: (input: string) => Promise<GitAnswer | Gi
   return { readSizes, findIds };
 }
 
+/** Знак, которым Git разделяет пути в ответе с ключом `-z`. */
+const pathEnd = "\0";
+
+/** Узнаёт, какие файлы лежат в коммите. Места поиска функция `ask` передаёт Git словами. */
+export function createFileListing(
+  ask: (commit: string, places: readonly string[]) => Promise<GitAnswer | GitTrouble>,
+) {
+  /** Пути файлов коммита, которые названы сами или лежат в названных папках на любой глубине. */
+  async function listFiles(
+    commit: string,
+    places: readonly string[],
+  ): Promise<string[] | GitTrouble> {
+    const answer = await ask(commit, places);
+    if (isTrouble(answer)) return answer;
+    if (answer.code !== 0) return describeRefusal(answer);
+    return decode(answer.output).split(pathEnd).filter(Boolean);
+  }
+
+  return { listFiles };
+}
+
 /** Читает объекты хранилища. Их имена функция `ask` передаёт на вход Git, по одному в строке. */
 export function createObjectReading(ask: (input: string) => Promise<GitAnswer | GitTrouble>) {
   /** Объекты хранилища по именам. Имени, по которому ничего нет, нет и в ответе. */

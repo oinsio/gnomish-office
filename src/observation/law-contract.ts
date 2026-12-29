@@ -71,6 +71,39 @@ export const lawFileSchema = z.object({
 });
 export type LawFile = z.infer<typeof lawFileSchema>;
 
+/** Коммит закона, общие инструкции которого человек хочет прочитать. */
+export const sharedInstructionsWishSchema = z.object({
+  factory: factorySchema,
+  commit: commitSchema,
+});
+export type SharedInstructionsWish = z.infer<typeof sharedInstructionsWishSchema>;
+
+const sharedFileSchema = z.object({
+  /** Путь от корня проекта. */
+  path: z.string(),
+  /** Текст без начала правила между строками `---`. */
+  text: lawTextSchema,
+  /** Файлы, при работе с которыми агент загружает условное правило. `null`, если файл загружается всегда. */
+  loadedWith: z.array(z.string()).nullable(),
+});
+export type SharedFile = z.infer<typeof sharedFileSchema>;
+
+/**
+ * Общие инструкции одного коммита: файлы, которые программа агента читает сама. В закон они
+ * не входят, но читаются из его коммита теми же правилами, что и файл по ссылке.
+ */
+export const sharedInstructionsSchema = z.discriminatedUnion("state", [
+  z.object({
+    state: z.literal(Knowledge.known),
+    /** Агенты, у которых в коммите есть файлы, и их файлы по порядку путей. */
+    agents: z.array(z.object({ agent: z.string(), files: z.array(sharedFileSchema) })),
+    /** Агенты, файлы которых приложение знает. Об остальных оно ничего не угадывает. */
+    knownAgents: z.array(z.string()),
+  }),
+  z.object({ state: z.literal(Knowledge.unknown), trouble: lawTroubleSchema }),
+]);
+export type SharedInstructions = z.infer<typeof sharedInstructionsSchema>;
+
 /** Этап, закон которого человек хочет прочитать из коммита задачи, а не из коммита конвейера. */
 export const lawStageWishSchema = z.object({
   factory: factorySchema,

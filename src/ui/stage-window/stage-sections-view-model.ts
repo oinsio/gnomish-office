@@ -34,7 +34,7 @@ export type Fold = {
 };
 
 /** Раздел или блок, в котором есть только названное. */
-const createFold = (id: string, title: string, content: Partial<Fold>): Fold => ({
+export const createFold = (id: string, title: string, content: Partial<Fold>): Fold => ({
   id,
   title,
   line: "",

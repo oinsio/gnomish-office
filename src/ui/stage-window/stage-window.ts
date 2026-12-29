@@ -10,6 +10,7 @@ import { nothingUnfolded, toggle, toggleEverything } from "./folding.ts";
 import { type LawStageAnswer, useLawStage } from "./law-stage.ts";
 import { useOpenedFiles } from "./opened-files.ts";
 import { listLawFiles, useStageTexts } from "./stage-texts.ts";
+import { useWindowTabs } from "./window-tabs.ts";
 import { useLawSwitch, type WorkshopTasks } from "./workshop-laws.ts";
 
 /** Этап, окно которого открыл человек. */
@@ -23,7 +24,10 @@ export type ChosenStage = {
   workshop?: WorkshopTasks;
   /** Задача, из карточки которой открыто окно. Окно открывается на законе её последнего подхода. */
   fromCard?: CardTask | undefined;
-  requests: Pick<OfficeRequests, "showStage" | "readLawFile" | "showLawSwitch" | "readLawStage">;
+  requests: Pick<
+    OfficeRequests,
+    "showStage" | "readLawFile" | "showLawSwitch" | "readLawStage" | "readSharedInstructions"
+  >;
 };
 
 const placeOf = (stage: string, { pipeline }: KnownPipeline) =>
@@ -68,6 +72,7 @@ export function useStageWindow({ factory, stage: name, known, ...settings }: Cho
   const shown = { factory, stage: name, commit, files: stage ? listLawFiles(stage) : [] };
   const findText = useStageTexts(shown, laws, requests.showStage);
   const files = useOpenedFiles(factory, commit, requests.readLawFile);
+  const tabs = useWindowTabs(factory, commit, requests.readSharedInstructions);
 
   /** Показывает закон строки. Без коммита это строка для новых задач с её последним коммитом. */
   function show(next: string | undefined) {
@@ -85,6 +90,7 @@ export function useStageWindow({ factory, stage: name, known, ...settings }: Cho
     stage,
     findText,
     files,
+    tabs,
     lawSwitch,
     /** Коммит выбранной строки задач и что приложение ответило о его этапе. */
     taskLaw: chosen === undefined ? undefined : { commit: chosen, answer: taskLaw },

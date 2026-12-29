@@ -20,6 +20,10 @@ import { createProjectPipelines, type ProjectPipelines } from "./project-pipelin
 import { textsIn } from "./quoted-texts.ts";
 import { type ReceivedMessages, recordMessages } from "./received-messages.ts";
 import { createSavedChoices, type SavedChoices } from "./saved-choices.ts";
+import {
+  createSharedInstructionsFacts,
+  type SharedInstructionsFacts,
+} from "./shared-instructions-facts.ts";
 import { createSite, type Site } from "./site.ts";
 import { createSnapshots, type Snapshots } from "./snapshots.ts";
 import { createStageWindow, type StageWindow } from "./stage-window.ts";
@@ -68,6 +72,8 @@ type World = {
   workshopPage: WorkshopPage;
   taskCard: TaskCard;
   stageWindow: StageWindow;
+  /** Общие инструкции, которые приложение прислало открытой вкладке. */
+  sharedFacts: SharedInstructionsFacts;
   /** Где на экране стоят кубы и лежат подписи открытого цеха. */
   hallPoints: HallPoints;
   localeChecks: LocaleChecks;
@@ -161,6 +167,7 @@ export const test = base.extend<World>({
     use(createWorkshopPage(page, { site, savedChoices, application })),
   taskCard: async ({ page }, use) => use(createTaskCard(page)),
   stageWindow: async ({ page }, use) => use(createStageWindow(page)),
+  sharedFacts: async ({ page }, use) => use(createSharedInstructionsFacts(page)),
   hallPoints: async ({ page, application, pipelineFacts }, use) =>
     use(createHallPoints(page, application, pipelineFacts)),
   localeChecks: async ({ application }, use) => use(createLocaleChecks(application.changes)),

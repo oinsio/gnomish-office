@@ -28,9 +28,11 @@ function createStages() {
     isLaw: true,
     text: text(path),
   }));
+  const listFiles = vi.fn<LawSource["listFiles"]>(async () => []);
+  const readFiles = vi.fn<LawSource["readFiles"]>(async () => new Map());
   const messages: StageLaws[] = [];
   const stages = createOpenedStages(
-    { readTexts, readFile: askFile, stopAll: async () => {} },
+    { readTexts, readFile: askFile, listFiles, readFiles, stopAll: async () => {} },
     (laws) => messages.push(laws),
   );
   stages.followFactories([
@@ -42,7 +44,15 @@ function createStages() {
     await Promise.resolve();
     await Promise.resolve();
   }
-  return { ...stages, readTexts, askFile, answerAll, last: () => messages.at(-1), messages };
+  return {
+    ...stages,
+    readTexts,
+    askFile,
+    listFiles,
+    answerAll,
+    last: () => messages.at(-1),
+    messages,
+  };
 }
 
 test("Пока Git читает, об этапе ничего не сказано, а потом пришли тексты", async () => {
@@ -115,4 +125,26 @@ test("Файл по ссылке читается из клона фабрики
   const { readFile, askFile } = createStages();
   await readFile({ factory: bakery, commit, path: "notes.md" });
   expect(askFile).toHaveBeenCalledWith({ clone: "/code/bakery", commit }, "notes.md");
+});
+
+// Scenario: observation/shared-instructions / Вкладка не открыта
+test("Общие инструкции читаются из клона названной фабрики и только по просьбе", async () => {
+  const { readShared, listFiles } = createStages();
+  expect(listFiles).not.toHaveBeenCalled();
+  const answer = await readShared({ factory: bakery, commit });
+  expect(listFiles).toHaveBeenCalledWith({ clone: "/code/bakery", commit }, expect.any(Array));
+  expect(answer).toEqual({ state: "known", knownAgents: ["claude", "codex"], agents: [] });
+});
+
+// Scenario: observation/shared-instructions / Git отказал при чтении общих инструкций
+test.each([
+  ["клон фабрики не выбран", weather],
+  ["такой фабрики приложение не знает", factory("unknown")],
+])("Общие инструкции неизвестны, и Git не запускается: %s", async (_case, asked) => {
+  const { readShared, listFiles } = createStages();
+  expect(await readShared({ factory: asked, commit })).toEqual({
+    state: "unknown",
+    trouble: { reason: "cloneNotChosen" },
+  });
+  expect(listFiles).not.toHaveBeenCalled();
 });

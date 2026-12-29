@@ -3,6 +3,7 @@ import type { GitTrouble } from "../git-contract.ts";
 import { PipelineTrouble } from "../pipeline-contract.ts";
 import { createHistoryReading } from "./branch-history.ts";
 import {
+  createFileListing,
   createObjectReading,
   createSizeReading,
   describeRefusal,
@@ -55,6 +56,17 @@ const wordsFor = {
     commit,
     "--not",
     base,
+  ],
+  /** Пути файлов коммита в названных местах. Пути Git пишет знак в знак и делит нулевым байтом. */
+  filesIn: (commit: string, places: readonly string[]) => [
+    "ls-tree",
+    "-r",
+    "-z",
+    "--name-only",
+    "--full-tree",
+    commit,
+    "--",
+    ...places,
   ],
   /** Записи клона о том, когда копия ветки переходила на новый коммит, от новой к старой. */
   movesOf: (branch: string) => [
@@ -141,6 +153,7 @@ export function createGitRepository({ run }: GitRuns, clone: string, reader = cl
       askRecords: (commit, base) => ask(wordsFor.recordsOf(commit, base)),
       askMoves: (branch) => (isPossibleBranch(branch) ? ask(wordsFor.movesOf(branch)) : undefined),
     }),
+    ...createFileListing((commit, places) => ask(wordsFor.filesIn(commit, places))),
     ...createObjectReading((input) => ask(wordsFor.objects(), input)),
     ...createSizeReading((input) => ask(wordsFor.headers(), input)),
   };

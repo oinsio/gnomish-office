@@ -27,7 +27,7 @@ type Surroundings = {
   startBoard: StartBoard;
   pipelines: PipelineWatch;
   documents: DocumentsWatch;
-  laws: OpenedStages;
+  laws: Pick<OpenedStages, "followFactories">;
   taskLaws: Pick<TaskLawsWatch, "followFactories">;
   lawStages: Pick<LawStages, "followFactories">;
   clock: Clock;

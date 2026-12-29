@@ -14,6 +14,8 @@ import type {
   LawStage,
   LawStageWish,
   OpenStage,
+  SharedInstructions,
+  SharedInstructionsWish,
 } from "../observation/law-contract.ts";
 import type { IntervalAnswer } from "../observation/pipeline-contract.ts";
 import type { OpenLawSwitch } from "../observation/task-law-contract.ts";
@@ -43,6 +45,8 @@ export type OfficeRequests = {
   readLawFile: (wish: LawFileWish) => Promise<LawFile | NoAnswer>;
   /** Просит этап из коммита, по которому идёт задача. */
   readLawStage: (wish: LawStageWish) => Promise<LawStage | NoAnswer>;
+  /** Просит общие инструкции агентов из коммита закона. Вкладка просит их, когда её открыли. */
+  readSharedInstructions: (wish: SharedInstructionsWish) => Promise<SharedInstructions | NoAnswer>;
   chooseClone: (factory: Factory, clone: string) => Promise<ExecutableChange | NoAnswer>;
   choosePath: (factory: Factory, path: string) => Promise<ExecutableChange | NoAnswer>;
   hide: (record: HiddenRecord) => Promise<HidingAnswer | NoAnswer>;

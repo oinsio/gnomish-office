@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { createSharedTab } from "./shared-tab.ts";
 import { createStageSections } from "./stage-sections.ts";
 
 const windowName = /^(Этап|Stage) \d+\. /;
@@ -35,6 +36,7 @@ export function createStageWindow(page: Page) {
 
   return {
     ...createStageSections(window),
+    ...createSharedTab(window),
     window,
     lawSwitch,
     lawRow,

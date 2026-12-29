@@ -8,7 +8,12 @@ import {
 } from "../../observation/contract.ts";
 import type { OpenTask } from "../../observation/documents-contract.ts";
 import { hidingAnswerSchema } from "../../observation/hiding-contract.ts";
-import { lawFileSchema, lawStageSchema, type OpenStage } from "../../observation/law-contract.ts";
+import {
+  lawFileSchema,
+  lawStageSchema,
+  type OpenStage,
+  sharedInstructionsSchema,
+} from "../../observation/law-contract.ts";
 import { intervalAnswerSchema } from "../../observation/pipeline-contract.ts";
 import type { OpenLawSwitch } from "../../observation/task-law-contract.ts";
 import type { ValueOf } from "../../shared/named-values.ts";
@@ -93,6 +98,10 @@ export const requests: Omit<OfficeRequests, OpenReports> = {
   setCheckInterval: (seconds) => send(intervalAnswerSchema, ApiAddress.checkInterval, { seconds }),
   readLawFile: (wish) =>
     send(lawFileSchema, ApiAddress.lawFile, wish, { limitMs: lawAnswerLimitMs }),
+  readSharedInstructions: (wish) =>
+    send(sharedInstructionsSchema, ApiAddress.sharedInstructions, wish, {
+      limitMs: lawAnswerLimitMs,
+    }),
   readLawStage: (wish) =>
     send(lawStageSchema, ApiAddress.lawStage, wish, { limitMs: lawAnswerLimitMs }),
   refreshAwaiting: (factory) => send(refreshAnswerSchema, ApiAddress.awaitingTasks, { factory }),

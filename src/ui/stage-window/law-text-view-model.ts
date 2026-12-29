@@ -39,7 +39,7 @@ function splitText(text: string, findLink: (path: string) => TextLink | undefine
 
 // Requirement: ui/stage-window / Текста закона нет
 /** Причина словами. Вторая строка говорит, что именно случилось с Git. */
-function describeTrouble(path: string, trouble: LawTrouble, t: TFunction): string[] {
+export function describeLawTrouble(path: string, trouble: LawTrouble, t: TFunction): string[] {
   switch (trouble.reason) {
     case LawTrouble.fileMissing:
     case LawTrouble.outsideLaw:
@@ -63,7 +63,7 @@ const explainAbsence = (
   text: Exclude<LawText, { state: typeof Knowledge.known }> | undefined,
   t: TFunction,
 ): LawTextModel => ({
-  notes: text ? describeTrouble(path, text.trouble, t) : [t("stageWindow.reading")],
+  notes: text ? describeLawTrouble(path, text.trouble, t) : [t("stageWindow.reading")],
 });
 
 // Requirement: ui/stage-window / Тексты закона не вредят странице
