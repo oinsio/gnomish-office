@@ -4,11 +4,11 @@
 /** Цвета стёкол и то, как они окрашивают глаз за собой. */
 const GLASS={clear:'#a9d3e2',blue:'#2fa9cc',green:'#58c050',violet:'#8f68e6',yellow:'#f4b636',red:'#ea5c44'};
 /** Из чего можно выбрать. goggles — где сидят очки, glass — цвет стёкол, iris — цвет глаз, back — что висит за спиной, off — снять. */
-export const WARDROBE={goggles:['eyes','head','off'],glass:Object.keys(GLASS),iris:['teal','blue','violet','green','hazel','amber','brown','grey'],shirt:['linen','wrap','plaid','work','knit','vest','navy'],apron:['medal','gear','pocket','denim','short','measure','valve','trim','off'],back:['tube','off'],gloves:['strap','bands'],boots:['brass','leather','fur','rubber','plated']};
-/** На чью фигуру сшита одежда гнома. Туловище у седого гнома такое же, как у деда, а у гнома с синей бородой такое же, как у зелёного, поэтому своя у них только посадка очков. */
-export const FIGURE={sage:'elder',jolly:'boy'};
+export const WARDROBE={goggles:['eyes','head','off'],glass:Object.keys(GLASS),iris:['teal','blue','violet','green','hazel','amber','brown','grey','mist'],shirt:['linen','wrap','plaid','work','knit','vest','navy'],apron:['medal','gear','pocket','denim','short','measure','valve','trim','off'],back:['tube','off'],gloves:['strap','bands'],boots:['brass','leather','fur','rubber','plated']};
+/** На чью фигуру сшита одежда гнома. Туловище у седого гнома такое же, как у деда, у гнома с синей бородой такое же, как у зелёного, а у золотистой гномки такое же, как у розовой, поэтому своя у них только посадка очков. */
+export const FIGURE={sage:'elder',jolly:'boy',blonde:'girl'};
 /** Где какой глаз и какое стекло на общих картинках. shut — закрытый глаз. Стёкла в верхнем ряду надеты на глаза, в нижнем подняты на лоб. */
-export const EYE_SHEET={cols:3,rows:3,cells:[...WARDROBE.iris,'shut']},GLASS_SHEET={cols:WARDROBE.glass.length,rows:2,cells:['eyes','head'].flatMap(p=>WARDROBE.glass.map(g=>`${p} ${g}`))};
+export const EYE_SHEET={cols:5,rows:2,cells:[...WARDROBE.iris,'shut']},GLASS_SHEET={cols:WARDROBE.glass.length,rows:2,cells:['eyes','head'].flatMap(p=>WARDROBE.glass.map(g=>`${p} ${g}`))};
 
 /** Какие сетки гардероба нужны гному kind в наряде outfit. */
 const chosen=(kind,{goggles,boots,apron,shirt,gloves,back})=>new RegExp(`^(Goggles-${goggles}-${kind}(-eye|-glass)?|Boots-${boots}|(Apron-${apron}|Back-${back}|Gloves-${gloves}|Shirt-${shirt})-${FIGURE[kind]??kind})$`);

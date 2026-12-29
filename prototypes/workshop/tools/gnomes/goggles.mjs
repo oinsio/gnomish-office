@@ -1,5 +1,5 @@
 // Очки. Оправа, ремень и пряжки вылеплены один раз, а посадка решает, где они сидят: на глазах или на лбу.
-import {clamp,mix,step,cut,sphere,box,disc,tube,grad,hit,Frame,V} from './sdf.mjs';import {brass,leather,over,stitch,thread,DARK} from './paint.mjs';import {NECK as O} from './figure.mjs';
+import {clamp,mix,step,cut,sphere,box,disc,tube,grad,hit,Frame,V} from './sdf.mjs';import {brass,leather,over,stitch,thread,DARK} from './paint.mjs';import {NECK as O,KINDS} from './figure.mjs';
 const {abs,min,max,sin,cos,sqrt,atan2,hypot,PI,floor}=Math;
 const STRAP=.95;
 /** Прямая лента, согнутая потом вокруг головы. Обычная сборка упростила бы её до двух треугольников, и она бы не согнулась. */
@@ -9,14 +9,14 @@ const around=(skull,level,off,from)=>{const n=80,C=[],S=[0];for(let i=0;i<=n;i++
  const at=u=>{const s=clamp(u)*S[n];let i=0;while(i<n-1&&S[i+1]<s)i++;const k=(s-S[i])/(S[i+1]-S[i]),p=V.mix(C[i],C[i+1],k),T=V.unit(V.sub(C[min(n,i+2)],C[max(0,i-1)])),g=grad(skull,...p,.004),N=V.unit(V.sub(g,V.mul(T,V.dot(g,T)))),U=V.cross(N,T);return {p,T,U,N}};
  return {at,C,size:S[n],place:(q,s=clamp(q[0]/STRAP))=>{const {p,U,N}=at(s);return V.add(p,V.add(V.mul(U,q[1]),V.mul(N,q[2])))},pin:s=>{const {p,T,U,N}=at(s);return q=>V.add(p,V.add(V.mul(T,q[0]),V.add(V.mul(U,q[1]),V.mul(N,q[2]+.0085))))}}};
 /** Две посадки очков на голову гнома. */
-export const seats=(kind,{skull,face,hairline,ear})=>{const girl=kind==='girl',k=girl?.89:1,top=(x,y,n,h)=>{n=V.unit(n);const s=hit(skull,V.add([x,O+y,.15],V.mul(n,.6)),V.mul(n,-1));return new Frame(V.add([s.ox,s.oy,s.oz],V.mul(n,h)),n)};
+export const seats=(kind,{skull,face,hairline,ear})=>{const {like,mane}=KINDS[kind],girl=(like??kind)==='girl',k=girl?.89:1,top=(x,y,n,h)=>{n=V.unit(n);const s=hit(skull,V.add([x,O+y,.15],V.mul(n,.6)),V.mul(n,-1));return new Frame(V.add([s.ox,s.oy,s.oz],V.mul(n,h)),n)};
  const make=(frame,level,off)=>{const rim=frame.out(.1*k,0,.004),strap=around(skull,level,off,atan2(rim[0],rim[2]+.03)),in0=frame.out(-.124*k,0,.034),n=V.unit([0,...frame.dir(0,0,1).slice(1)]);let bulge=.006;while(face(...V.add([0,in0[1],in0[2]],V.mul(n,bulge)))<.013)bulge+=.002;
   // Перемычка: короткая дуга между оправами, которая обходит переносицу.
   const bridge=q=>{const u=q[0]/.045,p=V.add([in0[0]*u,in0[1],in0[2]],V.mul(n,bulge*(1-u*u)+q[2]));return V.add(p,V.mul(V.cross(n,[1,0,0]),q[1]*k))};
   return {frame,k,strap,bridge,eye:q=>frame.out(q[0]*k,q[1]*k,q[2]*k)}};
  /** Ремень поднимается от оправы к виску ровно настолько, чтобы пройти над ухом, и дальше идёт на той же высоте. */
  const over=(frame,off)=>{for(let up=.05;;up+=.005){const level=z=>O+.262+up*step(.23,.02,z),s=around(skull,level,off,.9);if(up>.2||s.C.every((p,i)=>i%2||p[2]>.16||p[2]<-.3||[-.036,0,.036].every(v=>{const {p:q,U,N}=s.at(i/80);return [0,.02].every(w=>ear(...V.add(q,V.add(V.mul(U,v),V.mul(N,w))))>.006)})))return level}};
- const onHair=p=>mix(.015,.058,step(-.05,.06,hairline(...p))),onSkin=()=>.016;
+ const onHair=p=>mix(.015,.058,mane?step(.24,.17,p[2]):step(-.05,.06,hairline(...p))),onSkin=()=>.016;
  const put=(frame,off)=>make(frame,over(frame,off),off);
  return {eyes:girl?put(new Frame([.146,O+.247,.262],[.25,-.02,1]),onHair):put(new Frame([.158,O+.25,.27],[.24,-.03,1]),onSkin),
   head:girl?make(top(.143,.555,[.27,.44,.86],.062),z=>O+.55+.42*(z-.2),()=>.058):make(top(.158,.585,[.25,.42,.88],.066),z=>O+.575+.5*(z-.17),()=>.05)}};

@@ -69,6 +69,25 @@ const swing=(bones,clip,rest,loop)=>{const chain=bones.filter(b=>/^tail/.test(b.
   const bend=mix(9,26,step(.95,1.3,size(heavy)))*D;let R=H.r;off.forEach((o,i)=>{const q=between(unit(turn(R,o)),unit(sub(P[i+1],P[i]))),local=soften(qmul(conj(R),qmul(q,R)),bend);keys[i].push(...local);R=qmul(R,local)})}
  // Последний ключ равен первому, иначе хвост вздрагивает на стыке.
  const time=Float32Array.from({length:n+1},(_,i)=>i*dt);chain.forEach((b,i)=>{const v=keys[i];if(loop)for(let e=0;e<4;e++)v[n*4+e]=v[e];clip.tracks.push({name:b.name,path:'rotation',time,v:Float32Array.from(v),mode:'LINEAR'})})};
+// ─── Распущенные волосы ───
+/** Пряди распущенных волос: спереди и сзади, слева и справа. У каждой свои кости и свой путь: по этим точкам волосы гнутся. */
+export const locks=({front,back})=>[['fl',1,front],['fr',-1,front],['bl',1,back],['br',-1,back]].map(([id,s,path])=>({id,s,path:path.map(([x,y,z])=>[s*x,1.4+y,z])}));
+/** Какие кости ведут точку распущенных волос. Всё, что выше висящих прядей, держится за голову. Спереди и сзади волосы разделены ухом, а сзади левая половина плавно переходит в правую. */
+export const lockBones=(x,y,z,{front})=>{const top=1.4+front[0][1],long=front[0][1]-front[1][1],u=(top-y)/long,f=step(-.16,-.04,z),l=step(-.13,.13,x),w=[];const along=(id,k)=>{if(k<.002)return;const i=min(2,Math.floor(u)),e=u-i,near=e<.3?i-1:e>.7?i+1:i,s=e<.3?.5-e/.6:e>.7?(e-.7)/.6:0;const bone=j=>j<0?'head':`lock.${id}.${min(2,j)+1}`;w.push([bone(i),k*(1-s)],[bone(near),k*s])};
+ if(u<=-.3)return [['head',1]];if(u<0){const s=step(-.3,.3,u);const first=[['fl',f*l],['fr',f*(1-l)],['bl',(1-f)*l],['br',(1-f)*(1-l)]].map(([id,k])=>[`lock.${id}.1`,k*s]);return [['head',1-s],...first]}
+ along('fl',f*l);along('fr',f*(1-l));along('bl',(1-f)*l);along('br',(1-f)*(1-l));return w};
+/** Опускает пряди по весу и отводит их от тела и рук. Как и хвост, это цепочки на пружинах, только мягче: распущенные волосы висят отвесно, даже когда голова наклонена. */
+const drape=(bones,clip,bind,mane,loop)=>{const id=n=>bones.findIndex(b=>b.name===n),head=id('head'),chest=id('chest'),hips=id('hips'),T=length(clip),n=ceil(T*30),dt=T/n,sub_=4,h=dt/sub_,rounds=loop?3:1,FLOOR=.07,
+  limbs=['.l','.r'].flatMap(q=>[['upperarm'+q,'lowerarm'+q,.1,1,.14],['lowerarm'+q,'wrist'+q,0,1,.135],['hand'+q,'handslot'+q,-.2,1,.14]].map(([a,b,s,e,r])=>[id(a),id(b),s,e,r])),
+  chains=locks(mane).map(({id:name,path})=>({front:name[0]==='f',own:[1,2,3].map(i=>id(`lock.${name}.${i}`)),off:path.slice(1).map((p,i)=>sub(p,path[i])),base:sub(path[0],bind[head].t),keys:[[],[],[]],P:null,V:null}));
+ for(let k=0;k<=n*rounds;k++){const now=pose(bones,clip,loop?(k%n)*dt:k*dt),H=now[head],C=now[chest],B=now[hips],heavy=sub([0,-1,0],turn(H.r,[0,-1,0])),skull=add(H.t,turn(H.r,[0,.36,-.03]));
+  const solid=[[add(B.t,[0,0,0]),add(C.t,turn(C.r,[0,.13,-.01])),.235],...limbs.map(([a,b,s,e,r])=>{const p=now[a].t,v=sub(now[b].t,p);return [add(p,mul(v,s)),add(p,mul(v,e)),r]})],ahead=mul(turn(C.r,[0,0,1]),.12);
+  // Передняя прядь соскальзывает с поднятого плеча вперёд, а не наматывается на шею.
+  const free=(q,front)=>{let d=sub(q,skull),l=size(d);if(l<.35)q=add(skull,mul(d,.35/l));for(const [i,[a,b,r]] of solid.entries()){const v=sub(b,a),t=clamp(dot(sub(q,a),v)/dot(v,v),0,1),c=add(a,mul(v,t));d=sub(q,c);l=size(d);if(l>=r)continue;if(front&&i%3===1){d=add(d,ahead);l=size(d)}q=add(c,mul(d,r/(l||1)))}if(q[1]<FLOOR)q=[q[0],FLOOR,q[2]];return q};
+  for(const c of chains){const base=add(H.t,turn(H.r,c.base));if(!c.P){c.P=[base];c.off.forEach((o,i)=>c.P.push(add(c.P[i],turn(H.r,o))));c.V=c.P.map(()=>[0,0,0])}
+   for(let s=0;s<(k?sub_:sub_*40);s++){c.P[0]=base;for(let i=1;i<c.P.length;i++){const L=size(c.off[i-1]),goal=add(c.P[i-1],turn(H.r,c.off[i-1])),f=add(mul(sub(goal,c.P[i]),[80,48,34][i-1]),mul(heavy,10));c.V[i]=mul(add(c.V[i],mul(f,h)),Math.exp(-8*h));const old=c.P[i];let q=add(old,mul(c.V[i],h));for(let e=0;e<2;e++){q=free(q,c.front);q=add(c.P[i-1],mul(unit(sub(q,c.P[i-1])),L))}c.V[i]=mul(sub(q,old),1/h);const v=size(c.V[i]);if(v>6)c.V[i]=mul(c.V[i],6/v);c.P[i]=q}}
+   if(k<n*(rounds-1))continue;let R=H.r;c.off.forEach((o,i)=>{const q=between(unit(turn(R,o)),unit(sub(c.P[i+1],c.P[i]))),local=soften(qmul(conj(R),qmul(q,R)),mix(34,46,step(.6,1.3,size(heavy)))*D);c.keys[i].push(...local);R=qmul(R,local)})}}
+ const time=Float32Array.from({length:n+1},(_,i)=>i*dt);for(const c of chains)c.own.forEach((b,i)=>{const v=c.keys[i];if(loop)for(let e=0;e<4;e++)v[n*4+e]=v[e];clip.tracks.push({name:bones[b].name,path:'rotation',time,v:Float32Array.from(v),mode:'LINEAR'})})};
 // ─── Борода ───
 const LOBES=['beard.l','beard.m','beard.r'];
 /** Какие кости ведут точку бороды. Она растёт из подбородка, а кончиками лежит на груди, поэтому не крутится вместе с головой. Низ поделён на левую, среднюю и правую пряди.
@@ -93,5 +112,6 @@ const comb=(bones,clip,bind,G,loop)=>{const id=n=>bones.findIndex(b=>b.name===n)
 export const adapt=({bones,clips},G)=>{const hips=bones.findIndex(b=>b.name==='hips'),head=bones.findIndex(b=>b.name==='head'),none=[0,0,0,1];let bind=pose(bones);
  for(const [side,s] of [['l',1],['r',-1]])bones.push({name:'apron.'+side,parent:hips,t:sub([s*HEM[0],HEM[1],HEM[2]],bind[hips].t),r:none});
  if(G?.tail)G.tail.slice(0,-1).forEach((p,i)=>bones.push({name:'tail.'+(i+1),parent:i?bones.length-1:head,t:sub(p,i?G.tail[i-1]:bind[head].t),r:none}));
+ if(G?.mane)for(const {id,path} of locks(G.mane))path.slice(0,-1).forEach((p,i)=>bones.push({name:`lock.${id}.${i+1}`,parent:i?bones.length-1:head,t:sub(p,i?path[i-1]:bind[head].t),r:none}));
  if(G?.beard)for(const name of LOBES)bones.push({name,parent:bones.findIndex(b=>b.name==='chest'),t:[0,0,0],r:none});
- bind=pose(bones);for(const c of clips){part(bones,c,bind);apron(bones,c,bind,G);if(G.beard)comb(bones,c,bind,G,!c.once);if(G.tail)swing(bones,c,{end:sub(G.tail.at(-1),G.tail.at(-2))},!c.once)}return {bones,clips}};
+ bind=pose(bones);for(const c of clips){part(bones,c,bind);apron(bones,c,bind,G);if(G.beard)comb(bones,c,bind,G,!c.once);if(G.mane)drape(bones,c,bind,G.mane,!c.once);if(G.tail)swing(bones,c,{end:sub(G.tail.at(-1),G.tail.at(-2))},!c.once)}return {bones,clips}};

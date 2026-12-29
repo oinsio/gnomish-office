@@ -1,5 +1,5 @@
 // Волосы, брови, борода и усы. Каждая прядь — изогнутый лист: у корня узкий, посередине широкий, на конце острый.
-import {V,mix,step,clamp,noise,random,hit,curve} from './sdf.mjs';import {NECK as O,KINDS,tailLine} from './figure.mjs';import {comb} from './beards.mjs';import {press} from './goggles.mjs';
+import {V,mix,step,clamp,noise,random,hit,curve} from './sdf.mjs';import {NECK as O,KINDS,LOOK,tailLine} from './figure.mjs';import {mane} from './mane.mjs';import {comb} from './beards.mjs';import {press} from './goggles.mjs';
 const {sin,cos,PI,abs,min,max,sqrt}=Math,D=PI/180;
 /** Причёски гномов. Числа говорят, во сколько раз прядь длиннее, шире и пышнее обычного и насколько сильнее отлетает её кончик. lift поднимает кончики вверх, как язычки пламени, side уводит чёлку вбок, root — ширина пряди у корня, tip — насколько прядь остаётся широкой к кончику, wisps — сколько тонких прядок рвут край, nape — на сколько длиннее волосы на затылке. */
 const STYLE={boy:{},elder:{old:true},sage:{old:true,long:1.1,puff:.95,flick:.55,wide:1,root:.34,nape:.1},jolly:{long:.84,puff:1.15,flick:.9,rise:.8,lift:.02,side:.27,wide:1.3,curl:1.6,root:.42,wisps:.22,tip:2.5}};
@@ -7,7 +7,7 @@ const leaf=t=>t<.38?mix(.5,1,Math.sin(t/.38*PI/2)):Math.pow(max(0,1-((t-.38)/.62
 /** Подложка волос: полосы идут от корней вверх, а цвет берётся из той же текстуры, что у прядей, поэтому перекрашивается вместе с ними. */
 export const under=(M,m,H,glow=.56)=>{const V0=M.P.length/3;for(let i=0;i<m.P.length/3;i++){const x=m.P[i*3],y=m.P[i*3+1],z=m.P[i*3+2],a=Math.atan2(x,z+.05);M.P.push(x,y,z);M.N.push(m.N[i*3],m.N[i*3+1],m.N[i*3+2]);M.uv.push((1.5+.42*sin(a*11+y*3))/4,.08+.36*clamp((y-H[1]+.2)/.9));M.C.push(glow,glow,glow,1);M.T.push(-1)}for(const f of m.F)M.F.push(V0+f)};
 /** Причёска. Пряди, которым мешают очки, лежат в отдельных сетках: имя сетки говорит, при какой посадке очков её показывать (off, eyes, head). */
-export const hair=(kind,head,seats)=>{const R=random({boy:11,girl:23,elder:37,sage:53,jolly:71}[kind]),bags={},bag=name=>bags[name]??={P:[],N:[],uv:[],C:[],F:[],T:[]},r=(a,b)=>a+(b-a)*R(),squeeze={eyes:press(seats.eyes,head.skull),head:press(seats.head,head.skull)};
+export const hair=(kind,head,seats)=>{const R=random({boy:11,girl:23,blonde:97,elder:37,sage:53,jolly:71}[kind]),G=KINDS[kind],lady=(G.like??kind)==='girl',{brow}={...LOOK,...G.look},bags={},bag=name=>bags[name]??={P:[],N:[],uv:[],C:[],F:[],T:[]},r=(a,b)=>a+(b-a)*R(),squeeze={eyes:press(seats.eyes,head.skull),head:press(seats.head,head.skull)};
  /** Добавляет прядь: path(t) — ось, normal(p) — куда смотрит лицевая сторона, w и h — полуширина и толщина, white — белая ли она. */
  const lock=(path,normal,w,h,o={})=>{const strip=Math.floor(R()*4),flip=R()<.5,tone=(o.shade??1)*r(.84,1.1),draw=(name,p)=>strand(bag(name),p,normal,w,h,strip,flip,tone,o);if(o.fixed)return draw('',path);
   const moved=k=>{for(let i=0;i<=10;i++){const p=path(i/10),q=squeeze[k](p);if(Math.hypot(...V.sub(p,q))>.004)return true}return false},hit=['eyes','head'].filter(moved),free=['off','eyes','head'].filter(k=>!hit.includes(k));
@@ -26,7 +26,8 @@ export const hair=(kind,head,seats)=>{const R=random({boy:11,girl:23,elder:37,sa
  const swept=(d0,len,puff,flick,curl,wave)=>{const L=Math.acos(clamp(V.dot(d0,BACK),-1,1)),W=V.unit(V.cross(d0,BACK));return t=>{const d=slerp(d0,BACK,min(.97,len*t/L)),R0=radius(d);return V.add(V.add(H,V.mul(d,R0+.018+puff*(1-max(0,1-t)**2.2)+flick*t**3.2)),V.add(V.mul(W,curl*t**2.6+wave*sin(PI*min(1,t*1.15))),[0,abs(d[0])*.09*t**3,0]))}};
  const roots=s=>{for(let f=20;f<150;f+=1){const d=dir(f*D,s),p=V.add(H,V.mul(d,radius(d)));if(head.hairline(...p)>0)return f*D}return null};
  const lean=t=>t<.35?mix(.45,1,sin(t/.35*PI/2)):Math.pow(max(0,1-((t-.35)/.65)**1.3),1.1);
- if(kind!=='girl'){const {old=false,long=1,puff:lush=1,flick=1,rise:high=1,wide=1,curl:hook=1,lift=0,side:drift=0,root:thin=.78,wisps=.75,tip=1.75,nape=0}=STYLE[kind],rows=[0,9,19,30,42,55,69,84,100],full=t=>t<.2?mix(thin,1,sin(t/.2*PI/2)):Math.pow(max(0,1-((t-.2)/.8)**tip),.95);
+ if(G.mane)mane({lock,r,H,radius});
+ else if(!G.tail){const {old=false,long=1,puff:lush=1,flick=1,rise:high=1,wide=1,curl:hook=1,lift=0,side:drift=0,root:thin=.78,wisps=.75,tip=1.75,nape=0}=STYLE[kind],rows=[0,9,19,30,42,55,69,84,100],full=t=>t<.2?mix(thin,1,sin(t/.2*PI/2)):Math.pow(max(0,1-((t-.2)/.8)**tip),.95);
   rows.forEach((off,k)=>{const count=[17,17,16,16,15,14,12,10,8][k];for(let i=0;i<count;i++){const s=((i+(k%2?.5:0)+.5*(1-1/count))/count*2-1)*(k<1?108:140)*D+r(-4,4)*D;if(abs(s)>140*D)continue;const f=roots(s);if(f===null)continue;const f0=f+(off+r(-3,3))*D-(k?0:.045);if(f0>150*D)continue;const up=clamp(cos(s)*.8+.25),d0=dir(f0,s),side=Math.sign(s||1);
     // Там, где торчит ухо, прядей нет: на рисунках ухо лежит поверх волос.
     const q0=V.add(H,V.mul(d0,radius(d0)));if(abs(q0[0])>.2&&q0[1]<O+.35&&q0[2]>-.16)continue;
@@ -65,10 +66,10 @@ export const hair=(kind,head,seats)=>{const R=random({boy:11,girl:23,elder:37,sa
   for(let i=0;i<26;i++){const s=r(-2.1,2.1),f=roots(s);if(f===null)continue;const d=dir(f+r(.02,.7),s),p0=V.add(H,V.mul(d,radius(d)+.05)),n=out(p0),T=V.unit(V.sub(Bd,V.mul(n,V.dot(Bd,n))));wisp(p0,V.unit(V.add(T,V.add(V.mul(n,r(.25,.6)),[r(-.4,.4),0,0]))),n,r(.09,.18),r(.03,.1),r(.004,.008))}
  }
  // ─── Брови ───
- {const w=kind==='girl'?.0185:kind==='elder'?.036:kind==='sage'?.042:.033,Y=kind==='girl'?.386:.428,on=(x,y)=>{const f=hit(head.face,[x,O+y,.8],[0,0,-1]);return [f.out(0,0,kind==='girl'?.016:.006),f.dir(0,0,1)]};
-  for(const s of [-1,1]){const lift=s>0?.012:-.004,line=t=>[mix(kind==='girl'?.05:.052,kind==='girl'?.25:.245,t),Y+lift*(kind==='girl'?.5:1)-(kind==='girl'?0:(kind==='sage'?.05:.03)*max(0,1-t*2.6))+(kind==='girl'?.036:.038)*sin(PI*min(1,t*.95+(kind==='girl'?.04:.12)))-(kind==='girl'?.022:.032)*t],n0=on(s*.14,Y+.02)[1],pt=t=>{const [x,y]=line(t);return on(s*x,y)[0]};
-   lock(pt,()=>n0,w,kind==='girl'?.013:.026,{n:12,fixed:true,root:.9,shade:kind==='girl'?.5:kind==='sage'?1:.8,shape:t=>t<.1?mix(.6,1,t/.1):Math.pow(max(0,1-((t-.1)/.9)**1.7),.8)});
-   if(kind!=='girl')for(let i=0;i<16;i++){const t0=r(.02,.8),p0=pt(t0),up=i%4?1:-1,q=line(t0),q2=line(min(1,t0+.1)),al=V.unit([s*(q2[0]-q[0]),q2[1]-q[1],0]),L=(kind==='elder'?.07:.05)*r(.7,1.2)*mix(1,.8,t0),d=V.unit(V.add(al,[0,up*r(.35,.75),-.15*t0])),p=V.add(p0,[0,up*w*.3*(1-t0*.6),.004]);lock(t=>V.add(p,V.add(V.mul(d,L*t),V.mul(n0,.006*sin(PI*t)-.02*t*t*t0))),()=>n0,w*r(.22,.36),.009,{n:6,fixed:true,root:.95,shade:r(.72,.98)*(kind==='sage'?1.15:1),shape:lean})}}}
+ {const w=lady?brow.w:kind==='elder'?.036:kind==='sage'?.042:.033,Y=lady?brow.y:.428,on=(x,y)=>{const f=hit(head.face,[x,O+y,.8],[0,0,-1]);return [f.out(0,0,lady?.016:.006),f.dir(0,0,1)]};
+  for(const s of [-1,1]){const lift=s>0?.012:-.004,line=t=>[mix(lady?brow.from:.052,lady?brow.to:.245,t),Y+lift*(lady?.5:1)-(lady?0:(kind==='sage'?.05:.03)*max(0,1-t*2.6))+(lady?brow.arch:.038)*sin(PI*min(1,t*.95+(lady?.04:.12)))-(lady?brow.fall:.032)*t],n0=on(s*.14,Y+.02)[1],pt=t=>{const [x,y]=line(t);return on(s*x,y)[0]};
+   lock(pt,()=>n0,w,lady?.013:.026,{n:12,fixed:true,root:.9,shade:lady?brow.shade:kind==='sage'?1:.8,shape:t=>t<.1?mix(.6,1,t/.1):Math.pow(max(0,1-((t-.1)/.9)**1.7),.8)});
+   if(!lady)for(let i=0;i<16;i++){const t0=r(.02,.8),p0=pt(t0),up=i%4?1:-1,q=line(t0),q2=line(min(1,t0+.1)),al=V.unit([s*(q2[0]-q[0]),q2[1]-q[1],0]),L=(kind==='elder'?.07:.05)*r(.7,1.2)*mix(1,.8,t0),d=V.unit(V.add(al,[0,up*r(.35,.75),-.15*t0])),p=V.add(p0,[0,up*w*.3*(1-t0*.6),.004]);lock(t=>V.add(p,V.add(V.mul(d,L*t),V.mul(n0,.006*sin(PI*t)-.02*t*t*t0))),()=>n0,w*r(.22,.36),.009,{n:6,fixed:true,root:.95,shade:r(.72,.98)*(kind==='sage'?1.15:1),shape:lean})}}}
  if(kind==='elder'){const c=[0,O+.1,.0],surf=(a,y)=>hit(head.beard,[sin(a)*.8,O+y,cos(a)*.8],[-sin(a),0,-cos(a)]);
   /** Книзу борода сужается клином и ложится на грудь: так она проходит между руками. */
   const wedge=([x,y,z])=>{const t=step(O+.12,O-.2,y),wide=mix(.34,.12,clamp((O+.1-y)/.36)),X=x/(1+(x/wide)**4)**.25,front=mix(.23,.34,step(O-.12,O-.36,y))-1.4*X*X;return [X,y,z+t*max(0,front-z)]};

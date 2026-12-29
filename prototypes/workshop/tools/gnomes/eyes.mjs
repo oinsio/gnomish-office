@@ -4,7 +4,7 @@ const {sin,cos,PI,sqrt,atan2,abs,max}=Math,hex=s=>[1,3,5].map(i=>parseInt(s.slic
 /** Краски стёкол: глубина у оправы, толща и свечение, а в конце плотность. */
 const GLASS={clear:['#0c2733','#5f9fb4','#b4f0ff',.62],blue:['#031a26','#0f7896','#22e4fa',1],green:['#061d08','#27802c','#86f24e',1],violet:['#120830','#5238aa','#a07cff',1],yellow:['#2c1602','#b87410','#ffd23c',1],red:['#2a0504','#a82a1c','#ff6e46',1]};
 /** Краски радужек: тёмный край, середина и светлый низ. Имена те же, что в dress.js. */
-const IRIS={teal:['#03242e','#0c6a70','#4fd6c0'],blue:['#041048','#1146c4','#62aaff'],violet:['#1c0640','#5a22a8','#b98cff'],green:['#08240a','#2c7a24','#9ade5a'],hazel:['#160d03','#4c360f','#94722c'],amber:['#3a1602','#a8560c','#ffc04a'],grey:['#141c26','#4e6070','#b4c6d2'],brown:['#140804','#4a2412','#96582a']};
+const IRIS={teal:['#03242e','#0c6a70','#4fd6c0'],blue:['#041048','#1146c4','#62aaff'],violet:['#1c0640','#5a22a8','#b98cff'],green:['#08240a','#2c7a24','#9ade5a'],hazel:['#160d03','#4c360f','#94722c'],amber:['#3a1602','#a8560c','#ffc04a'],grey:['#141c26','#4e6070','#b4c6d2'],brown:['#140804','#4a2412','#96582a'],mist:['#171d18','#5d6c5c','#bccab2']};
 /** Выпуклый кружок внутри оправы. shade(u,v) даёт тень для точки кружка. */
 export const lens=(frame,z,r,bulge,shade)=>{const M={P:[],N:[],uv:[],F:[],...shade&&{C:[]}},rings=shade?16:6,n=shade?48:28;for(const s of [1,-1])for(let i=0;i<=rings;i++)for(let j=0;j<=n;j++){const q=i/rings,a=j/n*PI*2,u=cos(a)*q,v=sin(a)*q,p=frame.out(u*r,v*r,z+bulge*(1-q*q)),m=V.unit(frame.dir(u*2*bulge/r,v*2*bulge/r,1));M.P.push(s*p[0],p[1],p[2]);M.N.push(s*m[0],m[1],m[2]);if(shade)M.C.push(...shade(s*u,v),1);
   // Рисунок не отражаем, чтобы блики на обоих глазах были с одной стороны.
