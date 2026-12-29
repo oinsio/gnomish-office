@@ -110,19 +110,18 @@ function findStageWithLaw(known: HallKnowledge, { stages }: Pipeline): string | 
 // Requirement: ui/task-card / Открытая карточка обновляется
 export function useTaskCard(settings: TaskCardSettings): TaskCardModel {
   const { taskNumber, shownTasks, factory, pipeline, clock, close } = settings;
-  const shared = useWording(clock);
-  const { t } = shared;
+  const pageWording = useWording(clock);
+  const { t } = pageWording;
   const known = useLastKnown(shownTasks && findInHall(taskNumber, shownTasks, settings, factory));
   const taskId = known?.task.taskId;
   useDocumentsReading(factory, taskId, settings.requests.showTask);
   const documents = useKnownDocuments(settings.documents, factory, taskId);
   const tellTime = (moment: string) =>
     describeExactMoment(Temporal.Instant.from(moment), clock.timeZone());
-  const tellDay = (moment: string) => describeDay(Temporal.Instant.from(moment), shared);
+  const tellDay = (moment: string) => describeDay(Temporal.Instant.from(moment), pageWording);
   const wording = { t, pipeline, tellTime, tellDay };
   const isWaiting = known?.position === Position.waiting;
   const stage = known && findStageWithLaw(known, pipeline);
-  const { taskId: cardTaskId } = known?.task ?? {};
   return {
     title: t("taskCard.title", { number: taskNumber }),
     name: documents.record?.title ?? (isWaiting ? known.title : undefined),
@@ -130,10 +129,10 @@ export function useTaskCard(settings: TaskCardSettings): TaskCardModel {
     tracker: known && describeLink(known.task.taskId, t),
     facts: known ? describeFacts(known, wording) : [],
     stageLaw:
-      stage && cardTaskId
+      stage && taskId
         ? {
             text: t("taskCard.stageLaw"),
-            act: () => settings.openStageLaw(stage, { taskId: cardTaskId, taskNumber }),
+            act: () => settings.openStageLaw(stage, { taskId, taskNumber }),
             isFocusWanted: settings.isBackFromStage,
           }
         : undefined,

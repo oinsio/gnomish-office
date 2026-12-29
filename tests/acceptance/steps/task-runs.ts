@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import type { LawCommitName } from "../law-branch-past.ts";
 import { lawTroubleNames } from "../law-timeline.ts";
 import { Given, Then } from "../scenario-test.ts";
+import { expectShortCommit } from "../short-commit.ts";
 import type { TaskLawFacts } from "../task-law-facts.ts";
 
 /** Какой по счёту подход называет сценарий. */
@@ -75,7 +76,6 @@ Then(
   async ({ taskCard, pipelineFacts }, words: string, length: number, project: string) => {
     const { commit } = await pipelineFacts.known(project);
     const line = taskCard.card.locator("p").filter({ hasText: words });
-    await expect(line).toContainText(commit.slice(0, length));
-    await expect(line).not.toContainText(commit.slice(0, length + 1));
+    await expectShortCommit(line, commit, length);
   },
 );

@@ -6,12 +6,11 @@ import type { TaskTip } from "../task-documents/documents-source.ts";
 import type { OpenLawSwitch, TaskLaws } from "../task-law-contract.ts";
 import {
   createFollowedLaws,
-  documentsUnread,
   type FactoryWork,
   type FollowedLaw,
   type WatchedFactory,
 } from "./followed-laws.ts";
-import type { TaskLawSource } from "./task-law-source.ts";
+import { documentsUnread, type TaskLawSource } from "./task-law-source.ts";
 
 type Surroundings = {
   source: TaskLawSource;

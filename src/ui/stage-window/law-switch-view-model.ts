@@ -1,6 +1,7 @@
 import { Knowledge } from "../../observation/contract.ts";
 import { LawStageTrouble } from "../../observation/law-contract.ts";
 import { describeCommit, shortCommit, type Wording } from "../wording.ts";
+import { findKnownStage } from "./law-stage.ts";
 import type { LawRow, LawSwitch } from "./law-switch.ts";
 import type { useStageWindow } from "./stage-window.ts";
 
@@ -86,12 +87,8 @@ function describeInstead(taskLaw: Window["taskLaw"], stage: string, { t }: Wordi
 }
 
 // Requirement: ui/stage-window / Этап такой же, как в законе для новых задач
-const isSameStage = (taskLaw: Window["taskLaw"]) => {
-  const answer = taskLaw?.answer;
-  return answer !== undefined && "state" in answer && answer.state === Knowledge.known
-    ? answer.isSame
-    : false;
-};
+const isSameStage = (taskLaw: Window["taskLaw"]) =>
+  findKnownStage(taskLaw?.answer)?.isSame ?? false;
 
 // Requirement: ui/stage-window / Ждущая задача и неизвестный закон
 // Requirement: ui/stage-window / Переключателя нет, когда закон один

@@ -1,7 +1,7 @@
 import { type Factory, type FactoryExecutable, Knowledge } from "../contract.ts";
 import { type TaskInClone, taskKey } from "../task-documents/documents-source.ts";
-import { type TaskLaw, type TaskLaws, TaskLawTrouble } from "../task-law-contract.ts";
-import type { DatedCommit, TaskLawSource } from "./task-law-source.ts";
+import type { TaskLaw, TaskLaws } from "../task-law-contract.ts";
+import { type DatedCommit, documentsUnread, type TaskLawSource } from "./task-law-source.ts";
 
 /** Фабрика, её клон и задачи, которые она ведёт. `null`, если задачи неизвестны. */
 export type FactoryWork = {
@@ -21,11 +21,6 @@ export type FollowedLaw = {
   law: TaskLaw | undefined;
   /** Коммит ветки задачи, по которому закон уже узнан и больше не изменится. */
   settledTip: string | undefined;
-};
-
-export const documentsUnread: TaskLaw = {
-  state: Knowledge.unknown,
-  reason: TaskLawTrouble.documentsUnread,
 };
 
 const knownCommits = (laws: readonly (TaskLaw | undefined)[]) => [

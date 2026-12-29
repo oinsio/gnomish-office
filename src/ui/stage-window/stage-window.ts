@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type Factory, Knowledge } from "../../observation/contract.ts";
+import type { Factory } from "../../observation/contract.ts";
 import type { StageLaws } from "../../observation/law-contract.ts";
 import type { Stage } from "../../workshop/pipeline.ts";
 import type { CardTask } from "../hall-window/opened-window.ts";
@@ -7,7 +7,7 @@ import type { OfficeRequests } from "../office-requests.ts";
 import type { KnownPipeline } from "../workshop/workshop-obstacle.ts";
 import { keepChoice, useChosenRow } from "./chosen-row.ts";
 import { nothingUnfolded, toggle, toggleEverything } from "./folding.ts";
-import { type LawStageAnswer, useLawStage } from "./law-stage.ts";
+import { findKnownStage, type LawStageAnswer, useLawStage } from "./law-stage.ts";
 import { useOpenedFiles } from "./opened-files.ts";
 import { listLawFiles, useStageTexts } from "./stage-texts.ts";
 import { useWindowTabs } from "./window-tabs.ts";
@@ -35,9 +35,7 @@ const placeOf = (stage: string, { pipeline }: KnownPipeline) =>
 
 /** Этап из ответа приложения. Его нет, пока ответа нет, при отказе и когда этапа в коммите нет. */
 const stageIn = (answer: LawStageAnswer): Stage | undefined =>
-  answer && "state" in answer && answer.state === Knowledge.known
-    ? (answer.stage ?? undefined)
-    : undefined;
+  findKnownStage(answer)?.stage ?? undefined;
 
 // Requirement: ui/stage-window / Разделы свёрнуты и разворачиваются
 // Requirement: ui/stage-window / Окно помнит развёрнутое

@@ -7,8 +7,15 @@ import { fold, inWindow, lawWith, openStage } from "../../../tests/fixtures/open
 import { inWork } from "../../../tests/fixtures/open-workshop.tsx";
 import { plainStage } from "../../../tests/fixtures/plain-stage.ts";
 import { awaitingOf, knownTasks } from "../../../tests/fixtures/show-office.tsx";
+import {
+  current,
+  goesBy,
+  lawsOf,
+  oldest,
+  previous,
+  type ToldLaw,
+} from "../../../tests/fixtures/task-laws.ts";
 import type { LawStage, LawText } from "../../observation/law-contract.ts";
-import type { TaskLaws } from "../../observation/task-law-contract.ts";
 import type { Stage } from "../../workshop/pipeline.ts";
 import type { OfficeRequests } from "../office-requests.ts";
 
@@ -18,28 +25,8 @@ afterEach(() => {
   history.replaceState(null, "", "/");
 });
 
-const current = "3bb10ebb00000000000000000000000000000000";
 const next = "4cc20fcc00000000000000000000000000000000";
-const previous = "b1a2c3d400000000000000000000000000000000";
-const oldest = "c9d8e7f600000000000000000000000000000000";
 const bakery = factory("bakery");
-
-type ToldLaw = TaskLaws[number]["tasks"][number]["law"];
-const goesBy = (commit: string): ToldLaw => ({ state: "known", commit });
-/** Что приложение узнало о законах задач фабрики `bakery`. */
-const lawsOf = (laws: Record<string, ToldLaw>): TaskLaws => [
-  {
-    factory: bakery,
-    tasks: Object.entries(laws).map(([taskNumber, law]) => ({
-      taskId: `github:anna/bakery#${taskNumber}`,
-      law,
-    })),
-    commits: [
-      { commit: previous, committedAt: "2026-01-10T10:00:00Z" },
-      { commit: oldest, committedAt: "2026-01-05T10:00:00Z" },
-    ],
-  },
-];
 
 const stageFrom = (stage: Partial<Stage>, isSame = false): LawStage => ({
   state: "known",

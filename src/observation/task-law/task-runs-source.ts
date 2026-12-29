@@ -5,14 +5,8 @@ import { createGitRuns, type StartGit } from "../git/git-run.ts";
 import { isTrouble } from "../git/git-trouble.ts";
 import { type TaskInClone, type TaskTip, taskKey } from "../task-documents/documents-source.ts";
 import type { TaskLaw } from "../task-law-contract.ts";
-import {
-  followsBranch,
-  isBrokenDocument,
-  nothingMoved,
-  readBase,
-  readBaseBranch,
-} from "./base-branch.ts";
-import { isResumed, listRuns } from "./task-runs.ts";
+import { isBrokenDocument, readBase, readMovedBranch } from "./base-branch.ts";
+import { listRuns } from "./task-runs.ts";
 
 const noRuns: ReadRuns = { state: Knowledge.known, list: [] };
 /** Git мог отказать случайно, поэтому это не то же, что «подходов нет». */
@@ -33,8 +27,7 @@ async function readRunsFrom(repository: GitRepository, tipCommit: string): Promi
   const records = await repository.findRecords(tipCommit, base.commit);
   if (isTrouble(records)) return runsUnread;
   // Историю базовой ветки приложение читает один раз на все подходы.
-  const isMoved = records.some(isResumed) && followsBranch(base);
-  const branch = isMoved ? await readBaseBranch(repository, base.ref) : nothingMoved;
+  const branch = await readMovedBranch(repository, base, records);
   if (isTrouble(branch)) return runsUnread;
   const list = listRuns(records, base, branch).map(async ({ startedAt, law }) => ({
     startedAt: startedAt.toString(),

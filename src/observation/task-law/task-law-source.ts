@@ -7,17 +7,11 @@ import { isTrouble } from "../git/git-trouble.ts";
 import type { DocumentsSource, TaskInClone, TaskTip } from "../task-documents/documents-source.ts";
 import { taskKey } from "../task-documents/documents-source.ts";
 import { type TaskLaw, type TaskLaws, TaskLawTrouble } from "../task-law-contract.ts";
-import {
-  followsBranch,
-  isBrokenDocument,
-  nothingMoved,
-  readBase,
-  readBaseBranch,
-} from "./base-branch.ts";
+import { isBrokenDocument, nothingMoved, readBase, readMovedBranch } from "./base-branch.ts";
 import { BaseKind, decideLawCommit, type TaskBase, type TaskRunStart } from "./law-commit.ts";
-import { isResumed } from "./task-runs.ts";
+import { describeResumedRun, firstRun, isResumed } from "./task-runs.ts";
 
-const documentsUnread: TaskLaw = {
+export const documentsUnread: TaskLaw = {
   state: Knowledge.unknown,
   reason: TaskLawTrouble.documentsUnread,
 };
@@ -28,8 +22,7 @@ export type ReadTaskLaw = { law: TaskLaw; isSettled: boolean };
 /** С чего начался нынешний подход, по записям ветки задачи от новой к старой. */
 function findRunStart(records: readonly BranchRecord[]): TaskRunStart {
   const resumedPlace = records.findIndex(isResumed);
-  if (resumedPlace < 0) return { isResumed: false };
-  return { isResumed: true, nextRecordAt: records[resumedPlace - 1]?.at ?? null };
+  return resumedPlace < 0 ? firstRun : describeResumedRun(records, resumedPlace);
 }
 
 /** Коммит закона и когда он сделан. */
@@ -42,7 +35,6 @@ const msOf = (time: Temporal.Instant | null) => time?.epochMilliseconds ?? 0;
 const isSameMoment = ({ time }: TimedCommit, other: Temporal.Instant | null) =>
   msOf(time) === msOf(other);
 
-const firstRun: TaskRunStart = { isResumed: false };
 const settled = (law: TaskLaw): ReadTaskLaw => ({ law, isSettled: true });
 /** Git мог отказать случайно, поэтому в следующий раз приложение спросит снова. */
 const unread: ReadTaskLaw = { law: documentsUnread, isSettled: false };
@@ -58,8 +50,7 @@ export function createTaskLawSource(startGit: StartGit) {
     const records = await openRepository(about).findRecords(tip.commit, base.commit);
     if (isTrouble(records)) return unread;
     const run = findRunStart(records);
-    const isMoved = run.isResumed && followsBranch(base);
-    const branch = isMoved ? await readBaseBranch(openRepository(about), base.ref) : nothingMoved;
+    const branch = await readMovedBranch(openRepository(about), base, records);
     if (isTrouble(branch)) return unread;
     // Пока после возврата нет записи, фабрика могла ещё не скачать базовую ветку.
     const isWaitingForRecord = run.isResumed && run.nextRecordAt === null;

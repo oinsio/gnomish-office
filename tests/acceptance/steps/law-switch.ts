@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { Given, Then, When } from "../scenario-test.ts";
+import { expectShortCommit } from "../short-commit.ts";
 import type { StageWindow } from "../stage-window.ts";
 import { usualWaitMs } from "../usual-wait.ts";
 
@@ -47,8 +48,7 @@ Then(
   "строка {text} называет первые {int} знаков коммита конвейера фабрики {value}",
   async ({ stageWindow, pipelineFacts }, row: string, length: number, project: string) => {
     const { commit } = await pipelineFacts.known(project);
-    await expect(stageWindow.lawRowCommit(row)).toContainText(commit.slice(0, length));
-    await expect(stageWindow.lawRowCommit(row)).not.toContainText(commit.slice(0, length + 1));
+    await expectShortCommit(stageWindow.lawRowCommit(row), commit, length);
   },
 );
 
@@ -56,8 +56,7 @@ Then(
   "строка {text} называет первые {int} знаков прежнего коммита ветки для новых задач",
   async ({ stageWindow, lawTimeline }, row: string, length: number) => {
     const commit = lawTimeline.commitOf(lawTimeline.onlyProject(), "previous");
-    await expect(stageWindow.lawRowCommit(row)).toContainText(commit.slice(0, length));
-    await expect(stageWindow.lawRowCommit(row)).not.toContainText(commit.slice(0, length + 1));
+    await expectShortCommit(stageWindow.lawRowCommit(row), commit, length);
   },
 );
 

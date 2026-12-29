@@ -12,8 +12,8 @@ import {
 } from "../../../tests/fixtures/open-workshop.tsx";
 import { plainStage } from "../../../tests/fixtures/plain-stage.ts";
 import { awaitingOf, knownTasks, pipelinesOf } from "../../../tests/fixtures/show-office.tsx";
+import { current, goesBy, lawsOf, previous } from "../../../tests/fixtures/task-laws.ts";
 import type { LawStage } from "../../observation/law-contract.ts";
-import type { TaskLaws } from "../../observation/task-law-contract.ts";
 import type { OfficeRequests } from "../office-requests.ts";
 
 beforeAll(supportDialogs);
@@ -22,23 +22,9 @@ afterEach(() => {
   history.replaceState(null, "", "/");
 });
 
-const current = "3bb10ebb00000000000000000000000000000000";
-const previous = "b1a2c3d400000000000000000000000000000000";
 const bakery = factory("bakery");
 const idOf = (taskNumber: string) => `github:anna/bakery#${taskNumber}`;
 
-type ToldLaw = TaskLaws[number]["tasks"][number]["law"];
-const goesBy = (commit: string): ToldLaw => ({ state: "known", commit });
-const lawsOf = (laws: Record<string, ToldLaw>): TaskLaws => [
-  {
-    factory: bakery,
-    tasks: Object.entries(laws).map(([taskNumber, law]) => ({ taskId: idOf(taskNumber), law })),
-    commits: [
-      { commit: current, committedAt: "2026-01-14T21:30:00Z" },
-      { commit: previous, committedAt: "2026-01-10T10:00:00Z" },
-    ],
-  },
-];
 const handed = (taskNumber: string, stage: string | null) => ({
   taskId: idOf(taskNumber),
   taskNumber,

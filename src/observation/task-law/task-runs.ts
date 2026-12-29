@@ -19,7 +19,20 @@ type BaseBranch = {
   current: string | undefined;
 };
 
+/** Подход, который начался со взятия задачи, а не с возврата. */
+export const firstRun: TaskRunStart = { isResumed: false };
+
 export const isResumed = ({ subject }: BranchRecord) => subject === RunRecord.resumed;
+
+/**
+ * Подход после возврата, запись о котором стоит на этом месте. Записи идут от новой к старой.
+ * Фабрика скачивает базовую ветку после записи о возврате и до следующей записи.
+ */
+export const describeResumedRun = (
+  records: readonly BranchRecord[],
+  place: number,
+): TaskRunStart => ({ isResumed: true, nextRecordAt: records[place - 1]?.at ?? null });
+
 const beginsRun = (record: BranchRecord) =>
   record.subject === RunRecord.started || isResumed(record);
 
@@ -33,10 +46,7 @@ export function listRuns(
   return records
     .flatMap((record, place): ReadRun[] => {
       if (!beginsRun(record)) return [];
-      // Фабрика скачивает базовую ветку после записи о возврате и до следующей записи.
-      const run: TaskRunStart = isResumed(record)
-        ? { isResumed: true, nextRecordAt: records[place - 1]?.at ?? null }
-        : { isResumed: false };
+      const run = isResumed(record) ? describeResumedRun(records, place) : firstRun;
       return [{ startedAt: record.at, law: decideLawCommit({ base, run, ...branch }) }];
     })
     .reverse();
