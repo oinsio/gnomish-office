@@ -3,7 +3,7 @@ import {clamp,mix,step,smin,smax,cut,sphere,ellipsoid,capsule,box,disc,tube,shel
 import {rgb,put,over,leather,brass,steel,cloth,stitch,thread,buckle,buckleO,LEATHER,DARK,GLOVE,BRASS} from './paint.mjs';import {NECK,KINDS,LOOK,HOLDS,PALM,BELT as BY,belt as beltOf,crease} from './figure.mjs';import {hem,beardBones} from './motion.mjs';import {beard} from './beards.mjs';import {laughing} from './laugh.mjs';import {KITS} from './kits.mjs';
 const {abs,min,max,sin,cos,sqrt,atan2,PI,exp,floor}=Math;
 
-export const sculpt=kind=>{const G=KINDS[kind],like=G.like??kind,boy=like==='boy',girl=like==='girl',elder=like==='elder',sage=kind==='sage',jolly=kind==='jolly',O=NECK,P=[],{chin,cheek,jowl,bridge,wings,eye:slit,lips,shade,glow,freckles}={...LOOK,...G.look};
+export const sculpt=kind=>{const G=KINDS[kind],like=G.like??kind,boy=like==='boy',girl=like==='girl',elder=like==='elder',sage=kind==='sage',jolly=kind==='jolly',O=NECK,P=[],{chin,cheek,jowl,bridge,wings,eye:slit,lips,shade,glow,freckles,studs}={...LOOK,...G.look};
  const add=(name,node,o)=>P.push({name,node,k:1,h:.01,limit:.6,...o,tris:Math.round((o.tris||1000)*(node==='Body'?.72:.85))});
  const SK=rgb(G.skin),blush=rgb('#d9482f'),deep=rgb('#93401f'),lit=rgb('#f3b080');
  // ─── Голова ───
@@ -51,7 +51,7 @@ export const sculpt=kind=>{const G=KINDS[kind],like=G.like??kind,boy=like==='boy
   if(f&&y<O+.16){for(const s of [-1,1])over(o,rgb('#5a1a10'),exp(-(((x-s*.0175)/.0085)**2+((y-O-.115)/.006)**2))*step(.31,.33,z)*.75)}
   if(f)lidPaint(a,y,z,o,shut);
   if(f&&freckles&&y<O+.215){for(const [u,v,r,k] of dots){const q=((x-u)**2+(y-v)**2)/(r*r);if(q<4)over(o,rgb('#8f3512'),step(1.6,.5,q)*k)}}
-  over(o,rgb('#b0452a'),clamp(-c.cw*.8)*.4);over(o,rgb('#b0452a'),step(O+.03,O-.06,y)*.4*step(.24,.1,z));over(o,rgb('#d9603a'),step(.24,.06,y-O)*f*.24);over(o,HR[0],hairline(x,y,z)>.02&&a<.32?.85:0);o.rough=.58-exp(-(x*x+(y-O-.145)**2)/.002)*step(.3,.35,z)*.16};
+  over(o,rgb('#b0452a'),clamp(-c.cw*.8)*.4);over(o,rgb('#b0452a'),step(O+.03,O-.06,y)*.4*step(.24,.1,z));over(o,rgb('#d9603a'),step(.24,.06,y-O)*f*.24);over(o,HR[0],hairline(x,y,z)>.02&&a<.32&&(y>O+.34||z<-.12)?.85:0);o.rough=.58-exp(-(x*x+(y-O-.145)**2)/.002)*step(.3,.35,z)*.16};
  /** Краска кожи. shut — глаза закрыты, calm — рот закрыт у того, кто умеет смеяться. */
  const skin=(shut,calm)=>(x,y,z,c,o)=>{const a=abs(x);put(o,SK);const s=fbm(x*8,y*8,z*8,3);if(girl)return girlSkin(x,y,z,c,o,s,shut);over(o,lit,clamp(s*.5+.05));over(o,lit,step(.3,.5,y-O)*.14*step(.0,.2,z));
    const n=exp(-(x*x+(y-O-.14)**2)/(.0011+G.nose*.04)*.8)*step(.27,.35,z);over(o,rgb('#df4428'),n*(elder?.8:.72));over(o,lit,exp(-((x-.018)**2+(y-O-.172-G.nose*.2)**2)/.00022)*step(.3,.36,z)*.65);
@@ -59,7 +59,7 @@ export const sculpt=kind=>{const G=KINDS[kind],like=G.like??kind,boy=like==='boy
    const e=step(.31,.36,a)*step(O-.02,O+.05,y);if(e){over(o,blush,e*.38);const L=earF.at(a,y,z),w=L.Z+L.X*L.X*.9,up=.1*L.X/EL+.09*(L.X/EL)**2,inn=earIn(L.X,L.Y-up*.9,w),fr=step(-.25,.3,c.n[2]);over(o,rgb('#c2553a'),step(.012,-.012,inn)*.72*fr);over(o,rgb('#7e2a1e'),step(.0,-.02,inn)*step(.2,.04,L.X)*.6*fr);over(o,lit,clamp(c.cw*.8)*.3)}
    if(laugh&&!calm){if(z>.08&&y<O+.2&&laugh.paint(o,x,y,z,-base(x,y,z)))return}else if(z>.12&&y<O+.2){const q=y-O-mouthY(x),t=step(1.08,.9,a/mouthW),h=sqrt(max(0,1-(a/.06)**2)),m=q>0?step(.0145*h+.0025,.0145*h-.0035,q):step(.024*h**.8+.004,.024*h**.8-.005,-q);over(o,rgb('#b8402c'),m*t*(kind==='elder'?.3:.42));over(o,rgb('#4a140f'),exp(-q*q/.000012)*step(1.1,.5,a/mouthW)*.92);over(o,deep,exp(-(((a-mouthW)/.014)**2+(q/.014)**2))*.5);over(o,lit,exp(-(x*x/.0004+(q+.014)**2/.00003))*.4);for(const s of [-1,1])over(o,rgb('#5a1a10'),exp(-(((x-s*G.nose*.5)/.011)**2+((y-O-.112)/.007)**2))*step(.31,.34,z)*(kind==='elder'?0:.7))}
    if(z>.05){const r=sqrt((a-.155)**2+(y-O-.25)**2);over(o,deep,step(.165,.1,r)*(elder?.24:.14));lidPaint(a,y,z,o,shut)}
-   over(o,deep,clamp(-c.cw*.9)*.35);over(o,deep,step(O+.03,O-.05,y)*.4*step(.2,.1,z));over(o,rgb(G.hair[1]).map(v=>v*.45),hairline(x,y,z)>.02&&a<.32?.9:0);
+   over(o,deep,clamp(-c.cw*.9)*.35);over(o,deep,step(O+.03,O-.05,y)*.4*step(.2,.1,z));over(o,rgb(G.hair[1]).map(v=>v*.45),hairline(x,y,z)>.1&&a<.32&&(y>O+.34||z<-.12)?.9:0);
    // Край короткой бороды мягкий: рядом с ней сквозь кожу проступает щетина.
    if(jolly&&z>0){const e=P.head.beard(x,y,z);over(o,HR[1].map((v,i)=>mix(v,SK[i],.3)),step(.04,.004,e)*(.6+.4*clamp(s))*step(.004,.024,laugh.mouth(x,y)))}
    o.rough=.56-n*.16};
@@ -71,14 +71,13 @@ export const sculpt=kind=>{const G=KINDS[kind],like=G.like??kind,boy=like==='boy
  // Закрытые веки спящего. Кожа под ними та же, поэтому тени от лица на них не нужны: они легли бы ободком.
  add('закрытые веки','Lids',{mirror:true,keep:true,set:'shut',apart:['лицо'],f:eye.cover.f,g:(x,y,z)=>{const L=eye.E.at(x,y,z);return eye.cover.f(x,y,z)+.004*exp(-(((L.Y-eye.seam(L.X))/.0035)**2))*step(1.1,.9,abs(L.X)/eye.w)},min:eye.cover.lo,max:eye.cover.hi,h:.0045,tris:700,k:1.5,soft:true,mat:skin(true)});
  add('ресницы закрытых век','Lids',{...lashes(eye.shutLashes,girl?1100:360),set:'shut'});
+ // Гвоздики: латунный шарик в мочке уха.
+ if(studs){const at=hit(ear,earF.out(.035,-.082,.2),V.mul(earF.dir(0,0,1),-1));add('гвоздики','Head',{mirror:true,keep:true,f:(x,y,z)=>{const L=at.at(x,y,z);return min(sphere(L.X,L.Y,L.Z,0,0,.007,.0115),disc(L.X,L.Y,L.Z,0,0,.002,.0145,.003,.002))},min:[at.ox,at.oy,at.oz].map(v=>v-.03),max:[at.ox,at.oy,at.oz].map(v=>v+.03),h:.0032,tris:220,k:1.4,e:.0008,mat:(x,y,z,c,o)=>brass(o,x,y,z,c)})}
  // ─── Подложка волос ───
+ // Она уходит вместе с причёской в hairdos.glb, а здесь только затеняет кожу.
  const HC=[O+.4,-.05];
  const cap=(x,y,z)=>{const a=atan2(x,z+.02),d=skull(x,y,z)-.017-(girl?.018:.024)*step(0,.16,hairline(x,y,z));return smax(d,-hairline(x,y,z)-.004*sin(a*38)-.004*sin(a*61),.03)};
- add('волосы у корней','Head',{f:cap,g:(x,y,z)=>{const a=atan2(x,z+.05);return cap(x,y,z)+.0022*sin(a*90+noise(x*9,y*9,z*9)*5)},min:[-.42,O-.05,-.45],max:[.42,O+.78,.36],h:.0105,tris:1700,k:.7,mat:(x,y,z,c,o)=>{put(o,HR[1]);const a=atan2(x,z+.05),s=noise(a*22,y*5,z*3);over(o,HR[0],.5+s*.35);over(o,HR[2],clamp(s-.3)*.4);o.rough=.62},under:true});
- P.head={O,skull,face:(x,y,z)=>face0(x,y,z,false,true),hairline,eye,ear};
- // Резинка хвоста: кожаная полоска между двумя латунными кольцами и шестерёнка сбоку.
- if(G.tail){const ax=V.unit([-.16,.72,-.62]),B=[-.02,O+.655,-.248],tie=new Frame(B,ax,[0,0,1]),cog=new Frame(tie.out(.052,.052,.004),V.unit([.5,.5,.7]),ax),ringD=(x,y,z)=>{const L=tie.at(x,y,z);return min(tube(L.X,L.Y,L.Z,0,0,-.026,.079,.011,.008,.004),tube(L.X,L.Y,L.Z,0,0,.026,.077,.011,.008,.004))},bandD=(x,y,z)=>{const L=tie.at(x,y,z);return tube(L.X,L.Y,L.Z,0,0,0,.073,.011,.026,.006)};P.head.tie={B,ax};
-  add('резинка хвоста','Head',{f:(x,y,z)=>{const L=cog.at(x,y,z);return min(bandD(x,y,z),ringD(x,y,z),gear(L.X,L.Y,L.Z-.03,.042,.008))},min:[-.16,O+.53,-.38],max:[.12,O+.79,-.12],h:.0048,tris:1500,k:1.3,mat:(x,y,z,c,o)=>bandD(x,y,z)<ringD(x,y,z)-.001&&bandD(x,y,z)<.004?leather(o,x,y,z,c,DARK):brass(o,x,y,z,c)})}
+ P.head={O,skull,cap:{name:'волосы у корней',node:'Hair',under:true,f:cap,min:[-.42,O-.05,-.45],max:[.42,O+.78,.36],h:.0105,tris:1445,k:.7,limit:.6},face:(x,y,z)=>face0(x,y,z,false,true),hairline,eye,ear};
  if(G.chin){const {f:whole,node,low,tones,ring}=beard[G.chin](G,skull),f=laugh?(x,y,z)=>smax(whole(x,y,z),.022-laugh.mouth(x,y),.01):whole;P.head.beard=f;add('основа бороды',node,{f,g:(x,y,z)=>f(x,y,z)+.003*sin(atan2(x,z)*70+noise(x*12,y*12,z*12)*5),min:[-.36,low,-.08],max:[.36,O+(jolly?.42:.3),.42],h:.0105,tris:900,k:.7,soft:true,mat:(x,y,z,c,o)=>{put(o,rgb(tones[0]));const s=noise(atan2(x,z)*24,y*6,1);over(o,rgb(tones[1]),clamp(.35-s*.5));o.rough=.7}});
   if(ring)add('кольцо бороды','Beard',{keep:true,...ring,mat:(x,y,z,c,o)=>brass(o,x,y,z,c)})}
  if(laugh){add(laugh.part.name,'Head',laugh.part);
@@ -144,3 +143,5 @@ export const weigh=(name,node,x,y,z,side=x>=0?1:-1)=>{if(node==='Gnome_Beard')re
  if(name==='штаны'){const u=step(.93,.8,y),k=step(.56,.44,y),e=mix(.006,.05,step(.72,.84,y)),b=step(-e,e,x)*u;return [['hips',1-u],['upperleg.l',b*(1-k)],['lowerleg.l',b*k],['upperleg.r',(u-b)*(1-k)],['lowerleg.r',(u-b)*k]]}
  if(/сумки|кнопки|инструменты/.test(name)){const w=step(.86,.72,y)*.35;return [['upperleg'+s,w],['hips',1-w]]}
  return /ремень|ремня/.test(name)?[['hips',1]]:/тубус/.test(name)?[['chest',1]]:spine()};
+/** То же для гнома с длинной шеей: голова у него поднята, а грудь остаётся на месте, иначе она выглянула бы сквозь рубашку. */
+export const weighLong=(name,node,x,y,...o)=>{const w=weigh(name,node,x,y,...o);if(name!=='лицо')return w;const k=w[0][1]*step(1.27,1.325,y);return [['head',k],['chest',1-k]]};

@@ -41,8 +41,8 @@ const SKIN=new THREE.Color('#dc8a60'),rooted=(m,was,to)=>{const key='roots'+m.uu
 /** Где у позы низ и спина: по ним персонаж ложится на мебель любой высоты. Меряем один раз на паспорт. Если место известно заранее, его называет поле lies. */
 const poses=new Map();
 class ModelPerformer{
- constructor(p,gltf,clips,wardrobe){
-  this.p=p;this.wardrobe=wardrobe;this.root=new THREE.Group();this.tools={};this.turn=Math.random()*3|0;const o=this.body=clone(gltf.scene);this.root.add(o);if(p.wear)this.wear(p.wear);
+ constructor(p,gltf,clips,shelves){
+  this.p=p;this.shelves=shelves;this.root=new THREE.Group();this.tools={};this.turn=Math.random()*3|0;const o=this.body=clone(gltf.scene);this.root.add(o);if(p.wear)this.wear(p.wear);
   o.traverse(m=>{if(!m.isMesh)return;m.castShadow=true;if(p.hide?.test(m.name))m.visible=false;if(/Spellbook_open/.test(m.name)){this.book=m;m.visible=false}});
   this.mix=new THREE.AnimationMixer(o);this.clips=Object.fromEntries(clips.map(a=>[a.name,a]));
   this.do('idle');this.mix.update(.01);o.updateMatrixWorld(true);
@@ -56,14 +56,14 @@ class ModelPerformer{
   this.hold=bone('hold');
  }
  /** Переодевает гнома. Движение при этом не прерывается. */
- wear(outfit){dress(this.body,this.wardrobe.scene,this.p.model,outfit);setFace(this.body,this.move??{});setBack(this.body,this.move?.bare);if(this.hands)fold(this.body,this.hands);if(this.span)this.enclose()}
+ wear(outfit){dress(this.body,this.shelves,this.p.model,outfit);setFace(this.body,this.move??{});setBack(this.body,this.move?.bare);if(this.hands)fold(this.body,this.hands);if(this.span)this.enclose()}
  /** Даёт всем частям тела один шар, в котором персонаж помещается в любой позе. По нему three.js решает, видна ли часть. Сам он меряет каждую часть один раз, в первой позе, поэтому вблизи у спящего пропадали веки и брови. */
  enclose(){this.body.traverse(m=>{if(m.isSkinnedMesh)m.boundingSphere=this.span})}
  /** Выполняет команду сцены. low — гном сидит на полу у своего куба. */
  do(cmd,low=false){if(this.cmd===cmd&&this.low===low)return;this.cmd=cmd;this.low=low;const m=this.p.moves[cmd];this.series=Array.isArray(m)?m:null;this.play(this.series?this.series[this.turn%this.series.length]:cmd)}
  play(cmd){const m=described(this.p.moves[cmd]),low=this.low&&m.seated,a=this.mix.clipAction(this.clips[low||m.clip]),fade=m.lies||this.lay?.6:low||this.sat?.4:.2;this.move=low&&m.seatedTools?{...m,tools:m.seatedTools}:m;this.sat=!!low;this.lay=!!m.lies;this.since=0;
   if(a!==this.now){a.reset().setLoop(m.once?THREE.LoopOnce:THREE.LoopRepeat).setEffectiveTimeScale(m.rate??1).fadeIn(fade).play();a.time=m.from??0;a.clampWhenFinished=true;this.now?.fadeOut(fade);this.now=a}
-  if(m.hands){this.hands=m.hands;fold(this.body,m.hands)}if(this.wardrobe){setFace(this.body,m);setBack(this.body,m.bare)}this.equip();if(this.book)this.book.visible=cmd==='judge'}
+  if(m.hands){this.hands=m.hands;fold(this.body,m.hands)}if(this.shelves){setFace(this.body,m);setBack(this.body,m.bare)}this.equip();if(this.book)this.book.visible=cmd==='judge'}
  /** Показывает предметы текущего движения и убирает остальные. */
  equip(){const {tools=[],after=0}=this.move,ready=this.now.time>=after*this.now.getClip().duration;for(const n of tools)if(!this.tools[n]){const t=this.tools[n]=make[n]();this.body.getObjectByName(HELD_BY[n]??'handslotr').add(t)}for(const n in this.tools)this.tools[n].visible=ready&&tools.includes(n)}
  /** Предметы, которые меняются по ходу движения. Например, свиток разворачивается вместе с руками. */
@@ -80,4 +80,4 @@ class ShapePerformer{
  fit(){return {low:0,back:-.3,mid:0}}
  update(dt){this.t+=dt;const b=this.body,s=Math.sin(this.t*9),w=['walk','run','carry'].includes(this.cmd);b.position.y=w||['approve','call','cheer'].includes(this.cmd)?Math.abs(s)*.16:0;b.rotation.x=['forge','read','inspect','consult','judge','take'].includes(this.cmd)?.12+s*.12:this.cmd==='sleep'?-1.4:0;b.position.z=this.cmd==='sleep'?.45:0;b.rotation.z=w?s*.07:0}
 }
-export const performer=(passport,model)=>passport.make?new ShapePerformer(passport):new ModelPerformer(passport,model(passport.model),model(passport.clips||passport.model).animations,passport.wear&&model('wardrobe'));
+export const performer=(passport,model)=>passport.make?new ShapePerformer(passport):new ModelPerformer(passport,model(passport.model),model(passport.clips||passport.model).animations,passport.wear&&['wardrobe','hairdos'].map(n=>model(n).scene));
