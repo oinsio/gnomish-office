@@ -63,7 +63,7 @@ export class Scene{
   const place=(into,items,casts=true)=>{const batch=new Map(),at=new THREE.Object3D();for(const i of items){at.position.set(i.x,i.y||0,i.z);at.rotation.y=i.yaw||0;at.updateMatrix();for(const m of kit(i.role)){const k=m.uuid;if(!batch.has(k))batch.set(k,{m,role:i.role,list:[]});batch.get(k).list.push(at.matrix.clone().multiply(m.matrixWorld))}}
    for(const {m,role,list} of batch.values()){const o=new THREE.InstancedMesh(m.geometry,m.material,list.length);list.forEach((x,k)=>o.setMatrixAt(k,x));o.castShadow=casts&&role!=='floor';o.receiveShadow=true;into.add(o)}};
   const nx=W/4,nz=D/4,floor=[];for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)floor.push({role:'floor',x:-W/2+2+i*4,z:-D/2+2+j*4});place(room,[...floor,...L.items]);
-  // Подвижные части колокола, указателей, машины, шестерёнок и часов.
+  // Подвижные части колокола, машины и часов.
   this.alive=[];const placeLive=(items,into,casts)=>{for(const i of items){const {live}=set.props[i.role];if(!live)continue;const o=add(live(),into);o.traverse(q=>q.castShadow=casts&&q.isMesh&&!q.material.transparent);o.position.set(i.x,i.y||0,i.z);o.rotation.y=i.yaw||0;this.alive.push({o,...i})}};placeLive(L.items,room,true);
   this.showSecrets(sim.factory);add(foundation(L));
   // Четыре стены. Та, что загораживает обзор снаружи, прячется; изнутри видны все. Тени стены не бросают, иначе свет в цехе менялся бы от поворота камеры.
@@ -116,8 +116,8 @@ export class Scene{
   o.position.copy(at).addScaledVector(above,clear).addScaledVector(see,Math.min(clear*Math.max(0,see.y)/Math.hypot(see.x,see.z),size));o.quaternion.copy(cam.quaternion);o.scale.setScalar(Math.max(.001,s.k)*size);s.tip=above.clone().multiplyScalar(SIGN.half*size).add(o.position)}}
  /** Названия на полу поворачиваются к человеку, когда он смотрит на цех с другой стороны. На прогулке они лежат неподвижно. */
  turnNames(){const side=this.mode==='walk'?1:this.cam.position.z-this.ctl.target.z;if(Math.abs(side)>.5)for(const o of this.names)o.rotation.y=side<0?Math.PI:0}
- /** Маяк колокола горит, пока кто-то ждёт ответа, а звонит колокол, когда ждущих стало больше. Флюгер мечется, пока арбитр выбирает. Часы идут всегда, даже на паузе, потому что время на них настоящее. Сейф тоже открывается на паузе, потому что его открывает человек. */
- enliven(sim,dt,real){const folk=Object.values(sim.people),busy={bell:folk.some(p=>p.waiting),signpost:folk.some(p=>p.kind==='arbiter'&&p.task),machine:true,[this.opened]:true};
+ /** Маяк колокола горит, пока кто-то ждёт ответа, а звонит колокол, когда ждущих стало больше. Часы идут всегда, даже на паузе, потому что время на них настоящее. Сейф тоже открывается на паузе, потому что его открывает человек. */
+ enliven(sim,dt,real){const folk=Object.values(sim.people),busy={bell:folk.some(p=>p.waiting),machine:true,[this.opened]:true};
   const ease=(was,to,rate,dt)=>was==null?to:was+(to-was)*(1-Math.exp(-rate*dt));
   for(const q of this.alive){const gate=q.gate!=null,passed=sim.now-sim.passed[q.gate]<1.1;q.k=ease(q.k,busy[q.role]||passed?1:0,2.5,q.o.userData.fill?real:dt);
    // Луч арки загорается быстро, чтобы успеть до куба, а гаснет плавно.

@@ -1,5 +1,7 @@
 // План цеха: сколько верстаков на этапе, где стены, диваны и проходы. Ни моделей, ни Three.js здесь нет.
 import {BELT,LEAP,PLACE,SHELVING} from './moves.js';import {track} from './track.js';import {CATBEDS,MATS,OUTFITS,laid} from './outfits.js';
+/** Сколько места вдоль стены занимает уголок арбитра. */
+const NOOK=4.1;
 const DX=3.2,DZ=3.7,up4=v=>Math.ceil(v/4)*4,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /** Рабочее место: где стоит куб, откуда гном его ставит и берёт, где работает, куда встают судья или арбитр и где ждёт котёнок. cmd: чем гном здесь занят. На полу всё то же, только без верстака. */
@@ -14,7 +16,7 @@ export function layout(stages,cap,belted){
  const zones=stages.map((s,i)=>{const n=Math.max(1,Math.ceil(cap*s.sec/sum*1.25)),cols=Math.ceil(n/deep);return {i,n,cols,w:cols*DX+1,d:floor,desks:[]}});
  // Кроме этапов место в рядах занимают погрузка, где на ленту ставят новые кубы, и стеллаж, куда уносят готовые.
  const load={w:4},store={w:3.9},parts=[...belted?[load]:[],...zones,store];
- const nj=clamp(Math.ceil(cap/7),1,5),na=clamp(Math.ceil(cap/15),1,3),nl=clamp(Math.ceil(cap/8),1,3),nw=clamp(Math.ceil(cap/8)+1,2,4),need=Math.max(17+2.6*nj+3*na,5.6+7*nl+4.4+1.7*nw);
+ const nj=clamp(Math.ceil(cap/7),1,5),na=clamp(Math.ceil(cap/15),1,3),nl=clamp(Math.ceil(cap/8),1,3),nw=clamp(Math.ceil(cap/8)+1,2,4),need=Math.max(17+2.6*nj+NOOK*na,5.6+7*nl+4.4+1.7*nw);
  const total=parts.reduce((a,z)=>a+z.w,0),wide=row=>row.reduce((a,z)=>a+z.w+gap,-gap);let best;
  for(let r=1;r<=(belted?12:6);r++){const rows=[[]];let acc=0;for(const z of parts){if(rows.length<r&&acc+z.w/2>total/r*rows.length)rows.push([]);rows.at(-1).push(z);acc+=z.w}
   const w=Math.max(...rows.map(wide)),score=Math.max(w+sides,Math.max(rows.length*depth+ends,need)*1.5);if(!best||score<best.score)best={rows,w,score}}
@@ -32,10 +34,11 @@ export function layout(stages,cap,belted){
  const cx=belt?load.x+1:6.1,cz=belt?belt.rows[0].z:B+1.75,chest={cube:{x:cx,y:.72,z:cz},front:{x:cx,z:cz+1}};put('chest',cx+.1,cz-.2,-.1,[1.95,1.3]);put('scrolls',-6.2,B+1.2,0,[.9,.9]);
  // Сейфы стоят в дальнем левом углу: секреты нужны любой фабрике, поэтому их место не зависит от её размера. Дверца уходит к дальней стене, и у каждого сейфа с этой стороны оставлено для неё место.
  const safes=[['vault',B+2.7,[2,2.9]],['safe',B+5.65,[1.3,2]]].map(([role,at,size])=>{const q={role,x:L+1.35,z:at};put(role,q.x,q.z,Math.PI/2,size);return q});
- // Дальше к двери живут проверяющие. Чем больше фабрика, тем больше их мест: судьи в креслах, котята на лежанках, арбитры у развилки. Спящий котёнок сворачивается клубком, и лежанка повёрнута так, чтобы с главной камеры была видна мордочка.
+ // Дальше к двери живут проверяющие. Чем больше фабрика, тем больше их мест: судьи в креслах, котята на лежанках, арбитры в уголках с книгами. Спящий котёнок сворачивается клубком, и лежанка повёрнута так, чтобы с главной камеры была видна мордочка.
  const judges=[],cats=[],arbiters=[];let z=B+7.9;put('scrolls',L+4.5,B+1.2,1,[.9,.9]);put('plant',L+5.8,B+1.3,.4,[1.2,1.2]);
  for(let i=0;i<nj;i++,z+=2.6){judges.push({x:L+2,z,yaw:Math.PI/2,role:'judgeseat',pose:'rest'});put('judgeseat',L+2,z,Math.PI/2,[1.6,1.8]);const bed={x:L+5.7,z:z+.2,yaw:.3,role:CATBEDS[i%CATBEDS.length],pose:'sleep'};cats.push(bed);put(bed.role,bed.x,bed.z,bed.yaw,[1.9,1.9])}
- for(let i=0;i<na;i++,z+=3){arbiters.push({x:L+2.6,z:z+.4,yaw:.9,pose:'idle'});put('signpost',L+4.2,z+.1,.5,[.9,.9])}
+ // Уголок арбитра: за креслом торшер, а сбоку у стены полка с книгами и свитками.
+ for(let i=0;i<na;i++,z+=NOOK){const at={x:L+2,z:z+.45,yaw:Math.PI/2};arbiters.push({...at,role:'arbiterseat',pose:'rest'});put('arbiterseat',at.x,at.z,at.yaw,[1.6,1.8]);put('lamp',L+.95,at.z-1.2,0,[.6,.6]);put('bookcase',L+.85,at.z+1.75,Math.PI/2,[.5,1.45])}
  const door={x:L+1.4,z:D/2-6,out:{x:L-9,z:D/2-6}};
  // Справа отдыхают: кухня, диваны и курпешки у стены. Гном на курпешке лежит головой к стене и лицом к главной камере. Ближе к выходу ждут ответа у колокола.
  const R=W/2,rest=[],mats=[],wait=[];z=B+6.2;put('machine',R-2,B+1.75,0,[2.5,1.5]);if(R>19)put('scrolls',R-4,B+1.3,2,[.9,.9]);put('matstack',R-1.15,B+3.9,-Math.PI/2,[.9,1.2]);
@@ -48,7 +51,7 @@ export function layout(stages,cap,belted){
  for(const r of [0,2,1,3].filter(r=>r<nw))for(let c=0;c<3;c++){const x=R-1.5-c*2.2-r%2*1.1,z=wz+.6+r*1.7;wait.push({x,z,yaw:-.5,cube:{x:x-.8,z:z+.35,yaw:-.5}})}
  put('waitrug',R-3.5,wz+.6+(nw-1)*.85,0,null,.02);
  // У каждого места для отдыха есть точка перед ним: к ней подходят, а потом садятся.
- for(const s of [...rest,...mats,...judges,...cats]){const step=s.role==='seat'?1.45:1.3;s.front={x:s.x+Math.sin(s.yaw)*step,z:s.z+Math.cos(s.yaw)*step}}
+ for(const s of [...rest,...mats,...judges,...arbiters,...cats]){const step=s.role==='seat'?1.45:1.3;s.front={x:s.x+Math.sin(s.yaw)*step,z:s.z+Math.cos(s.yaw)*step}}
  const soft=zones.flatMap(z=>z.desks.map(d=>d.work)),walls=belt?[...solids,...belt.solids]:solids;
  return {W,D,shelf,chest,safes,belt,zones,items,solids:walls,door,judges,cats,arbiters,rest,mats,wait,returns:trails,board:{x:0,z:B+1.9},nav:nav(W,D,walls,soft,belt?crossings(belt,zones,W):[])}}
 
