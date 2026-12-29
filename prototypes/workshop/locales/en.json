@@ -204,6 +204,8 @@
     "dark": "Dark",
     "auto": "Match system",
     "accent": "Accent color",
+    "roof": "Roof tiles",
+    "asAccent": "Same as accent",
     "orange": "Orange",
     "gold": "Gold",
     "teal": "Teal",

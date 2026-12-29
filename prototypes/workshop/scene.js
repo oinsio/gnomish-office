@@ -35,7 +35,9 @@ export class Scene{
   new ResizeObserver(()=>this.size()).observe(el);
  }
  /** Ставит время суток: название из HOURS или час по часам. Небо темнеет и светлеет плавно, а время всегда идёт только вперёд. */
- clock(time,now){const to=HOURS[named(time)]??+time;if(now||this.hour==null||this.calm){this.hour=this.till=to;this.shine();return}this.till=this.hour+((to-this.hour)%24+24)%24;if(this.till-this.hour>23.5)this.till-=24}
+ clock(time,now){const to=HOURS[named(time)]??+time;if(now||this.hour==null||this.calm){this.hour=this.till=to;this.shine();return}this.till=this.hour+((to-this.hour)%24+24)%24;if(this.till-this.hour>23.5)this.till-=24;
+  // Солнце стоит на месте, но тема или цвет крыши могли смениться, а наружные стены красит только свет.
+  if(this.till===this.hour)this.shine()}
  /** Ставит камеру. Ниже LOWEST она не опускается, иначе ушла бы под пол. Если тянуть дальше, она остаётся на месте и поднимает взгляд, поэтому видны вершины гор и небо. */
  aim(){const t=this.ctl.target,see=new THREE.Spherical().setFromVector3(this.rig.position.clone().sub(t)),up=Math.max(0,see.phi-LOWEST);see.phi-=up;this.cam.position.setFromSpherical(see).add(t);this.cam.lookAt(t);this.cam.rotateX(up)}
  /** Показывает за окном выбранные горы. */
