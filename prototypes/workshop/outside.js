@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {dice,mix,smooth} from './soft.js';import {LAKE,MILL,VILLAGE,bearing,calm,hash,inLake,noise} from './land.js';import {valley} from './valley.js';import {mynzhilki} from './mynzhilki.js';import {almaty} from './almaty.js';
-import {ball,cone,cube,placed,posy,shade,tinted,tube,tuft} from './facets.js';import {Marmots} from './marmots.js';
+import {ball,cone,cube,placed,posy,shade,tinted,tube,tuft} from './facets.js';import {Marmots} from './marmots.js';import {Fishing} from './fishing.js';
 
 const {PI,sin,cos,max,min,abs,hypot,floor}=Math,TURN=2*PI;
 /** Пол цеха выше земли, поэтому у двери есть ступени. */
@@ -21,7 +21,7 @@ export const MOUNTAINS={valley,mynzhilki,almaty};
 const LIGHT=`uniform vec3 sunDir,sunCol,above,below,haze;`;
 const SHARED={sunDir:{value:new THREE.Vector3(0,1,0)},sunCol:{value:new THREE.Color()},above:{value:new THREE.Color()},below:{value:new THREE.Color()},haze:{value:new THREE.Color()},windows:{value:0},veil:{value:0},time:{value:0},stretch:{value:1},hall:{value:new THREE.Vector2(20,12)}};
 /** Земля, горы, деревья и дома: своя краска у каждой грани, свет солнца и неба, а вдали дымка. Метка lit показывает окна, которые вечером загораются. */
-const land=new THREE.ShaderMaterial({uniforms:SHARED,
+const land=new THREE.ShaderMaterial({uniforms:SHARED,defines:{SAND:'1.'},
  vertexShader:`attribute vec3 tint;attribute float lit;varying vec3 vTint,vN,vP;varying float vLit;void main(){mat4 at=modelMatrix;vTint=tint;
  #ifdef USE_INSTANCING
  at*=instanceMatrix;
@@ -36,13 +36,15 @@ float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float soft2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 void main(){vec3 n=normalize(vN);float up=smoothstep(.97,.995,n.y),big=soft2(vP.xz*.045+3.),mid=soft2(vP.xz*.16),fine=soft2(vP.xz*.9)*.6+soft2(vP.xz*2.7)*.4;
  // Трава пятнами: где-то светлее и теплее, где-то гуще. Берег у воды песчаный.
- vec3 base=vTint*mix(1.,.8+.26*big*mid+.2*mid+.14*fine,up)*mix(vec3(1.),mix(vec3(.9,1.02,.95),vec3(1.12,1.02,.8),big),up);float wet=(vP.y+.9)/stretch;base=mix(base,vec3(.68,.55,.32)*(.85+.3*fine),smoothstep(-.12,-.42,wet)*step(100.,length(vP.xz)));float sun=max(dot(n,sunDir),0.);
+ vec3 base=vTint*mix(1.,.8+.26*big*mid+.2*mid+.14*fine,up)*mix(vec3(1.),mix(vec3(.9,1.02,.95),vec3(1.12,1.02,.8),big),up);float wet=(vP.y+.9)/stretch;base=mix(base,vec3(.68,.55,.32)*(.85+.3*fine),smoothstep(-.12,-.42,wet)*step(100.,length(vP.xz))*SAND);float sun=max(dot(n,sunDir),0.);
  // Тень цеха на траве: она сдвигается вместе с солнцем.
  float low=1.-smoothstep(-.6,1.2,vP.y);vec2 off=sunDir.xz/max(sunDir.y,.3)*4.;float s=1e3;for(int i=0;i<5;i++)s=min(s,box(vP.xz+off*float(i)*.25));float shade=smoothstep(-.4,1.3,s);sun*=mix(1.,shade,low);float near=mix(1.,mix(.6,1.,smoothstep(0.,3.2,box(vP.xz))),low);
  vec3 c=base*(mix(below,above,n.y*.5+.5)+sunCol*sun)*near;float far=length(vP.xz)/stretch;c=mix(c,haze,veil*smoothstep(90.,275.,far));
  c=mix(c,vec3(1.,.63,.22)*1.15,vLit*windows);gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
 }`});
+/** Та же краска для того, что держат над водой: берега под ним нет, поэтому песком его не красят. Плавники видны с обеих сторон. */
+const tackle=new THREE.ShaderMaterial({uniforms:SHARED,defines:{SAND:'0.'},side:THREE.DoubleSide,vertexShader:land.vertexShader,fragmentShader:land.fragmentShader});
 const cloudPaint=new THREE.ShaderMaterial({uniforms:{sunDir:SHARED.sunDir,litCol:{value:new THREE.Color()},dimCol:{value:new THREE.Color()}},
  vertexShader:`varying vec3 vN;void main(){vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`uniform vec3 sunDir,litCol,dimCol;varying vec3 vN;void main(){vec3 n=normalize(vN);gl_FragColor=vec4(mix(dimCol,litCol,smoothstep(-.35,.75,n.y*.75+dot(n,sunDir)*.45)),1.);
@@ -173,11 +175,11 @@ export class Outside{
   const lake=mesh(new THREE.CircleGeometry(1,48).rotateX(-PI/2),waterPaint);lake.scale.set(LAKE.w*1.4,1,LAKE.d*1.45);lake.position.set(LAKE.x,-.5,LAKE.z);
   this.sails=mesh(sails());const arm=this.arm=new THREE.Group();arm.rotation.y=PI-.75;arm.add(this.sails);this.ship=mesh(airship());this.puffs=mesh(clouds(),cloudPaint);far.add(lake,arm,this.ship,this.puffs);
   // Доска задач висит на дальней стене, и она смотрит на юг, на главные вершины. Поэтому пейзаж, записанный от севера, повёрнут на пол-оборота.
-  far.rotation.y=PI;far.position.y=GROUND;this.lawn=new THREE.Group();this.marmots=new Marmots(land);this.lawn.position.y=this.marmots.g.position.y=GROUND;g.add(this.sky,far,this.lawn,this.marmots.g);g.traverse(o=>o.frustumCulled=false);this.time=40;this.built={};this.lane=128;this.live(0);
+  far.rotation.y=PI;far.position.y=GROUND;this.lawn=new THREE.Group();this.marmots=new Marmots(land);this.fishing=new Fishing(tackle,SHARED);this.lawn.position.y=this.marmots.g.position.y=GROUND;g.add(this.sky,far,this.lawn,this.marmots.g,this.fishing.g);g.traverse(o=>o.frustumCulled=false);this.time=40;this.built={};this.lane=128;this.live(0);
  }
  /** Показывает выбранные горы. Каждые горы строятся один раз, когда их выбрали впервые, поэтому переключать их можно сразу. */
  show(name){const m=MOUNTAINS[name]??MOUNTAINS.valley;if(!this.built[name]){const earth=overgrow(ground(m),m.patch??0),at=surface(earth),hill=at(MILL.x,MILL.z).y,grown=[...forest(m,at),...spruces(m,at),...litter(m,at),...(m.tower?placed(tower(),m.tower.x,at(m.tower.x,m.tower.z).y-.3,m.tower.z):[]),...village(m,at),...placed(mill(),MILL.x,hill-.3,MILL.z,{turn:PI-.75})],thick=m.marmots?crowded(grown):null,solids=pillars(grown,at),g=this.built[name]=new THREE.Mesh(mergeGeometries([earth,...grown,...(m.crags?[m.crags()]:[])]),land);Object.assign(g.userData,{hill,at,thick,solids});g.frustumCulled=false;this.far.add(g)}
-  for(const [n,g] of Object.entries(this.built))g.visible=n===name;this.arm.position.set(MILL.x+sin(.75)*2.6,this.built[name].userData.hill+8.6,MILL.z-cos(.75)*2.6);this.water=m.water;waterPaint.uniforms.mirror.value=m.water.mirror;SHARED.veil.value=m.veil;this.puffs.position.y=m.air.clouds;this.lane=m.air.ship;this.marmots.g.visible=!!m.marmots;this.shown=this.built[name].userData;this.inhabit()}
+  for(const [n,g] of Object.entries(this.built))g.visible=n===name;this.arm.position.set(MILL.x+sin(.75)*2.6,this.built[name].userData.hill+8.6,MILL.z-cos(.75)*2.6);this.water=m.water;waterPaint.uniforms.mirror.value=m.water.mirror;SHARED.veil.value=m.veil;this.puffs.position.y=m.air.clouds;this.lane=m.air.ship;this.marmots.g.visible=!!m.marmots;this.fishing.kinds=m.fish;this.shown=this.built[name].userData;this.inhabit()}
  /** Готовит пейзаж к залу: растягивает его, чтобы камера не упёрлась в лес, и заново строит двор. */
  fit({W,D,door},reach){const k=this.stretch=max(1,reach/CLEARING);this.far.scale.setScalar(k);SHARED.stretch.value=k;SHARED.hall.value.set(W/2+.3,D/2+.3);this.lawn.children.forEach(o=>o.geometry.dispose());this.lawn.clear();const {shape,flowers,busy,solids}=yard({W,D,door,stretch:k});this.lawn.add(new THREE.Mesh(shape,land));this.around={W,D,flowers,busy,solids};this.settled=null;this.inhabit();return 2*SKY*k}
  /** Расселяет сурков, если они живут в этих горах. Дальний пейзаж повёрнут на пол-оборота и растянут, а сурки нет, поэтому места в холмах пересчитаны. */

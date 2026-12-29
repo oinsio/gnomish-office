@@ -48,7 +48,7 @@
     "follow": "Follow"
   },
   "walk": {
-    "hint": "Forward and back: W and S. Turn: A and D. Sidestep: Q and E. Jump: Space. Faster: Shift\nLook around: drag with the right mouse button. Walk forward: hold both buttons. Keep walking: press the wheel\nGo out through the door to visit the village and the lake",
+    "hint": "Forward and back: W and S. Turn: A and D. Sidestep: Q and E. Jump: Space. Faster: Shift\nLook around: drag with the right mouse button. Walk forward: hold both buttons. Keep walking: press the wheel\nGo out through the door to visit the village and fish in the lake",
     "stand": "Stand up",
     "task": "View task {{n}}",
     "answer": "Look: {{name}} is waiting for you",
@@ -57,6 +57,26 @@
     "sitSeat": "Sit in the armchair",
     "board": "View the board",
     "safe": "See where secrets are kept"
+  },
+  "fishing": {
+    "cast": "Cast the line",
+    "wait": "Waiting for a bite. When the float goes under, strike at once",
+    "reel": "Reel in",
+    "bite": "A bite! Strike now",
+    "hook": "Strike",
+    "pull": "Got it! Pulling it in",
+    "lost": "It got away. Waiting for the next one",
+    "caught": "{{fish}}, {{kg}} kg. Caught: {{n}}",
+    "release": "Let it go",
+    "gear": "A gear from the bottom of the lake. The gnomes can use it",
+    "take": "Take it",
+    "trout": "Trout",
+    "osman": "Osman",
+    "marinka": "Marinka",
+    "crucian": "Crucian carp",
+    "carp": "Carp",
+    "perch": "Perch",
+    "goldfish": "Goldfish"
   },
   "group": {
     "waiting": "Waiting for you",

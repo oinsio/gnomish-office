@@ -10,7 +10,9 @@ const LIMIT=160;
 const STEEP=1.1;
 /** Уровень озера в пейзаже и насколько глубоко посетитель в него заходит: по колено. */
 const WATER=-.5,WADE=.45;
-const {hypot,floor,max,abs}=Math;
+/** Как далеко забрасывают удочку: сначала пробуют самое удобное расстояние. И какая глубина нужна рыбе. */
+const CASTS=[6,7,5,8,4],DEEP=.5;
+const {hypot,floor,max,sin,cos}=Math;
 export class Country{
  constructor(out,{W,door}){this.out=out;const wall=-W/2-.3,{steps,rise,side,flare,rail}=PORCH;
   /** Крыльцо: ступени и перила по бокам. */
@@ -24,6 +26,8 @@ export class Country{
   // Дальний пейзаж повёрнут на пол-оборота и растянут, а двор и сурки нет.
   shown.solids.forEach(({x,z,r,low,top})=>put({x:-x*k,z:-z*k,r:r*k,low:low*k,top:top*k}));around.solids.forEach(put);if(marmots.g.visible)marmots.solids.forEach(put);return this.map}
  touch(x,z){return [...(this.cells.get(`${floor(x/CELL)} ${floor(z/CELL)}`)??[]).filter(o=>hypot(o.x-x,o.z-z)<o.r),...this.porch.filter(o=>hypot(max(0,o.x0-x,x-o.x1),max(0,o.z0-z,z-o.z1))<BODY)]}
+ /** Место на воде, куда посетитель забросит удочку, если смотрит в эту сторону. */
+ pool(x,z,yaw){const y=GROUND+WATER*this.out.stretch;for(const far of CASTS){const at={x:x+sin(yaw)*far,y,z:z+cos(yaw)*far};if(this.height(at.x,at.z)<y-DEEP)return at}return null}
  /** Не пускает ли сама земля: глубокая вода, крутой подъём или край мира. Вниз по склону можно идти всегда. */
  shut(x,z,y){const k=this.out.stretch,h=this.height(x,z),d=.4;if(hypot(x,z)>LIMIT*k||h<GROUND+WATER*k-WADE)return true;
   return h>y+.01&&hypot(this.height(x+d,z)-this.height(x-d,z),this.height(x,z+d)-this.height(x,z-d))>2*d*STEEP}

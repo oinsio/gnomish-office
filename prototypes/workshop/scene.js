@@ -131,7 +131,7 @@ export class Scene{
  render(dt,walk){
   // Смена времени суток видна как ускоренная съёмка: за две-три секунды солнце садится и встаёт луна.
   if(this.till!==this.hour){const left=this.till-this.hour;this.hour=left<.04?this.till:this.hour+Math.min(left,dt*(1.2+left*1.5));if(this.hour===this.till)this.hour=this.till%=24;this.shine()}
-  if(this.mode==='walk')walk.place(this.cam);else{
+  if(this.mode==='walk'){walk.place(this.cam);this.out.fishing.pose(this.cam)}else{
    const p=this.mode==='follow'&&this.follow();if(p)this.go(new THREE.Vector3(p.x,1,p.z),this.cam.aspect<.8?15:12.5,new THREE.Vector3(.3,.6,.8).normalize());
    if(this.fly){const k=1-Math.exp(-3.2*dt);this.ctl.target.lerp(this.fly.t,k);this.rig.position.lerp(this.fly.p,k);if(this.mode!=='follow'&&this.rig.position.distanceTo(this.fly.p)<.05)this.fly=null}
    this.ctl.update();
