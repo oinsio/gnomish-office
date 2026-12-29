@@ -184,3 +184,33 @@
 - scene/cube-choice / Куб в руках у гнома => src/scene/drawing/cube-picking.test.ts
 - scene/cube-choice / Гном заслоняет куб => src/scene/drawing/cube-picking.test.ts
 - scene/cube-choice / Куб в стопке ждущих задач => src/scene/drawing/cube-picking.test.ts
+
+Какая подпись участка выбрана и какая обведена, сценарий в браузере видит только через настоящую мышь над трёхмерной сценой. Точное место указателя, куб на подписи и сторону обзора надёжно задаёт только тест сцены.
+
+- scene/station-choice / Граница между щелчком по подписи и осмотром => src/scene/station-choice.test.ts
+- scene/station-choice / Обводка подписи под указателем => src/scene/station-choice.test.ts
+- scene/station-choice / Указатель перешёл с подписи на куб => src/scene/station-choice.test.ts
+- scene/station-choice / Указатель ушёл с подписи => src/scene/station-choice.test.ts
+- scene/station-choice / Обводки нет, пока открыто окно этапа => src/scene/station-choice.test.ts
+- scene/station-choice / Обводки нет, пока открыта карточка => src/scene/station-choice.test.ts
+- scene/station-choice / Куб стоит на подписи => src/scene/drawing/station-picking.test.ts
+- scene/station-choice / Гном стоит на подписи => src/scene/drawing/station-picking.test.ts
+- scene/workshop-hall / Подпись повёрнута к человеку => src/scene/drawing/station-label.test.ts
+
+Оформленный текст описан правилами разбора разметки, которые не зависят от окна. Их проверяет тест компонента. Безопасность на настоящей странице проверяют сценарии `ui/stage-window` с враждебным текстом.
+
+- ui/formatted-text / Заголовки, списки и таблица => src/ui/formatted-text/formatted-text.test.tsx
+- ui/formatted-text / Блок кода сохраняет строки => src/ui/formatted-text/formatted-text.test.tsx
+- ui/formatted-text / Заголовок текста ниже заголовка раздела => src/ui/formatted-text/formatted-text.test.tsx
+- ui/formatted-text / Код и разметка HTML в тексте => src/ui/formatted-text/formatted-text.test.tsx
+- ui/formatted-text / Картинка с другого сервера => src/ui/formatted-text/formatted-text.test.tsx
+- ui/formatted-text / Ссылка на сайт => src/ui/formatted-text/formatted-text.test.tsx
+- ui/formatted-text / Ссылка с опасным началом адреса => src/ui/formatted-text/formatted-text.test.tsx
+
+Где в пути задачи стоит смена закона, решает правило «Цеха» по готовым попыткам и подходам. Ему не нужны ни страница, ни Git.
+
+- workshop/task-journey / Закон сменился между подходами => src/workshop/task-journey/law-changes.test.ts
+- workshop/task-journey / Что стоит перед первой попыткой подхода => src/workshop/task-journey/law-changes.test.ts
+- workshop/task-journey / Подход без попыток => src/workshop/task-journey/law-changes.test.ts
+- workshop/task-journey / Попытка без времени начала => src/workshop/task-journey/law-changes.test.ts
+- workshop/task-journey / Подходы неизвестны => src/workshop/task-journey/law-changes.test.ts
