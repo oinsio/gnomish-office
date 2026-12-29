@@ -206,3 +206,11 @@
 - ui/formatted-text / Картинка с другого сервера => src/ui/formatted-text/formatted-text.test.tsx
 - ui/formatted-text / Ссылка на сайт => src/ui/formatted-text/formatted-text.test.tsx
 - ui/formatted-text / Ссылка с опасным началом адреса => src/ui/formatted-text/formatted-text.test.tsx
+
+Где в пути задачи стоит смена закона, решает правило «Цеха» по готовым попыткам и подходам. Ему не нужны ни страница, ни Git.
+
+- workshop/task-journey / Закон сменился между подходами => src/workshop/task-journey/law-changes.test.ts
+- workshop/task-journey / Что стоит перед первой попыткой подхода => src/workshop/task-journey/law-changes.test.ts
+- workshop/task-journey / Подход без попыток => src/workshop/task-journey/law-changes.test.ts
+- workshop/task-journey / Попытка без времени начала => src/workshop/task-journey/law-changes.test.ts
+- workshop/task-journey / Подходы неизвестны => src/workshop/task-journey/law-changes.test.ts
