@@ -1,5 +1,5 @@
 // Глаза, когда очки сняты или подняты на лоб: веки, глазное яблоко и ресницы, а для спящего ещё и закрытые веки.
-import {Frame,V,hit,clamp,step,smin,smax,capsule} from './sdf.mjs';
+import {mix,Frame,V,hit,clamp,step,smin,smax,capsule} from './sdf.mjs';
 const {abs,min,max,sin,cos,sqrt,exp}=Math;
 /** Глазница на лице face. x и y — центр глаза, r — радиус яблока, w — половина ширины разреза, up и low — насколько он открыт вверх и вниз, tilt — насколько внешний уголок выше внутреннего, lashes — длина ресниц: у единицы есть ещё и стрелка у внешнего уголка, а без этого поля отдельных ресниц нет. */
 export const socket=(face,{x,y,r,yaw,w,up,low,tilt,out,lashes:long})=>{const z=hit(face,[x,y,.9],[0,0,-1]).oz,E=new Frame([x,y,z-r+out],[sin(yaw),0,cos(yaw)]);
@@ -7,11 +7,11 @@ export const socket=(face,{x,y,r,yaw,w,up,low,tilt,out,lashes:long})=>{const z=h
  const slit=(u,v)=>max(max(v-top(u),bottom(u)-v)*.72,abs(u)-w);
  /** Толщина кожи над яблоком: над разрезом она поднимается складкой. */
  const thick=(u,v)=>{const over=v-top(u);return .0105+.0065*step(-.002,.008,over)*step(.05,.026,over)*step(w*1.12,w*.62,abs(u-.004))};
- /** Надевает веки на лицо: d — расстояние до лица без глаз, a — сторона без знака. */
- const lids=(d,a,Y,Z)=>{const L=E.at(a,Y,Z),u=L.X,v=L.Y,q=L.Z,b=sqrt(u*u+v*v+q*q)-r;if(b>.09||q<-.02)return d;
+ /** Надевает веки на лицо: d — расстояние до лица без глаз, a — сторона без знака. За внешним уголком веки понемногу растворяются в лице, поэтому скула и висок ровные. Переход нарочно широкий: узкий оставляет вмятину, а краска кожи темнит её и выдаёт линией. */
+ const lids=(face,a,Y,Z)=>{let d=face;const L=E.at(a,Y,Z),u=L.X,v=L.Y,q=L.Z,b=sqrt(u*u+v*v+q*q)-r;if(b>.09||q<-.08)return d;
   const over=v-top(u),wide=step(w*1.12,w*.62,abs(u-.004));d=smin(d,b-thick(u,v),.024);
   d+=.003*exp(-((over-.04)**2)/.00003)*wide;
-  return smax(d,-max(slit(u,v),-(b+.008),-q),.0055)};
+  return mix(face,smax(d,-max(slit(u,v),-(b+.008),-q),.0055),step(-.08,.06,q)*step(w*2,w*1.05,u))};
  /** Линия ресниц: точка на краю верхнего века. */
  const edge=(u,h=.013)=>{const v=top(u),q=sqrt(max(0,(r+h)**2-u*u-v*v));return E.out(u,v,q)};
  const under=(u,h=.011)=>{const v=bottom(u),q=sqrt(max(0,(r+h)**2-u*u-v*v));return E.out(u,v,q)};
