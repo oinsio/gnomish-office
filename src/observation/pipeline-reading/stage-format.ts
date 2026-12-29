@@ -96,11 +96,20 @@ const understoodIn = (read: Record<string, unknown>) =>
 const leaveOut = (settings: readonly LawSetting[], names: readonly string[]) =>
   settings.filter(({ name }) => !names.includes(name));
 
+/** Например: `executor.` */
+const prefixOf = (block: string) => `${block}.`;
+
+/** Настройка без названия блока, если она из него. */
+const withoutBlock = (block: string, setting: LawSetting): LawSetting =>
+  setting.name.startsWith(prefixOf(block))
+    ? { ...setting, name: setting.name.slice(prefixOf(block).length) }
+    : setting;
+
 /** Настройки одного блока. Название блока в них не повторяется. */
 const settingsIn = (block: string, settings: readonly LawSetting[]) =>
   settings
-    .filter(({ name }) => name.startsWith(`${block}.`))
-    .map((setting) => ({ ...setting, name: setting.name.slice(block.length + 1) }));
+    .filter(({ name }) => name.startsWith(prefixOf(block)))
+    .map((setting) => withoutBlock(block, setting));
 
 /** Настройки оценки или выбора вместе с настройками того, кто их ведёт. */
 function settingsWithExecutor(
@@ -109,10 +118,10 @@ function settingsWithExecutor(
   understood: readonly string[],
 ): LawSetting[] {
   if (!executor) return leaveOut(settings, understood);
-  return settings.flatMap((setting) => {
-    const [own] = settingsIn(Block.executor, [setting]);
-    return own ? leaveOut([own], understoodInExecutor(executor)) : leaveOut([setting], understood);
-  });
+  const inExecutor = understoodInExecutor(executor).map((name) => prefixOf(Block.executor) + name);
+  return leaveOut(settings, [...understood, ...inExecutor]).map((setting) =>
+    withoutBlock(Block.executor, setting),
+  );
 }
 
 type CheckText = { comment: string | null; settings: LawSetting[] };
@@ -132,27 +141,34 @@ function translateJudgement(written: KindCheck, settings: readonly LawSetting[])
   return { judgement, settings: settingsWithExecutor(settings, executor, understood) };
 }
 
-// Requirement: observation/pipeline-reading / Что известно о проверке
-function translateCheck(written: WrittenCheck, { comment, settings }: CheckText): Check {
-  const isAdvisory = written.severity === SeverityWord.advisory;
-  if (written.type === undefined || isByCommand(written)) {
-    const others = leaveOut(settings, understoodIn(written));
-    const shared = { comment, isAdvisory, judgement: null, settings: others };
-    return written.type === undefined
-      ? createCheck({ ...shared, ...separateCheck, givenName: written.executor })
-      : createCheck({ ...shared, ...commandCheck, command: written.command });
-  }
+/** Проверка, вид которой назван словом фабрики. Незнакомое слово тоже подходит. */
+function translateKindCheck(written: KindCheck, settings: readonly LawSetting[]) {
   const { type, severity, name, checkId } = written;
   const kind = checkKindByWord.get(type) ?? null;
-  const givenName = name ?? checkId ?? null;
   const understood = understoodIn({ type, severity, name, checkId: name ? null : checkId });
   const others = leaveOut(settings, understood);
-  return createCheck({
-    ...{ comment, isAdvisory, kind, kindWord: type, givenName, command: null },
+  return {
+    kind,
+    kindWord: type,
+    givenName: name ?? checkId ?? null,
+    command: null,
     ...(kind === CheckKind.judgement
       ? translateJudgement(written, others)
       : { judgement: null, settings: others }),
-  });
+  };
+}
+
+// Requirement: observation/pipeline-reading / Что известно о проверке
+function translateCheck(written: WrittenCheck, { comment, settings }: CheckText): Check {
+  const shared = { comment, isAdvisory: written.severity === SeverityWord.advisory };
+  const plain = { judgement: null, settings: leaveOut(settings, understoodIn(written)) };
+  if (written.type === undefined) {
+    return createCheck({ ...shared, ...plain, ...separateCheck, givenName: written.executor });
+  }
+  if (isByCommand(written)) {
+    return createCheck({ ...shared, ...plain, ...commandCheck, command: written.command });
+  }
+  return createCheck({ ...shared, ...translateKindCheck(written, settings) });
 }
 
 function translateArbiter(written: unknown, settings: readonly LawSetting[]): Arbiter {

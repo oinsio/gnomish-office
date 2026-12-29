@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import type { Application } from "./application.ts";
 import { annaHome } from "./human-computer.ts";
+import { dragMouse, type ScreenPoint } from "./mouse-drag.ts";
 import type { SavedChoices } from "./saved-choices.ts";
 import type { Site } from "./site.ts";
 
@@ -13,9 +14,6 @@ export type SavedView = {
   target: Point;
 };
 
-/** Точка на экране, от которой человек тянет цех. */
-type ScreenPoint = { x: number; y: number };
-
 /** Движения мыши и пальцев по цеху. */
 function createGestures(page: Page) {
   const canvas = page.locator("canvas");
@@ -26,13 +24,8 @@ function createGestures(page: Page) {
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   }
 
-  async function drag(button: "left" | "right", { x, y }: ScreenPoint) {
-    const start = await centre();
-    await page.mouse.move(start.x, start.y);
-    await page.mouse.down({ button });
-    await page.mouse.move(start.x + x, start.y + y, { steps: 8 });
-    await page.mouse.up({ button });
-  }
+  const drag = async (button: "left" | "right", shift: ScreenPoint) =>
+    dragMouse(page, await centre(), shift, button);
 
   /** Отрицательное число приближает цех, положительное отдаляет. */
   async function scroll(distance: number) {

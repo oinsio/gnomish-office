@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { isLastLetterShown } from "../last-letter.ts";
 import { Given, Then, When } from "../scenario-test.ts";
+import type { StageWindow } from "../stage-window.ts";
 
 const instructions = "Инструкция";
 
@@ -42,20 +43,22 @@ Then("файл {value} в окне этапа входит в закон", async
   await expect(stageWindow.file(path)).not.toContainText(outsideLaw);
 });
 
+/** Текст в блоке виден, но никуда не ведёт. */
+async function expectNoLink(window: StageWindow, name: string, text: string, timeout?: number) {
+  const block = window.block(name);
+  await window.expectText(block, text, timeout);
+  await expect(window.linkIn(block, text)).toHaveCount(0);
+}
+
 Then(
   "не позже чем через {seconds} текст {text} в блоке {text} не является ссылкой",
-  async ({ stageWindow }, timeout: number, text: string, block: string) => {
-    await expect(stageWindow.block(block)).toContainText(text, { timeout });
-    await expect(stageWindow.linkIn(stageWindow.block(block), text)).toHaveCount(0);
-  },
+  ({ stageWindow }, timeout: number, text: string, block: string) =>
+    expectNoLink(stageWindow, block, text, timeout),
 );
 
 Then(
   "текст {text} в блоке {text} не является ссылкой",
-  async ({ stageWindow }, text: string, block: string) => {
-    await expect(stageWindow.block(block)).toContainText(text);
-    await expect(stageWindow.linkIn(stageWindow.block(block), text)).toHaveCount(0);
-  },
+  ({ stageWindow }, text: string, block: string) => expectNoLink(stageWindow, block, text),
 );
 
 Then(

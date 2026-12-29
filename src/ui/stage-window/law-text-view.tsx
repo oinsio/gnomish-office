@@ -29,20 +29,17 @@ const PlainTextView = ({ pieces }: { pieces: TextPiece[] }) => (
 
 /** Текст закона под заголовком уровня `headingAbove`. */
 export function LawTextView({ text, headingAbove }: { text: LawTextModel; headingAbove: number }) {
-  const { notes, formatted, plain, reading } = text;
-  return (
-    <>
-      {notes.map((note) => (
-        <p key={note} className="law-words">
-          {note}
-        </p>
-      ))}
-      {formatted && (
-        <Suspense fallback={<p>{reading}</p>}>
-          <FormattedTextView text={formatted} headingAbove={headingAbove} />
-        </Suspense>
-      )}
-      {plain && <PlainTextView pieces={plain} />}
-    </>
-  );
+  if ("plain" in text) return <PlainTextView pieces={text.plain} />;
+  if ("formatted" in text) {
+    return (
+      <Suspense fallback={<p>{text.loadingText}</p>}>
+        <FormattedTextView text={text.formatted} headingAbove={headingAbove} />
+      </Suspense>
+    );
+  }
+  return text.notes.map((note) => (
+    <p key={note} className="law-words">
+      {note}
+    </p>
+  ));
 }

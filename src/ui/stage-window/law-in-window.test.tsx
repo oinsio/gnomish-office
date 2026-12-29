@@ -3,7 +3,13 @@ import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { supportDialogs } from "../../../tests/fixtures/dialog-window.ts";
 import { factory } from "../../../tests/fixtures/factory-lists.ts";
-import { lawWith, openStage } from "../../../tests/fixtures/open-stage.tsx";
+import {
+  fold,
+  inWindow,
+  isUnfolded,
+  lawWith,
+  openStage,
+} from "../../../tests/fixtures/open-stage.tsx";
 import { plainArbiter, plainCheck } from "../../../tests/fixtures/plain-stage.ts";
 import { knownPipeline, pipelinesOf } from "../../../tests/fixtures/show-office.tsx";
 import type { LawFile, LawText, LawTrouble } from "../../observation/law-contract.ts";
@@ -30,10 +36,7 @@ const lawOf = (texts: Record<string, LawText>, commit = firstCommit) => [
   },
 ];
 
-const inWindow = () => within(screen.getByRole("dialog"));
-const fold = (name: string) => inWindow().getByRole("button", { name });
 const block = (name: string) => inWindow().getByRole("group", { name });
-const isUnfolded = (name: string) => fold(name).getAttribute("aria-expanded") === "true";
 const headings = (level: number) =>
   inWindow()
     .queryAllByRole("heading", { level })
@@ -113,6 +116,13 @@ describe("Тексты закона", () => {
   test("Тексты другого коммита не показаны", async () => {
     const page = await openInstructions(undefined);
     page.update({ laws: lawOf({ "work.md": known("Чужое") }, nextCommit) });
+    expect(block("Инструкция").textContent).toContain("Закон читается");
+  });
+
+  test("Тексты другого этапа не показаны", async () => {
+    const page = await openInstructions(undefined);
+    const laws = lawOf({ "work.md": known("Чужое") });
+    page.update({ laws: laws.map((law) => ({ ...law, stage: "deliver" })) });
     expect(block("Инструкция").textContent).toContain("Закон читается");
   });
 
@@ -222,6 +232,16 @@ describe("Файл по ссылке", () => {
     expect(await inWindow().findByText("Конец")).toBeDefined();
   });
 
+  // Scenario: ui/stage-window / Файл не в разметке Markdown
+  test("Путь без кавычек в файле не в разметке ссылкой не становится", async () => {
+    const list = known("docs/b.md", ["docs/b.md"]);
+    const readLawFile = answerWith({ "list.txt": { isLaw: true, text: list } });
+    const { user } = await openInstructions(known("`list.txt`", ["list.txt"]), { readLawFile });
+    await openLink(user, "list.txt");
+    expect(await inWindow().findByText("docs/b.md")).toBeDefined();
+    expect(inWindow().queryAllByRole("link")).toEqual([]);
+  });
+
   // Scenario: ui/stage-window / Файл по ссылке не прочитан
   test.each<[LawFile | undefined, string]>([
     [
@@ -273,6 +293,22 @@ describe("Новый коммит при открытом окне", () => {
     expect(isUnfolded("Гном-работник")).toBe(true);
     expect(isUnfolded("Инструкция")).toBe(true);
     expect(block("Инструкция").textContent).toContain("Закон читается");
+  });
+
+  // Scenario: ui/stage-window / Человек просит показать новый закон
+  test("Приложение узнаёт, что окно показывает другой коммит", async () => {
+    const showStage = vi.fn();
+    const requests = { showStage };
+    const page = await openStage(stage, "ru", { requests });
+    page.update({ pipelines: lawWith(stage, nextCommit) });
+    expect(showStage).toHaveBeenCalledTimes(1);
+    await page.user.click(fold("Показать новый закон"));
+    expect(showStage).toHaveBeenLastCalledWith({
+      factory: factory("bakery"),
+      stage: "specify",
+      commit: nextCommit,
+      files: ["work.md"],
+    });
   });
 
   // Scenario: ui/stage-window / Этапа нет в новом законе

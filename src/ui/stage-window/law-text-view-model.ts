@@ -12,34 +12,29 @@ import {
 export type TextPiece = { start: number; text: string; link: TextLink | undefined };
 
 /** Текст закона или слова о том, почему его ещё нет. */
-export type LawTextModel = {
-  notes: string[];
-  formatted?: FormattedText;
-  plain?: TextPiece[];
-  /** Что стоит на месте текста, пока он не показан. */
-  reading: string;
-};
+export type LawTextModel =
+  | { notes: string[] }
+  /** Пока библиотека разметки загружается, на месте текста стоят слова `loadingText`. */
+  | { formatted: FormattedText; loadingText: string }
+  | { plain: TextPiece[] };
 
 /** Как окно превращает текст файла в то, что видит человек. */
 export type LawTelling = { t: TFunction; openFile: (path: string) => void };
 
-/** Путь в обратных кавычках. Сами кавычки в ссылку не входят. */
-const quotedPath = /(?<=`)[^`\s]+(?=`)/g;
+/** Слово в обратных кавычках: `docs/rules.md`. Сами кавычки в него не входят. */
+const quotedWord = /(?<=`)([^`\s]+)(?=`)/;
 
-/** Делит текст на куски так, чтобы каждая ссылка была отдельным куском. */
+/** Делит текст на куски так, чтобы каждое слово в кавычках было отдельным куском. */
 function splitText(text: string, findLink: (path: string) => TextLink | undefined): TextPiece[] {
-  const links = Array.from(text.matchAll(quotedPath), ({ 0: path, index }) => ({
-    start: index,
-    text: path,
-    link: findLink(path),
-  })).filter(({ link }) => link);
-  const ends = [0, ...links.map(({ start, text: path }) => start + path.length)];
-  const between = ends.map((start, place) => ({
-    start,
-    text: text.slice(start, links[place]?.start),
-    link: undefined,
-  }));
-  return between.flatMap((piece, place) => [piece, links[place] ?? []].flat());
+  const pieces: TextPiece[] = [];
+  let start = 0;
+  for (const [place, piece] of text.split(quotedWord).entries()) {
+    // Куски чередуются: на нечётных местах стоят слова из кавычек.
+    const isQuoted = place % 2 === 1;
+    pieces.push({ start, text: piece, link: isQuoted ? findLink(piece) : undefined });
+    start += piece.length;
+  }
+  return pieces;
 }
 
 // Requirement: ui/stage-window / Текста закона нет
@@ -62,30 +57,37 @@ function describeTrouble(path: string, trouble: LawTrouble, t: TFunction): strin
 }
 
 // Requirement: ui/stage-window / Пока закон читается
+/** Что стоит на месте текста, пока он читается или если прочитать его не удалось. */
+const explainAbsence = (
+  path: string,
+  text: Exclude<LawText, { state: typeof Knowledge.known }> | undefined,
+  t: TFunction,
+): LawTextModel => ({
+  notes: text ? describeTrouble(path, text.trouble, t) : [t("stageWindow.reading")],
+});
+
 // Requirement: ui/stage-window / Тексты закона не вредят странице
-/** Текст в разметке Markdown. Если его нет, вместо него стоит причина. */
+/** Текст в разметке Markdown. */
 export function describeLawText(
   path: string,
   text: LawText | undefined,
   { t, openFile }: LawTelling,
 ): LawTextModel {
-  const reading = t("stageWindow.reading");
-  if (!text) return { notes: [reading], reading };
-  if (text.state === Knowledge.unknown) {
-    return { notes: describeTrouble(path, text.trouble, t), reading };
-  }
+  if (text?.state !== Knowledge.known) return explainAbsence(path, text, t);
   const files = { paths: text.paths, open: openFile };
-  return { notes: [], formatted: createFormattedText(text.text, files), reading };
+  return {
+    formatted: createFormattedText(text.text, files),
+    loadingText: t("stageWindow.reading"),
+  };
 }
 
-/** Текст, который показан знак в знак. Если его нет, вместо него стоит причина. */
+/** Текст, который показан знак в знак. */
 export function describePlainText(
   path: string,
   text: LawText | undefined,
-  telling: LawTelling,
+  { t, openFile }: LawTelling,
 ): LawTextModel {
-  if (text?.state !== Knowledge.known) return describeLawText(path, text, telling);
-  const files = { paths: text.paths, open: telling.openFile };
-  const plain = splitText(text.text, (written) => findFileLink(written, files));
-  return { notes: [], plain, reading: telling.t("stageWindow.reading") };
+  if (text?.state !== Knowledge.known) return explainAbsence(path, text, t);
+  const files = { paths: text.paths, open: openFile };
+  return { plain: splitText(text.text, (written) => findFileLink(written, files)) };
 }

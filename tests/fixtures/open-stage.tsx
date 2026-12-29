@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import type { Stage } from "../../src/workshop/pipeline.ts";
 import { factory } from "./factory-lists.ts";
 import { openWorkshop } from "./open-workshop.tsx";
@@ -30,3 +30,9 @@ export async function openStage(
   await page.user.click(screen.getByRole("button", { name: "1. specify" }));
   return page;
 }
+
+/** Части открытого окна этапа. */
+export const inWindow = () => within(screen.getByRole("dialog"));
+/** Кнопка в окне. У раздела и блока она стоит в заголовке. */
+export const fold = (name: string) => inWindow().getByRole("button", { name });
+export const isUnfolded = (name: string) => fold(name).getAttribute("aria-expanded") === "true";

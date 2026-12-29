@@ -28,7 +28,7 @@ export function describeOpenedFile(
   const { t } = telling;
   const back = { text: t("stageWindow.back"), act: goBack };
   if (answer && isUnanswered(answer)) {
-    const text = { notes: [t("stageWindow.trouble.noAnswer")], reading: "" };
+    const text = { notes: [t("stageWindow.trouble.noAnswer")] };
     return { path, back, outsideLaw: undefined, text };
   }
   const describe = markdownFile.test(path) ? describeLawText : describePlainText;

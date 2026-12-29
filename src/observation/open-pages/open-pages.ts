@@ -35,6 +35,11 @@ const openTaskKey = ({ factory, taskId }: OpenTask) =>
 const openStageKey = ({ factory, stage, commit, files }: OpenStage) =>
   JSON.stringify([factoryKey(factory), stage, commit, files]);
 
+/** Из одинаковых, то есть с одним ключом, остаётся одно. */
+const withoutRepeats = <Opened>(all: readonly Opened[], keyOf: (opened: Opened) => string) => [
+  ...new Map(all.map((opened) => [keyOf(opened), opened])).values(),
+];
+
 /** Рассылает страницам сведения одного вида и помнит последние. */
 function createBroadcast<Message>(
   pages: ReadonlySet<Page>,
@@ -97,16 +102,18 @@ export function createPages() {
     [...pages].some(({ openFactory }) => openFactory && isSameFactory(openFactory, factory));
 
   /** Задачи, карточки которых открыты хотя бы на одной странице. */
-  const openTasks = () => {
-    const tasks = [...pages].flatMap(({ openTask }) => openTask ?? []);
-    return [...new Map(tasks.map((task) => [openTaskKey(task), task])).values()];
-  };
+  const openTasks = () =>
+    withoutRepeats(
+      [...pages].flatMap(({ openTask }) => openTask ?? []),
+      openTaskKey,
+    );
 
   /** Этапы, окна которых открыты хотя бы на одной странице. */
-  const openStages = () => {
-    const stages = [...pages].flatMap(({ openStage }) => openStage ?? []);
-    return [...new Map(stages.map((stage) => [openStageKey(stage), stage])).values()];
-  };
+  const openStages = () =>
+    withoutRepeats(
+      [...pages].flatMap(({ openStage }) => openStage ?? []),
+      openStageKey,
+    );
 
   const hasNone = () => pages.size === 0;
 

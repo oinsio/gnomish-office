@@ -4,7 +4,7 @@ import { z } from "zod";
 import { factorySchema, hiddenRecordSchema } from "../observation/contract.ts";
 import { openTaskSchema } from "../observation/documents-contract.ts";
 import { lawFileWishSchema, openStageSchema } from "../observation/law-contract.ts";
-import type { Observation } from "../observation/observation.ts";
+import type { Observation, OpenPage } from "../observation/observation.ts";
 import { streamEvents } from "./connection/event-stream.ts";
 import type { PageConnections } from "./connection/page-connections.ts";
 import { CacheControl, ContentType, HttpHeader, HttpMethod, HttpStatus } from "./http.ts";
@@ -79,21 +79,15 @@ const answerFolder: RequestHandler = async ({ observation }, request, response) 
   sendJson(response, JSON.stringify(await observation.openFolder(path)));
 };
 
-/** Страница могла закрыться, пока шла её просьба. Тогда говорить уже не о чем. */
-const showFactory = ({ connections }: Office, wish: z.infer<typeof openFactoryWishSchema>) => {
-  connections.find(wish.connection)?.showFactory(wish.factory ?? undefined);
-  return {};
-};
-
-const showTask = ({ connections }: Office, wish: z.infer<typeof openTaskWishSchema>) => {
-  connections.find(wish.connection)?.showTask(wish.task ?? undefined);
-  return {};
-};
-
-const showStage = ({ connections }: Office, wish: z.infer<typeof openStageWishSchema>) => {
-  connections.find(wish.connection)?.showStage(wish.stage ?? undefined);
-  return {};
-};
+/** Запоминает, что открыто на странице, которая об этом сообщила. */
+const noteOpened =
+  <Wish extends { connection: string }>(note: (page: OpenPage, wish: Wish) => void) =>
+  ({ connections }: Office, wish: Wish) => {
+    const page = connections.find(wish.connection);
+    // Страница могла закрыться, пока шла её просьба. Тогда говорить уже не о чем.
+    if (page) note(page, wish);
+    return {};
+  };
 
 // Requirement: observation/factory-executable / Менять клон и исполняемый файл можно только с этого компьютера
 /** Всё, о чём страница может просить приложение. Новая просьба добавляется строкой здесь. */
@@ -111,9 +105,18 @@ const answers: Record<string, RequestHandler> = {
     placeWishSchema,
     ({ observation }, { path }) => observation.removePlace(path),
   ),
-  [`${HttpMethod.post} ${ApiAddress.openFactory}`]: answerWish(openFactoryWishSchema, showFactory),
-  [`${HttpMethod.post} ${ApiAddress.openTask}`]: answerWish(openTaskWishSchema, showTask),
-  [`${HttpMethod.post} ${ApiAddress.openStage}`]: answerWish(openStageWishSchema, showStage),
+  [`${HttpMethod.post} ${ApiAddress.openFactory}`]: answerWish(
+    openFactoryWishSchema,
+    noteOpened((page, { factory }) => page.showFactory(factory ?? undefined)),
+  ),
+  [`${HttpMethod.post} ${ApiAddress.openTask}`]: answerWish(
+    openTaskWishSchema,
+    noteOpened((page, { task }) => page.showTask(task ?? undefined)),
+  ),
+  [`${HttpMethod.post} ${ApiAddress.openStage}`]: answerWish(
+    openStageWishSchema,
+    noteOpened((page, { stage }) => page.showStage(stage ?? undefined)),
+  ),
   [`${HttpMethod.post} ${ApiAddress.lawFile}`]: answerWish(
     lawFileWishSchema,
     ({ observation }, wish) => observation.readLawFile(wish),

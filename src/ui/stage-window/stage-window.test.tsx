@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { afterEach, beforeAll, describe, expect, test } from "vitest";
 import { supportDialogs } from "../../../tests/fixtures/dialog-window.ts";
 import { factory } from "../../../tests/fixtures/factory-lists.ts";
-import { openStage } from "../../../tests/fixtures/open-stage.tsx";
+import { fold, inWindow, isUnfolded, openStage } from "../../../tests/fixtures/open-stage.tsx";
 import { plainArbiter, plainCheck } from "../../../tests/fixtures/plain-stage.ts";
 import { knownPipeline, pipelinesOf } from "../../../tests/fixtures/show-office.tsx";
 import type { Stage } from "../../workshop/pipeline.ts";
@@ -19,9 +19,6 @@ const judgement = { executor: claude, votes: null, criteriaPath: null };
 const judge = { kind: "judgement", kindWord: "judge", judgement } as const;
 
 const dialog = () => screen.queryByRole("dialog");
-const inWindow = () => within(screen.getByRole("dialog"));
-const fold = (name: string) => inWindow().getByRole("button", { name });
-const isUnfolded = (name: string) => fold(name).getAttribute("aria-expanded") === "true";
 const lineOf = (section: string) =>
   inWindow().getByRole("region", { name: section }).querySelector(".fold-line")?.textContent;
 const sections = () =>

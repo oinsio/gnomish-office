@@ -6,6 +6,7 @@ import { PlaceKind } from "../../src/scene/movement/staging.ts";
 import type { FloorPlan } from "../../src/scene/plan/floor-plan.ts";
 import { planFor } from "../fixtures/situations.ts";
 import type { Application } from "./application.ts";
+import type { ScreenPoint } from "./mouse-drag.ts";
 import type { PipelineFacts } from "./pipeline-facts.ts";
 
 /**
@@ -16,10 +17,9 @@ const seenPart = { height: 1.3, behindMiddle: 0.15 };
 const nearest = 0.5;
 
 type Frame = { x: number; y: number; width: number; height: number };
-type Point = { x: number; y: number };
 
 /** Точка экрана, в которой человек видит эту точку зала, пока камера показывает обзор. */
-function projectToScreen(point: Vector3, { hall }: FloorPlan, frame: Frame): Point {
+function projectToScreen(point: Vector3, { hall }: FloorPlan, frame: Frame): ScreenPoint {
   const aspect = frame.width / frame.height;
   const { position, target } = overviewOf(hall, aspect);
   const camera = new PerspectiveCamera(lensAngle, aspect, nearest);
@@ -51,7 +51,7 @@ export function createHallPoints(page: Page, application: Application, pipelines
   }
 
   /** Угол пола у края зала. Там нет ни участков, ни гномов. */
-  async function findFloor(): Promise<Point> {
+  async function findFloor(): Promise<ScreenPoint> {
     const { plan } = await openedPlan();
     const { width, depth } = plan.hall;
     const corner = new Vector3(1 - width / 2, 0, depth / 2 - 1);
@@ -59,7 +59,7 @@ export function createHallPoints(page: Page, application: Application, pipelines
   }
 
   /** Задача должна быть на своём участке одна: тогда её куб стоит на первом верстаке. */
-  async function find(taskNumber: string): Promise<Point> {
+  async function find(taskNumber: string): Promise<ScreenPoint> {
     const { project, pipeline, plan } = await openedPlan();
     const { details } = await application.readFound();
     const findTask = () =>
@@ -75,7 +75,7 @@ export function createHallPoints(page: Page, application: Application, pipelines
   }
 
   /** Середина подписи, которая лежит на полу участка. */
-  async function findLabel(stage: string): Promise<Point> {
+  async function findLabel(stage: string): Promise<ScreenPoint> {
     const { plan } = await openedPlan();
     const label = plan.stations.find(({ name }) => name === stage)?.label;
     if (!label) throw new Error(`Участка ${stage} в цехе нет`);

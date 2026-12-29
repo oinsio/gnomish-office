@@ -136,3 +136,17 @@ test("Страница закрылась без сообщения о закр�
   pages.remove(page);
   expect(pages.openStages()).toEqual([]);
 });
+
+// Scenario: observation/law-reading / Раздел развернули дважды
+test("Открыты окна разных этапов: каждое отличие называет свой этап", () => {
+  const pages = createPages();
+  const stage = { factory: bakery, stage: "implement", commit: "a".repeat(40), files: ["a.md"] };
+  const others = [
+    { ...stage, factory: factory("weather") },
+    { ...stage, stage: "deliver" },
+    { ...stage, commit: "b".repeat(40) },
+    { ...stage, files: ["b.md"] },
+  ];
+  for (const openStage of [stage, ...others]) pages.add(createPage({ openStage }));
+  expect(pages.openStages()).toEqual([stage, ...others]);
+});

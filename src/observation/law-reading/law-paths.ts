@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import { decodeAddress, withoutCurrentFolder } from "../../shared/written-path.ts";
 
 /** Папка закона в проекте. */
 const lawFolder = ".gnomish/";
@@ -8,8 +9,6 @@ const repositoryFolder = ".git";
 /** Знаки, которые закончили бы строку с именем файла на входе Git. */
 const endsLine = /[\n\r\0]/;
 const siteAddress = /^[a-z][a-z\d+.-]*:/i;
-/** Например: ./docs/rules.md */
-const currentFolder = /^(?:\.\/)+/;
 
 /** Лежит ли файл в папке закона. Путь считается от корня проекта. */
 export const isLawPath = (path: string) => path.startsWith(lawFolder);
@@ -43,16 +42,6 @@ const linkAddress = /\]\(\s*<?([^\s()<>]+)>?(?:[ \t][^)\n]*)?\)/g;
 /** Ссылка, адрес которой назван отдельной строкой. Например: [правила]: docs/rules.md */
 const linkDefinition = /^ {0,3}\[[^\]\n]+\]:\s*<?([^\s<>]+)>?/gm;
 
-/** В адресе ссылки буквы не из латиницы бывают записаны кодами: `%D0%BF`. */
-function decodeAddress(address: string): string {
-  try {
-    return decodeURI(address);
-  } catch {
-    // Знак процента здесь стоит сам по себе.
-    return address;
-  }
-}
-
 // Requirement: observation/law-reading / Какие пути в тексте ведут к файлу
 /** Всё, что в тексте записано как путь к файлу. Есть ли такие файлы в коммите, знает только Git. */
 export function findMentions(text: string): string[] {
@@ -64,7 +53,7 @@ export function findMentions(text: string): string[] {
     .map(decodeAddress);
   const paths = [...codes, ...addresses]
     .filter((mention) => !/\s/.test(mention))
-    .map((mention) => mention.replace(currentFolder, ""))
+    .map(withoutCurrentFolder)
     .filter(isReadablePath);
   return [...new Set(paths)];
 }

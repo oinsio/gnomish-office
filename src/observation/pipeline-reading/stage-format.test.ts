@@ -101,6 +101,15 @@ describe("Оценка судьи", () => {
     expect(check?.settings).toEqual([{ name: "executor", values: ["a"], comment: null }]);
   });
 
+  test("У блока исполнителя нет вида: его записи видны вместе с названием блока", () => {
+    const check = stageOf(`${plain}verify:\n  - {type: judge, executor: {agent: claude}}\n`)
+      ?.checks[0];
+    expect(check?.judgement?.executor).toBeNull();
+    expect(check?.settings).toEqual([
+      { name: "executor.agent", values: ["claude"], comment: null },
+    ]);
+  });
+
   test("У других проверок оценки нет, а критерии видны среди настроек", () => {
     const check = stageOf(`${plain}verify:\n  - {type: oracle, criteriaFile: a.md}\n`)?.checks[0];
     expect(check?.judgement).toBeNull();

@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { dragMouse } from "../mouse-drag.ts";
 import { Given, Then, When } from "../scenario-test.ts";
 import type { WorkshopPage } from "../workshop-page.ts";
 
@@ -10,11 +11,7 @@ When("человек щёлкает по подписи участка {value}",
 When(
   "человек нажимает кнопку мыши над подписью участка {value}, сдвигает указатель на {int} точек и отпускает",
   async ({ page, hallPoints }, stage: string, distance: number) => {
-    const { x, y } = await hallPoints.findLabel(stage);
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x + distance, y, { steps: 8 });
-    await page.mouse.up();
+    await dragMouse(page, await hallPoints.findLabel(stage), { x: distance, y: 0 });
   },
 );
 
