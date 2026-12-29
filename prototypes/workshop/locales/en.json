@@ -67,6 +67,7 @@
     "hook": "Strike",
     "pull": "Got it! Pulling it in",
     "lost": "It got away. Waiting for the next one",
+    "slipped": "It slipped off the hook! {{fish}}, {{kg}} kg. Cast again",
     "far": "The water is too far from here. Come closer",
     "caught": "{{fish}}, {{kg}} kg. Caught: {{n}}. Press the fish to let it go",
     "release": "Let it go",
