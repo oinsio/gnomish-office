@@ -135,7 +135,8 @@ export const sculpt=kind=>{const G=KINDS[kind],like=G.like??kind,boy=like==='boy
 export const weigh=(name,node,x,y,z,side=x>=0?1:-1)=>{if(node==='Gnome_Beard')return name==='кольцо бороды'?[['beard.m',1]]:beardBones(x,y,z,'tied');if(/^(Gnome_(Head|Lashes|Lids|Mouth)|Goggles)/.test(node)){const h=name==='лицо'?step(1.32,1.43,y+max(0,z-.05)*1.3+max(0,abs(x)-.12)):1;return [['head',h],['chest',1-h]]}
  const s=side>0?'.l':'.r',a=abs(x),spine=()=>{const c=step(1.0,1.16,y),h=step(1.0,.87,y);return [['chest',c],['hips',h],['spine',1-c-h]]};
  if(/^Boots/.test(node)){const f=step(.29,.2,y),t=step(.1,.2,z)*f;return [['lowerleg'+s,1-f],['foot'+s,f-t],['toes'+s,t]]}
- if(/юбка/.test(name)||/^Apron/.test(node)&&/заклёпки/.test(name)&&y<.93){const [l,r,h]=hem(x,y);return [['apron.l',l],['apron.r',r],['hips',h]]}
+ // Подол ведут свои кости, и всё, что на нём лежит, идёт за ними: кайма, заклёпки и петли. Мерные инструменты висят в петлях, поэтому берут доли с их высоты.
+ const tools=name==='мерные инструменты';if(tools||/юбка/.test(name)||/^Apron/.test(node)&&/заклёпки|окантовка/.test(name)&&y<.93){const [l,r,h]=hem(x,tools?.858:y);return [['apron.l',l],['apron.r',r],['hips',h]]}
  // Рука поворачивает только то, что лежит снаружи от проймы, иначе подмышка заходит в бок. Живот деда шире проймы, но рука его не тянет, поэтому у него ниже подмышки её вес пропадает. У остальных от этого на боках вмятины.
  if(/^(рубашка|жилет)$/.test(name)){const u=step(-.035,.085,(a-.225)*.958+(y-1.16)*.287)*(/-elder$/.test(node)?step(1.1,1.18,y):1);return [['upperarm'+s,u],...spine().map(([b,w])=>[b,w*(1-u)])]}
  // Всё, что ниже локтя, ведёт предплечье. Гнётся только запястье.
