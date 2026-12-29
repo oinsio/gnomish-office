@@ -27,7 +27,7 @@ const paper=map=>new THREE.MeshStandardMaterial({map,roughness:.9,metalness:0,si
 const tube=once(()=>new THREE.CylinderGeometry(1,1,SCROLL.tall,28,1,true)),ends=once(()=>[1,-1].map(s=>new THREE.CircleGeometry(1,28).rotateX(-s*PI/2).translate(0,s*SCROLL.tall/2,0)));
 const roll=()=>{const g=new THREE.Group(),{outside:o,end}=paints();for(const m of [new THREE.Mesh(tube(),o),...ends().map(e=>new THREE.Mesh(e,end))]){m.castShadow=m.receiveShadow=true;g.add(m)}return g},thick=(g,r)=>g.scale.set(r,1,r);
 /** Развёрнутый свиток. Гном держит его за два валика, а между ними видно столько бумаги, сколько он уже развернул. */
-const unrolled=()=>{const g=new THREE.Group(),right=roll(),left=roll(),geo=new THREE.PlaneGeometry(1,SCROLL.tall*.97,14,1).rotateY(PI),sheet=new THREE.Mesh(geo,paints().inside),P=geo.attributes.position,U=geo.attributes.uv,X=Float32Array.from({length:P.count},(_,i)=>P.getX(i));sheet.castShadow=sheet.receiveShadow=true;g.add(right,left,sheet);
+const unrolled=()=>{const g=new THREE.Group(),right=roll(),left=roll(),geo=new THREE.PlaneGeometry(1,SCROLL.tall*.97,14,1).rotateY(PI),sheet=new THREE.Mesh(geo,paints().inside),P=geo.attributes.position,U=geo.attributes.uv,X=Float32Array.from({length:P.count},(_,i)=>P.getX(i));sheet.castShadow=sheet.receiveShadow=true;sheet.userData.own=true;g.add(right,left,sheet);
  /** Показывает свиток в доле u движения. */
  g.userData.at=u=>{const k=SCROLL.parted(u),x=SCROLL.half*k;right.position.x=-x;left.position.x=x;right.rotation.y=k*5;left.rotation.y=-k*5;thick(right,mix(SCROLL.thick,.034,k));thick(left,mix(.03,.034,k));sheet.visible=k>.02;
   // Бумага чуть провисает между валиками, а рисунок открывается от середины к краям.

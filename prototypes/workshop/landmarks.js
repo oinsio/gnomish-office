@@ -139,7 +139,7 @@ export const beamPaint=()=>{const c=document.createElement('canvas');c.width=c.h
 const driver=item(()=>gear('brass',.3,{teeth:16,depth:.09}));
 /** Луч с сеткой обходит образец куба, а образец медленно поворачивается. */
 const scanning=()=>{const {x,y,h}=FLASK,o=new THREE.Group(),cube=new THREE.Group(),spin=driver(),ray=new THREE.Mesh(new THREE.CylinderGeometry(.08,.36,.36,40,1,true),beamPaint()),line=new THREE.Mesh(new THREE.TorusGeometry(.4,.008,6,48).rotateX(PI/2),new THREE.MeshBasicMaterial({color:'#8ff2ff',transparent:true,toneMapped:false}));
- for(const [m,...list] of spareCubes(CYAN,[[.44,0,0,0]]))for(const g of list){const q=new THREE.Mesh(g,m);q.castShadow=true;cube.add(q)}cube.position.set(x,y+.27,0);ray.position.set(x,y+h-.2-.18,0);line.position.x=x;spin.position.set(1.1,1.34,-.05);o.add(cube,ray,line,spin);let t=0;
+ for(const [m,...list] of spareCubes(CYAN,[[.44,0,0,0]]))for(const g of list){const q=new THREE.Mesh(g,m);q.castShadow=true;cube.add(q)}cube.position.set(x,y+.27,0);ray.position.set(x,y+h-.2-.18,0);line.position.x=x;spin.position.set(1.1,1.34,-.05);ray.userData.once=line.userData.once=true;o.add(cube,ray,line,spin);let t=0;
  o.userData.live=(k,dt)=>{t+=dt;cube.rotation.y=t*.35+.7;cube.position.y=y+.27+.02*sin(t*1.3);ray.material.opacity=.5+.1*sin(t*3.1);ray.material.map.offset.x=t*.05;line.position.y=y+.27+.27*sin(t*1.1);line.material.opacity=.55+.35*cos(t*1.1)**2;spin.rotation.z=-t*.5};return o};
 
 // ─── Корзина со свитками ───

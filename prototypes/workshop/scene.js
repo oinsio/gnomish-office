@@ -14,6 +14,8 @@ const SIGN={clear:.34,half:.43,far:24,most:1.8};
 const NAME={h:1.05};
 /** Насколько низко камера опускается к полу и на сколько после этого поднимает взгляд, в радианах. */
 const LOWEST=1.48,LOOK_UP=.36;
+/** Освобождает память видеокарты, которую занимал только этот предмет. Если просто убрать предмет со сцены, браузер освободит картинки нескоро, а формы никогда. Форму, сделанную для него одного, помечает own, а материал с картинкой помечает once. Кости у каждого гнома свои. */
+const discard=o=>o.traverse(q=>{q.isInstancedMesh&&q.dispose();q.skeleton?.dispose();q.userData.own&&q.geometry?.dispose();if(q.userData.once){q.material.map?.dispose();q.material.dispose()}});
 const HALF_TURN=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
 export class Scene{
  mode='all';actors={};parcels={};signs={};fx=[];frame=0;
@@ -51,17 +53,19 @@ export class Scene{
  overview(now){this.mode='all';this.ctl.enabled=true;this.lens(32);const dist=this.ctl.maxDistance=this.reach();this.go(new THREE.Vector3(0,0,this.L.D*.02),dist,new THREE.Vector3(.06,.72,.7).normalize(),now)}
  go(t,dist,dir,now){const p=t.clone().addScaledVector(dir,dist);if(now){this.ctl.target.copy(t);this.rig.position.copy(p);this.ctl.update();this.fly=null}else this.fly={t,p}}
  look(o){this.mode='follow';this.ctl.enabled=true;this.lens(32);this.follow=o}
+ /** Убирает предмет, гнома или куб насовсем. */
+ drop(o){discard(o);this.s.remove(o)}
  /** Собирает цех по плану из выбранного набора моделей. Одинаковые предметы рисуются разом, поэтому сотня верстаков не тормозит. */
  build(set,sim,theme){
   this.theme=theme;setBench(theme.bench);setRoom(theme.room,theme.accent);
-  if(this.room){this.room.traverse(o=>{o.isInstancedMesh&&o.dispose();o.userData.own&&o.geometry?.dispose();if(o.userData.once){o.material.map?.dispose();o.material.dispose()}});this.s.remove(this.room)}
+  if(this.room)this.drop(this.room);
   const room=this.room=new THREE.Group(),L=this.L=sim.L,{W,D}=L,lift=set.lift??0,add=(o,into=room)=>{o.traverse(q=>{q.castShadow=false;q.userData.own=true});into.add(o);return o};this.s.add(room);this.set=set;
   const kits={},kit=role=>kits[role]??=(()=>{const one=(p,into)=>{const o=p.parts?new THREE.Group():p.make?p.make():this.model('props').scene.getObjectByName('prop_'+p.model).clone();if(p.parts)p.parts.forEach(q=>one(q,o));const tint=p.model&&theme.tint[role]||p.tint;if(tint||p.paint)o.traverse(m=>{if(m.isMesh){m.material=m.material.clone();if(p.paint){m.material.map=null;m.material.color.set(theme[p.paint]).multiplyScalar(.75)}else Array.isArray(tint)?m.material.color.setRGB(...tint):m.material.color.set(tint)}});const w=new THREE.Group();w.add(o);w.scale.setScalar(p.scale??1);w.rotation.y=p.yaw??0;w.position.set(...(p.at??[0,0,0]));if(p.model&&/book/.test(p.model))w.position.y+=.25*(p.scale??1);into.add(w)};
    const g=new THREE.Group();one(set.props[role],g);g.updateMatrixWorld(true);const list=[];g.traverse(m=>m.isMesh&&list.push(m));return list})();
   // На что можно встать на прогулке. Высоты снимаются с моделей один раз, когда человек вышел погулять.
   let ground;this.ground=()=>ground??=new Ground(sim,kit,this.out);
   const place=(into,items,casts=true)=>{const batch=new Map(),at=new THREE.Object3D();for(const i of items){at.position.set(i.x,i.y||0,i.z);at.rotation.y=i.yaw||0;at.updateMatrix();for(const m of kit(i.role)){const k=m.uuid;if(!batch.has(k))batch.set(k,{m,role:i.role,list:[]});batch.get(k).list.push(at.matrix.clone().multiply(m.matrixWorld))}}
-   for(const {m,role,list} of batch.values()){const o=new THREE.InstancedMesh(m.geometry,m.material,list.length);list.forEach((x,k)=>o.setMatrixAt(k,x));o.castShadow=casts&&role!=='floor';o.receiveShadow=true;into.add(o)}};
+   for(const {m,role,list} of batch.values()){const o=new THREE.InstancedMesh(m.geometry,m.material,list.length);list.forEach((x,k)=>o.setMatrixAt(k,x));o.castShadow=casts&&role!=='floor';o.receiveShadow=true;o.userData.own=m.userData.own;into.add(o)}};
   const nx=W/4,nz=D/4,floor=[];for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)floor.push({role:'floor',x:-W/2+2+i*4,z:-D/2+2+j*4});place(room,[...floor,...L.items]);
   // Подвижные части колокола, машины и часов.
   this.alive=[];const placeLive=(items,into,casts)=>{for(const i of items){const {live}=set.props[i.role];if(!live)continue;const o=add(live(),into);o.traverse(q=>q.castShadow=casts&&q.isMesh&&!q.material.transparent);o.position.set(i.x,i.y||0,i.z);o.rotation.y=i.yaw||0;this.alive.push({o,...i})}};placeLive(L.items,room,true);
@@ -91,17 +95,17 @@ export class Scene{
   this.lamps.forEach((l,i)=>{l.position.set((i<2?-1:1)*(W/2-4.5),3.2,i%2?L.door.z:-D*.2);l.distance=15});
   // Если посетитель гуляет, а зал прежний, пейзаж не трогаем, иначе озеро и деревня сдвинутся у него из-под ног.
   if(this.mode!=='walk'||this.hall!==L){this.hall=L;this.cam.far=this.out.fit(L,this.reach());this.cam.updateProjectionMatrix()}
-  for(const o of [...Object.values(this.actors).map(a=>a.root),...Object.values(this.parcels),...Object.values(this.signs)])this.s.remove(o);this.actors={};this.parcels={};this.signs={};if(this.mode==='all'||this.mode==='follow')this.overview(true);
+  for(const o of [...Object.values(this.actors).map(a=>a.root),...Object.values(this.parcels),...Object.values(this.signs)])this.drop(o);this.actors={};this.parcels={};this.signs={};if(this.mode==='all'||this.mode==='follow')this.overview(true);
  }
  /** Вешает в сейфах столько ключей, сколько их у фабрики. Где она хранит секреты и как называются ключи, видно только в карточке. */
  showSecrets({secrets}){for(const q of this.alive)q.o.userData.fill?.(secrets.keys.length)}
  sync(sim,dt,real=dt){
   this.frame++;this.out.marmots.guest=this.mode==='walk'?this.cam.position:null;this.out.live(dt);const many=Object.keys(sim.people).length>60;let i=0;
-  for(const id in this.actors)if(!sim.people[id]){this.s.remove(this.actors[id].root);delete this.actors[id]}
+  for(const id in this.actors)if(!sim.people[id]){this.drop(this.actors[id].root);delete this.actors[id]}
   for(const p of Object.values(sim.people)){let a=this.actors[p.id];if(!a){a=this.actors[p.id]=performer(this.set.actors[p.kind==='worker'?WORKERS[p.look%WORKERS.length]:p.kind==='cat'?CATS[p.look%CATS.length]:p.kind],this.model);a.root.rotation.y=p.yaw;a.do(p.cmd,p.low);a.update(.3);a.root.position.set(p.x,p.y,p.z);this.s.add(a.root)}
    a.do(p.cmd,p.low);if(!many)a.update(dt);else{a.lag=(a.lag||0)+dt;if((i+++this.frame)%2){a.update(a.lag);a.lag=0}}
    const k=1-Math.exp(-14*dt);const on=p.seat&&this.set.props[p.seat.role],f=on&&a.fit(p.seat.pose),up=on?on.top-f.low:0,fwd=on?(on.back!=null?on.back-f.back:-f.mid):0;a.up=(a.up??up)+(up-(a.up??up))*k;a.fwd=(a.fwd??fwd)+(fwd-(a.fwd??fwd))*k;a.y=p.hop?p.y:(a.y??p.y)+(p.y-(a.y??p.y))*k;const s=p.seat||a.was;if(p.seat)a.was=p.seat;a.root.position.set(p.x+(s?Math.sin(s.yaw)*a.fwd:0),a.y+a.up,p.z+(s?Math.cos(s.yaw)*a.fwd:0));let d=(p.yaw-a.root.rotation.y)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;a.root.rotation.y+=d*k}
-  for(const t of sim.tasks){let o=this.parcels[t.n];const p=t.who&&sim.people[t.who],show=p?.carry||t.cube;if(!show){if(o){this.s.remove(o);delete this.parcels[t.n]}continue}
+  for(const t of sim.tasks){let o=this.parcels[t.n];const p=t.who&&sim.people[t.who],show=p?.carry||t.cube;if(!show){if(o){this.drop(o);delete this.parcels[t.n]}continue}
    if(!o){o=this.parcels[t.n]=(this.set.parcel||make.parcel)(t.color,t.n);this.s.add(o)}
    const held=!!p?.carry;if(o.userData.pool)o.userData.pool.visible=!held&&!t.cube.size;this.move(o,held?this.inHands(p):t.cube,held?p:t.cube,dt)}
   this.glow(Object.values(this.parcels).filter(o=>o.userData.glow),this.mode==='walk'?this.cam.position:this.ctl.target,dt);
