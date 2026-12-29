@@ -135,6 +135,22 @@ Given(
     addFile(projectPipelines, project, { file, text: readFileSync(source, "utf8") }),
 );
 
+Given(
+  "в коммите закона проекта {value} есть файл {value} размером {value} байт",
+  ({ projectPipelines }, project: string, file: string, size: string) =>
+    addFile(projectPipelines, project, { file, text: "a".repeat(Number(size)) }),
+);
+
+Given(
+  "в коммите закона проекта {value} в папке {value} лежит {value} правил",
+  ({ projectPipelines }, project: string, folder: string, count: string) =>
+    projectPipelines.change(project, ({ others }) => {
+      for (let place = 1; place <= Number(count); place += 1) {
+        others.set(`${folder}/rule-${place}.md`, `Правило ${place}`);
+      }
+    }),
+);
+
 /** Правит файл в рабочей папке клона, но коммита не делает. */
 function writeWithoutCommit(
   { computer, projectPipelines }: { computer: HumanComputer; projectPipelines: ProjectPipelines },

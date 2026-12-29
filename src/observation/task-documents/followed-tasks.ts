@@ -9,9 +9,14 @@ import { type TaskInClone, type TaskTip, taskKey } from "./documents-source.ts";
 
 export const nothingRead: DocumentsKnowledge = { state: Knowledge.notYet };
 
-/** Документов в этом коммите не будет и при втором чтении, а отказ Git мог быть случайным. */
+/**
+ * Документов в этом коммите не будет и при втором чтении, а отказ Git мог быть случайным. Случайным
+ * мог быть и отказ при чтении подходов.
+ */
 const isFinal = (result: ReadDocuments | DocumentsTrouble) =>
-  !isTrouble(result) || result.reason === DocumentsTrouble.noDocuments;
+  isTrouble(result)
+    ? result.reason === DocumentsTrouble.noDocuments
+    : result.runs.state === Knowledge.known;
 
 /** Что известно о задаче, за веткой которой следит приложение. */
 function createFollowedTask(about: TaskInClone) {

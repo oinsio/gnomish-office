@@ -9,9 +9,10 @@ Given("открыт цех фабрики {value}", async ({ site, workshopPage 
   await workshopPage.rememberScene();
 });
 
-Given("человек открыл адрес цеха фабрики {value}", async ({ page, workshopPage }, project) => {
+Given("человек открыл адрес цеха фабрики {value}", async ({ workshopPage }, project) => {
   await workshopPage.open(project);
-  await expect(page.getByRole("button", { name: "Выйти из цеха" })).toBeVisible();
+  // Кнопка «Выйти из цеха» видна раньше, чем страница узнала фабрику из адреса и выбрала её.
+  await workshopPage.waitUntilShown();
 });
 
 When("человек открывает адрес цеха фабрики {value}", ({ workshopPage }, project: string) =>

@@ -8,4 +8,6 @@ export type CardWording = {
   pipeline: Pipeline;
   /** Время в виде для человека. */
   tellTime: (moment: string) => string;
+  /** День в виде для человека. */
+  tellDay: (moment: string) => string;
 };

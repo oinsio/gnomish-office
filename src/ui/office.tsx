@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
-import { factoryKey, isSameFactory } from "../observation/contract.ts";
+import { factoryKey, isSameFactory, Knowledge } from "../observation/contract.ts";
 import { findModelSet } from "../scene/model-sets.ts";
 import type { SceneAccess } from "../scene/scene-access.ts";
 import type { SceneTheme } from "../scene/scene-order.ts";
@@ -22,6 +22,8 @@ import { CheckIntervalView } from "./factory-pipeline/check-interval-view.tsx";
 import { useCheckInterval } from "./factory-pipeline/check-interval-view-model.ts";
 import { FactoryPipelineView } from "./factory-pipeline/factory-pipeline-view.tsx";
 import { useFactoryPipeline } from "./factory-pipeline/factory-pipeline-view-model.ts";
+import { type ListedStagePlace, useOpenedStage } from "./factory-pipeline/opened-stage.ts";
+import { findPipelineKnowledge } from "./factory-pipeline/pipeline-knowledge.ts";
 import { useOpenedWindow } from "./hall-window/opened-window.ts";
 import type { InterfaceTexts, Locale } from "./interface-texts.ts";
 import { useLastKnown } from "./last-known.ts";
@@ -84,29 +86,49 @@ function MainPage(settings: Parameters<typeof useMainPage>[0]) {
   return <MainPageView page={page} />;
 }
 
-type FactorySettingsProps = Parameters<typeof useFactorySettings>[0] & {
-  hideButton: HidingButton;
-  pipelines: ReceivedNews["pipelines"];
-  clock: Clock;
-};
+function StageWindow(settings: Parameters<typeof useStageWindowModel>[0]) {
+  return <StageWindowView window={useStageWindowModel(settings)} />;
+}
 
-function FactorySettings({ hideButton, pipelines, clock, ...settings }: FactorySettingsProps) {
+type FactorySettingsProps = Parameters<typeof useFactorySettings>[0] &
+  Omit<Parameters<typeof useFactoryPipeline>[0], "factory"> & { hideButton: HidingButton };
+
+function FactorySettings(props: FactorySettingsProps) {
+  const { hideButton, pipelines, clock, stageWindow, ...settings } = props;
   const { factory } = settings.named;
   return (
     <FactorySettingsView
       settings={useFactorySettings(settings)}
       hideButton={<HidingButtonView button={hideButton} />}
       pipeline={
-        <FactoryPipelineView pipeline={useFactoryPipeline({ factory, pipelines, clock })} />
+        <FactoryPipelineView
+          pipeline={useFactoryPipeline({ factory, pipelines, clock, stageWindow })}
+        />
       }
     />
   );
 }
 
+type ListedStageWindowProps = Omit<Parameters<typeof useStageWindowModel>[0], "known"> & {
+  pipelines: ReceivedNews["pipelines"];
+};
+
+// Requirement: ui/stage-window / Окно этапа на странице настроек
+/** Окно этапа из списка этапов. Если конвейер пропал, в окне остаётся последний известный. */
+function ListedStageWindow({ pipelines, ...chosen }: ListedStageWindowProps) {
+  const knowledge = findPipelineKnowledge(pipelines, chosen.factory);
+  const known = useLastKnown(knowledge.state === Knowledge.known ? knowledge : undefined);
+  return known && <StageWindow {...chosen} known={known} />;
+}
+
+const stageKey = ({ factory, stage }: ListedStagePlace) => `${factoryKey(factory)} ${stage}`;
+
 type FactoriesSectionProps = Pick<OfficePagesProps, "news" | "requests" | "clock">;
 
 function FactoriesSection({ news, requests, clock }: FactoriesSectionProps) {
-  const { list, details, pipelines, isConnected = false } = news ?? {};
+  const { list, details, pipelines, laws, isConnected = false } = news ?? {};
+  const stageWindow = useOpenedStage();
+  const { opened } = stageWindow;
   const hiding = useFactoryHiding({ list, isConnected, requests });
   const { announcement, hideFactory } = hiding;
   const section = useFactoriesSection({ list, details, isConnected, announcement });
@@ -120,9 +142,21 @@ function FactoriesSection({ news, requests, clock }: FactoriesSectionProps) {
           key={named.id}
           {...{ named, executable, isChangeable, requests, pipelines, clock }}
           hideButton={hideFactory(named.factory)}
+          stageWindow={{
+            open: (stage) => stageWindow.open({ factory: named.factory, stage }),
+            closedStage: stageWindow.closedStageOf(named.factory),
+          }}
         />
       ))}
       <HiddenRecordsView hiding={hiding} />
+      {opened && (
+        <ListedStageWindow
+          key={stageKey(opened)}
+          {...opened}
+          {...{ pipelines, laws, requests, clock }}
+          close={stageWindow.close}
+        />
+      )}
     </FactoriesSectionView>
   );
 }
@@ -145,6 +179,7 @@ type WorkshopPageProps = Parameters<typeof useWorkshopPage>[0] &
     awaiting: ReceivedNews["awaiting"];
     documents: ReceivedNews["documents"];
     laws: ReceivedNews["laws"];
+    taskLaws: ReceivedNews["taskLaws"];
     requests: OfficeRequests;
     look: Look;
     theme: SceneTheme;
@@ -156,17 +191,23 @@ type WorkshopHallProps = Omit<Parameters<typeof useWorkshopHall>[0], "choose" | 
   };
 
 function WorkshopHall({ window, ...settings }: WorkshopHallProps) {
-  const { opened, open, close } = window;
+  const { opened, open, close, openStageFromCard, isBackInCard } = window;
   const isWindowOpen = opened !== undefined;
   const hall = useWorkshopHall({ ...settings, choose: open, isWindowOpen });
   const { factory, known, details, awaiting, documents, requests, clock } = settings;
   const { pipeline } = known;
-  const card = opened?.kind === ThingKind.cube && (
+  const isCardOpen = opened?.kind === ThingKind.cube;
+  // Пока открыто окно этапа из карточки, карточка помнит свою задачу, но её не видно.
+  const cardNumber = isCardOpen ? opened.name : window.fromCard?.taskNumber;
+  const card = cardNumber !== undefined && (
     <TaskCard
-      key={opened.name}
-      taskNumber={opened.name}
+      key={cardNumber}
+      taskNumber={cardNumber}
+      isShown={isCardOpen}
       {...{ factory, pipeline, details, awaiting, documents, requests, clock, close }}
       shownTasks={hall.shownTasks}
+      openStageLaw={openStageFromCard}
+      isBackFromStage={isBackInCard}
     />
   );
   return (
@@ -176,16 +217,15 @@ function WorkshopHall({ window, ...settings }: WorkshopHallProps) {
   );
 }
 
-function TaskCard(settings: Parameters<typeof useTaskCard>[0]) {
-  return <TaskCardView card={useTaskCard(settings)} />;
-}
+type TaskCardProps = Parameters<typeof useTaskCard>[0] & { isShown: boolean };
 
-function StageWindow(settings: Parameters<typeof useStageWindowModel>[0]) {
-  return <StageWindowView window={useStageWindowModel(settings)} />;
+function TaskCard({ isShown, ...settings }: TaskCardProps) {
+  const card = useTaskCard(settings);
+  return isShown && <TaskCardView card={card} />;
 }
 
 function WorkshopPage(props: WorkshopPageProps) {
-  const { connectionStatus, details, awaiting, documents, laws, ...settings } = props;
+  const { connectionStatus, details, awaiting, documents, laws, taskLaws, ...settings } = props;
   const page = useWorkshopPage(settings);
   const { scene, look, theme, clock, chance, requests } = settings;
   const { ready } = page;
@@ -206,7 +246,13 @@ function WorkshopPage(props: WorkshopPageProps) {
         />
       )}
       {opened?.kind === ThingKind.stationLabel && lastReady && (
-        <StageWindow stage={opened.name} {...lastReady} {...{ laws, requests, clock, close }} />
+        <StageWindow
+          stage={opened.name}
+          {...lastReady}
+          {...{ laws, requests, clock, close }}
+          workshop={{ details, awaiting, taskLaws }}
+          fromCard={window.fromCard}
+        />
       )}
     </WorkshopPageView>
   );
@@ -234,6 +280,7 @@ function OfficePages(props: OfficePagesProps) {
         awaiting={news?.awaiting}
         documents={news?.documents}
         laws={news?.laws}
+        taskLaws={news?.taskLaws}
         pipelines={news?.pipelines}
         chooseFactory={selectedFactory.getState().choose}
         leave={leaveWorkshop}

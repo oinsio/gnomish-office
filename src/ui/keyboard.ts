@@ -3,6 +3,8 @@ import { useEffect, useEffectEvent } from "react";
 /** Как браузер называет клавиши в `event.key`. */
 export const Key = {
   arrowDown: "ArrowDown",
+  arrowLeft: "ArrowLeft",
+  arrowRight: "ArrowRight",
   arrowUp: "ArrowUp",
   enter: "Enter",
   escape: "Escape",
@@ -26,6 +28,8 @@ export function useEscapeToClose(close: () => void) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== Key.escape) return;
       closedByEscapeAtMs = event.timeStamp;
+      // Иначе браузер тем же нажатием закроет окно, которое открылось вместо закрытого.
+      event.preventDefault();
       closeLatest();
     };
     addEventListener(keyPress, onKeyDown, { capture: true });

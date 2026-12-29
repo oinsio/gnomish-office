@@ -38,6 +38,8 @@ function createWatch() {
     pipelines,
     documents,
     laws,
+    taskLaws: { followFactories: vi.fn() },
+    lawStages: { followFactories: vi.fn() },
     clock: testClock,
   });
   onTestFinished(watch.stop);
@@ -48,6 +50,7 @@ function createWatch() {
       openFactory: undefined,
       openTask: undefined,
       openStage: undefined,
+      openLawSwitch: undefined,
       listener: {
         acceptList: () => undefined,
         acceptDetails: (message) => details.push(message),
@@ -55,6 +58,7 @@ function createWatch() {
         acceptPipelines: () => undefined,
         acceptDocuments: () => undefined,
         acceptLaws: () => undefined,
+        acceptTaskLaws: () => undefined,
       },
     };
     pages.add(page);
@@ -100,8 +104,15 @@ test("Конвейер прочитан позже задач: ход этапа
     acceptPipelines: () => told.push("конвейер"),
     acceptDocuments: () => undefined,
     acceptLaws: () => undefined,
+    acceptTaskLaws: () => undefined,
   };
-  pages.add({ openFactory: undefined, openTask: undefined, openStage: undefined, listener });
+  pages.add({
+    openFactory: undefined,
+    openTask: undefined,
+    openStage: undefined,
+    openLawSwitch: undefined,
+    listener,
+  });
   watch.follow(factoryList([bakery]));
   await vi.waitFor(() => expect(told).toEqual(["ход: undefined"]));
   watch.acceptPipelines(pipelinesOf([bakery, knownPipeline(["implement"])]));

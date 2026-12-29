@@ -101,6 +101,9 @@ export function createFakeGit(folder: string) {
       writeFileSync(answerFile(realpathSync(clone), "delay"), String(seconds)),
     beSilentIn: (clone: string) =>
       writeFileSync(answerFile(realpathSync(clone), "delay"), longerThanTest),
+    /** Git в этой папке отказывает, если среди слов запуска есть это. Остальное он выполняет. */
+    refuseIn: (clone: string, word: string) =>
+      writeFileSync(answerFile(realpathSync(clone), "refused"), word),
     isSilentIn: (clone: string) => existsSync(clone) && isSlow(realpathSync(clone)),
     workAgainIn,
     stopRuns,

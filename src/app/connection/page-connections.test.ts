@@ -6,6 +6,7 @@ const openPage = (): OpenPage => ({
   showFactory: () => undefined,
   showTask: () => undefined,
   showStage: () => undefined,
+  showLawSwitch: () => undefined,
   close: () => undefined,
 });
 

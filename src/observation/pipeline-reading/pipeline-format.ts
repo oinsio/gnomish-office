@@ -10,7 +10,9 @@ const knownVersion = "1";
 const factoryFolder = ".gnomish";
 export const configPath = `${factoryFolder}/config.yaml`;
 export const pipelinePath = `${factoryFolder}/pipeline.yaml`;
-export const stagePath = (name: string) => `${factoryFolder}/stages/${name}/stage.yaml`;
+/** Папка, в которой лежит всё, что закон говорит об этапе. */
+export const stageFolder = (name: string) => `${factoryFolder}/stages/${name}`;
+export const stagePath = (name: string) => `${stageFolder(name)}/stage.yaml`;
 
 const broken = (file: string): PipelineTrouble => ({ reason: PipelineTrouble.brokenFile, file });
 

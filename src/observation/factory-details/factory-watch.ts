@@ -12,11 +12,13 @@ import {
 import type { Executables } from "../factory-executable/executables.ts";
 import { createJournalsReading } from "../factory-journals/journals-reading.ts";
 import { createStatusReading } from "../factory-status/status-reading.ts";
+import type { LawStages } from "../law-reading/law-stages.ts";
 import type { OpenedStages } from "../law-reading/opened-stages.ts";
 import type { createPages } from "../open-pages/open-pages.ts";
 import type { Pipelines } from "../pipeline-contract.ts";
 import type { PipelineWatch } from "../pipeline-reading/pipeline-watch.ts";
 import type { DocumentsWatch } from "../task-documents/documents-watch.ts";
+import type { TaskLawsWatch } from "../task-law/task-laws-watch.ts";
 import { createDetailsWatch, type DetailsReading } from "./details-watch.ts";
 
 type Surroundings = {
@@ -25,7 +27,9 @@ type Surroundings = {
   startBoard: StartBoard;
   pipelines: PipelineWatch;
   documents: DocumentsWatch;
-  laws: OpenedStages;
+  laws: Pick<OpenedStages, "followFactories">;
+  taskLaws: Pick<TaskLawsWatch, "followFactories">;
+  lawStages: Pick<LawStages, "followFactories">;
   clock: Clock;
 };
 
@@ -96,7 +100,8 @@ function createNews({ details, pipelines }: Surroundings["pages"], observedSince
 
 /** Читает о фабриках, пока есть открытые страницы, и сообщает страницам, что узнало. */
 export function createFactoryWatch(surroundings: Surroundings) {
-  const { pages, executables, startBoard, pipelines, documents, laws, clock } = surroundings;
+  const { pages, executables, startBoard, pipelines, documents, laws, taskLaws, lawStages, clock } =
+    surroundings;
   const awaiting = createAwaitingWatch({ startBoard, clock, tell: pages.awaiting.publish });
   const details = createDetailsWatch(
     { readStatus: createStatusReading(clock), readJournals: createJournalsReading() },
@@ -112,6 +117,8 @@ export function createFactoryWatch(surroundings: Surroundings) {
     pipelines.follow(reading.factories);
     documents.followFactories(reading.factories);
     laws.followFactories(reading.factories);
+    taskLaws.followFactories(reading.factories);
+    lawStages.followFactories(reading.factories);
     followAwaiting();
   }
 

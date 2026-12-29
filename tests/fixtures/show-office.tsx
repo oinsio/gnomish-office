@@ -11,6 +11,7 @@ import type {
 import type { TaskDocuments } from "../../src/observation/documents-contract.ts";
 import type { StageLaws } from "../../src/observation/law-contract.ts";
 import type { PipelineKnowledge, Pipelines } from "../../src/observation/pipeline-contract.ts";
+import type { TaskLaws } from "../../src/observation/task-law-contract.ts";
 import { modelSets } from "../../src/scene/model-sets.ts";
 import type { SceneAccess } from "../../src/scene/scene-access.ts";
 import type { Chance } from "../../src/shared/chance.ts";
@@ -33,6 +34,7 @@ type Shown = {
   pipelines?: Pipelines | undefined;
   documents?: TaskDocuments | undefined;
   laws?: StageLaws | undefined;
+  taskLaws?: TaskLaws | undefined;
   isConnected?: boolean;
   requests?: Partial<OfficeRequests>;
   files?: Record<string, unknown>;
@@ -50,7 +52,10 @@ const silentRequests: OfficeRequests = {
   showFactory: () => undefined,
   showTask: () => undefined,
   showStage: () => undefined,
+  showLawSwitch: () => undefined,
   readLawFile: noAnswer,
+  readLawStage: noAnswer,
+  readSharedInstructions: noAnswer,
   chooseClone: noAnswer,
   choosePath: noAnswer,
   hide: noAnswer,
@@ -83,6 +88,7 @@ export function showOffice(shown: Shown = {}) {
       pipelines,
       documents,
       laws,
+      taskLaws,
       ...rest
     } = { ...shown, ...changed };
     const list = "list" in rest ? rest.list : factoryList([factory("bakery")]);
@@ -98,6 +104,7 @@ export function showOffice(shown: Shown = {}) {
             pipelines,
             documents,
             laws,
+            taskLaws,
             isConnected,
             receivedAt: clock.now(),
           }

@@ -10,6 +10,7 @@ import {
 } from "../workshop/task-record.ts";
 import { factorySchema, Knowledge } from "./contract.ts";
 import { GitTrouble, gitTroubleSchemas } from "./git-contract.ts";
+import { taskLawSchema } from "./task-law-contract.ts";
 
 /** Почему неизвестен один из двух документов. */
 export const DocumentTrouble = {
@@ -127,6 +128,23 @@ export const BranchOrigin = {
 } as const;
 export type BranchOrigin = ValueOf<typeof BranchOrigin>;
 
+const runSchema = z.object({
+  /** Когда фабрика взяла задачу или вернула её в работу. */
+  startedAt: z.iso.datetime(),
+  law: taskLawSchema,
+  /** Когда сделан коммит закона. `null`, если закон неизвестен или коммита нет в клоне. */
+  committedAt: z.iso.datetime().nullable(),
+});
+
+const runsSchema = z.discriminatedUnion("state", [
+  /** Подходы от первого к последнему. Их нет, если в ветке нет записей о взятии и возвратах. */
+  z.object({ state: z.literal(Knowledge.known), list: z.array(runSchema) }),
+  /** Git не дал прочитать записи ветки задачи или историю её базовой ветки. */
+  z.object({ state: z.literal(Knowledge.unknown) }),
+]);
+/** Подходы задачи с их коммитами закона. */
+export type ReadRuns = z.infer<typeof runsSchema>;
+
 const readDocumentsSchema = z.object({
   origin: z.enum(BranchOrigin),
   /** Когда в ветке сделан последний коммит. */
@@ -145,6 +163,7 @@ const readDocumentsSchema = z.object({
     }),
     unknownDocumentSchema,
   ]),
+  runs: runsSchema,
 });
 /** Прочитанные документы. Один из двух может быть неизвестен. */
 export type ReadDocuments = z.infer<typeof readDocumentsSchema>;

@@ -8,8 +8,14 @@ import {
 } from "../../observation/contract.ts";
 import type { OpenTask } from "../../observation/documents-contract.ts";
 import { hidingAnswerSchema } from "../../observation/hiding-contract.ts";
-import { lawFileSchema, type OpenStage } from "../../observation/law-contract.ts";
+import {
+  lawFileSchema,
+  lawStageSchema,
+  type OpenStage,
+  sharedInstructionsSchema,
+} from "../../observation/law-contract.ts";
 import { intervalAnswerSchema } from "../../observation/pipeline-contract.ts";
+import type { OpenLawSwitch } from "../../observation/task-law-contract.ts";
 import type { ValueOf } from "../../shared/named-values.ts";
 import { type NoAnswer, noAnswer, type OfficeRequests } from "../../ui/office-requests.ts";
 import { ContentType, HttpHeader, HttpMethod } from "../http.ts";
@@ -69,8 +75,15 @@ export const sendOpenTask = (connection: string, task: OpenTask | undefined) =>
 export const sendOpenStage = (connection: string, stage: OpenStage | undefined) =>
   send(z.object({}), ApiAddress.openStage, { connection, stage: stage ?? null });
 
+/** Называет приложению переключатель закона, который показывает окно этапа. */
+export const sendOpenLawSwitch = (connection: string, open: OpenLawSwitch | undefined) =>
+  send(z.object({}), ApiAddress.openLawSwitch, { connection, open: open ?? null });
+
+/** О чём страница сообщает приложению сама, когда на ней что-то открыто. */
+type OpenReports = "showFactory" | "showTask" | "showStage" | "showLawSwitch";
+
 /** Просьбы страницы к приложению. */
-export const requests: Omit<OfficeRequests, "showFactory" | "showTask" | "showStage"> = {
+export const requests: Omit<OfficeRequests, OpenReports> = {
   addPlace: (path) => send(placeChangeSchema, ApiAddress.searchPlaces, { path }),
   removePlace: (path) =>
     send(placeChangeSchema, ApiAddress.searchPlaces, { path }, { method: HttpMethod.delete }),
@@ -85,5 +98,11 @@ export const requests: Omit<OfficeRequests, "showFactory" | "showTask" | "showSt
   setCheckInterval: (seconds) => send(intervalAnswerSchema, ApiAddress.checkInterval, { seconds }),
   readLawFile: (wish) =>
     send(lawFileSchema, ApiAddress.lawFile, wish, { limitMs: lawAnswerLimitMs }),
+  readSharedInstructions: (wish) =>
+    send(sharedInstructionsSchema, ApiAddress.sharedInstructions, wish, {
+      limitMs: lawAnswerLimitMs,
+    }),
+  readLawStage: (wish) =>
+    send(lawStageSchema, ApiAddress.lawStage, wish, { limitMs: lawAnswerLimitMs }),
   refreshAwaiting: (factory) => send(refreshAnswerSchema, ApiAddress.awaitingTasks, { factory }),
 };

@@ -125,8 +125,9 @@ export function createWorkshopPage(page: Page, { site, savedChoices, application
     page.getByRole("button", { name: /^(Войти в цех|Enter the workshop)$/ }).click();
   const leave = () => leaveWorkshop(page);
 
-  /** Ждёт, пока страница покажет цех или скажет, почему не может. */
-  const waitUntilShown = () => expect(description.area.or(failure).first()).toBeVisible();
+  /** Цех или слова о том, почему страница не может его показать. */
+  const shown = description.area.or(failure);
+  const waitUntilShown = () => expect(shown.first()).toBeVisible();
 
   /** Вид на цех этой фабрики. Пока камера показывает обзор, сохранять нечего. */
   async function savedView(project: string): Promise<SavedView | undefined> {
@@ -173,6 +174,7 @@ export function createWorkshopPage(page: Page, { site, savedChoices, application
     open,
     enter,
     leave,
+    shown,
     waitUntilShown,
     rememberScene,
     changedView,

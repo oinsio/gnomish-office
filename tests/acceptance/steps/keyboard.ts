@@ -36,3 +36,7 @@ Then("выбор с клавиатуры стоит на кнопке {text}", (
 Then("программа чтения с экрана находит диалог {text}", ({ page }, name: string) =>
   expect(page.getByRole("dialog", { name, exact: true })).toBeVisible(),
 );
+
+Given("выбор с клавиатуры стоит на кнопке {text}", ({ page }, name: string) =>
+  page.getByRole("button", { name, exact: true }).focus(),
+);

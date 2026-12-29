@@ -10,6 +10,7 @@ import {
 } from "../../../tests/fixtures/written-documents.ts";
 import { createGitStart, type GitRequest, hasRepository, type StartGit } from "../git/git-run.ts";
 import { isTrouble } from "../git/git-trouble.ts";
+import { createTaskRunsSource } from "../task-law/task-runs-source.ts";
 import { createDocumentsSource } from "./documents-source.ts";
 
 const taskId = "github:anna/bakery#170";
@@ -41,7 +42,8 @@ function openClone() {
 const realGit = createGitStart({ ...process.env, ...withoutComputerSettings });
 
 async function read(clone: string, id = taskId, startGit: StartGit = realGit) {
-  const source = createDocumentsSource({ startGit, hasRepository });
+  const { readRuns } = createTaskRunsSource(startGit);
+  const source = createDocumentsSource({ startGit, hasRepository, readRuns });
   const about = { clone, taskId: id };
   const tip = await source.findTip(about);
   return isTrouble(tip) ? tip : source.read(about, tip);

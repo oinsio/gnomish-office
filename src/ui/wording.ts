@@ -23,7 +23,7 @@ export const describeMoment = (moment: Temporal.Instant, { language, clock }: Wo
   });
 
 /** День в виде, принятом для языка. */
-const describeDay = (moment: Temporal.Instant, { language, clock }: Wording): string =>
+export const describeDay = (moment: Temporal.Instant, { language, clock }: Wording): string =>
   moment.toLocaleString(language, { timeZone: clock.timeZone(), dateStyle: "medium" });
 
 /** Время без даты. Годится, только если понятно, какой это день. */
@@ -44,12 +44,15 @@ export function isToday(moment: Temporal.Instant, clock: Clock): boolean {
 /** По стольким знакам коммит узнают в Git. */
 const shortCommitLength = 7;
 
+/** Первые знаки коммита. По ним человек узнаёт его в Git. */
+export const shortCommit = (commit: string) => commit.slice(0, shortCommitLength);
+
 /** Коммит, из которого прочитан конвейер, и день этого коммита. */
 export const describeCommit = (
   { commit, committedAt }: { commit: string; committedAt: string },
   wording: Wording,
 ): string =>
   wording.t("pipeline.commit", {
-    commit: commit.slice(0, shortCommitLength),
+    commit: shortCommit(commit),
     date: describeDay(Temporal.Instant.from(committedAt), wording),
   });

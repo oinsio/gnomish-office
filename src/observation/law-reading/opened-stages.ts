@@ -11,22 +11,44 @@ import {
   type LawText,
   LawTrouble,
   type OpenStage,
+  type SharedInstructionsWish,
   type StageLaws,
 } from "../law-contract.ts";
+import { readSharedInstructions } from "../shared-instructions/shared-instructions-source.ts";
 import type { LawSource } from "./law-source.ts";
 
 type FactoryWithClone = { factory: Factory; executable: Pick<FactoryExecutable, "clone"> };
 
 type StageTexts = ReadonlyMap<string, LawText>;
 
-const cloneNotChosen: LawText = {
+const cloneNotChosen = {
   state: Knowledge.unknown,
   trouble: { reason: LawTrouble.cloneNotChosen },
-};
+} as const satisfies LawText;
 
 /** Так приложение различает открытые этапы. Два окна одного закона читают его один раз. */
 const stageKey = ({ factory, stage, commit, files }: OpenStage, clone: string) =>
   JSON.stringify([factoryKey(factory), clone, stage, commit, files]);
+
+/** Читает то, о чём страница просит сама: файл по ссылке и общие инструкции. */
+function createAskedFiles(source: LawSource, findClone: (factory: Factory) => string | undefined) {
+  /** Файл, который человек открыл по ссылке из текста закона. */
+  async function readFile({ factory, commit, path }: LawFileWish): Promise<LawFile> {
+    const clone = findClone(factory);
+    if (!clone) return { isLaw: false, text: cloneNotChosen };
+    return source.readFile({ clone, commit }, path);
+  }
+
+  // Requirement: observation/shared-instructions / Когда читаются общие инструкции
+  /** Общие инструкции коммита, о которых просит открытая вкладка. Заранее приложение их не читает. */
+  async function readShared({ factory, commit }: SharedInstructionsWish) {
+    const clone = findClone(factory);
+    if (!clone) return { state: Knowledge.unknown, trouble: cloneNotChosen.trouble } as const;
+    return readSharedInstructions(source, { clone, commit });
+  }
+
+  return { readFile, readShared };
+}
 
 // Requirement: observation/law-reading / Закон читается, пока открыто окно
 /** Читает тексты этапов, окна которых открыты, и помнит их, пока открыто хоть одно окно. */
@@ -92,20 +114,15 @@ export function createOpenedStages(source: LawSource, tell: (laws: StageLaws) =>
     follow();
   }
 
-  /** Файл, который человек открыл по ссылке из текста закона. */
-  async function readFile({ factory, commit, path }: LawFileWish): Promise<LawFile> {
-    const clone = findFactory(factory)?.executable.clone;
-    if (!clone) return { isLaw: false, text: cloneNotChosen };
-    return source.readFile({ clone, commit }, path);
-  }
-
   /** Приложение завершается, поэтому Git нужно остановить. */
   function stopPrograms() {
     followStages([]);
     return source.stopAll();
   }
 
-  return { followFactories, followStages, readFile, stopPrograms };
+  const findClone = (factory: Factory) => findFactory(factory)?.executable.clone ?? undefined;
+  const asked = createAskedFiles(source, findClone);
+  return { followFactories, followStages, ...asked, stopPrograms };
 }
 export type OpenedStages = ReturnType<typeof createOpenedStages>;
 

@@ -3,8 +3,14 @@ import { text } from "node:stream/consumers";
 import { z } from "zod";
 import { factorySchema, hiddenRecordSchema } from "../observation/contract.ts";
 import { openTaskSchema } from "../observation/documents-contract.ts";
-import { lawFileWishSchema, openStageSchema } from "../observation/law-contract.ts";
+import {
+  lawFileWishSchema,
+  lawStageWishSchema,
+  openStageSchema,
+  sharedInstructionsWishSchema,
+} from "../observation/law-contract.ts";
 import type { Observation, OpenPage } from "../observation/observation.ts";
+import { openLawSwitchSchema } from "../observation/task-law-contract.ts";
 import { streamEvents } from "./connection/event-stream.ts";
 import type { PageConnections } from "./connection/page-connections.ts";
 import { CacheControl, ContentType, HttpHeader, HttpMethod, HttpStatus } from "./http.ts";
@@ -68,6 +74,11 @@ const openStageWishSchema = z.object({
   /** `null`, если на странице не открыто ни одно окно этапа. */
   stage: openStageSchema.nullable(),
 });
+const openLawSwitchWishSchema = z.object({
+  connection: z.string(),
+  /** `null`, если на странице не открыт ни один переключатель закона. */
+  open: openLawSwitchSchema.nullable(),
+});
 const cloneWishSchema = z.object({ factory: factorySchema, clone: z.string() });
 const executableWishSchema = z.object({ factory: factorySchema, path: z.string() });
 /** Негодное значение доходит до правила, чтобы отказ был один и тот же. */
@@ -117,9 +128,21 @@ const answers: Record<string, RequestHandler> = {
     openStageWishSchema,
     noteOpened((page, { stage }) => page.showStage(stage ?? undefined)),
   ),
+  [`${HttpMethod.post} ${ApiAddress.openLawSwitch}`]: answerWish(
+    openLawSwitchWishSchema,
+    noteOpened((page, { open }) => page.showLawSwitch(open ?? undefined)),
+  ),
   [`${HttpMethod.post} ${ApiAddress.lawFile}`]: answerWish(
     lawFileWishSchema,
     ({ observation }, wish) => observation.readLawFile(wish),
+  ),
+  [`${HttpMethod.post} ${ApiAddress.lawStage}`]: answerWish(
+    lawStageWishSchema,
+    ({ observation }, wish) => observation.readLawStage(wish),
+  ),
+  [`${HttpMethod.post} ${ApiAddress.sharedInstructions}`]: answerWish(
+    sharedInstructionsWishSchema,
+    ({ observation }, wish) => observation.readSharedInstructions(wish),
   ),
   [`${HttpMethod.post} ${ApiAddress.factoryClone}`]: answerWish(
     cloneWishSchema,

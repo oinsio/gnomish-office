@@ -1,16 +1,15 @@
 import { readFileSync } from "node:fs";
 import { writtenCheck } from "../../fixtures/written-documents.ts";
-import {
-  Given,
-  type NamedAttempt,
-  type NamedCheckFailure,
-  type NamedDecision,
-  type NamedFinding,
-  type NamedOutcome,
-  type NamedVerdict,
-  When,
-} from "../scenario-test.ts";
+import { Given, When } from "../scenario-test.ts";
 import type { TaskBranches } from "../task-branches.ts";
+import type {
+  NamedAttempt,
+  NamedCheckFailure,
+  NamedDecision,
+  NamedFinding,
+  NamedOutcome,
+  NamedVerdict,
+} from "../task-document-values.ts";
 
 Given(
   "в клоне {value} есть ветка {value} с документами задачи {value}",

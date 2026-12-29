@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import { Knowledge } from "../../observation/contract.ts";
 import {
   BranchOrigin,
   DocumentsTrouble,
@@ -98,9 +99,14 @@ export function describeDocuments(
   wording: CardWording,
 ): TaskDocumentsModel {
   const { record, attempts } = known;
+  const runs = known.runs?.state === Knowledge.known ? known.runs.list : [];
   const { t, pipeline } = wording;
   const { visits, stopReport } = composeJourney({
     attempts: attempts?.list ?? [],
+    runs: runs.map(({ startedAt, law }) => ({
+      startedAt,
+      lawCommit: law.state === Knowledge.known ? law.commit : null,
+    })),
     pipeline,
     isAwaitingHuman,
     outcome: record?.outcome,
@@ -110,6 +116,8 @@ export function describeDocuments(
     stop: stopReport && describeStop(stopReport, t),
     description: record && describeBody(record, t),
     decisions: record && describeDecisions(record, wording),
-    journey: attempts && describeJourney(visits, attempts.isPartial, wording),
+    journey:
+      attempts &&
+      describeJourney(visits, { isPartial: attempts.isPartial, runs: known.runs }, wording),
   };
 }

@@ -38,6 +38,7 @@ export function streamEvents(
     acceptPipelines: send(StreamEvent.pipelines),
     acceptDocuments: send(StreamEvent.documents),
     acceptLaws: send(StreamEvent.laws),
+    acceptTaskLaws: send(StreamEvent.taskLaws),
   });
   const connection = connections.add(page);
   send(StreamEvent.connected)({ connection });

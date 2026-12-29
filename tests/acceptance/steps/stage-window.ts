@@ -58,3 +58,8 @@ Then(
 Then("выбор с клавиатуры стоит внутри окна этапа", ({ stageWindow }) =>
   expect(stageWindow.window.locator(":focus")).toHaveCount(1),
 );
+
+Then("в окне этапа нет переключателя закона", async ({ stageWindow }) => {
+  await expect(stageWindow.window).toBeVisible();
+  await expect(stageWindow.lawSwitch).toHaveCount(0);
+});

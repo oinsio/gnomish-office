@@ -21,3 +21,60 @@
 .stage-window-new-law p {
   margin: 0;
 }
+
+.law-switch {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 4px;
+}
+
+.law-switch label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+}
+
+.law-switch-commit {
+  opacity: 0.8;
+}
+
+.law-switch-note,
+.law-switch-instead {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* Вкладки стоят под строками о законе и не прокручиваются вместе с содержимым. */
+.window-tabs {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 4px;
+  margin-bottom: -16px;
+}
+
+.window-tabs [role="tab"] {
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 8px 8px 0 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.window-tabs [aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  background: var(--chip);
+  font-weight: 600;
+}
+
+.shared-group {
+  display: grid;
+  gap: 8px;
+}
+
+.shared-group h3 {
+  margin: 8px 0 0;
+}

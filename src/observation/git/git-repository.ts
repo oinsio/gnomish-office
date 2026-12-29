@@ -1,7 +1,9 @@
 import type { Temporal } from "../../shared/clock.ts";
 import type { GitTrouble } from "../git-contract.ts";
 import { PipelineTrouble } from "../pipeline-contract.ts";
+import { createHistoryReading } from "./branch-history.ts";
 import {
+  createFileListing,
   createObjectReading,
   createSizeReading,
   describeRefusal,
@@ -35,6 +37,45 @@ const wordsFor = {
     commit,
     "--",
     path,
+  ],
+  /** Время и название каждого коммита, который есть в первом и которого нет во втором, от нового к старому. */
+  recordsOf: (commit: string, base: string) => [
+    "log",
+    "--no-show-signature",
+    "--format=%ct%x09%s",
+    commit,
+    "--not",
+    base,
+  ],
+  /** Один коммит, который есть в первом и которого нет во втором. Если такого нет, ответ пуст. */
+  oneBeyond: (commit: string, base: string) => [
+    "log",
+    "-1",
+    "--no-show-signature",
+    "--format=%H",
+    commit,
+    "--not",
+    base,
+  ],
+  /** Пути файлов коммита в названных местах. Пути Git пишет знак в знак и делит нулевым байтом. */
+  filesIn: (commit: string, places: readonly string[]) => [
+    "ls-tree",
+    "-r",
+    "-z",
+    "--name-only",
+    "--full-tree",
+    commit,
+    "--",
+    ...places,
+  ],
+  /** Записи клона о том, когда копия ветки переходила на новый коммит, от новой к старой. */
+  movesOf: (branch: string) => [
+    "log",
+    "--walk-reflogs",
+    "--no-show-signature",
+    "--date=unix",
+    "--format=%H%x09%gd",
+    branchRef(branch),
   ],
 };
 
@@ -96,11 +137,23 @@ export function createGitRepository({ run }: GitRuns, clone: string, reader = cl
   const findChanges = (commit: string, path: string): Promise<string[] | GitTrouble> =>
     askLines(wordsFor.changesOf(commit, path));
 
+  /** Есть ли в первом коммите то, чего нет во втором. В одной ветке так выглядит более новый. */
+  async function isAhead(commit: string, base: string): Promise<boolean> {
+    const beyond = await askLines(wordsFor.oneBeyond(commit, base));
+    return !isTrouble(beyond) && beyond.length > 0;
+  }
+
   return {
     findMainBranch,
     findCommit,
     readTime,
+    isAhead,
     findChanges,
+    ...createHistoryReading({
+      askRecords: (commit, base) => ask(wordsFor.recordsOf(commit, base)),
+      askMoves: (branch) => (isPossibleBranch(branch) ? ask(wordsFor.movesOf(branch)) : undefined),
+    }),
+    ...createFileListing((commit, places) => ask(wordsFor.filesIn(commit, places))),
     ...createObjectReading((input) => ask(wordsFor.objects(), input)),
     ...createSizeReading((input) => ask(wordsFor.headers(), input)),
   };

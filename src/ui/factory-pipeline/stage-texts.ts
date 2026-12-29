@@ -8,12 +8,19 @@ import {
 } from "../../workshop/pipeline.ts";
 import { nameCheck } from "../check-name.ts";
 
+/** Как список открывает окно этапа и какое окно только что закрыли. */
+export type StageWindowAccess = { open: (stage: string) => void; closedStage: string | undefined };
+
 /** Проверка в списке. Названия нет, если фабрика ничего о ней не сказала, кроме незнакомого вида. */
 export type ListedCheck = { id: string; name: string | undefined; marks: string[] };
 
 export type ListedStage = {
   number: number;
   name: string;
+  /** Открывает окно этапа. */
+  open: () => void;
+  /** Окно этого этапа только что закрыли, и выбор с клавиатуры возвращается на его кнопку. */
+  isFocusWanted: boolean;
   /** Исполнитель, арбитр и контрольная точка. */
   marks: string[];
   checks: ListedCheck[];
@@ -44,9 +51,15 @@ const listCheck = (check: Check, place: number, t: TFunction): ListedCheck => ({
 });
 
 // Requirement: ui/factory-pipeline / Этап в списке
-export const listStage = (stage: Stage, place: number, t: TFunction): ListedStage => ({
+export const listStage = (
+  stage: Stage,
+  place: number,
+  { t, stageWindow }: { t: TFunction; stageWindow: StageWindowAccess },
+): ListedStage => ({
   number: place + 1,
   name: stage.name,
+  open: () => stageWindow.open(stage.name),
+  isFocusWanted: stageWindow.closedStage === stage.name,
   marks: [
     describeExecutor(stage.executor, t),
     ...(stage.arbiter ? [t("pipeline.arbiter")] : []),

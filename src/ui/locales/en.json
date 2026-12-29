@@ -343,7 +343,40 @@
       "unknown": "unknown kind, {{word}}"
     },
     "check": "{{number}}. {{keeper}}: {{name}}",
-    "namelessCheck": "{{number}}. {{keeper}}"
+    "namelessCheck": "{{number}}. {{keeper}}",
+    "lawSwitch": {
+      "label": "Law",
+      "forNewTasks": "For new tasks",
+      "forNewTasksWithTasks": "For new tasks. Tasks that follow it: {{tasks}}",
+      "tasks": "Tasks: {{tasks}}",
+      "reading": "Finding out the laws of the tasks",
+      "sameStage": "This stage is written the same way as in the law for new tasks",
+      "noStage": "This law has no stage {{stage}}",
+      "waiting": "Task {{task}} is waiting for a person. When it returns to work, the factory will read the law again",
+      "unknown": "Could not find out the law of task {{task}}: {{reason}}",
+      "reason": {
+        "documentsUnread": "the task documents were not read",
+        "baseNotNamed": "the task document does not name the base",
+        "baseIsTag": "the base of the task is a tag",
+        "historyTooShort": "the clone history is shorter than needed"
+      },
+      "commitMissing": "Commit {{commit}} is not in the factory clone",
+      "unread": "Could not read the law from commit {{commit}}",
+      "waitingTask": "Waiting for a person: {{task}}"
+    },
+    "tabs": {
+      "label": "Window tabs",
+      "stage": "Stage",
+      "shared": "Shared instructions"
+    },
+    "shared": {
+      "reading": "Reading the shared instructions",
+      "none": "This commit has no shared instructions",
+      "notLaw": "These files are not part of the law. The gnome reads them from its task branch, where they may differ",
+      "agent": "Agent {{name}}",
+      "loadedWith": "loaded when working with files {{files}}",
+      "unknownAgent": "The app does not know which files the {{name}} agent always gets"
+    }
   },
   "taskCard": {
     "openInTracker": "Open in tracker",
@@ -416,7 +449,12 @@
       "passed": "passed",
       "failed": "failed",
       "cannotVerify": "could not verify"
-    }
+    },
+    "lawChanged": "The law changed: commit",
+    "lawUnknown": "The task returned to work. Could not find out the law of this run",
+    "lawUnread": "Could not find out whether the law changed",
+    "lawCommitDay": "{{commit}} of {{date}}",
+    "stageLaw": "Stage law"
   },
   "workshop": {
     "enter": "Enter the workshop",

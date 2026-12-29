@@ -11,6 +11,7 @@ import {
 import { type TaskDocuments, taskDocumentsSchema } from "../../observation/documents-contract.ts";
 import { type StageLaws, stageLawsSchema } from "../../observation/law-contract.ts";
 import { type Pipelines, pipelinesSchema } from "../../observation/pipeline-contract.ts";
+import { type TaskLaws, taskLawsSchema } from "../../observation/task-law-contract.ts";
 import { type Clock, systemClock, type Temporal } from "../../shared/clock.ts";
 import { ApiAddress, StreamEvent } from "../office-address.ts";
 import {
@@ -37,6 +38,7 @@ export type ConnectionState = {
   pipelines?: Pipelines;
   documents?: TaskDocuments;
   laws?: StageLaws;
+  taskLaws?: TaskLaws;
   /** Номер подключения. Новое подключение получает новый номер. */
   connectionId?: string;
   /** Приложение прислало сведения, которых страница не понимает, и обновить её не удалось. */
@@ -88,7 +90,7 @@ function createReceivers(
   refresh: PageRefresh,
 ): [string, (data: string) => void][] {
   const receive = createReceiver(store, refresh);
-  const { list, details, awaiting, pipelines, documents, laws, connected } = StreamEvent;
+  const { list, details, awaiting, pipelines, documents, laws, taskLaws, connected } = StreamEvent;
   return [
     [
       list,
@@ -101,6 +103,7 @@ function createReceivers(
     [pipelines, receive(pipelines, pipelinesSchema, (message) => ({ pipelines: message }))],
     [documents, receive(documents, taskDocumentsSchema, (message) => ({ documents: message }))],
     [laws, receive(laws, stageLawsSchema, (message) => ({ laws: message }))],
+    [taskLaws, receive(taskLaws, taskLawsSchema, (message) => ({ taskLaws: message }))],
     [
       connected,
       receive(connected, connectedSchema, ({ connection }) => ({ connectionId: connection })),

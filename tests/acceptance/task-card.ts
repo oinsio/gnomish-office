@@ -21,13 +21,20 @@ function createCardSections(card: Locator) {
     await expect(section(name)).not.toContainText(text);
   }
 
-  /** Среди строк раздела есть все эти, и стоят они в таком же порядке. */
+  /**
+   * Среди строк раздела есть все эти, и стоят они в таком же порядке. Сценарий называет строку
+   * целиком. Если такой строки нет, он назвал её начало: конец зависит от времени или коммита.
+   */
   const expectOrderIn = (name: string, texts: readonly string[], timeout = usualWaitMs) =>
     expect
       .poll(
         async () => {
           const lines = await section(name).locator("p, h4, h5").allTextContents();
-          return lines.filter((line) => texts.includes(line));
+          const beginnings = texts.filter((text) => !lines.includes(text));
+          return lines.flatMap((line) => {
+            if (texts.includes(line)) return [line];
+            return beginnings.find((text) => line.startsWith(text)) ?? [];
+          });
         },
         { timeout },
       )
@@ -71,9 +78,22 @@ export function createTaskCard(page: Page) {
     await expect(card).not.toContainText(text);
   }
 
+  /** Видимая часть зала, а на странице без зала видимая часть её содержимого. */
+  async function visibleArea() {
+    const area = await page
+      .locator(".workshop-hall")
+      .or(page.getByRole("main"))
+      .last()
+      .boundingBox();
+    const screen = page.viewportSize();
+    if (!area || !screen) return null;
+    const bottom = Math.min(area.y + area.height, screen.height);
+    return { x: area.x, y: Math.max(area.y, 0), height: bottom - Math.max(area.y, 0) };
+  }
+
   /** Щелчок в точку зала, которую окно не закрывает. Без точки это левый край зала. */
   async function clickOutside(point?: { x: number; y: number }) {
-    const hall = await page.locator(".workshop-hall").boundingBox();
+    const hall = await visibleArea();
     const cardBox = await card.boundingBox();
     if (!hall || !cardBox) throw new Error("Карточка не открыта");
     const { x, y } = point ?? { x: hall.x + 10, y: hall.y + hall.height / 2 };

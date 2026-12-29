@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { factorySchema, Knowledge } from "./contract.ts";
 import { GitTrouble, gitTroubleSchemas } from "./git-contract.ts";
+import { PipelineTrouble, pipelineTroubleSchemas, stageSchema } from "./pipeline-contract.ts";
 
 /** Почему текст закона или файл по ссылке не прочитан. */
 export const LawTrouble = {
@@ -69,3 +70,68 @@ export const lawFileSchema = z.object({
   text: lawTextSchema,
 });
 export type LawFile = z.infer<typeof lawFileSchema>;
+
+/** Коммит закона, общие инструкции которого человек хочет прочитать. */
+export const sharedInstructionsWishSchema = z.object({
+  factory: factorySchema,
+  commit: commitSchema,
+});
+export type SharedInstructionsWish = z.infer<typeof sharedInstructionsWishSchema>;
+
+const sharedFileSchema = z.object({
+  /** Путь от корня проекта. */
+  path: z.string(),
+  /** Текст без начала правила между строками `---`. */
+  text: lawTextSchema,
+  /** Файлы, при работе с которыми агент загружает условное правило. `null`, если файл загружается всегда. */
+  loadedWith: z.array(z.string()).nullable(),
+});
+export type SharedFile = z.infer<typeof sharedFileSchema>;
+
+/**
+ * Общие инструкции одного коммита: файлы, которые программа агента читает сама. В закон они
+ * не входят, но читаются из его коммита теми же правилами, что и файл по ссылке.
+ */
+export const sharedInstructionsSchema = z.discriminatedUnion("state", [
+  z.object({
+    state: z.literal(Knowledge.known),
+    /** Агенты, у которых в коммите есть файлы, и их файлы по порядку путей. */
+    agents: z.array(z.object({ agent: z.string(), files: z.array(sharedFileSchema) })),
+    /** Агенты, файлы которых приложение знает. Об остальных оно ничего не угадывает. */
+    knownAgents: z.array(z.string()),
+  }),
+  z.object({ state: z.literal(Knowledge.unknown), trouble: lawTroubleSchema }),
+]);
+export type SharedInstructions = z.infer<typeof sharedInstructionsSchema>;
+
+/** Этап, закон которого человек хочет прочитать из коммита задачи, а не из коммита конвейера. */
+export const lawStageWishSchema = z.object({
+  factory: factorySchema,
+  commit: commitSchema,
+  stage: z.string(),
+  /** Коммит, с которым сравнивается папка этапа. Обычно это коммит конвейера. */
+  comparedTo: commitSchema,
+});
+export type LawStageWish = z.infer<typeof lawStageWishSchema>;
+
+/** Почему этап из коммита не прочитан. Кроме причин конвейера, коммита может не быть в клоне. */
+export const LawStageTrouble = { ...PipelineTrouble, commitMissing: "commitMissing" } as const;
+
+const lawStageTroubleSchema = z.discriminatedUnion("reason", [
+  ...pipelineTroubleSchemas,
+  z.object({ reason: z.literal(LawStageTrouble.commitMissing) }),
+]);
+export type LawStageTrouble = z.infer<typeof lawStageTroubleSchema>;
+
+export const lawStageSchema = z.discriminatedUnion("state", [
+  z.object({
+    state: z.literal(Knowledge.known),
+    /** `null`, если в этом коммите такого этапа нет. */
+    stage: stageSchema.nullable(),
+    /** Совпадает ли папка этапа с папкой в коммите, с которым её сравнивают. */
+    isSame: z.boolean(),
+  }),
+  z.object({ state: z.literal(Knowledge.unknown), trouble: lawStageTroubleSchema }),
+]);
+/** Этап, как он записан в названном коммите. */
+export type LawStage = z.infer<typeof lawStageSchema>;

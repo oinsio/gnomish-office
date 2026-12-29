@@ -25,6 +25,9 @@ export function findInFactoriesSection(page: Page) {
     stages,
     stageNames: (name: string) => stages(name).locator(".stage-name"),
     stage,
+    /** Название этапа в списке. Оно открывает окно этапа. */
+    stageButton: (name: string, stageName: string) =>
+      stage(name, stageName).getByRole("button", { name: stageName, exact: true }),
     checks: (name: string, stageName: string) => stage(name, stageName).locator(".checks > li"),
     checkInList: (name: string, label: string) =>
       factory(name)

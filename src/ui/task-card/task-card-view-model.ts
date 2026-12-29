@@ -1,13 +1,14 @@
 import type { TFunction } from "i18next";
-import { useTranslation } from "react-i18next";
 import type { Factory } from "../../observation/contract.ts";
 import type { TaskDocuments } from "../../observation/documents-contract.ts";
 import { type Clock, Temporal } from "../../shared/clock.ts";
 import { LinkOutcome, linkToTask } from "../../tracker/task-link.ts";
 import type { Pipeline } from "../../workshop/pipeline.ts";
 import { Ownership } from "../../workshop/workshop-situation.ts";
+import type { CardTask } from "../hall-window/opened-window.ts";
 import { useLastKnown } from "../last-known.ts";
 import type { OfficeRequests } from "../office-requests.ts";
+import { describeDay, useWording } from "../wording.ts";
 import type { TaskNews } from "../workshop/shown-situation.ts";
 import { labelStation } from "../workshop/station-label.ts";
 import { describeCurrentWork, type ShownTasks } from "../workshop/task-lines.ts";
@@ -27,6 +28,8 @@ export type TaskCardModel = {
   tracker: { text: string; address: string | undefined } | undefined;
   /** Что сейчас с задачей, по одной строке на сведение. */
   facts: string[];
+  /** Открывает окно этапа задачи. Кнопки нет, если этапа задачи в конвейере нет. */
+  stageLaw: { text: string; act: () => void; isFocusWanted: boolean } | undefined;
   documents: TaskDocumentsModel;
 };
 
@@ -41,6 +44,10 @@ type TaskCardSettings = TaskNews & {
   requests: Pick<OfficeRequests, "showTask">;
   clock: Clock;
   close: () => void;
+  /** Закрывает карточку и открывает вместо неё окно этапа задачи. */
+  openStageLaw: (stage: string, task: CardTask) => void;
+  /** Человек вернулся в карточку из окна этапа, которое открыл из неё. */
+  isBackFromStage: boolean;
 };
 
 type InWork = Exclude<HallKnowledge, { position: typeof Position.waiting }>;
@@ -90,25 +97,45 @@ const describeFacts = (known: HallKnowledge, wording: CardWording): string[] =>
     ? describeWaiting(known, wording)
     : describeInWork(known, wording);
 
+// Requirement: ui/task-card / Кнопка «Закон этапа»
+/** Этап, закон которого карточка предлагает открыть. У ждущей задачи это этап остановки. */
+function findStageWithLaw(known: HallKnowledge, { stages }: Pipeline): string | undefined {
+  if (known.position === Position.offPipeline) return undefined;
+  const { task } = known;
+  const stage = "stage" in task ? task.stage : null;
+  return stages.some(({ name }) => name === stage) ? (stage ?? undefined) : undefined;
+}
+
 // Requirement: ui/task-card / Язык карточки
 // Requirement: ui/task-card / Открытая карточка обновляется
 export function useTaskCard(settings: TaskCardSettings): TaskCardModel {
   const { taskNumber, shownTasks, factory, pipeline, clock, close } = settings;
-  const { t } = useTranslation();
+  const pageWording = useWording(clock);
+  const { t } = pageWording;
   const known = useLastKnown(shownTasks && findInHall(taskNumber, shownTasks, settings, factory));
   const taskId = known?.task.taskId;
   useDocumentsReading(factory, taskId, settings.requests.showTask);
   const documents = useKnownDocuments(settings.documents, factory, taskId);
   const tellTime = (moment: string) =>
     describeExactMoment(Temporal.Instant.from(moment), clock.timeZone());
-  const wording = { t, pipeline, tellTime };
+  const tellDay = (moment: string) => describeDay(Temporal.Instant.from(moment), pageWording);
+  const wording = { t, pipeline, tellTime, tellDay };
   const isWaiting = known?.position === Position.waiting;
+  const stage = known && findStageWithLaw(known, pipeline);
   return {
     title: t("taskCard.title", { number: taskNumber }),
     name: documents.record?.title ?? (isWaiting ? known.title : undefined),
     close: { text: t("taskCard.close"), act: close },
     tracker: known && describeLink(known.task.taskId, t),
     facts: known ? describeFacts(known, wording) : [],
+    stageLaw:
+      stage && taskId
+        ? {
+            text: t("taskCard.stageLaw"),
+            act: () => settings.openStageLaw(stage, { taskId, taskNumber }),
+            isFocusWanted: settings.isBackFromStage,
+          }
+        : undefined,
     documents: describeDocuments(documents, isWaiting, wording),
   };
 }

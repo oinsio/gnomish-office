@@ -49,7 +49,8 @@ export default {
       from: { path: "^src/ui/" },
       to: {
         path: "^src/observation/",
-        pathNot: "^src/observation/(hiding-|pipeline-|git-|documents-|law-)?contract\\.ts$",
+        pathNot:
+          "^src/observation/(hiding-|pipeline-|git-|documents-|law-|task-law-)?contract\\.ts$",
       },
     },
     {
@@ -68,7 +69,7 @@ export default {
       to: {
         pathNot: [
           observationModel,
-          "^src/observation/(hiding-|pipeline-|git-|documents-|law-)?contract\\.ts$",
+          "^src/observation/(hiding-|pipeline-|git-|documents-|law-|task-law-)?contract\\.ts$",
           "^src/observation/folder-reading/full-path\\.ts$",
           "^src/(shared|workshop)/",
           // Складывает пути как строки и к диску не обращается.

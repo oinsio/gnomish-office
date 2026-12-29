@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
-import { type NamedAttempt, type NamedDecision, Then, When } from "../scenario-test.ts";
+import { Then, When } from "../scenario-test.ts";
+import type { NamedAttempt, NamedDecision } from "../task-document-values.ts";
 import type { TaskDocumentsFacts } from "../task-documents-facts.ts";
 
 When(

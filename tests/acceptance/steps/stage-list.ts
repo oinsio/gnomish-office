@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { Given, Then, When } from "../scenario-test.ts";
+import type { Site } from "../site.ts";
 
 Then("строка об этапах фабрики {value} показывает {text}", async ({ site }, name, text: string) => {
   await expect(site.stagesLine(name).getByText(text, { exact: true })).toBeVisible();
@@ -38,10 +39,18 @@ When(
   },
 );
 
-Given("список этапов фабрики {value} развёрнут", async ({ site }, name: string) => {
+async function expandStages(site: Site, name: string) {
   await site.stagesLine(name).click();
   await expect(site.stages(name).first()).toBeVisible();
-});
+}
+
+Given("список этапов фабрики {value} развёрнут", ({ site }, name: string) =>
+  expandStages(site, name),
+);
+
+Given("развёрнут список этапов фабрики {value}", ({ site }, name: string) =>
+  expandStages(site, name),
+);
 
 Then("список этапов фабрики {value} свёрнут", async ({ site }, name: string) => {
   await expect(site.stagesLine(name)).toBeVisible();
@@ -66,6 +75,26 @@ Then(
 
 /** Этап в списке на странице: `implement` в списке этапов фабрики `bakery`. */
 const markOf = "этап {value} в списке этапов фабрики {value}";
+
+/** Этап, на котором стоит выбор: на этапе `implement` в списке этапов фабрики `bakery`. */
+const focusOf = "этапе {value} в списке этапов фабрики {value}";
+
+When(`человек нажимает на ${markOf}`, ({ site }, stage: string, name: string) =>
+  site.stageButton(name, stage).click(),
+);
+
+Given(`человек нажал на ${markOf}`, async ({ site, stageWindow }, stage: string, name: string) => {
+  await site.stageButton(name, stage).click();
+  await stageWindow.expectOpen(stage);
+});
+
+Given(`выбор с клавиатуры стоит на ${focusOf}`, ({ site }, stage, name) =>
+  site.tabTo(site.stageButton(name, stage)),
+);
+
+Then(`выбор с клавиатуры стоит на ${focusOf}`, ({ site }, stage, name) =>
+  expect(site.stageButton(name, stage)).toBeFocused(),
+);
 
 Then(
   `${markOf} стоит под номером {int}`,
