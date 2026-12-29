@@ -1,9 +1,19 @@
+import { useEffect, useRef } from "react";
 import type {
   FactoryPipelineModel,
   ListedCheck,
   ListedStage,
 } from "./factory-pipeline-view-model.ts";
 import "./factory-pipeline-view.css";
+
+/** Ставит выбор с клавиатуры на кнопку, когда модель об этом просит. */
+function useFocusWhen(isWanted: boolean) {
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (isWanted) button.current?.focus();
+  }, [isWanted]);
+  return button;
+}
 
 function Marks({ marks }: { marks: string[] }) {
   return marks.map((mark) => (
@@ -23,12 +33,15 @@ function CheckItem({ check }: { check: ListedCheck }) {
 }
 
 function StageItem({ stage }: { stage: ListedStage }) {
-  const { number, name, marks, checks, noChecksText } = stage;
+  const { number, name, open, isFocusWanted, marks, checks, noChecksText } = stage;
+  const button = useFocusWhen(isFocusWanted);
   return (
     <li>
       <div className="stage-title">
         <span className="stage-number">{number}</span>
-        <span className="stage-name">{name}</span>
+        <button ref={button} type="button" className="stage-name" onClick={open}>
+          {name}
+        </button>
         <Marks marks={marks} />
       </div>
       {noChecksText && <p className="quiet">{noChecksText}</p>}
@@ -40,6 +53,22 @@ function StageItem({ stage }: { stage: ListedStage }) {
         </ul>
       )}
     </li>
+  );
+}
+
+function StagesLineView({ line }: { line: NonNullable<FactoryPipelineModel["line"]> }) {
+  const button = useFocusWhen(line.isFocusWanted);
+  return (
+    <button
+      ref={button}
+      type="button"
+      className="stages-line"
+      aria-expanded={line.isExpanded}
+      onClick={line.toggle}
+    >
+      <span>{line.countText}</span>
+      <span className="quiet">{line.commitText}</span>
+    </button>
   );
 }
 
@@ -56,17 +85,7 @@ export function FactoryPipelineView({ pipeline }: { pipeline: FactoryPipelineMod
           {unknown.gitMessage && <p className="quiet">{unknown.gitMessage}</p>}
         </div>
       )}
-      {line && (
-        <button
-          type="button"
-          className="stages-line"
-          aria-expanded={line.isExpanded}
-          onClick={line.toggle}
-        >
-          <span>{line.countText}</span>
-          <span className="quiet">{line.commitText}</span>
-        </button>
-      )}
+      {line && <StagesLineView line={line} />}
       {stages && (
         <ol className="stages">
           {stages.map((stage) => (

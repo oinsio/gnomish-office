@@ -31,6 +31,8 @@ export function createStageWindow(page: Page) {
   return {
     ...createStageSections(window),
     window,
+    /** Переключатель закона: закон для новых задач и законы задач в работе. */
+    lawSwitch: window.getByRole("radiogroup"),
     title: window.getByRole("heading", { level: 2 }),
     stationButton,
     expectOpen,

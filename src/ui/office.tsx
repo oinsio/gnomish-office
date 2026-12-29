@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
-import { factoryKey, isSameFactory } from "../observation/contract.ts";
+import { factoryKey, isSameFactory, Knowledge } from "../observation/contract.ts";
 import { findModelSet } from "../scene/model-sets.ts";
 import type { SceneAccess } from "../scene/scene-access.ts";
 import type { SceneTheme } from "../scene/scene-order.ts";
@@ -22,6 +22,8 @@ import { CheckIntervalView } from "./factory-pipeline/check-interval-view.tsx";
 import { useCheckInterval } from "./factory-pipeline/check-interval-view-model.ts";
 import { FactoryPipelineView } from "./factory-pipeline/factory-pipeline-view.tsx";
 import { useFactoryPipeline } from "./factory-pipeline/factory-pipeline-view-model.ts";
+import { type ListedStagePlace, useOpenedStage } from "./factory-pipeline/opened-stage.ts";
+import { findPipelineKnowledge } from "./factory-pipeline/pipeline-knowledge.ts";
 import { useOpenedWindow } from "./hall-window/opened-window.ts";
 import type { InterfaceTexts, Locale } from "./interface-texts.ts";
 import { useLastKnown } from "./last-known.ts";
@@ -84,29 +86,49 @@ function MainPage(settings: Parameters<typeof useMainPage>[0]) {
   return <MainPageView page={page} />;
 }
 
-type FactorySettingsProps = Parameters<typeof useFactorySettings>[0] & {
-  hideButton: HidingButton;
-  pipelines: ReceivedNews["pipelines"];
-  clock: Clock;
-};
+function StageWindow(settings: Parameters<typeof useStageWindowModel>[0]) {
+  return <StageWindowView window={useStageWindowModel(settings)} />;
+}
 
-function FactorySettings({ hideButton, pipelines, clock, ...settings }: FactorySettingsProps) {
+type FactorySettingsProps = Parameters<typeof useFactorySettings>[0] &
+  Omit<Parameters<typeof useFactoryPipeline>[0], "factory"> & { hideButton: HidingButton };
+
+function FactorySettings(props: FactorySettingsProps) {
+  const { hideButton, pipelines, clock, stageWindow, ...settings } = props;
   const { factory } = settings.named;
   return (
     <FactorySettingsView
       settings={useFactorySettings(settings)}
       hideButton={<HidingButtonView button={hideButton} />}
       pipeline={
-        <FactoryPipelineView pipeline={useFactoryPipeline({ factory, pipelines, clock })} />
+        <FactoryPipelineView
+          pipeline={useFactoryPipeline({ factory, pipelines, clock, stageWindow })}
+        />
       }
     />
   );
 }
 
+type ListedStageWindowProps = Omit<Parameters<typeof useStageWindowModel>[0], "known"> & {
+  pipelines: ReceivedNews["pipelines"];
+};
+
+// Requirement: ui/stage-window / Окно этапа на странице настроек
+/** Окно этапа из списка этапов. Если конвейер пропал, в окне остаётся последний известный. */
+function ListedStageWindow({ pipelines, ...chosen }: ListedStageWindowProps) {
+  const knowledge = findPipelineKnowledge(pipelines, chosen.factory);
+  const known = useLastKnown(knowledge.state === Knowledge.known ? knowledge : undefined);
+  return known && <StageWindow {...chosen} known={known} />;
+}
+
+const stageKey = ({ factory, stage }: ListedStagePlace) => `${factoryKey(factory)} ${stage}`;
+
 type FactoriesSectionProps = Pick<OfficePagesProps, "news" | "requests" | "clock">;
 
 function FactoriesSection({ news, requests, clock }: FactoriesSectionProps) {
-  const { list, details, pipelines, isConnected = false } = news ?? {};
+  const { list, details, pipelines, laws, isConnected = false } = news ?? {};
+  const stageWindow = useOpenedStage();
+  const { opened } = stageWindow;
   const hiding = useFactoryHiding({ list, isConnected, requests });
   const { announcement, hideFactory } = hiding;
   const section = useFactoriesSection({ list, details, isConnected, announcement });
@@ -120,9 +142,21 @@ function FactoriesSection({ news, requests, clock }: FactoriesSectionProps) {
           key={named.id}
           {...{ named, executable, isChangeable, requests, pipelines, clock }}
           hideButton={hideFactory(named.factory)}
+          stageWindow={{
+            open: (stage) => stageWindow.open({ factory: named.factory, stage }),
+            closedStage: stageWindow.closedStageOf(named.factory),
+          }}
         />
       ))}
       <HiddenRecordsView hiding={hiding} />
+      {opened && (
+        <ListedStageWindow
+          key={stageKey(opened)}
+          {...opened}
+          {...{ pipelines, laws, requests, clock }}
+          close={stageWindow.close}
+        />
+      )}
     </FactoriesSectionView>
   );
 }
@@ -178,10 +212,6 @@ function WorkshopHall({ window, ...settings }: WorkshopHallProps) {
 
 function TaskCard(settings: Parameters<typeof useTaskCard>[0]) {
   return <TaskCardView card={useTaskCard(settings)} />;
-}
-
-function StageWindow(settings: Parameters<typeof useStageWindowModel>[0]) {
-  return <StageWindowView window={useStageWindowModel(settings)} />;
 }
 
 function WorkshopPage(props: WorkshopPageProps) {

@@ -9,7 +9,7 @@ import type { Clock } from "../../shared/clock.ts";
 import { describeCommit, useWording, type Wording } from "../wording.ts";
 import { findPipelineKnowledge } from "./pipeline-knowledge.ts";
 import { describePipelineTrouble, isAboutClone } from "./pipeline-trouble-text.ts";
-import { type ListedStage, listStage } from "./stage-texts.ts";
+import { type ListedStage, listStage, type StageWindowAccess } from "./stage-texts.ts";
 
 export type { ListedCheck, ListedStage } from "./stage-texts.ts";
 
@@ -18,6 +18,7 @@ type FactoryPipelineSettings = {
   /** Конвейеров нет, пока приложение ничего о них не прислало. */
   pipelines: Pipelines | undefined;
   clock: Clock;
+  stageWindow: StageWindowAccess;
 };
 
 type StagesLine = {
@@ -25,6 +26,8 @@ type StagesLine = {
   commitText: string;
   isExpanded: boolean;
   toggle: () => void;
+  /** Окно этапа закрыли, а этого этапа в списке уже нет. Выбор с клавиатуры встаёт на строку. */
+  isFocusWanted: boolean;
 };
 
 export type FactoryPipelineModel = {
@@ -63,9 +66,10 @@ function describeKnown(known: Extract<PipelineKnowledge, { state: "known" }>, wo
 // Requirement: ui/factory-pipeline / Список этапов свёрнут и разворачивается
 // Requirement: ui/factory-pipeline / Этапы неизвестны
 // Requirement: ui/factory-pipeline / Тексты конвейера не переводятся
+// Requirement: ui/stage-window / Возврат выбора на этап в списке
 /** Этапы одной фабрики. Развёрнут ли список, помнит только открытая страница. */
 export function useFactoryPipeline(settings: FactoryPipelineSettings): FactoryPipelineModel {
-  const { factory, pipelines, clock } = settings;
+  const { factory, pipelines, clock, stageWindow } = settings;
   const wording = useWording(clock);
   const [isExpanded, setIsExpanded] = useState(false);
   const knowledge = findPipelineKnowledge(pipelines, factory);
@@ -80,11 +84,14 @@ export function useFactoryPipeline(settings: FactoryPipelineSettings): FactoryPi
     case Knowledge.known: {
       const toggle = () => setIsExpanded(!isExpanded);
       const { stages } = knowledge.pipeline;
+      const { closedStage } = stageWindow;
+      const isFocusWanted =
+        closedStage !== undefined && stages.every(({ name }) => name !== closedStage);
       return {
         ...nothing,
-        line: { ...describeKnown(knowledge, wording), isExpanded, toggle },
+        line: { ...describeKnown(knowledge, wording), isExpanded, toggle, isFocusWanted },
         stages: isExpanded
-          ? stages.map((stage, place) => listStage(stage, place, wording.t))
+          ? stages.map((stage, place) => listStage(stage, place, { t: wording.t, stageWindow }))
           : undefined,
       };
     }

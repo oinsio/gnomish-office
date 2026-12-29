@@ -58,8 +58,9 @@ const isReadingOf =
 
 Then(
   "приложение не читало из клона {value} файл {value}",
-  async ({ computer, workshopPage }, clone: string, file: string) => {
-    await workshopPage.waitUntilShown();
+  async ({ computer, page, workshopPage }, clone: string, file: string) => {
+    // К этому времени страница уже показала этапы: в цехе или в списке на странице настроек.
+    await expect(workshopPage.shown.or(page.locator(".stages")).first()).toBeVisible();
     const runs = computer.git.runsIn(computer.real(clone));
     expect(runs.length).toBeGreaterThan(0);
     expect(runs.filter(isReadingOf(file))).toEqual([]);

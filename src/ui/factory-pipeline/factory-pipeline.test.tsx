@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, beforeAll, describe, expect, test } from "vitest";
+import { supportDialogs } from "../../../tests/fixtures/dialog-window.ts";
 import { factory, factoryList } from "../../../tests/fixtures/factory-lists.ts";
 import { plainArbiter, plainCheck, plainStage } from "../../../tests/fixtures/plain-stage.ts";
 import { factoryDetails, openSettings } from "../../../tests/fixtures/show-office.tsx";
@@ -8,6 +9,7 @@ import type { Factory } from "../../observation/contract.ts";
 import type { PipelineKnowledge, PipelineTrouble } from "../../observation/pipeline-contract.ts";
 import type { Check, DescribedCheck, Stage } from "../../workshop/pipeline.ts";
 
+beforeAll(supportDialogs);
 afterEach(() => {
   cleanup();
   localStorage.clear();
@@ -150,6 +152,44 @@ describe("Этап в списке", () => {
   test("Название этапа совпадает со словом приложения: оно не переведено", async () => {
     await openStages(known("судья"), "en");
     expect(textsOf(".stage-name")).toEqual(["судья"]);
+  });
+});
+
+describe("Этап в списке открывает окно этапа", () => {
+  const stageButton = (stage: string, name = "bakery") =>
+    settingsOf(name).getByRole("button", { name: stage });
+  const windowLabel = () => screen.queryByRole("dialog")?.getAttribute("aria-label");
+
+  // Scenario: ui/factory-pipeline / Окно этапа из списка этапов
+  test("Конвейер из одного этапа: кнопка есть, окно открывается", async () => {
+    const { user } = await openStages(known("specify"));
+    await user.click(stageButton("specify"));
+    expect(windowLabel()).toBe("Этап 1. specify");
+  });
+
+  // Scenario: ui/factory-pipeline / Окно этапа из списка этапов
+  test("У двух фабрик есть этап с одним названием: открыто окно этапа той, где нажали", async () => {
+    const news = about([bakery, known("deliver")], [weather, known("specify", "deliver")]);
+    const { user } = openSettings(news);
+    await user.click(line("bakery"));
+    await user.click(line("weather"));
+    await user.click(stageButton("deliver", "weather"));
+    expect(windowLabel()).toBe("Этап 2. deliver");
+  });
+
+  // Scenario: ui/factory-pipeline / Окно этапа из списка этапов
+  test("Список этапов свёрнут: кнопок этапов нет", () => {
+    openSettings(about([bakery, known("specify")]));
+    expect(
+      settingsOf("bakery").queryByRole("button", { name: "specify", hidden: true }),
+    ).toBeNull();
+  });
+
+  // Scenario: ui/factory-pipeline / Окно этапа из списка этапов
+  test("Конвейер фабрики неизвестен: списка и кнопок нет", () => {
+    openSettings(about([bakery, unknown({ reason: "noPipeline" })]));
+    expect(document.querySelector(".stages")).toBeNull();
+    expect(settingsOf("bakery").queryAllByRole("button", { name: /коммит|specify/ })).toEqual([]);
   });
 });
 

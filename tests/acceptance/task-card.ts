@@ -71,9 +71,22 @@ export function createTaskCard(page: Page) {
     await expect(card).not.toContainText(text);
   }
 
+  /** Видимая часть зала, а на странице без зала видимая часть её содержимого. */
+  async function visibleArea() {
+    const area = await page
+      .locator(".workshop-hall")
+      .or(page.getByRole("main"))
+      .last()
+      .boundingBox();
+    const screen = page.viewportSize();
+    if (!area || !screen) return null;
+    const bottom = Math.min(area.y + area.height, screen.height);
+    return { x: area.x, y: Math.max(area.y, 0), height: bottom - Math.max(area.y, 0) };
+  }
+
   /** Щелчок в точку зала, которую окно не закрывает. Без точки это левый край зала. */
   async function clickOutside(point?: { x: number; y: number }) {
-    const hall = await page.locator(".workshop-hall").boundingBox();
+    const hall = await visibleArea();
     const cardBox = await card.boundingBox();
     if (!hall || !cardBox) throw new Error("Карточка не открыта");
     const { x, y } = point ?? { x: hall.x + 10, y: hall.y + hall.height / 2 };
