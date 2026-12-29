@@ -1,5 +1,5 @@
 // Распущенные волосы гномок. Длинные: пробор, редкая чёлка до бровей и прямые пряди до груди. Они расходятся вокруг уха: одни идут перед ним, другие за ним. Каре гладкое: волосы лежат одним полотном от бокового пробора, огибают висок и кончаются ровной линией у подбородка.
-import {V,mix,step,clamp,curve} from './sdf.mjs';import {NECK as O} from './figure.mjs';
+import {V,mix,step,clamp,curve} from './sdf.mjs';import {NECK as O} from './figure.mjs';import {STILL} from './strands.mjs';
 const {sin,cos,PI,abs,min,max}=Math,D=PI/180;
 /** На этой высоте голова шире всего, и ниже пряди уже висят. */
 const BROAD=O+.35;
@@ -18,10 +18,13 @@ export const scalp=({H,radius,part=0})=>{const on=(d,off)=>V.add(H,V.mul(d,radiu
 /** Прядь вдоль края волос. Она закрывает корни, поэтому край ровный. line(a) — на какой высоте край под углом a, side — докуда он идёт, drop — на сколько прядь ниже края. */
 export const rim=({lock,H,radius,dir},line,side,{drop=.055,w=.02,h=.012,shade=.9}={})=>{const pts=[],N=26;for(let i=0;i<=N;i++){const a=mix(side[0],side[1],i/N),f=line(a);if(f===null)continue;const d=dir(f-drop,a);pts.push(V.add(H,V.mul(d,radius(d)+mix(-.02,.008,step(0,.06,i/N)*step(1,.94,i/N)))))}
  lock(curve(pts),p=>V.unit(V.sub(p,H)),w,h,{n:40,shape:()=>1,root:1,shade,grain:t=>.06+.1*t})};
+/** Короткие волосы под распущенными: они лежат прямо на голове возле уха и на затылке. Их видно, когда гномка легла и длинные волосы опали. */
+const nape=({lock,r},{on,level})=>{const [ear,back]=EAR;for(const s of [-1,1])for(const [from,to,n] of [[ear-14,ear+6,8],[back-18,180,22]])for(let j=0;j<5;j++)for(let i=0;i<n;i++){const q=mix(from,to,(i+(j%2?.7:.3)+r(-.2,.2))/n),y=O+.05+.075*j+r(-.025,.025),L=r(.22,.3),lean=r(-3,3),pts=[0,.25,.5,.75,1].map(t=>on(level(s,q+lean*t,y+.05-L*t),mix(.02,mix(.045,.037,j/4),step(0,.2,t))));
+ lock(curve(pts),p=>V.unit([p[0],0,p[2]+.05]),r(.017,.027),.01,{n:10,shape:long,root:.86,shade:mix(.78,.92,j/4)*r(.9,1.1),grain:t=>.05+.3*t,tail:()=>STILL,fixed:true})}};
 /** Длинные распущенные волосы. */
 export const mane=({lock,r,H,radius})=>{const PART=.03;
  // Пробор слегка размыт, поэтому линия не выглядит вычерченной.
- const {on,slerp,out,root,level}=scalp({H,radius,part:PART});
+ const head=scalp({H,radius,part:PART}),{on,slerp,out,root,level}=head;
  /** Длинная прядь. a — угол, под которым она уходит с макушки: 0 у лица, 180 на затылке. off — высота над кожей, L — сколько она свисает ниже BROAD. Прядь над ухом короткая: она прячется за него. */
  const hang=(s,a,off,L,w,h,o)=>{const front=a<SPLIT,over=!front&&a<EAR[1]-6,q=front?mix(FACE,EAR[0]+3,clamp((a-FACE)/(SPLIT-FACE))):over?mix(EAR[0]+4,EAR[1]-6,(a-SPLIT)/(EAR[1]-6-SPLIT)):a,f=front?(q-FACE)/(EAR[0]+3-FACE):clamp((q-EAR[1])/(180-EAR[1])),pts=[],puff=r(.03,.046),b=r(-.014,.014),c=r(-.016,.016),flick=r(-.02,.05);
   const d0=root(s,mix(70,122,step(35,165,a))),d1=level(s,q);
@@ -53,9 +56,10 @@ export const mane=({lock,r,H,radius})=>{const PART=.03;
  for(let i=0;i<13;i++){const u=(i+r(.1,.9))/13*2-1;fringe(u*.27,O+.392-.05*u*u+r(-.012,.032),.03,r(.014,.024),.017,{shade:r(.94,1.14)})}
  for(let i=0;i<14;i++){const u=(i+r(0,1))/14*2-1;fringe(u*.275,O+.376-.05*u*u+r(-.02,.05),.04,r(.006,.01),.009,{shade:r(1.04,1.2)})}
  // Несколько волосков выбиваются из причёски.
- for(let i=0;i<8;i++){const s=i%2?1:-1;hang(s,r(FACE,180),r(.066,.074),r(.4,.66),r(.004,.006),.006,{shade:1.1,shape:fine,n:22})}};
+ for(let i=0;i<8;i++){const s=i%2?1:-1;hang(s,r(FACE,180),r(.066,.074),r(.4,.66),r(.004,.006),.006,{shade:1.1,shape:fine,n:22})}
+ nape({lock,r},head)};
 /** Гладкое каре. Возле уха полотно расходится: одна часть висит перед ним, другая за ним. Пробор сдвинут влево, поэтому справа волосы проходят через лоб, а слева сразу уходят к виску. */
-export const bob=({lock,r,H,radius})=>{const {on,slerp,out,root,level}=scalp({H,radius,part:.2}),aim=(x,y)=>V.unit(V.sub([x,O+y,Math.sqrt(max(.01,.1-x*x))],H));
+export const bob=({lock,r,H,radius})=>{const head=scalp({H,radius,part:.2}),{on,slerp,out,root,level}=head,aim=(x,y)=>V.unit(V.sub([x,O+y,Math.sqrt(max(.01,.1-x*x))],H));
  /** Край волос у лица: через какие точки он идёт от пробора до скулы. */
  const EDGE={[-1]:[[.035,.555],[-.08,.505],[-.18,.44],[-.258,.35]],1:[[.14,.545],[.195,.49],[.243,.42],[.283,.34]]};
  /** Прядь полотна. a — под каким углом она ложится: от FACE у лица до 180 на затылке. off — высота над кожей. Прядь над ухом короткая: она прячется за него. */
@@ -67,4 +71,5 @@ export const bob=({lock,r,H,radius})=>{const {on,slerp,out,root,level}=scalp({H,
  // Прядь под началом пробора ровняет край у лба.
  lock(curve([[0,.535,-.012],[.035,.549,.008],[.068,.554,.012],[.1,.55,.008],[.135,.536,-.012]].map(([x,y,h])=>on(aim(x,y),h))),out,.026,.01,{n:14,shape:fine,root:.9,shade:.82});
  for(const s of [-1,1]){const row=(n,...a)=>{for(let i=0;i<n;i++)fall(s,mix(FACE+1,180,(i+.5+r(-.12,.12))/n),...a.map(v=>typeof v==='function'?v():v))};
-  row(28,.006,.056,.014,{shade:.6});row(34,.018,.044,.015,()=>({shade:r(.84,.94)}));row(38,.028,.032,.014,()=>({shade:r(.94,1.06)}));row(26,.034,()=>r(.008,.013),.008,()=>({shade:r(1.02,1.14)}))}};
+  row(28,.006,.056,.014,{shade:.6});row(34,.018,.044,.015,()=>({shade:r(.84,.94)}));row(38,.028,.032,.014,()=>({shade:r(.94,1.06)}));row(26,.034,()=>r(.008,.013),.008,()=>({shade:r(1.02,1.14)}))}
+ nape({lock,r},head)};

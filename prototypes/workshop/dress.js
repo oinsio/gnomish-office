@@ -35,13 +35,13 @@ export const setBack=(body,bare=false)=>body.traverse(m=>{if(/^Back-/.test(m.nam
 /** Показывает на материале один рисунок с общей картинки. color — чем окрашен глаз за стеклом: он лежит в тени оправы, а блестит вместо него стекло. */
 const cells=new Map(),pick=(m,{cols,rows,cells:names},cell,color)=>{const key=m.uuid+cell+color;if(cells.has(key))return cells.get(key);const r=m.clone(),n=names.indexOf(cell);r.map=m.map.clone();r.map.repeat.set(1/cols,1/rows);r.map.offset.set(n%cols/cols,Math.floor(n/cols)/rows);r.emissiveMap=r.map;if(color){r.color.set(color);r.emissive.set(0);r.roughness=.7}cells.set(key,r);return r};
 
-/** Надевает наряд на гнома kind и снимает прежний. shelves — файлы, где лежат вещи и причёски. Скелет у всех гномов общий, поэтому вещь просто привязывают к костям этого гнома. */
-export const dress=(body,shelves,kind,outfit)=>{for(const slot in WARDROBE)if(!choices(kind,slot).includes(outfit[slot]))throw Error(`Нет такого выбора: ${slot} «${outfit[slot]}»`);
- body.userData.goggles=outfit.goggles;const own=[],old=[],want=chosen(kind,outfit);body.traverse(m=>{if(m.isSkinnedMesh)(m.userData.worn?old:own).push(m)});for(const m of old)m.removeFromParent();for(const m of own)m.visible=shown(m.name);const [like]=own;
+/** Надевает наряд на гнома kind и снимает прежний. shelves — файлы, где лежат вещи и причёски. Скелет у всех гномов общий, поэтому вещь просто привязывают к костям этого гнома. Косы, хвосты и распущенные волосы висят на своих цепочках, их добавляет hung из hair.js. */
+export const dress=(body,shelves,kind,outfit,hung)=>{for(const slot in WARDROBE)if(!choices(kind,slot).includes(outfit[slot]))throw Error(`Нет такого выбора: ${slot} «${outfit[slot]}»`);
+ body.userData.goggles=outfit.goggles;const own=[],old=[],want=chosen(kind,outfit);body.traverse(m=>{if(m.isSkinnedMesh)(m.userData.worn?old:own).push(m)});for(const m of old)m.removeFromParent();for(const m of own)m.visible=shown(m.name);const [like]=own;let strands;
  for(const shelf of shelves)shelf.traverse(m=>{if(!m.isSkinnedMesh)return;
   // Открытые глаза гнома и глаза за стеклом берут цвет с одной картинки.
   if(m.name===`Goggles-eyes-${kind}-eye`)own.find(e=>e.name==='Gnome_Eyes').material=pick(m.material,EYE_SHEET,outfit.iris);
   if(!want.test(m.name))return;const w=m.clone();w.userData={...m.userData,worn:true};
   // Причёска красится той же краской, что брови гнома.
   if(m.material.name==='Hair')w.material=own.find(e=>e.name==='Gnome_Hair').material;if(m.material.name==='Glass')w.material=pick(m.material,GLASS_SHEET,`${outfit.goggles} ${outfit.glass}`);if(m.material.name==='Eye')behindGlass.set(w,{open:pick(m.material,EYE_SHEET,outfit.iris,GLASS[outfit.glass]),shut:pick(m.material,EYE_SHEET,'shut',GLASS[outfit.glass])});
-  w.bind(like.skeleton,m.bindMatrix);w.castShadow=m.material.name!=='Glass';w.receiveShadow=like.receiveShadow;w.frustumCulled=like.frustumCulled;like.parent.add(w)})};
+  w.bind(/^(Hair|Tie)-/.test(m.name)?strands??=hung(body,like.skeleton,m.skeleton,outfit.hair):like.skeleton,m.bindMatrix);w.castShadow=m.material.name!=='Glass';w.receiveShadow=like.receiveShadow;w.frustumCulled=like.frustumCulled;like.parent.add(w)})};

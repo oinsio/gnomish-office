@@ -1,4 +1,4 @@
-// Поправки движений. Человечки KayKit стройнее гномов, поэтому ноги в сапогах, подол и хвост волос считаем сами: так, чтобы они касались друг друга, а не проходили насквозь.
+// Поправки движений. Человечки KayKit стройнее гномов, поэтому ноги в сапогах, подол и бороду считаем сами: так, чтобы они касались друг друга, а не проходили насквозь.
 const {abs,min,max,sin,cos,hypot,atan2,sqrt,PI,ceil}=Math;
 export const D=PI/180,clamp=(x,a,b)=>min(b,max(a,x)),mix=(a,b,t)=>a+(b-a)*t,step=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 export const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,k)=>a.map(v=>v*k),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],size=a=>sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]),unit=a=>mul(a,1/(size(a)||1)),away=(a,b)=>sqrt((a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2);
@@ -51,46 +51,6 @@ const apron=(bones,clip,bind,G)=>{const H=bones.findIndex(b=>b.name==='hips'),T=
   a.forEach((v,e)=>{lift[e].push(v);rise[e].push(u[e])})}
  const n=T.length,smooth=l=>{const top=l.map((v,i)=>max(l[max(0,i-1)],v,l[min(n-1,i+1)]));return top.map((v,i)=>(top[max(0,i-1)]+v*2+top[min(n-1,i+1)])/4)};
  ['apron.l','apron.r'].forEach((name,e)=>{const a=smooth(lift[e]),u=smooth(rise[e]),t=bones.find(b=>b.name===name).t;clip.tracks.push({name,path:'rotation',time:T,v:Float32Array.from(a.flatMap((a,i)=>hang(e,a,sway[i]))),mode:'LINEAR'},{name,path:'translation',time:T,v:Float32Array.from(a.flatMap((a,i)=>add(t,[0,sin(a)*u[i],cos(a)*u[i]]))),mode:'LINEAR'})})};
-// ─── Хвост волос ───
-/** Ограничивает поворот углом l: малый проходит почти целиком, большой плавно упирается в предел. */
-const soften=(q,l)=>{const s=size(q),a=2*atan2(s,abs(q[3])),b=l*Math.tanh(a/l),k=s?sin(b/2)/s*(q[3]<0?-1:1):0;return [q[0]*k,q[1]*k,q[2]*k,cos(b/2)]};
-/** Качает хвост как цепочку на пружинах. Движение повторяется, поэтому прогоняем его трижды и записываем последний круг. */
-const swing=(bones,clip,rest,loop)=>{const chain=bones.filter(b=>/^tail/.test(b.name)),head=bones.findIndex(b=>b.name==='head'),chest=bones.findIndex(b=>b.name==='chest'),first=bones.findIndex(b=>b.name==='tail.1'),T=length(clip),n=ceil(T*30),dt=T/n,sub_=4,h=dt/sub_,off=[...chain.slice(1).map(b=>b.t),rest.end],len=off.map(o=>hypot(...o)),keys=chain.map(()=>[]);
- let P=null,V=null;const rounds=loop?3:1;
- for(let k=0;k<=n*rounds;k++){const time=loop?(k%n)*dt:k*dt,now=pose(bones,clip,time),H=now[head],B=now[chest],base=add(H.t,turn(H.r,bones[first].t)),skull=add(H.t,turn(H.r,[0,.36,-.03])),back=add(B.t,turn(B.r,[0,.02,0]));
-  const aim=()=>{const p=[base];for(let i=0;i<off.length;i++)p.push(add(p[i],turn(H.r,off[i])));return p};if(!P){P=aim();V=P.map(()=>[0,0,0])}
-  // Вес учитываем только сверх того, что уже вылеплено у стоящей гномки.
-  const heavy=sub([0,-1,0],turn(H.r,[0,-1,0]));
-  for(let s=0;s<(k?sub_:sub_*30);s++){P[0]=base;for(let i=1;i<P.length;i++){const goal=add(P[i-1],turn(H.r,off[i-1])),stiff=[190,120,80,60][i-1]??60,f=add(mul(sub(goal,P[i]),stiff),mul(heavy,6.5));V[i]=mul(add(V[i],mul(f,h)),Math.exp(-7*h));const old=P[i];let q=add(P[i],mul(V[i],h));
-     for(const [c,r] of [[skull,.5],[back,.36]]){const d=sub(q,c),l=size(d);if(l<r)q=add(c,mul(d,r/l))}q[1]=max(q[1],rest.floor??.14);
-     q=add(P[i-1],mul(unit(sub(q,P[i-1])),len[i-1]));V[i]=mul(sub(q,old),1/h);const v=size(V[i]);if(v>6)V[i]=mul(V[i],6/v);P[i]=q}}
-  if(k<n*(rounds-1))continue;
-  // Без предела хвост при взмахе скручивается в клубок. Лежащей гномке предел нужен больше, иначе хвост торчит, а не ложится.
-  const bend=mix(9,26,step(.95,1.3,size(heavy)))*D;let R=H.r;off.forEach((o,i)=>{const q=between(unit(turn(R,o)),unit(sub(P[i+1],P[i]))),local=soften(qmul(conj(R),qmul(q,R)),bend);keys[i].push(...local);R=qmul(R,local)})}
- // Последний ключ равен первому, иначе хвост вздрагивает на стыке.
- const time=Float32Array.from({length:n+1},(_,i)=>i*dt);chain.forEach((b,i)=>{const v=keys[i];if(loop)for(let e=0;e<4;e++)v[n*4+e]=v[e];clip.tracks.push({name:b.name,path:'rotation',time,v:Float32Array.from(v),mode:'LINEAR'})})};
-// ─── Распущенные волосы ───
-/** Пряди распущенных волос: спереди и сзади, слева и справа. У каждой свои кости и свой путь: по этим точкам волосы гнутся. */
-export const locks=({front,back})=>[['fl',1,front],['fr',-1,front],['bl',1,back],['br',-1,back]].map(([id,s,path])=>({id,s,path:path.map(([x,y,z])=>[s*x,1.4+y,z])}));
-/** Какие кости ведут точку распущенных волос. Всё, что выше висящих прядей, держится за голову. Спереди и сзади волосы разделены ухом, а сзади левая половина плавно переходит в правую. */
-export const lockBones=(x,y,z,{front})=>{const top=1.4+front[0][1],long=front[0][1]-front[1][1],u=(top-y)/long,f=step(-.16,-.04,z),l=step(-.13,.13,x),w=[];const along=(id,k)=>{if(k<.002)return;const i=min(2,Math.floor(u)),e=u-i,near=e<.3?i-1:e>.7?i+1:i,s=e<.3?.5-e/.6:e>.7?(e-.7)/.6:0;const bone=j=>j<0?'head':`lock.${id}.${min(2,j)+1}`;w.push([bone(i),k*(1-s)],[bone(near),k*s])};
- if(u<=-.3)return [['head',1]];if(u<0){const s=step(-.3,.3,u);const first=[['fl',f*l],['fr',f*(1-l)],['bl',(1-f)*l],['br',(1-f)*(1-l)]].map(([id,k])=>[`lock.${id}.1`,k*s]);return [['head',1-s],...first]}
- along('fl',f*l);along('fr',f*(1-l));along('bl',(1-f)*l);along('br',(1-f)*(1-l));return w};
-/** То же для хвоста и кос, которые лежат на груди: они идут за передней прядью своей стороны, а за ухом держатся за голову. */
-export const plaitBones=(x,y,z,mane)=>{const f=step(-.1,.09,z);return [['head',1-f],...lockBones(x<0?-1:1,y,.1,mane).map(([b,w])=>[b,w*f])]};
-/** Опускает пряди по весу и отводит их от тела и рук. Как и хвост, это цепочки на пружинах, только мягче: распущенные волосы висят отвесно, даже когда голова наклонена. */
-const drape=(bones,clip,bind,mane,loop)=>{const id=n=>bones.findIndex(b=>b.name===n),head=id('head'),chest=id('chest'),hips=id('hips'),T=length(clip),n=ceil(T*30),dt=T/n,sub_=4,h=dt/sub_,rounds=loop?3:1,FLOOR=.07,
-  limbs=['.l','.r'].flatMap(q=>[['upperarm'+q,'lowerarm'+q,.1,1,.14],['lowerarm'+q,'wrist'+q,0,1,.135],['hand'+q,'handslot'+q,-.2,1,.14]].map(([a,b,s,e,r])=>[id(a),id(b),s,e,r])),
-  chains=locks(mane).map(({id:name,path})=>({front:name[0]==='f',own:[1,2,3].map(i=>id(`lock.${name}.${i}`)),off:path.slice(1).map((p,i)=>sub(p,path[i])),base:sub(path[0],bind[head].t),keys:[[],[],[]],P:null,V:null}));
- for(let k=0;k<=n*rounds;k++){const now=pose(bones,clip,loop?(k%n)*dt:k*dt),H=now[head],C=now[chest],B=now[hips],heavy=sub([0,-1,0],turn(H.r,[0,-1,0])),skull=add(H.t,turn(H.r,[0,.36,-.03]));
-  const solid=[[add(B.t,[0,0,0]),add(C.t,turn(C.r,[0,.13,-.01])),.235],...limbs.map(([a,b,s,e,r])=>{const p=now[a].t,v=sub(now[b].t,p);return [add(p,mul(v,s)),add(p,mul(v,e)),r]})],up=turn(C.r,[0,1,0]),fore=turn(C.r,[0,0,1]),
-   // Передняя прядь соскальзывает с руки вперёд, а не наматывается на шею. Лечь сверху она может только на плечо, которое не поднято: иначе коса взлетела бы к лицу.
-   steep=solid.map(([a,b],i)=>i%3===1?step(0,.45,dot(unit(sub(b,a)),up)):i?.85:0);
-  const free=(q,front)=>{let d=sub(q,skull),l=size(d);if(l<.35)q=add(skull,mul(d,.35/l));for(const [i,[a,b,r]] of solid.entries()){const v=sub(b,a),t=clamp(dot(sub(q,a),v)/dot(v,v),0,1),c=add(a,mul(v,t));d=sub(q,c);l=size(d);if(l>=r)continue;const z=dot(d,fore),slid=front&&add(q,mul(fore,sqrt(r*r-l*l+z*z)-z));if(front&&i%3===1){d=add(d,mul(fore,.12));l=size(d)}q=add(c,mul(d,r/(l||1)));if(front&&i)q=add(mul(q,1-steep[i]),mul(slid,steep[i]))}if(q[1]<FLOOR)q=[q[0],FLOOR,q[2]];return q};
-  for(const c of chains){const base=add(H.t,turn(H.r,c.base));if(!c.P){c.P=[base];c.off.forEach((o,i)=>c.P.push(add(c.P[i],turn(H.r,o))));c.V=c.P.map(()=>[0,0,0])}
-   for(let s=0;s<(k?sub_:sub_*40);s++){c.P[0]=base;for(let i=1;i<c.P.length;i++){const L=size(c.off[i-1]),goal=add(c.P[i-1],turn(H.r,c.off[i-1])),f=add(mul(sub(goal,c.P[i]),[80,48,34][i-1]),mul(heavy,10));c.V[i]=mul(add(c.V[i],mul(f,h)),Math.exp(-8*h));const old=c.P[i];let q=add(old,mul(c.V[i],h));for(let e=0;e<2;e++){q=free(q,c.front);q=add(c.P[i-1],mul(unit(sub(q,c.P[i-1])),L))}c.V[i]=mul(sub(q,old),1/h);const v=size(c.V[i]);if(v>6)c.V[i]=mul(c.V[i],6/v);c.P[i]=q}}
-   if(k<n*(rounds-1))continue;let R=H.r;c.off.forEach((o,i)=>{const q=between(unit(turn(R,o)),unit(sub(c.P[i+1],c.P[i]))),local=soften(qmul(conj(R),qmul(q,R)),mix(34,46,step(.6,1.3,size(heavy)))*D);c.keys[i].push(...local);R=qmul(R,local)})}}
- const time=Float32Array.from({length:n+1},(_,i)=>i*dt);for(const c of chains)c.own.forEach((b,i)=>{const v=c.keys[i];if(loop)for(let e=0;e<4;e++)v[n*4+e]=v[e];clip.tracks.push({name:bones[b].name,path:'rotation',time,v:Float32Array.from(v),mode:'LINEAR'})})};
 // ─── Борода ───
 const LOBES=['beard.l','beard.m','beard.r'];
 /** Какие кости ведут точку бороды. Она растёт из подбородка, а кончиками лежит на груди, поэтому не крутится вместе с головой. Низ поделён на левую, среднюю и правую пряди.
@@ -111,10 +71,8 @@ const comb=(bones,clip,bind,G,loop)=>{const id=n=>bones.findIndex(b=>b.name===n)
    for(const seed of [best,...SEEDS]){let d=[...seed],c=cost(e,d);for(const h of [.05,.015])for(let go=true,m=0;go&&m<8;m++){go=false;for(let a=0;a<3;a++)for(const v of [h,-h]){const q=[...d];q[a]=clamp(q[a]+v,...LIMIT[a]);const x=cost(e,q);if(x<c-1e-6){d=q;c=x;go=true}}}if(c<low-1e-4){best=d;low=c}}D[e]=best}
   last=D;if(!loop||k>=n)D.forEach((d,e)=>keys[e].push(d))}
  const time=Float32Array.from({length:n+1},(_,i)=>i*T/n);LOBES.forEach((name,e)=>{const l=keys[e],t=bones[id(name)].t,at=i=>l[loop?(i+n)%n:clamp(i,0,n)];if(l.every(d=>size(d)<.004))return;clip.tracks.push({name,path:'translation',time,v:Float32Array.from(l.flatMap((_,i)=>add(t,add(mul(at(i),.5),mul(add(at(i-1),at(i+1)),.25))))),mode:'LINEAR'})})};
-/** Добавляет скелету кости подола, хвоста и бороды и правит все движения под гнома G. */
+/** Добавляет скелету кости подола и бороды и правит все движения под гнома G. */
 export const adapt=({bones,clips},G)=>{const hips=bones.findIndex(b=>b.name==='hips'),head=bones.findIndex(b=>b.name==='head'),none=[0,0,0,1];let bind=pose(bones);
  for(const [side,s] of [['l',1],['r',-1]])bones.push({name:'apron.'+side,parent:hips,t:sub([s*HEM[0],HEM[1],HEM[2]],bind[hips].t),r:none});
- if(G?.tail)G.tail.slice(0,-1).forEach((p,i)=>bones.push({name:'tail.'+(i+1),parent:i?bones.length-1:head,t:sub(p,i?G.tail[i-1]:bind[head].t),r:none}));
- if(G?.mane)for(const {id,path} of locks(G.mane))path.slice(0,-1).forEach((p,i)=>bones.push({name:`lock.${id}.${i+1}`,parent:i?bones.length-1:head,t:sub(p,i?path[i-1]:bind[head].t),r:none}));
  if(G?.beard)for(const name of LOBES)bones.push({name,parent:bones.findIndex(b=>b.name==='chest'),t:[0,0,0],r:none});
- bind=pose(bones);for(const c of clips){part(bones,c,bind);apron(bones,c,bind,G);if(G.beard)comb(bones,c,bind,G,!c.once);if(G.mane)drape(bones,c,bind,G.mane,!c.once);if(G.tail)swing(bones,c,{end:sub(G.tail.at(-1),G.tail.at(-2))},!c.once)}return {bones,clips}};
+ bind=pose(bones);for(const c of clips){part(bones,c,bind);apron(bones,c,bind,G);if(G.beard)comb(bones,c,bind,G,!c.once);}return {bones,clips}};

@@ -1,7 +1,7 @@
 // Адаптеры персонажей. Переводят команду сцены в движение конкретной модели по её паспорту.
 import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {make} from './shapes.js';import {dress,fold,setBack,setFace} from './dress.js';import {groom} from './coat.js';
+import {make} from './shapes.js';import {dress,fold,setBack,setFace} from './dress.js';import {groom} from './coat.js';import {Hair,HAIR,hung} from './hair.js';
 
 /** Описание движения из паспорта. Короткая запись — это просто имя движения в файле. */
 const described=m=>typeof m==='string'?{clip:m}:m;
@@ -56,7 +56,7 @@ class ModelPerformer{
   this.hold=bone('hold');
  }
  /** Переодевает гнома. Движение при этом не прерывается. */
- wear(outfit){dress(this.body,this.shelves,this.p.model,outfit);setFace(this.body,this.move??{});setBack(this.body,this.move?.bare);if(this.hands)fold(this.body,this.hands);if(this.span)this.enclose()}
+ wear(outfit){dress(this.body,this.shelves,this.p.model,outfit,hung);this.hair=HAIR[outfit.hair]&&new Hair(this.body,outfit.hair);setFace(this.body,this.move??{});setBack(this.body,this.move?.bare);if(this.hands)fold(this.body,this.hands);if(this.span)this.enclose()}
  /** Даёт всем частям тела один шар, в котором персонаж помещается в любой позе. По нему three.js решает, видна ли часть. Сам он меряет каждую часть один раз, в первой позе, поэтому вблизи у спящего пропадали веки и брови. */
  enclose(){this.body.traverse(m=>{if(m.isSkinnedMesh)m.boundingSphere=this.span})}
  /** Выполняет команду сцены. low — гном сидит на полу у своего куба. */
@@ -70,8 +70,8 @@ class ModelPerformer{
  liven(){const {tools=[]}=this.move;for(const n of tools)this.tools[n].userData.at?.(this.now.time/this.now.getClip().duration)}
  /** Середина куба, который гном держит в руках, или ничего, если гном не умеет держать. */
  carried(){if(!this.hold)return null;this.hold.updateWorldMatrix(true,false);return this.hold.matrixWorld}
- fit(cmd){const {lies}=described(this.p.moves[cmd]);if(lies)return lies;let f=poses.get(this.p);if(!f)poses.set(this.p,f={});return f[cmd]??=(()=>{const o=clone(this.body);o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh)m.visible=false});const w=new THREE.Group();w.add(o);const x=new THREE.AnimationMixer(o);x.clipAction(this.clips[described(this.p.moves[cmd]).clip]).play();x.update(.5);w.updateMatrixWorld(true);const all=top(w,m=>m.isSkinnedMesh),t=top(w,m=>/Body|^Shirt/.test(m.name));x.stopAllAction();const b=t.isEmpty()?all:t;return {low:all.min.y,back:b.min.z,mid:(all.min.z+all.max.z)/2}})()}
- update(dt){this.mix.update(dt);if(this.move.after)this.equip();this.liven();if(this.series&&(this.since+=dt)>TOOL_TIME)this.play(this.series[++this.turn%this.series.length])}
+ fit(cmd){const {lies}=described(this.p.moves[cmd]);if(lies)return lies;let f=poses.get(this.p);if(!f)poses.set(this.p,f={});return f[cmd]??=(()=>{const o=clone(this.body);o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh)m.visible=false});const w=new THREE.Group();w.add(o);const x=new THREE.AnimationMixer(o);x.clipAction(this.clips[described(this.p.moves[cmd]).clip]).play();x.update(.5);w.updateMatrixWorld(true);const all=top(w,m=>m.isSkinnedMesh&&!/^(Hair|Tie)-/.test(m.name)),t=top(w,m=>/Body|^Shirt/.test(m.name));x.stopAllAction();const b=t.isEmpty()?all:t;return {low:all.min.y,back:b.min.z,mid:(all.min.z+all.max.z)/2}})()}
+ update(dt){this.mix.update(dt);this.hair?.update(dt);if(this.move.after)this.equip();this.liven();if(this.series&&(this.since+=dt)>TOOL_TIME)this.play(this.series[++this.turn%this.series.length])}
 }
 class ShapePerformer{
  constructor(p){this.root=new THREE.Group();this.body=p.make();this.root.add(this.body);this.body.scale.setScalar(p.height/2.1);this.t=Math.random()*6}
