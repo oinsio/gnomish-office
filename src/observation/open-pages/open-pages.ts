@@ -9,7 +9,7 @@ import {
 import type { OpenTask, TaskDocuments } from "../documents-contract.ts";
 import type { OpenStage, StageLaws } from "../law-contract.ts";
 import type { Pipelines } from "../pipeline-contract.ts";
-import type { TaskLaws } from "../task-law-contract.ts";
+import type { OpenLawSwitch, TaskLaws } from "../task-law-contract.ts";
 
 /** Что получает открытая страница. Каждое сообщение несёт сведения целиком. */
 export type PageListener = {
@@ -29,8 +29,8 @@ export type Page = {
   openTask: OpenTask | undefined;
   /** Этап, окно которого открыто на странице. */
   openStage: OpenStage | undefined;
-  /** Фабрика, окно этапа которой показывает на странице переключатель закона. */
-  openLawSwitch: Factory | undefined;
+  /** Переключатель закона, который показывает окно этапа на странице. */
+  openLawSwitch: OpenLawSwitch | undefined;
 };
 
 const openTaskKey = ({ factory, taskId }: OpenTask) =>
@@ -128,12 +128,8 @@ export function createPages() {
       openStageKey,
     );
 
-  /** Фабрики, переключатель закона которых открыт хотя бы на одной странице. */
-  const openLawSwitches = () =>
-    withoutRepeats(
-      [...pages].flatMap(({ openLawSwitch }) => openLawSwitch ?? []),
-      factoryKey,
-    );
+  /** Переключатели закона, открытые на страницах. Одинаковые названы по разу на страницу. */
+  const openLawSwitches = () => [...pages].flatMap(({ openLawSwitch }) => openLawSwitch ?? []);
 
   const hasNone = () => pages.size === 0;
 

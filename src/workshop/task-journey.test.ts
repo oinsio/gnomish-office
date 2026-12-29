@@ -38,6 +38,7 @@ const pipelineWith = (name: string, checks: Check[]): Pipeline => ({
 const compose = (records: RecordedAttempt[][], sources: Partial<JourneySources> = {}) =>
   composeJourney({
     attempts: collectAttempts(records),
+    runs: [],
     pipeline: { stages: [] },
     isAwaitingHuman: false,
     outcome: null,

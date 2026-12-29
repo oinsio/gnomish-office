@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { simplePipeline } from "../../fixtures/pipeline-files.ts";
-import { type LawCommitName, lawTroubleNames } from "../law-timeline.ts";
+import type { LawCommitName } from "../law-branch-past.ts";
+import { lawTroubleNames } from "../law-timeline.ts";
 import { Given, Then, When } from "../scenario-test.ts";
 
 /** Какой коммит ветки для новых задач называет сценарий. */
@@ -32,8 +33,9 @@ Given(
 );
 
 Given(
-  "задача {value} возвращена в работу на нынешнем коммите ветки для новых задач",
-  ({ lawTimeline }, taskNumber: string) => lawTimeline.resume(taskNumber),
+  /^задача `(.+)` возвращена в работу на (нынешнем|прежнем|самом старом) коммите ветки для новых задач$/,
+  ({ lawTimeline }, taskNumber: string, name: string) =>
+    lawTimeline.resume(taskNumber, commitNames[name]),
 );
 
 Given(
@@ -48,7 +50,7 @@ Given(
 
 Given(
   "после этого в ветке для новых задач клона фабрики {value} появился новый коммит",
-  ({ lawTimeline }, project: string) => lawTimeline.moveOn(project),
+  ({ lawTimeline }, project: string) => lawTimeline.past.moveOn(project),
 );
 
 Given(
@@ -94,7 +96,7 @@ Given(
 Given(
   "в прежнем коммите ветки для новых задач цель этапа {value} равна {value}",
   ({ lawTimeline }, stage: string, purpose: string) =>
-    lawTimeline.describeEarlier(lawTimeline.onlyProject(), "previous", ({ pipeline }) => {
+    lawTimeline.past.describeEarlier(lawTimeline.onlyProject(), "previous", ({ pipeline }) => {
       const written = pipeline.stages.get(stage);
       if (!written) throw new Error(`В конвейере нет этапа ${stage}`);
       written.purpose = purpose;
@@ -104,18 +106,22 @@ Given(
 Given(
   "в прежнем коммите ветки для новых задач инструкция работника этапа {value} равна {value}",
   ({ lawTimeline }, stage: string, text: string) =>
-    lawTimeline.describeEarlier(lawTimeline.onlyProject(), "previous", ({ pipeline, others }) => {
-      const written = pipeline.stages.get(stage);
-      if (!written) throw new Error(`В конвейере нет этапа ${stage}`);
-      written.instructions = `stages/${stage}/instructions.md`;
-      others.set(`.gnomish/stages/${stage}/instructions.md`, text);
-    }),
+    lawTimeline.past.describeEarlier(
+      lawTimeline.onlyProject(),
+      "previous",
+      ({ pipeline, others }) => {
+        const written = pipeline.stages.get(stage);
+        if (!written) throw new Error(`В конвейере нет этапа ${stage}`);
+        written.instructions = `stages/${stage}/instructions.md`;
+        others.set(`.gnomish/stages/${stage}/instructions.md`, text);
+      },
+    ),
 );
 
 Given(
   "в прежнем коммите ветки для новых задач конвейер состоит из этапов {values}",
   ({ lawTimeline }, names: string[]) =>
-    lawTimeline.describeEarlier(lawTimeline.onlyProject(), "previous", ({ pipeline }) => {
+    lawTimeline.past.describeEarlier(lawTimeline.onlyProject(), "previous", ({ pipeline }) => {
       pipeline.order = [...names];
       const plain = simplePipeline(names).stages;
       pipeline.stages = new Map(

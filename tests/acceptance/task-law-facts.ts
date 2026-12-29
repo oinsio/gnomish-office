@@ -37,7 +37,19 @@ export function createTaskLawFacts(application: Application) {
     await expect.poll(() => read(), { timeout }).toEqual({ state: "known", commit });
   }
 
-  return { lawOf, commitOf, waitForCommit };
+  /** Подходы задачи, карточку которой человек открыл на странице. */
+  async function runsOf(taskNumber: string) {
+    const events = await application.readFound();
+    const read = () =>
+      events.documents()?.find(({ taskId }) => numberOfTask(taskId) === taskNumber)?.knowledge;
+    await expect.poll(() => read()?.state, { timeout: usualWaitMs }).toBe("known");
+    const knowledge = read();
+    const runs = knowledge?.state === "known" ? knowledge.documents.runs : undefined;
+    if (runs?.state === "known") return runs.list;
+    throw new Error(`Подходы задачи ${taskNumber} неизвестны: ${JSON.stringify(runs)}`);
+  }
+
+  return { lawOf, commitOf, waitForCommit, runsOf };
 }
 
 export type TaskLawFacts = ReturnType<typeof createTaskLawFacts>;

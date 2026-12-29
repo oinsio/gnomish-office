@@ -17,6 +17,8 @@ afterEach(() => {
 
 const pass = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
 const [bakery, weather] = [factory("bakery"), factory("weather")];
+const fromCard = (about: typeof bakery, taskId: string) => ({ factory: about, taskId });
+const fromStation = (about: typeof bakery) => ({ factory: about, taskId: null });
 const lawA = "a".repeat(40);
 const lawB = "b".repeat(40);
 const known = (commit: string): TaskLaw => ({ state: "known", commit });
@@ -96,7 +98,7 @@ test("Окно этапа открыто: закон задачи в работ�
   const { source, followFactories, followOpen, last } = createWatch();
   source.settle("170", "t1", known(lawA));
   followFactories([working(bakery, ["170"]), working(weather, ["9"])]);
-  followOpen([bakery]);
+  followOpen([fromStation(bakery)]);
   await pass(0);
   expect(last()).toEqual([
     {
@@ -111,7 +113,7 @@ test("Пока Git не ответил, задачи в списке нет", as
   const { source, followFactories, followOpen, last } = createWatch();
   source.settle("170", "t1", known(lawA));
   followFactories([working(bakery, ["170"])]);
-  followOpen([bakery]);
+  followOpen([fromStation(bakery)]);
   expect(last()).toEqual([{ factory: bakery, tasks: [], commits: [] }]);
 });
 
@@ -120,9 +122,9 @@ test("Окно открыто на двух страницах, одну зак�
   const { source, followFactories, followOpen, lawOf } = createWatch();
   source.settle("170", "t1", known(lawA));
   followFactories([working(bakery, ["170"])]);
-  followOpen([bakery, bakery]);
+  followOpen([fromStation(bakery), fromStation(bakery)]);
   await pass(0);
-  followOpen([bakery]);
+  followOpen([fromStation(bakery)]);
   source.settle("170", "t2", known(lawB));
   await pass(2);
   expect(lawOf("170")).toEqual(known(lawB));
@@ -133,7 +135,7 @@ test("Последнее окно закрыли: Git больше не запу
   const { source, followFactories, followOpen, last } = createWatch();
   source.settle("170", "t1", known(lawA));
   followFactories([working(bakery, ["170"])]);
-  followOpen([bakery]);
+  followOpen([fromStation(bakery)]);
   await pass(0);
   followOpen([]);
   source.settle("170", "t2", known(lawB));
@@ -149,7 +151,7 @@ test("Фабрика взяла новую задачу при открытом 
   source.settle("170", "t1", known(lawA));
   source.settle("171", "t5", known(lawB));
   followFactories([working(bakery, ["170"])]);
-  followOpen([bakery]);
+  followOpen([fromStation(bakery)]);
   await pass(0);
   followFactories([working(bakery, ["170", "171"])]);
   await pass(0);
@@ -161,7 +163,7 @@ test("В ветке задачи появилась запись: закон у�
   const { source, followFactories, followOpen, lawOf } = createWatch();
   source.settle("170", "t1", known(lawA));
   followFactories([working(bakery, ["170"])]);
-  followOpen([bakery]);
+  followOpen([fromStation(bakery)]);
   await pass(0);
   source.settle("170", "t2", known(lawB));
   await pass(2);
@@ -172,7 +174,7 @@ test("Ветка задачи не менялась, и закон по ней �
   const { source, followFactories, followOpen } = createWatch();
   source.settle("170", "t1", known(lawA));
   followFactories([working(bakery, ["170"])]);
-  followOpen([bakery]);
+  followOpen([fromStation(bakery)]);
   await pass(10);
   expect(source.calls).toEqual(["read 170 t1", "order a"]);
 });
@@ -182,7 +184,7 @@ test("После возврата записи ещё нет: закон чит�
   const { source, followFactories, followOpen, lawOf } = createWatch();
   source.settle("170", "t1", known(lawA), false);
   followFactories([working(bakery, ["170"])]);
-  followOpen([bakery]);
+  followOpen([fromStation(bakery)]);
   await pass(0);
   source.settle("170", "t1", known(lawB), false);
   await pass(2);
@@ -196,7 +198,7 @@ test("Git отказал на одной задаче из трёх: у двух
   source.tips.set("171", { reason: "gitFailed", message: "fatal: сбой" });
   source.settle("172", "t3", known(lawB));
   followFactories([working(bakery, ["170", "171", "172"])]);
-  followOpen([bakery]);
+  followOpen([fromStation(bakery)]);
   await pass(0);
   expect(last()?.[0]?.tasks).toEqual([
     { taskId: "170", law: known(lawA) },
@@ -209,7 +211,7 @@ test("Git отказал на одной задаче из трёх: у двух
 test("Клон не выбран: документы задач не прочитаны, а Git не запускается", async () => {
   const { source, followFactories, followOpen, last } = createWatch();
   followFactories([working(bakery, ["170"], null)]);
-  followOpen([bakery]);
+  followOpen([fromStation(bakery)]);
   await pass(0);
   expect(last()).toEqual([
     { factory: bakery, tasks: [{ taskId: "170", law: unread }], commits: [] },
@@ -220,7 +222,7 @@ test("Клон не выбран: документы задач не прочи�
 test("Задачи в работе неизвестны: законов нет", async () => {
   const { followFactories, followOpen, last } = createWatch();
   followFactories([working(bakery, null)]);
-  followOpen([bakery]);
+  followOpen([fromStation(bakery)]);
   await pass(0);
   expect(last()).toEqual([{ factory: bakery, tasks: [], commits: [] }]);
 });
@@ -231,9 +233,64 @@ test("Коммиты идут в том порядке, в каком их ра�
   source.settle("170", "t1", known(lawB));
   source.settle("171", "t2", known(lawA));
   followFactories([working(bakery, ["170", "171"])]);
-  followOpen([bakery]);
+  followOpen([fromStation(bakery)]);
   await pass(0);
   expect(last()?.[0]?.commits.map(({ commit }) => commit)).toEqual([lawA, lawB]);
   followFactories([working(bakery, ["170"])]);
   expect(last()?.[0]?.commits.map(({ commit }) => commit)).toEqual([lawB]);
+});
+
+// Scenario: ui/stage-window / Окно открыто на законе ждущей задачи
+test("Окно открыто из карточки ждущей задачи: её закон известен вместе с законами задач в работе", async () => {
+  const { source, followFactories, followOpen, last } = createWatch();
+  source.settle("170", "t1", known(lawA));
+  source.settle("155", "t9", known(lawB));
+  followFactories([working(bakery, ["170"])]);
+  followOpen([fromCard(bakery, "155")]);
+  await pass(0);
+  expect(last()).toEqual([
+    {
+      factory: bakery,
+      tasks: [
+        { taskId: "170", law: known(lawA) },
+        { taskId: "155", law: known(lawB) },
+      ],
+      commits: [
+        { commit: lawA, committedAt: "2026-01-14T10:00:00Z" },
+        { commit: lawB, committedAt: "2026-01-14T10:00:00Z" },
+      ],
+    },
+  ]);
+});
+
+// Scenario: ui/stage-window / Окно открыто на законе задачи в работе
+test("Окно открыто из карточки задачи в работе: задача названа один раз", async () => {
+  const { source, followFactories, followOpen, last } = createWatch();
+  source.settle("170", "t1", known(lawA));
+  followFactories([working(bakery, ["170"])]);
+  followOpen([fromCard(bakery, "170")]);
+  await pass(0);
+  expect(last()?.[0]?.tasks).toEqual([{ taskId: "170", law: known(lawA) }]);
+});
+
+// Scenario: ui/stage-window / Окно открыто на законе ждущей задачи
+test("Окно из карточки закрыли, а окно с участка открыто: о ждущей задаче приложение больше не узнаёт", async () => {
+  const { source, followFactories, followOpen, last } = createWatch();
+  source.settle("155", "t9", known(lawB));
+  followFactories([working(bakery, [])]);
+  followOpen([fromCard(bakery, "155"), fromStation(bakery)]);
+  await pass(0);
+  followOpen([fromStation(bakery)]);
+  await pass(2);
+  expect(last()).toEqual([{ factory: bakery, tasks: [], commits: [] }]);
+});
+
+// Scenario: ui/stage-window / Закон задачи из карточки неизвестен
+test("Задач фабрики приложение не знает, а окно открыто из карточки: закон её задачи всё равно узнаётся", async () => {
+  const { source, followFactories, followOpen, lawOf } = createWatch();
+  source.settle("155", "t9", known(lawB));
+  followFactories([working(bakery, null)]);
+  followOpen([fromCard(bakery, "155")]);
+  await pass(0);
+  expect(lawOf("155")).toEqual(known(lawB));
 });

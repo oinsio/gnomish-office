@@ -33,12 +33,12 @@ export function createHistoryReading({ askRecords, askMoves }: Asking) {
     });
   }
 
-  /** История копии ветки с сервера, от новой записи к старой. Она пуста, если клон её не хранит. */
+  /** История копии ветки с сервера, от новой записи к старой. Она пуста, если клон её не хранит. Если ветки нет, Git отказывает. */
   async function findMoves(branch: string): Promise<BranchMove[] | GitTrouble> {
     const answer = await askMoves(branch);
     if (!answer) return [];
     if (isTrouble(answer)) return answer;
-    if (answer.code !== 0) return [];
+    if (answer.code !== 0) return describeRefusal(answer);
     return answer.output.split("\n").flatMap((line) => {
       const [, commit, time] = moveLine.exec(line) ?? [];
       return commit && time ? [{ at: secondsToMoment(time), commit }] : [];

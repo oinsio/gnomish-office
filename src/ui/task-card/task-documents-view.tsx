@@ -42,9 +42,20 @@ function StopSection({ stop: { title, lines, error } }: { stop: Stop }) {
   );
 }
 
-function AttemptView({ attempt: { text, checks } }: { attempt: Attempt }) {
+function AttemptView({ attempt: { law, text, checks } }: { attempt: Attempt }) {
   return (
     <div className="task-documents-attempt">
+      {law && (
+        <p className="task-documents-law">
+          <span>{law.text}</span>
+          {law.commit && (
+            <>
+              {" "}
+              <span>{law.commit}</span>
+            </>
+          )}
+        </p>
+      )}
       <h5>{text}</h5>
       {checks.map((check) => (
         <div key={check.id} className="task-documents-check">

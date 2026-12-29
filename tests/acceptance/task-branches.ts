@@ -118,11 +118,35 @@ function createAttemptWriting(change: Change, commitNext: Change) {
   return { setRecord, setAttempt, setManyAttempts, changeAttempt, commitAttempt };
 }
 
+/** Копии веток с сервера. */
+function createServerCopies(
+  branches: Map<string, TaskBranch>,
+  add: (clone: string, taskId: string, changed: Partial<TaskBranch>) => TaskBranch,
+  write: (branch: TaskBranch) => void,
+) {
+  let lastCopy: TaskBranch | undefined;
+
+  /** Копия ветки с сервера. Если своей ветки нет, дальше сценарий говорит о копии. */
+  function addServerCopy(clone: string, taskId: string, title: string) {
+    const ref = `${serverCopies}${branchNameOf(taskId)}`;
+    const copy = add(clone, taskId, { ref, task: { title } });
+    lastCopy = copy;
+    if (!branches.has(numberOfTask(taskId))) branches.set(numberOfTask(taskId), copy);
+  }
+
+  function dateLastCopy(moment: string) {
+    if (!lastCopy) throw new Error("Сценарий не описал копию ветки с сервера");
+    lastCopy.committedAt = moment;
+    write(lastCopy);
+  }
+
+  return { addServerCopy, dateLastCopy };
+}
+
 /** Ветки задач с документами, которые фабрика записала в клонах. */
 export function createTaskBranches(computer: HumanComputer, pipelines: ProjectPipelines) {
   const { write, writeNext, addWithoutDocuments } = createBranchWriting(computer, pipelines);
   const branches = new Map<string, TaskBranch>();
-  let lastCopy: TaskBranch | undefined;
   let lastChanged = "";
 
   function find(taskNumber: string): TaskBranch {
@@ -149,20 +173,6 @@ export function createTaskBranches(computer: HumanComputer, pipelines: ProjectPi
     branches.set(numberOfTask(taskId), add(clone, taskId, { ref: `${ownBranches}${name}` }));
   }
 
-  /** Копия ветки с сервера. Если своей ветки нет, дальше сценарий говорит о копии. */
-  function addServerCopy(clone: string, taskId: string, title: string) {
-    const ref = `${serverCopies}${branchNameOf(taskId)}`;
-    const copy = add(clone, taskId, { ref, task: { title } });
-    lastCopy = copy;
-    if (!branches.has(numberOfTask(taskId))) branches.set(numberOfTask(taskId), copy);
-  }
-
-  function dateLastCopy(moment: string) {
-    if (!lastCopy) throw new Error("Сценарий не описал копию ветки с сервера");
-    lastCopy.committedAt = moment;
-    write(lastCopy);
-  }
-
   /** Меняет описание ветки до того, как её увидит приложение. */
   function change(taskNumber: string, act: (branch: TaskBranch) => void) {
     const branch = find(taskNumber);
@@ -186,13 +196,13 @@ export function createTaskBranches(computer: HumanComputer, pipelines: ProjectPi
   return {
     addOwn,
     ensureOwn,
-    addServerCopy,
+    findDescribed: (taskNumber: string) => branches.get(taskNumber),
     addWithoutDocuments,
     change,
     /** Меняет ветку, о которой говорил предыдущий шаг. */
     changeLast: (act: (branch: TaskBranch) => void) => change(lastChanged, act),
     commitNext,
-    dateLastCopy,
+    ...createServerCopies(branches, add, write),
     ...createAttemptWriting(change, commitNext),
   };
 }

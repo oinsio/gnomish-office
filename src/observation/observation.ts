@@ -30,6 +30,8 @@ import { createDocumentsSource } from "./task-documents/documents-source.ts";
 import { createDocumentsWatch, type DocumentsWatch } from "./task-documents/documents-watch.ts";
 import { createTaskLawSource } from "./task-law/task-law-source.ts";
 import { createTaskLawsWatch, type TaskLawsWatch } from "./task-law/task-laws-watch.ts";
+import { createTaskRunsSource } from "./task-law/task-runs-source.ts";
+import type { OpenLawSwitch } from "./task-law-contract.ts";
 
 export type { PageListener };
 
@@ -46,8 +48,8 @@ export type OpenPage = {
   showTask: (task: OpenTask | undefined) => void;
   /** Называет этап, окно которого сейчас открыто на странице. */
   showStage: (stage: OpenStage | undefined) => void;
-  /** Называет фабрику, окно этапа которой показывает на странице переключатель закона. */
-  showLawSwitch: (factory: Factory | undefined) => void;
+  /** Называет переключатель закона, который показывает окно этапа на странице. */
+  showLawSwitch: (open: OpenLawSwitch | undefined) => void;
   close: () => void;
 };
 
@@ -136,8 +138,8 @@ function createPageOpening(
       laws.followStages(pages.openStages());
     }
 
-    function showLawSwitch(factory: Factory | undefined) {
-      page.openLawSwitch = factory;
+    function showLawSwitch(open: OpenLawSwitch | undefined) {
+      page.openLawSwitch = open;
       taskLaws.followOpen(pages.openLawSwitches());
     }
 
@@ -177,15 +179,20 @@ function createOpenedReadings(
   pages: ReturnType<typeof createPages>,
 ): OpenedReadings {
   const git = { startGit: createGitStart(environment), hasRepository };
-  const documentsSource = createDocumentsSource(git);
+  const runsSource = createTaskRunsSource(git.startGit);
+  const documentsSource = createDocumentsSource({ ...git, readRuns: runsSource.readRuns });
+  /** Останавливает Git, который читал документы и подходы. */
+  const stopAll = async () => {
+    await Promise.all([documentsSource.stopAll(), runsSource.stopAll()]);
+  };
   const documents = createDocumentsWatch({
-    source: documentsSource,
+    source: { ...documentsSource, stopAll },
     clock,
     tell: pages.documents.publish,
   });
   const laws = createOpenedStages(createLawSource(git), pages.laws.publish);
   const taskLaws = createTaskLawsWatch({
-    source: createTaskLawSource(git.startGit, documentsSource.findTip),
+    source: { ...createTaskLawSource(git.startGit), findTip: documentsSource.findTip },
     clock,
     tell: pages.taskLaws.publish,
   });

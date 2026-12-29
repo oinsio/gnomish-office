@@ -25,7 +25,8 @@ test.each([
   [31, { reason: "gitSilent" }],
 ])("Git отвечает через %i секунд", async (seconds, expected) => {
   const startGit = answerAfter(seconds);
-  const source = createDocumentsSource({ startGit, hasRepository: async () => true });
+  const readRuns = async () => ({ state: "known" as const, list: [] });
+  const source = createDocumentsSource({ startGit, hasRepository: async () => true, readRuns });
   const tip = source.findTip({ clone: "/code/bakery", taskId: "github:anna/bakery#170" });
   await vi.advanceTimersByTimeAsync(32_000);
   expect(await tip).toEqual(expected);

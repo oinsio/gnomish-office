@@ -34,7 +34,12 @@ test("Номера задач 9, 10 и 100 на одном коммите сто
     commits: [dated(previous)],
   };
   expect(describe(["100", "9", "10"], told).others).toEqual([
-    { commit: previous, committedAt: "2026-01-10T10:00:00Z", taskNumbers: ["9", "10", "100"] },
+    {
+      commit: previous,
+      committedAt: "2026-01-10T10:00:00Z",
+      taskNumbers: ["9", "10", "100"],
+      waitingNumbers: [],
+    },
   ]);
 });
 
@@ -42,11 +47,12 @@ test("Номера задач 9, 10 и 100 на одном коммите сто
 test("Коммит закона задачи равен коммиту конвейера: задача названа в первой строке", () => {
   const told = { tasks: [goesBy("172", current)], commits: [dated(current)] };
   expect(describe(["172"], told)).toEqual({
-    forNewTasks: { ...forNewTasks, taskNumbers: ["172"] },
+    forNewTasks: { ...forNewTasks, taskNumbers: ["172"], waitingNumbers: [] },
     others: [],
     isReading: false,
     unknown: [],
     waiting: [],
+    cardTaskCommit: undefined,
   });
 });
 
@@ -66,7 +72,7 @@ test("Строки других коммитов идут в том порядк
 test("Коммит без даты стоит в своей строке без даты", () => {
   const told = { tasks: [goesBy("170", oldest)], commits: [dated(oldest, null)] };
   expect(describe(["170"], told).others).toEqual([
-    { commit: oldest, committedAt: null, taskNumbers: ["170"] },
+    { commit: oldest, committedAt: null, taskNumbers: ["170"], waitingNumbers: [] },
   ]);
 });
 
@@ -114,4 +120,89 @@ test("У одной задачи закон неизвестен, у друго�
 // Scenario: ui/stage-window / Своя ждущая задача
 test("Своих ждущих задач три: номера идут по возрастанию", () => {
   expect(describe([], undefined, ["156", "9", "155"]).waiting).toEqual(["9", "155", "156"]);
+});
+
+const describeFromCard = (cardNumber: string, inProgress: string[], told: Told | undefined) =>
+  describeLawSwitch({
+    inProgress: inProgress.map(task),
+    waiting: [],
+    laws: told && { factory: bakery, ...told },
+    forNewTasks,
+    fromCard: task(cardNumber),
+  });
+
+// Scenario: ui/stage-window / Окно открыто на законе ждущей задачи
+test("Окно из карточки ждущей задачи: её коммит стоит своей строкой, и окно на него нацелено", () => {
+  const told = { tasks: [goesBy("155", previous)], commits: [dated(previous)] };
+  const described = describeFromCard("155", [], told);
+  expect(described.others).toEqual([
+    {
+      commit: previous,
+      committedAt: "2026-01-10T10:00:00Z",
+      taskNumbers: [],
+      waitingNumbers: ["155"],
+    },
+  ]);
+  expect(described.cardTaskCommit).toBe(previous);
+});
+
+// Scenario: ui/stage-window / Окно открыто на законе ждущей задачи
+test("Коммит ждущей задачи равен коммиту конвейера: она названа в первой строке, других строк нет", () => {
+  const told = { tasks: [goesBy("155", current)], commits: [dated(current)] };
+  const described = describeFromCard("155", [], told);
+  expect(described.forNewTasks.waitingNumbers).toEqual(["155"]);
+  expect(described.others).toEqual([]);
+});
+
+// Scenario: ui/stage-window / Окно открыто на законе ждущей задачи
+test("По коммиту ждущей задачи идёт задача в работе: обе названы в одной строке", () => {
+  const told = {
+    tasks: [goesBy("170", previous), goesBy("155", previous)],
+    commits: [dated(previous)],
+  };
+  expect(describeFromCard("155", ["170"], told).others).toEqual([
+    {
+      commit: previous,
+      committedAt: "2026-01-10T10:00:00Z",
+      taskNumbers: ["170"],
+      waitingNumbers: ["155"],
+    },
+  ]);
+});
+
+// Scenario: ui/stage-window / Окно открыто на законе задачи в работе
+test("Окно из карточки задачи в работе: она названа среди задач в работе, а не среди ждущих", () => {
+  const told = { tasks: [goesBy("170", previous)], commits: [dated(previous)] };
+  const described = describeFromCard("170", ["170"], told);
+  expect(described.others).toEqual([
+    {
+      commit: previous,
+      committedAt: "2026-01-10T10:00:00Z",
+      taskNumbers: ["170"],
+      waitingNumbers: [],
+    },
+  ]);
+  expect(described.cardTaskCommit).toBe(previous);
+});
+
+// Scenario: ui/stage-window / Закон задачи из карточки неизвестен
+test("Закон ждущей задачи из карточки неизвестен: она названа с причиной, а окно никуда не нацелено", () => {
+  const told = {
+    tasks: [
+      {
+        taskId: task("155").taskId,
+        law: { state: "unknown" as const, reason: "baseNotNamed" as const },
+      },
+    ],
+    commits: [],
+  };
+  const described = describeFromCard("155", [], told);
+  expect(described.unknown).toEqual([{ taskNumber: "155", reason: "baseNotNamed" }]);
+  expect(described.cardTaskCommit).toBeUndefined();
+  expect(described.others).toEqual([]);
+});
+
+// Scenario: ui/stage-window / Окно открыто на законе ждущей задачи
+test("О ждущей задаче из карточки приложение ещё не сказало: законы узнаются", () => {
+  expect(describeFromCard("155", [], { tasks: [], commits: [] }).isReading).toBe(true);
 });

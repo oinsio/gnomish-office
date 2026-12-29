@@ -1,4 +1,5 @@
 import type { CheckKeeper, Pipeline } from "./pipeline.ts";
+import { type LawMark, markLawChanges, type TaskRun } from "./task-journey/law-changes.ts";
 import {
   type RecordedAttempt,
   type RecordedCheck,
@@ -7,13 +8,19 @@ import {
   WorkOutcome,
 } from "./task-record.ts";
 
+export { LawMarkKind, type TaskRun } from "./task-journey/law-changes.ts";
+
 /** Проверка, названная так же, как в зале. */
 type JourneyCheck = Omit<RecordedCheck, "name"> & {
   label: string;
   /** `null`, если конвейер не говорит, кто ведёт проверку. */
   keeper: CheckKeeper | null;
 };
-export type JourneyAttempt = Omit<RecordedAttempt, "stage" | "checks"> & { checks: JourneyCheck[] };
+export type JourneyAttempt = Omit<RecordedAttempt, "stage" | "checks"> & {
+  checks: JourneyCheck[];
+  /** Смена закона или пометка о неизвестном законе перед этой попыткой. */
+  lawMark: LawMark | null;
+};
 
 /** Попытки задачи на одном этапе, которые шли подряд. */
 export type StageVisit = { stage: string; attempts: JourneyAttempt[] };
@@ -28,6 +35,8 @@ export type TaskJourney = {
 export type JourneySources = {
   /** Разные попытки в том порядке, в каком их записывала фабрика. */
   attempts: readonly RecordedAttempt[];
+  /** Подходы задачи по порядку. Их нет, если они неизвестны. */
+  runs: readonly TaskRun[];
   pipeline: Pipeline;
   isAwaitingHuman: boolean;
   /** `undefined`, если документы неизвестны. */
@@ -57,12 +66,17 @@ function nameChecks({ stage, checks }: RecordedAttempt, { stages }: Pipeline): J
 }
 
 // Requirement: workshop/task-journey / Заходы на этапы
-function divideIntoVisits(attempts: readonly RecordedAttempt[], pipeline: Pipeline): StageVisit[] {
+function divideIntoVisits(
+  attempts: readonly RecordedAttempt[],
+  { runs, pipeline }: Pick<JourneySources, "runs" | "pipeline">,
+): StageVisit[] {
   const visits: StageVisit[] = [];
-  for (const recorded of attempts) {
+  const lawMarks = markLawChanges(attempts, runs);
+  for (const [place, recorded] of attempts.entries()) {
     const { stage, ...attempt } = recorded;
     const last = visits.at(-1);
-    const named = { ...attempt, checks: nameChecks(recorded, pipeline) };
+    const lawMark = lawMarks[place] ?? null;
+    const named = { ...attempt, checks: nameChecks(recorded, pipeline), lawMark };
     if (last?.stage === stage) last.attempts.push(named);
     else visits.push({ stage, attempts: [named] });
   }
@@ -75,10 +89,10 @@ function divideIntoVisits(attempts: readonly RecordedAttempt[], pipeline: Pipeli
 // Requirement: workshop/task-journey / Виды остановки
 /** Складывает путь задачи из того, что о ней записано. */
 export function composeJourney(sources: JourneySources): TaskJourney {
-  const { attempts, pipeline, isAwaitingHuman, outcome } = sources;
+  const { attempts, isAwaitingHuman, outcome } = sources;
   const isStopped = isAwaitingHuman && outcome?.kind === WorkOutcome.stopped;
   return {
-    visits: divideIntoVisits(attempts, pipeline),
+    visits: divideIntoVisits(attempts, sources),
     stopReport: isStopped ? outcome.report : undefined,
   };
 }

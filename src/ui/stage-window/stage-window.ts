@@ -2,8 +2,10 @@ import { useState } from "react";
 import { type Factory, Knowledge } from "../../observation/contract.ts";
 import type { StageLaws } from "../../observation/law-contract.ts";
 import type { Stage } from "../../workshop/pipeline.ts";
+import type { CardTask } from "../hall-window/opened-window.ts";
 import type { OfficeRequests } from "../office-requests.ts";
 import type { KnownPipeline } from "../workshop/workshop-obstacle.ts";
+import { keepChoice, useChosenRow } from "./chosen-row.ts";
 import { nothingUnfolded, toggle, toggleEverything } from "./folding.ts";
 import { type LawStageAnswer, useLawStage } from "./law-stage.ts";
 import { useOpenedFiles } from "./opened-files.ts";
@@ -19,6 +21,8 @@ export type ChosenStage = {
   laws: StageLaws | undefined;
   /** Задачи цеха и их законы. Их нет, когда окно открыто со страницы настроек. */
   workshop?: WorkshopTasks;
+  /** Задача, из карточки которой открыто окно. Окно открывается на законе её последнего подхода. */
+  fromCard?: CardTask | undefined;
   requests: Pick<OfficeRequests, "showStage" | "readLawFile" | "showLawSwitch" | "readLawStage">;
 };
 
@@ -40,13 +44,21 @@ const stageIn = (answer: LawStageAnswer): Stage | undefined =>
  * пока человек не попросит новый. Пока выбрана строка задач, первая строка называет новый.
  */
 export function useStageWindow({ factory, stage: name, known, ...settings }: ChosenStage) {
-  const { laws, workshop, requests } = settings;
+  const { laws, workshop, fromCard, requests } = settings;
   const [law, setLaw] = useState(known);
-  const [chosen, setChosen] = useState<string>();
+  const row = useChosenRow(fromCard !== undefined);
+  const { chosen } = row;
   const [unfolded, setUnfolded] = useState(nothingUnfolded);
   const forNewTasks = chosen === undefined ? law : known;
   const { showLawSwitch } = requests;
-  const lawSwitch = useLawSwitch({ factory, known, forNewTasks, workshop, showLawSwitch });
+  const lawSwitch = useLawSwitch({
+    factory,
+    known,
+    forNewTasks,
+    workshop,
+    fromCard,
+    showLawSwitch,
+  });
   const commit = chosen ?? law.commit;
   const comparedTo = known.commit;
   const asked = chosen === undefined ? undefined : { factory, commit, stage: name, comparedTo };
@@ -60,13 +72,12 @@ export function useStageWindow({ factory, stage: name, known, ...settings }: Cho
   /** Показывает закон строки. Без коммита это строка для новых задач с её последним коммитом. */
   function show(next: string | undefined) {
     files.closeAll();
-    setChosen(next);
+    row.choose(next);
     setLaw(known);
   }
 
-  // Задачи выбранной строки ушли из работы, поэтому окно возвращается к закону для новых задач.
-  const hasChosenRow = lawSwitch?.others.some((row) => row.commit === chosen) ?? false;
-  if (chosen !== undefined && !hasChosenRow) show(undefined);
+  const ownChoice = row.findOwnChoice(lawSwitch, forNewTasks.commit);
+  if (ownChoice !== keepChoice) show(ownChoice);
 
   return {
     law: forNewTasks,

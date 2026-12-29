@@ -77,7 +77,7 @@ const openWithTasks = (
 test("Цех сообщает приложению об открытом переключателе и о его закрытии", async () => {
   const showLawSwitch = vi.fn();
   const { user } = await openWithTasks({}, { requests: { showLawSwitch } });
-  expect(showLawSwitch.mock.calls).toEqual([[bakery]]);
+  expect(showLawSwitch.mock.calls).toEqual([[{ factory: bakery, taskId: null }]]);
   await user.keyboard("{Escape}");
   expect(showLawSwitch).toHaveBeenLastCalledWith(undefined);
 });

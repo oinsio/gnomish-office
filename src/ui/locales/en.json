@@ -361,7 +361,8 @@
         "historyTooShort": "the clone history is shorter than needed"
       },
       "commitMissing": "Commit {{commit}} is not in the factory clone",
-      "unread": "Could not read the law from commit {{commit}}"
+      "unread": "Could not read the law from commit {{commit}}",
+      "waitingTask": "Waiting for a person: {{task}}"
     }
   },
   "taskCard": {
@@ -435,7 +436,12 @@
       "passed": "passed",
       "failed": "failed",
       "cannotVerify": "could not verify"
-    }
+    },
+    "lawChanged": "The law changed: commit",
+    "lawUnknown": "The task returned to work. Could not find out the law of this run",
+    "lawUnread": "Could not find out whether the law changed",
+    "lawCommitDay": "{{commit}} of {{date}}",
+    "stageLaw": "Stage law"
   },
   "workshop": {
     "enter": "Enter the workshop",

@@ -64,6 +64,7 @@ export function readDocuments(written: Written = {}) {
       committedAt: "2026-01-15T05:17:18Z",
       task: { state: "known", record: task },
       attempts: { state: "known", list, isPartial },
+      runs: { state: "known", list: [] },
       ...changed,
     },
   });

@@ -6,6 +6,7 @@ import type {
   DocumentTrouble,
   OpenTask,
   ReadDocuments,
+  ReadRuns,
   TaskDocuments,
 } from "../../observation/documents-contract.ts";
 import type { TaskRecord } from "../../workshop/task-record.ts";
@@ -21,6 +22,8 @@ export type KnownDocuments = {
   branch: Pick<ReadDocuments, "origin" | "committedAt"> | undefined;
   record: TaskRecord | undefined;
   attempts: KnownAttempts | undefined;
+  /** Подходы задачи. Их нет, пока документы не прочитаны. */
+  runs: ReadRuns | undefined;
 };
 
 function troublesOf(knowledge: DocumentsKnowledge | undefined): KnownDocuments["troubles"] {
@@ -49,6 +52,7 @@ export function useKnownDocuments(
     branch: useLastKnown(read && { origin: read.origin, committedAt: read.committedAt }),
     record: useLastKnown(read?.task.state === Knowledge.known ? read.task.record : undefined),
     attempts: useLastKnown(read?.attempts.state === Knowledge.known ? read.attempts : undefined),
+    runs: useLastKnown(read?.runs),
   };
 }
 

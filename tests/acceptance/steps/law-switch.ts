@@ -70,3 +70,9 @@ Then(
         .getByRole("radio", { name: row, exact: true, checked: true }),
     ).toHaveCount(1, { timeout: usualWaitMs }),
 );
+
+Then(
+  "не позже чем через {seconds} в переключателе закона выбрана строка {text}",
+  ({ stageWindow }, timeout: number, row: string) =>
+    expect(stageWindow.lawRow(row)).toBeChecked({ timeout }),
+);

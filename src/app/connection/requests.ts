@@ -10,6 +10,7 @@ import type { OpenTask } from "../../observation/documents-contract.ts";
 import { hidingAnswerSchema } from "../../observation/hiding-contract.ts";
 import { lawFileSchema, lawStageSchema, type OpenStage } from "../../observation/law-contract.ts";
 import { intervalAnswerSchema } from "../../observation/pipeline-contract.ts";
+import type { OpenLawSwitch } from "../../observation/task-law-contract.ts";
 import type { ValueOf } from "../../shared/named-values.ts";
 import { type NoAnswer, noAnswer, type OfficeRequests } from "../../ui/office-requests.ts";
 import { ContentType, HttpHeader, HttpMethod } from "../http.ts";
@@ -69,9 +70,9 @@ export const sendOpenTask = (connection: string, task: OpenTask | undefined) =>
 export const sendOpenStage = (connection: string, stage: OpenStage | undefined) =>
   send(z.object({}), ApiAddress.openStage, { connection, stage: stage ?? null });
 
-/** Называет приложению фабрику, окно этапа которой показывает переключатель закона. */
-export const sendOpenLawSwitch = (connection: string, factory: Factory | undefined) =>
-  send(z.object({}), ApiAddress.openLawSwitch, { connection, factory: factory ?? null });
+/** Называет приложению переключатель закона, который показывает окно этапа. */
+export const sendOpenLawSwitch = (connection: string, open: OpenLawSwitch | undefined) =>
+  send(z.object({}), ApiAddress.openLawSwitch, { connection, open: open ?? null });
 
 /** О чём страница сообщает приложению сама, когда на ней что-то открыто. */
 type OpenReports = "showFactory" | "showTask" | "showStage" | "showLawSwitch";

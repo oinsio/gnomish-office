@@ -1,17 +1,12 @@
 import type { TaskLaw } from "../../src/observation/task-law-contract.ts";
+import { writtenAttempt } from "../fixtures/written-documents.ts";
 import type { HumanComputer } from "./human-computer.ts";
-import {
-  createLawCommits,
-  type LawCommits,
-  type PipelineBranch,
-  type ProjectPipelines,
-} from "./project-pipelines.ts";
+import { createBranchPast, type LawCommitName, minuteMs, moment } from "./law-branch-past.ts";
+import { createLawCommits, type ProjectPipelines } from "./project-pipelines.ts";
 import type { Snapshots } from "./snapshots.ts";
 import type { TaskBranches } from "./task-branches.ts";
 import { numberOfTask } from "./task-number.ts";
 
-const hourMs = 3_600_000;
-const minuteMs = 60_000;
 const mainBranch = "main";
 
 /** Так фабрика называет записи в ветке задачи. */
@@ -19,87 +14,12 @@ const BranchRecord = {
   started: "gnomish: task started",
   resumed: "gnomish: task resumed",
   round: "gnomish: round implement#1",
+  escalated: "gnomish: task escalated",
 } as const;
 
-/** Коммит ветки для новых задач, о котором говорит сценарий. */
-export type LawCommitName = "oldest" | "previous" | "current";
-
-/** Коммит закона и момент, когда копия ветки с сервера на него перешла. */
-type Move = { commit: string; atMs: number };
-
-/** Что сценарий сказал о коммитах ветки для новых задач одного проекта. */
-type ProjectPast = {
-  oldest?: Move;
-  previous?: Move;
-  /** Коммиты, с которых ветка уже ушла, потому что сценарий сказал о новом коммите. */
-  left: Move[];
-  /** Когда ветка перешла на нынешний коммит. */
-  currentAtMs: number;
-};
-
-const moment = (ms: number) => new Date(ms).toISOString();
-
-/**
- * Прошлое ветки для новых задач, каким его описал сценарий. Самый старый коммит появился трое
- * суток назад, прежний двое, нынешний сутки назад.
- */
-function createBranchPast(pipelines: ProjectPipelines, commits: LawCommits, startMs: number) {
-  const pasts = new Map<string, ProjectPast>();
-
-  function pastOf(project: string): ProjectPast {
-    const known = pasts.get(project);
-    if (known) return known;
-    const fresh = { left: [], currentAtMs: startMs - 24 * hourMs };
-    pasts.set(project, fresh);
-    return fresh;
-  }
-
-  const current = (project: string): Move => ({
-    commit: commits.currentCommit(project),
-    atMs: pastOf(project).currentAtMs,
-  });
-
-  /** Записывает историю ветки для новых задач так, как её описал сценарий. */
-  function writeHistory(project: string) {
-    const { oldest, previous, left } = pastOf(project);
-    const moves = [oldest, previous, ...left, current(project)].flatMap((move) => move ?? []);
-    commits.writeHistory(
-      project,
-      moves.map(({ commit, atMs }) => ({ commit, at: moment(atMs) })),
-    );
-  }
-
-  /** Коммит, которого в основной ветке уже нет. Без правки в нём то же, что в основной ветке. */
-  function describeEarlier(
-    project: string,
-    name: "oldest" | "previous",
-    change: (branch: PipelineBranch) => void = () => {},
-  ) {
-    const daysAgo = name === "oldest" ? 3 : 2;
-    const commit = commits.commitAside(project, name, change);
-    pastOf(project)[name] = { commit, atMs: startMs - daysAgo * 24 * hourMs };
-    writeHistory(project);
-  }
-
-  function find(project: string, name: LawCommitName): Move {
-    if (name === "current") return current(project);
-    if (!pastOf(project)[name]) describeEarlier(project, name);
-    const move = pastOf(project)[name];
-    if (!move) throw new Error(`Сценарий не описал коммит ${name} проекта ${project}`);
-    return move;
-  }
-
-  /** В ветку для новых задач приходит новый коммит: через час после прежнего. */
-  function moveOn(project: string) {
-    const past = pastOf(project);
-    past.left.push(current(project));
-    past.currentAtMs += hourMs;
-    pipelines.change(project, () => {});
-    writeHistory(project);
-  }
-
-  return { describeEarlier, find, moveOn, writeHistory };
-}
+type WrittenAttempt = ReturnType<typeof writtenAttempt>;
+/** Попытка, о которой говорит сценарий: этап, номер и итог. */
+type RecordedRound = { stage: string; round: number; result: string };
 
 /** Задачи сценария, их ветки и то, что документ задачи говорит о базе. */
 function createTaskBases(
@@ -111,13 +31,22 @@ function createTaskBases(
   /** Задачи, базу которых сценарий уже описал в документе. */
   const withBase = new Set<string>();
 
-  /** Фабрика, которая ведёт задачу с этим номером, и идентификатор задачи. */
+  /** Ждущая задача: снимок её не называет, но сценарий уже описал её ветку в клоне фабрики. */
+  function findWaitingTask(taskNumber: string) {
+    const described = branches.findDescribed(taskNumber);
+    const project = computer.projects().find((one) => pipelines.cloneOf(one) === described?.clone);
+    return described && project ? { project, taskId: described.taskId } : undefined;
+  }
+
+  /** Фабрика, которая ведёт задачу с этим номером или передала её человеку, и идентификатор задачи. */
   function findTask(taskNumber: string) {
     for (const project of computer.projects()) {
       const taskId = snapshots.tasksOf(project).find((id) => numberOfTask(id) === taskNumber);
       if (taskId) return { project, taskId };
     }
-    throw new Error(`Ни одна фабрика сценария не ведёт задачу ${taskNumber}`);
+    const waiting = findWaitingTask(taskNumber);
+    if (waiting) return waiting;
+    throw new Error(`Ни одна фабрика сценария не ведёт задачу ${taskNumber} и не описала её ветку`);
   }
 
   /** Ветка задачи. Она появляется, если сценарий её ещё не описал. */
@@ -152,11 +81,51 @@ function createTaskBases(
   };
 }
 
-/** Фабрика возвращает задачу прямо сейчас, при работающем приложении. */
-const resumeNow = (branches: TaskBranches, taskNumber: string) =>
-  branches.commitNext(taskNumber, ({ records }) => {
-    records.push({ attempts: [], subject: BranchRecord.resumed });
-  });
+/** Записи фабрики в ветке задачи по порядку. У каждой задачи свои часы: время её последней записи. */
+function createTaskRecords(branches: TaskBranches) {
+  const lastAt = new Map<string, number>();
+  const lastSubject = new Map<string, string>();
+
+  /** Заменяет все записи ветки одной записью о взятии. */
+  function start(taskNumber: string, atMs: number) {
+    lastAt.set(taskNumber, atMs);
+    lastSubject.set(taskNumber, BranchRecord.started);
+    branches.change(taskNumber, (branch) => {
+      branch.records = [{ attempts: [], subject: BranchRecord.started, at: moment(atMs) }];
+    });
+  }
+
+  function add(taskNumber: string, subject: string, atMs: number, attempts: WrittenAttempt[] = []) {
+    lastAt.set(taskNumber, atMs);
+    lastSubject.set(taskNumber, subject);
+    branches.change(taskNumber, ({ records }) => {
+      records.push({ attempts, subject, at: moment(atMs) });
+    });
+  }
+
+  /** Момент через столько минут после последней записи задачи. */
+  const after = (taskNumber: string, minutes: number) =>
+    (lastAt.get(taskNumber) ?? 0) + minutes * minuteMs;
+
+  /** Последняя запись ветки говорит о возврате, то есть подход ещё ничего не записал. */
+  const isJustResumed = (taskNumber: string) =>
+    lastSubject.get(taskNumber) === BranchRecord.resumed;
+
+  /** Гном начал попытку через 5 минут после последней записи, а фабрика записала её ещё через минуту. */
+  function addAttempt(taskNumber: string, taskId: string, { stage, round, result }: RecordedRound) {
+    const startedAt = moment(after(taskNumber, 5));
+    const attempt = writtenAttempt(taskId, stage, round, { result, startedAt });
+    add(taskNumber, BranchRecord.round, after(taskNumber, 6), [attempt]);
+  }
+
+  /** Фабрика возвращает задачу прямо сейчас, при работающем приложении. */
+  const resumeNow = (taskNumber: string) =>
+    branches.commitNext(taskNumber, ({ records }) => {
+      records.push({ attempts: [], subject: BranchRecord.resumed });
+    });
+
+  return { start, add, addAttempt, after, isJustResumed, resumeNow };
+}
 
 /** Прошлое веток задач: когда фабрика взяла задачу и когда вернула её в работу. */
 export function createLawTimeline(
@@ -165,13 +134,13 @@ export function createLawTimeline(
   pipelines: ProjectPipelines,
   branches: TaskBranches,
 ) {
-  const startMs = Date.now();
-  const past = createBranchPast(pipelines, createLawCommits(computer, pipelines), startMs);
+  const past = createBranchPast(pipelines, createLawCommits(computer, pipelines), Date.now());
   const bases = createTaskBases(computer, snapshots, pipelines, branches);
+  const records = createTaskRecords(branches);
   const { ensureBranch, describeBase } = bases;
   /** Коммит, на котором сценарий взял задачу. */
   const takenAt = new Map<string, string>();
-  const resumedAt = new Map<string, Move>();
+  const resumedAt = new Map<string, string>();
 
   // Фабрика скачивает ветку перед взятием задачи, поэтому запись о взятии чуть позже сдвига.
   function take(taskNumber: string, name: LawCommitName) {
@@ -179,57 +148,64 @@ export function createLawTimeline(
     const { commit, atMs } = past.find(project, name);
     takenAt.set(taskNumber, commit);
     describeBase(taskNumber, { baseCommit: commit, baseRef: mainBranch, baseKind: "branch" });
-    const at = moment(atMs + minuteMs);
-    branches.change(taskNumber, (branch) => {
-      branch.records = [{ attempts: [], subject: BranchRecord.started, at }];
-    });
+    records.start(taskNumber, atMs + minuteMs);
     past.writeHistory(project);
   }
 
-  /** Фабрика вернула задачу в работу в этот момент. До возврата задача шла по прежнему коммиту. */
-  function resumeAt(taskNumber: string, atMs: number) {
-    const project = ensureBranch(taskNumber);
+  /** До первого упоминания о взятии задача считается взятой на прежнем коммите. */
+  function ensureTaken(taskNumber: string) {
+    ensureBranch(taskNumber);
     if (!bases.hasBase(taskNumber)) take(taskNumber, "previous");
-    resumedAt.set(taskNumber, { commit: past.find(project, "current").commit, atMs });
-    branches.change(taskNumber, ({ records }) => {
-      records.push({ attempts: [], subject: BranchRecord.resumed, at: moment(atMs) });
-    });
-    past.writeHistory(project);
   }
 
-  /** Возврат на нынешнем коммите: через 20 минут после того, как ветка на него перешла. */
-  const resume = (taskNumber: string) =>
-    resumeAt(taskNumber, past.find(ensureBranch(taskNumber), "current").atMs + 20 * minuteMs);
+  /**
+   * Фабрика вернула задачу в работу, когда ветка стояла на этом коммите: не раньше чем через 20
+   * минут после перехода ветки на него и позже прежних записей задачи.
+   */
+  function resume(taskNumber: string, name: LawCommitName = "current") {
+    ensureTaken(taskNumber);
+    const project = ensureBranch(taskNumber);
+    // Между двумя возвратами фабрика всегда что-то записывает: задача успела остановиться.
+    if (records.isJustResumed(taskNumber)) {
+      records.add(taskNumber, BranchRecord.escalated, records.after(taskNumber, 10));
+    }
+    const { commit, atMs } = past.find(project, name);
+    resumedAt.set(taskNumber, commit);
+    const at = Math.max(atMs + 20 * minuteMs, records.after(taskNumber, 10));
+    records.add(taskNumber, BranchRecord.resumed, at);
+    past.writeHistory(project);
+  }
 
   /** Первая запись фабрики после возврата: через 10 минут после него. */
-  function addRound(taskNumber: string) {
-    const resumed = resumedAt.get(taskNumber);
-    if (!resumed) throw new Error(`Сценарий не вернул задачу ${taskNumber} в работу`);
-    const at = moment(resumed.atMs + 10 * minuteMs);
-    branches.change(taskNumber, ({ records }) => {
-      records.push({ attempts: [], subject: BranchRecord.round, at });
-    });
+  const addRound = (taskNumber: string) =>
+    records.add(taskNumber, BranchRecord.round, records.after(taskNumber, 10));
+
+  /** Возврат, до которого история ветки не достаёт: она начинается позже его первой записи. */
+  function resumeBeforeHistory(taskNumber: string) {
+    if (!bases.hasBase(taskNumber)) take(taskNumber, "current");
+    resume(taskNumber);
+    addRound(taskNumber);
+    past.forgetBefore(ensureBranch(taskNumber), records.after(taskNumber, 0));
   }
 
-  /** Возврат, который старше любой записи истории ветки. */
-  function resumeBeforeHistory(taskNumber: string) {
-    take(taskNumber, "current");
-    resumeAt(taskNumber, startMs - 100 * hourMs);
-    addRound(taskNumber);
+  function recordAttempt(taskNumber: string, attempt: RecordedRound) {
+    ensureTaken(taskNumber);
+    records.addAttempt(taskNumber, bases.findTask(taskNumber).taskId, attempt);
   }
 
   return {
-    describeEarlier: past.describeEarlier,
+    /** Прошлое ветки для новых задач. */
+    past,
     commitOf: (project: string, name: LawCommitName) => past.find(project, name).commit,
-    moveOn: past.moveOn,
     take,
     resume,
     resumeBeforeHistory,
     addRound,
-    resumeNow: (taskNumber: string) => resumeNow(branches, taskNumber),
+    recordAttempt,
+    resumeNow: records.resumeNow,
     describeBase,
     takenAt: (taskNumber: string) => takenAt.get(taskNumber),
-    resumedAt: (taskNumber: string) => resumedAt.get(taskNumber)?.commit,
+    resumedAt: (taskNumber: string) => resumedAt.get(taskNumber),
     findTask: bases.findTask,
     onlyProject: bases.onlyProject,
   };

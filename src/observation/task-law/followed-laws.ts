@@ -10,6 +10,11 @@ export type FactoryWork = {
   tasksInProgress: readonly { taskId: string }[] | null;
 };
 
+/** Фабрика, её клон и задачи, законы которых нужны открытым окнам этапа. */
+export type WatchedFactory = Pick<FactoryWork, "factory" | "executable"> & {
+  taskIds: readonly string[];
+};
+
 /** Что известно о законе задачи. Пока Git не ответил, закона нет. */
 export type FollowedLaw = {
   about: TaskInClone;
@@ -65,9 +70,9 @@ export function createFollowedLaws(orderCommits: TaskLawSource["orderCommits"]) 
   }
 
   /** Законы задач фабрики. Задачи, закон которой ещё узнаётся, в списке нет. */
-  function describe({ factory, executable, tasksInProgress }: FactoryWork): TaskLaws[number] {
+  function describe({ factory, executable, taskIds }: WatchedFactory): TaskLaws[number] {
     const { clone } = executable;
-    const tasks = (tasksInProgress ?? []).flatMap(({ taskId }) => {
+    const tasks = taskIds.flatMap((taskId) => {
       const law = clone ? followed.get(taskKey({ clone, taskId }))?.law : documentsUnread;
       return law ? [{ taskId, law }] : [];
     });

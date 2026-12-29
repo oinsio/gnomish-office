@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest"
 import { factory } from "../../../tests/fixtures/factory-lists.ts";
 import { testClock } from "../../../tests/fixtures/test-clock.ts";
 import { Temporal } from "../../shared/clock.ts";
-import type { DocumentsTrouble, OpenTask, TaskDocuments } from "../documents-contract.ts";
+import type { DocumentsTrouble, OpenTask, ReadRuns, TaskDocuments } from "../documents-contract.ts";
 import type { DocumentsSource, TaskTip } from "./documents-source.ts";
 import { createDocumentsWatch } from "./documents-watch.ts";
 
@@ -34,7 +34,10 @@ function createSource() {
   const calls: string[] = [];
   const timing = { readMs: 0 };
   /** Из какой ветки задача и чем кончится её следующее чтение. */
-  const reading: { origin: "own" | "serverCopy"; trouble?: DocumentsTrouble } = { origin: "own" };
+  const reading: { origin: "own" | "serverCopy"; trouble?: DocumentsTrouble; runs: ReadRuns } = {
+    origin: "own",
+    runs: { state: "known", list: [] },
+  };
 
   async function findTip({ taskId }: { taskId: string }): Promise<TaskTip | DocumentsTrouble> {
     calls.push(`tip ${taskId}`);
@@ -54,6 +57,7 @@ function createSource() {
         record: { taskId, title: `${clone} ${commit}`, body: "", decisions: [], outcome: null },
       },
       attempts: { state: "known", list: [], isPartial: false },
+      runs: reading.runs,
     };
   };
 
@@ -290,4 +294,17 @@ test("Приложение завершается: слежение прекра
   await pass(10);
   expect(source.calls).toHaveLength(before);
   expect(source.stopAll).toHaveBeenCalledOnce();
+});
+
+// Scenario: ui/task-card / Подходы узнать не удалось
+test("Подходы не прочитаны: документы того же коммита читаются при следующей сверке снова", async () => {
+  const { source, followTasks, reads } = createWatch();
+  source.commits.set("170", "a");
+  source.reading.runs = { state: "unknown" };
+  followTasks([open("170")]);
+  await pass(1);
+  expect(reads()).toHaveLength(1);
+  source.reading.runs = { state: "known", list: [] };
+  await pass(6);
+  expect(reads()).toHaveLength(2);
 });

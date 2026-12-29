@@ -16,6 +16,7 @@ import type {
   OpenStage,
 } from "../observation/law-contract.ts";
 import type { IntervalAnswer } from "../observation/pipeline-contract.ts";
+import type { OpenLawSwitch } from "../observation/task-law-contract.ts";
 
 /** Приложение не ответило или ответило непонятно. */
 export const noAnswer = "noAnswer";
@@ -34,10 +35,10 @@ export type OfficeRequests = {
   /** Сообщает, окно какого этапа открыто. Приложение читает его тексты, пока окно открыто. */
   showStage: (stage: OpenStage | undefined) => void;
   /**
-   * Сообщает, у какой фабрики открыто окно этапа с переключателем закона. Приложение узнаёт
-   * законы её задач в работе, пока такое окно открыто.
+   * Сообщает, у какой фабрики открыто окно этапа с переключателем закона и из карточки какой
+   * задачи оно открыто. Приложение узнаёт законы задач, пока такое окно открыто.
    */
-  showLawSwitch: (factory: Factory | undefined) => void;
+  showLawSwitch: (open: OpenLawSwitch | undefined) => void;
   /** Просит файл, на который ссылается текст закона. */
   readLawFile: (wish: LawFileWish) => Promise<LawFile | NoAnswer>;
   /** Просит этап из коммита, по которому идёт задача. */

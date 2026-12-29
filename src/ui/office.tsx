@@ -191,17 +191,23 @@ type WorkshopHallProps = Omit<Parameters<typeof useWorkshopHall>[0], "choose" | 
   };
 
 function WorkshopHall({ window, ...settings }: WorkshopHallProps) {
-  const { opened, open, close } = window;
+  const { opened, open, close, openStageFromCard, isBackInCard } = window;
   const isWindowOpen = opened !== undefined;
   const hall = useWorkshopHall({ ...settings, choose: open, isWindowOpen });
   const { factory, known, details, awaiting, documents, requests, clock } = settings;
   const { pipeline } = known;
-  const card = opened?.kind === ThingKind.cube && (
+  const isCardOpen = opened?.kind === ThingKind.cube;
+  // Пока открыто окно этапа из карточки, карточка помнит свою задачу, но её не видно.
+  const cardNumber = isCardOpen ? opened.name : window.fromCard?.taskNumber;
+  const card = cardNumber !== undefined && (
     <TaskCard
-      key={opened.name}
-      taskNumber={opened.name}
+      key={cardNumber}
+      taskNumber={cardNumber}
+      isShown={isCardOpen}
       {...{ factory, pipeline, details, awaiting, documents, requests, clock, close }}
       shownTasks={hall.shownTasks}
+      openStageLaw={openStageFromCard}
+      isBackFromStage={isBackInCard}
     />
   );
   return (
@@ -211,8 +217,11 @@ function WorkshopHall({ window, ...settings }: WorkshopHallProps) {
   );
 }
 
-function TaskCard(settings: Parameters<typeof useTaskCard>[0]) {
-  return <TaskCardView card={useTaskCard(settings)} />;
+type TaskCardProps = Parameters<typeof useTaskCard>[0] & { isShown: boolean };
+
+function TaskCard({ isShown, ...settings }: TaskCardProps) {
+  const card = useTaskCard(settings);
+  return isShown && <TaskCardView card={card} />;
 }
 
 function WorkshopPage(props: WorkshopPageProps) {
@@ -242,6 +251,7 @@ function WorkshopPage(props: WorkshopPageProps) {
           {...lastReady}
           {...{ laws, requests, clock, close }}
           workshop={{ details, awaiting, taskLaws }}
+          fromCard={window.fromCard}
         />
       )}
     </WorkshopPageView>

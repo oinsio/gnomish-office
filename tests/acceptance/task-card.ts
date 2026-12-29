@@ -21,13 +21,20 @@ function createCardSections(card: Locator) {
     await expect(section(name)).not.toContainText(text);
   }
 
-  /** Среди строк раздела есть все эти, и стоят они в таком же порядке. */
+  /**
+   * Среди строк раздела есть все эти, и стоят они в таком же порядке. Сценарий называет строку
+   * целиком. Если такой строки нет, он назвал её начало: конец зависит от времени или коммита.
+   */
   const expectOrderIn = (name: string, texts: readonly string[], timeout = usualWaitMs) =>
     expect
       .poll(
         async () => {
           const lines = await section(name).locator("p, h4, h5").allTextContents();
-          return lines.filter((line) => texts.includes(line));
+          const beginnings = texts.filter((text) => !lines.includes(text));
+          return lines.flatMap((line) => {
+            if (texts.includes(line)) return [line];
+            return beginnings.find((text) => line.startsWith(text)) ?? [];
+          });
         },
         { timeout },
       )

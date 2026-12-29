@@ -26,6 +26,8 @@ export function useEscapeToClose(close: () => void) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== Key.escape) return;
       closedByEscapeAtMs = event.timeStamp;
+      // Иначе браузер тем же нажатием закроет окно, которое открылось вместо закрытого.
+      event.preventDefault();
       closeLatest();
     };
     addEventListener(keyPress, onKeyDown, { capture: true });

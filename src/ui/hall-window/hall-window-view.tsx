@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useEffect, useRef } from "react";
+import { type MouseEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { keepTabInside, useEscapeToClose } from "../keyboard.ts";
 import "./hall-window-view.css";
 
@@ -9,14 +9,20 @@ type HallWindowProps = {
   close: { text: string; act: () => void };
   /** Строки под заголовком. Они не прокручиваются. */
   underTitle: ReactNode;
+  /** Что получает выбор с клавиатуры при открытии. Без этого его выбирает браузер. */
+  focusFirst?: RefObject<HTMLElement | null>;
   children: ReactNode;
 };
 
 /** Окно поверх зала. Выбор с клавиатуры внутри держит и потом возвращает сам браузер. */
-export function HallWindowView({ title, label, close, underTitle, children }: HallWindowProps) {
+export function HallWindowView(props: HallWindowProps) {
+  const { title, label, close, underTitle, focusFirst, children } = props;
   const element = useRef<HTMLDialogElement>(null);
   const isPressedOutside = useRef(false);
-  useEffect(() => element.current?.showModal(), []);
+  useEffect(() => {
+    element.current?.showModal();
+    focusFirst?.current?.focus();
+  }, [focusFirst]);
 
   const isHidden = useRef(false);
   /**

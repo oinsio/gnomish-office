@@ -7,6 +7,7 @@ import {
   DocumentsTrouble,
   type DocumentTrouble,
   type ReadDocuments,
+  type ReadRuns,
 } from "../documents-contract.ts";
 import { fileIn } from "../git/git-objects.ts";
 import { createGitRepository } from "../git/git-repository.ts";
@@ -17,7 +18,12 @@ import { stateDocument, translateState } from "./state-format.ts";
 import { nameTaskBranch } from "./task-branch.ts";
 import { taskDocument, translateTask } from "./task-format.ts";
 
-type GitAccess = { startGit: StartGit; hasRepository: HasRepository };
+type GitAccess = {
+  startGit: StartGit;
+  hasRepository: HasRepository;
+  /** Узнаёт подходы задачи по её ветке и по истории базовой ветки. */
+  readRuns: (about: TaskInClone, tip: TaskTip) => Promise<ReadRuns>;
+};
 
 /** Задача и клон, в котором лежит её ветка. */
 export type TaskInClone = { clone: string; taskId: string };
@@ -62,7 +68,7 @@ function describeAttempts(states: readonly (string | undefined)[]): ReadDocument
 }
 
 /** Читает документы задач из Git клона. Рабочую папку клона не трогает. */
-export function createDocumentsSource({ startGit, hasRepository }: GitAccess) {
+export function createDocumentsSource({ startGit, hasRepository, readRuns }: GitAccess) {
   const runs = createGitRuns(startGit);
   const findRepositoryTrouble = createRepositoryCheck(hasRepository);
   const openRepository = (about: TaskInClone) =>
@@ -86,10 +92,8 @@ export function createDocumentsSource({ startGit, hasRepository }: GitAccess) {
 
   // Requirement: observation/task-documents / Документы прочитать не удалось
   /** Документы из этого коммита и прежние записи состояния из его истории. */
-  async function read(
-    about: TaskInClone,
-    { origin, commit, committedAt }: TaskTip,
-  ): Promise<ReadDocuments | DocumentsTrouble> {
+  async function read(about: TaskInClone, tip: TaskTip): Promise<ReadDocuments | DocumentsTrouble> {
+    const { origin, commit, committedAt } = tip;
     const repository = openRepository(about);
     const changes = await repository.findChanges(commit, statePath);
     if (isTrouble(changes)) return changes;
@@ -111,6 +115,7 @@ export function createDocumentsSource({ startGit, hasRepository }: GitAccess) {
       committedAt: committedAt.toString(),
       task: describeTask(record),
       attempts: describeAttempts(states),
+      runs: await readRuns(about, tip),
     };
   }
 

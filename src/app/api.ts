@@ -9,6 +9,7 @@ import {
   openStageSchema,
 } from "../observation/law-contract.ts";
 import type { Observation, OpenPage } from "../observation/observation.ts";
+import { openLawSwitchSchema } from "../observation/task-law-contract.ts";
 import { streamEvents } from "./connection/event-stream.ts";
 import type { PageConnections } from "./connection/page-connections.ts";
 import { CacheControl, ContentType, HttpHeader, HttpMethod, HttpStatus } from "./http.ts";
@@ -72,6 +73,11 @@ const openStageWishSchema = z.object({
   /** `null`, если на странице не открыто ни одно окно этапа. */
   stage: openStageSchema.nullable(),
 });
+const openLawSwitchWishSchema = z.object({
+  connection: z.string(),
+  /** `null`, если на странице не открыт ни один переключатель закона. */
+  open: openLawSwitchSchema.nullable(),
+});
 const cloneWishSchema = z.object({ factory: factorySchema, clone: z.string() });
 const executableWishSchema = z.object({ factory: factorySchema, path: z.string() });
 /** Негодное значение доходит до правила, чтобы отказ был один и тот же. */
@@ -122,8 +128,8 @@ const answers: Record<string, RequestHandler> = {
     noteOpened((page, { stage }) => page.showStage(stage ?? undefined)),
   ),
   [`${HttpMethod.post} ${ApiAddress.openLawSwitch}`]: answerWish(
-    openFactoryWishSchema,
-    noteOpened((page, { factory }) => page.showLawSwitch(factory ?? undefined)),
+    openLawSwitchWishSchema,
+    noteOpened((page, { open }) => page.showLawSwitch(open ?? undefined)),
   ),
   [`${HttpMethod.post} ${ApiAddress.lawFile}`]: answerWish(
     lawFileWishSchema,

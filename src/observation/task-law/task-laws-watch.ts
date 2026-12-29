@@ -1,14 +1,15 @@
 import type { Clock } from "../../shared/clock.ts";
-import { type Factory, isSameFactory } from "../contract.ts";
+import { isSameFactory } from "../contract.ts";
 import { createCheckSchedule } from "../git/check-schedule.ts";
 import { isTrouble } from "../git/git-trouble.ts";
 import type { TaskTip } from "../task-documents/documents-source.ts";
-import type { TaskLaws } from "../task-law-contract.ts";
+import type { OpenLawSwitch, TaskLaws } from "../task-law-contract.ts";
 import {
   createFollowedLaws,
   documentsUnread,
   type FactoryWork,
   type FollowedLaw,
+  type WatchedFactory,
 } from "./followed-laws.ts";
 import type { TaskLawSource } from "./task-law-source.ts";
 
@@ -27,14 +28,22 @@ const checkIntervalSeconds = 2;
 export function createTaskLawsWatch({ source, clock, tell }: Surroundings) {
   const followed = createFollowedLaws(source.orderCommits);
   let factories: readonly FactoryWork[] = [];
-  let watched: readonly Factory[] = [];
+  let watched: readonly OpenLawSwitch[] = [];
   const schedule = createCheckSchedule(check, clock);
   schedule.changeInterval(checkIntervalSeconds);
 
-  const isWatched = ({ factory }: FactoryWork) =>
-    watched.some((open) => isSameFactory(open, factory));
+  /** Фабрики с открытым окном этапа и задачи каждой: те, что в работе, и те, чьи карточки вели к окну. */
+  function listWatched(): WatchedFactory[] {
+    return factories.flatMap(({ factory, executable, tasksInProgress }) => {
+      const open = watched.filter((one) => isSameFactory(one.factory, factory));
+      if (open.length === 0) return [];
+      const inProgress = (tasksInProgress ?? []).map(({ taskId }) => taskId);
+      const fromCards = open.flatMap(({ taskId }) => taskId ?? []);
+      return [{ factory, executable, taskIds: [...new Set([...inProgress, ...fromCards])] }];
+    });
+  }
 
-  const tellAll = () => tell(factories.filter(isWatched).map(followed.describe));
+  const tellAll = () => tell(listWatched().map(followed.describe));
 
   async function readLaw(task: FollowedLaw, tip: TaskTip) {
     const { law, isSettled } = await source.read(task.about, tip);
@@ -56,9 +65,9 @@ export function createTaskLawsWatch({ source, clock, tell }: Surroundings) {
   }
 
   function followBranches() {
-    const wanted = factories.filter(isWatched).flatMap(({ executable, tasksInProgress }) => {
+    const wanted = listWatched().flatMap(({ executable, taskIds }) => {
       const { clone } = executable;
-      return clone ? (tasksInProgress ?? []).map(({ taskId }) => ({ clone, taskId })) : [];
+      return clone ? taskIds.map((taskId) => ({ clone, taskId })) : [];
     });
     followed.replaceAll(wanted);
     schedule.follow(followed.keys());
@@ -71,8 +80,8 @@ export function createTaskLawsWatch({ source, clock, tell }: Surroundings) {
     followBranches();
   }
 
-  /** Называет фабрики, окно этапа которых сейчас открыто хотя бы на одной странице. */
-  function followOpen(open: readonly Factory[]) {
+  /** Называет переключатели закона, которые сейчас открыты на страницах. */
+  function followOpen(open: readonly OpenLawSwitch[]) {
     watched = open;
     followBranches();
   }

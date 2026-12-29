@@ -4,10 +4,11 @@ import { createGitClone } from "../../../tests/fixtures/git-clone.ts";
 import { withoutComputerSettings } from "../../../tests/fixtures/git-settings.ts";
 import { createTemporaryFolder } from "../../../tests/fixtures/temporary-folder.ts";
 import { writtenState, writtenTask } from "../../../tests/fixtures/written-documents.ts";
-import { createGitStart, hasRepository } from "../git/git-run.ts";
+import { createGitStart, hasRepository, type StartGit } from "../git/git-run.ts";
 import { isTrouble } from "../git/git-trouble.ts";
 import { createDocumentsSource } from "../task-documents/documents-source.ts";
 import { createTaskLawSource } from "./task-law-source.ts";
+import { createTaskRunsSource } from "./task-runs-source.ts";
 
 const taskId = "github:anna/bakery#170";
 const own = "refs/heads/gnomish/github-anna-bakery-170";
@@ -28,10 +29,11 @@ function openFolder() {
 const startGit = createGitStart({ ...process.env, ...withoutComputerSettings });
 
 async function readLaw(clone: string) {
-  const { findTip } = createDocumentsSource({ startGit, hasRepository });
-  const source = createTaskLawSource(startGit, findTip);
+  const { readRuns } = createTaskRunsSource(startGit);
+  const { findTip } = createDocumentsSource({ startGit, hasRepository, readRuns });
+  const source = createTaskLawSource(startGit);
   const about = { clone, taskId };
-  const tip = await source.findTip(about);
+  const tip = await findTip(about);
   if (isTrouble(tip)) throw new Error(`Ветка задачи не найдена: ${tip.reason}`);
   return source.read(about, tip);
 }
@@ -152,5 +154,115 @@ describe("Коммит закона задачи в настоящем хран�
     const task = documents({ baseCommit: absent, baseRef: absent, baseKind: "commit" });
     clone.addCommit(own, task, "2026-12-28T10:00:00Z", "gnomish: task resumed");
     expect((await readLaw(clone.folder)).law).toEqual({ state: "known", commit: absent });
+  });
+});
+
+describe("Подходы задачи в настоящем хранилище", () => {
+  const isHistoryRead = (words: readonly string[]) => words.includes("--walk-reflogs");
+
+  /** Подходы задачи и сколько раз ради них Git читал историю базовой ветки. */
+  async function readRuns(clone: string, git: StartGit = startGit) {
+    let historyReads = 0;
+    const counting: StartGit = (request) => {
+      if (isHistoryRead(request.words)) historyReads += 1;
+      return git(request);
+    };
+    const source = createTaskRunsSource(counting);
+    const { findTip } = createDocumentsSource({ startGit, hasRepository, ...source });
+    const about = { clone, taskId };
+    const tip = await findTip(about);
+    if (isTrouble(tip)) throw new Error(`Ветка задачи не найдена: ${tip.reason}`);
+    return { runs: await source.readRuns(about, tip), historyReads: () => historyReads };
+  }
+
+  // Scenario: observation/task-law / Три подхода задачи
+  test("Взятие и возврат: у каждого подхода своё время начала, коммит и дата коммита", async () => {
+    const { clone, taken, fresh } = openFetchedClone();
+    writeTaskBranch(clone, taken, [
+      ["gnomish: task started", "2026-12-28T09:10:00Z"],
+      ["gnomish: task resumed", "2026-12-28T10:00:00Z"],
+      ["gnomish: round implement#1", "2026-12-28T10:10:00Z"],
+    ]);
+    const { runs } = await readRuns(clone.folder);
+    expect(runs).toEqual({
+      state: "known",
+      list: [
+        {
+          startedAt: "2026-12-28T09:10:00Z",
+          law: { state: "known", commit: taken },
+          committedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:]+Z$/),
+        },
+        {
+          startedAt: "2026-12-28T10:00:00Z",
+          law: { state: "known", commit: fresh },
+          committedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:]+Z$/),
+        },
+      ],
+    });
+  });
+
+  // Scenario: observation/task-law / Три подхода задачи
+  test("20 возвратов: 21 подход, а история базовой ветки прочитана один раз", async () => {
+    const { clone, taken } = openFetchedClone();
+    const resumes = Array.from({ length: 20 }, (_, place): WrittenRecord[] => [
+      ["gnomish: task resumed", `2026-12-28T11:${String(place * 2).padStart(2, "0")}:00Z`],
+      ["gnomish: round implement#1", `2026-12-28T11:${String(place * 2 + 1).padStart(2, "0")}:00Z`],
+    ]);
+    writeTaskBranch(clone, taken, [
+      ["gnomish: task started", "2026-12-28T09:10:00Z"],
+      ...resumes.flat(),
+    ]);
+    const { runs, historyReads } = await readRuns(clone.folder);
+    expect(runs.state === "known" && runs.list.length).toBe(21);
+    expect(historyReads()).toBe(1);
+  });
+
+  // Scenario: observation/task-law / Ни карточка, ни окно этапа не открыты
+  test("Возвратов не было: история базовой ветки не читается", async () => {
+    const { clone, taken } = openFetchedClone();
+    writeTaskBranch(clone, taken, [["gnomish: task started", "2026-12-28T09:10:00Z"]]);
+    const { runs, historyReads } = await readRuns(clone.folder);
+    expect(runs.state === "known" && runs.list.length).toBe(1);
+    expect(historyReads()).toBe(0);
+  });
+
+  // Scenario: observation/task-law / Закон одного подхода неизвестен
+  test("Базовой ветки больше нет в клоне: закон подхода после возврата неизвестен", async () => {
+    const { clone, taken } = openFetchedClone();
+    writeTaskBranch(clone, taken, [
+      ["gnomish: task started", "2026-12-28T09:10:00Z"],
+      ["gnomish: task resumed", "2026-12-28T10:00:00Z"],
+      ["gnomish: round implement#1", "2026-12-28T10:10:00Z"],
+    ]);
+    clone.removeRef("refs/remotes/origin/main");
+    const { runs } = await readRuns(clone.folder);
+    expect(runs.state === "known" && runs.list.map(({ law }) => law)).toEqual([
+      { state: "known", commit: taken },
+      { state: "unknown", reason: "historyTooShort" },
+    ]);
+  });
+
+  // Scenario: ui/task-card / Подходы узнать не удалось
+  test("Git отказал при чтении истории базовой ветки: подходы неизвестны", async () => {
+    const { clone, taken } = openFetchedClone();
+    writeTaskBranch(clone, taken, [
+      ["gnomish: task started", "2026-12-28T09:10:00Z"],
+      ["gnomish: task resumed", "2026-12-28T10:00:00Z"],
+    ]);
+    const refusing: StartGit = (request) =>
+      isHistoryRead(request.words)
+        ? {
+            run: Promise.resolve({ end: "exited", code: 128, output: "", errors: "fatal: сбой" }),
+            stop: async () => undefined,
+          }
+        : startGit(request);
+    expect((await readRuns(clone.folder, refusing)).runs).toEqual({ state: "unknown" });
+  });
+
+  // Scenario: observation/task-law / Три подхода задачи
+  test("Документ задачи не называет базу: подходов нет", async () => {
+    const { clone } = openFetchedClone();
+    clone.addCommit(own, documents({}), "2026-12-28T09:10:00Z", "gnomish: task started");
+    expect((await readRuns(clone.folder)).runs).toEqual({ state: "known", list: [] });
   });
 });

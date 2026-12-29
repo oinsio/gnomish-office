@@ -6,6 +6,10 @@ import type { useStageWindow } from "./stage-window.ts";
 
 type Window = ReturnType<typeof useStageWindow>;
 
+/** Первые знаки коммита и его день. Дня нет, если приложение его не узнало. */
+const describeRowCommit = ({ commit, committedAt }: LawRow, wording: Wording) =>
+  committedAt === null ? shortCommit(commit) : describeCommit({ commit, committedAt }, wording);
+
 /** Строка переключателя, как её видит человек. */
 export type LawRowModel = {
   /** Коммит строки. По нему строки различает страница. */
@@ -28,26 +32,36 @@ export type LawSwitchModel = {
   instead: string | undefined;
 };
 
-const describeRowCommit = ({ commit, committedAt }: LawRow, wording: Wording) =>
-  committedAt === null ? shortCommit(commit) : describeCommit({ commit, committedAt }, wording);
+/** Чей это закон: новых задач или задач в работе. У строки одной ждущей задачи этих слов нет. */
+function describeOwners({ taskNumbers }: LawRow, isForNewTasks: boolean, { t }: Wording) {
+  const tasks = taskNumbers.join(", ");
+  if (!isForNewTasks) return tasks && t("stageWindow.lawSwitch.tasks", { tasks });
+  return tasks
+    ? t("stageWindow.lawSwitch.forNewTasksWithTasks", { tasks })
+    : t("stageWindow.lawSwitch.forNewTasks");
+}
+
+/** Слова строки: чей это закон и какая задача по нему ждёт человека. */
+function describeRowText(row: LawRow, isForNewTasks: boolean, wording: Wording) {
+  const waiting = row.waitingNumbers.map((task) =>
+    wording.t("stageWindow.lawSwitch.waitingTask", { task }),
+  );
+  return [describeOwners(row, isForNewTasks, wording), ...waiting].filter(Boolean).join(". ");
+}
 
 function describeRows({ lawSwitch, taskLaw, choose }: Window, wording: Wording): LawRowModel[] {
   if (!lawSwitch || lawSwitch.others.length === 0) return [];
-  const { t } = wording;
   const { forNewTasks, others } = lawSwitch;
-  const firstTasks = forNewTasks.taskNumbers.join(", ");
   const first = {
     id: forNewTasks.commit,
-    text: firstTasks
-      ? t("stageWindow.lawSwitch.forNewTasksWithTasks", { tasks: firstTasks })
-      : t("stageWindow.lawSwitch.forNewTasks"),
+    text: describeRowText(forNewTasks, true, wording),
     commit: describeRowCommit(forNewTasks, wording),
     isChosen: taskLaw === undefined,
     choose: () => choose(undefined),
   };
   const rest = others.map((row) => ({
     id: row.commit,
-    text: t("stageWindow.lawSwitch.tasks", { tasks: row.taskNumbers.join(", ") }),
+    text: describeRowText(row, false, wording),
     commit: describeRowCommit(row, wording),
     isChosen: taskLaw?.commit === row.commit,
     choose: () => choose(row.commit),
@@ -84,10 +98,15 @@ const isSameStage = (taskLaw: Window["taskLaw"]) => {
 function describeNotes(
   lawSwitch: LawSwitch | undefined,
   taskLaw: Window["taskLaw"],
-  { t }: Wording,
+  wording: Wording,
 ) {
   if (!lawSwitch) return [];
+  const { t } = wording;
+  const { forNewTasks, others } = lawSwitch;
+  // Без других строк переключателя нет, а о ждущей задаче из карточки сказать всё равно нужно.
+  const isWaitingOnOnlyLaw = others.length === 0 && forNewTasks.waitingNumbers.length > 0;
   return [
+    ...(isWaitingOnOnlyLaw ? [describeRowText(forNewTasks, true, wording)] : []),
     ...(lawSwitch.isReading ? [t("stageWindow.lawSwitch.reading")] : []),
     ...(isSameStage(taskLaw) ? [t("stageWindow.lawSwitch.sameStage")] : []),
     ...lawSwitch.waiting.map((task) => t("stageWindow.lawSwitch.waiting", { task })),
