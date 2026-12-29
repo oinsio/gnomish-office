@@ -24,7 +24,8 @@ export class Scene{
   const d=this.sun=new THREE.DirectionalLight('#ffe2b8',2.7);d.castShadow=true;d.shadow.mapSize.set(4096,4096);d.shadow.bias=-.0006;d.shadow.normalBias=.03;s.add(d,d.target);
   const pm=new THREE.PMREMGenerator(r);s.environment=pm.fromScene(new RoomEnvironment(),.04).texture;s.environmentIntensity=.35;
   this.lamps=[0,1,2,3].map(()=>{const l=new THREE.PointLight('#ffa25c',9,9,1.7);s.add(l);return l});this.glow=cubeLamps(s,4);
-  this.cam=new THREE.PerspectiveCamera(32,1,.1,600);
+  // Форма окна нужна сразу: по ней цех при первой сборке решает, как далеко отодвинуть пейзаж.
+  this.cam=new THREE.PerspectiveCamera(32,el.clientWidth/el.clientHeight||1,.1,600);
   // Мышь крутит невидимую камеру rig, а настоящая повторяет за ней в aim().
   this.rig=this.cam.clone();this.ctl=new OrbitControls(this.rig,r.domElement);Object.assign(this.ctl,{enableDamping:true,maxPolarAngle:LOWEST+LOOK_UP,minPolarAngle:.15,minDistance:4,screenSpacePanning:false});
   this.ctl.addEventListener('start',()=>{if(this.mode==='walk')return;this.fly=null;this.mode='free';this.onfree?.()});
@@ -86,7 +87,8 @@ export class Scene{
   if(!L.belt)for(let i=1;i<L.zones.length;i++){const a=L.zones[i-1],b=L.zones[i],same=Math.abs(a.z-b.z)<1,m=add(arrowPlate());m.position.set(same?(a.x<b.x?b.x-.4:a.x-.4):Math.max(b.x,a.x)+Math.min(a.w,b.w)/2,lift+.002,same?a.z+a.d*.5:b.z-.65);m.rotation.y=same?(a.x<b.x?0:Math.PI):-Math.PI/2}
   const R=Math.hypot(W,D)/2+3;this.far=2*R;Object.assign(this.sun.shadow.camera,{left:-R,right:R,top:R,bottom:-R,far:4*R});this.sun.shadow.camera.updateProjectionMatrix();
   this.lamps.forEach((l,i)=>{l.position.set((i<2?-1:1)*(W/2-4.5),3.2,i%2?L.door.z:-D*.2);l.distance=15});
-  this.cam.far=this.out.fit(L,this.reach());this.cam.updateProjectionMatrix();
+  // Если посетитель гуляет, а зал прежний, пейзаж не трогаем, иначе озеро и деревня сдвинутся у него из-под ног.
+  if(this.mode!=='walk'||this.hall!==L){this.hall=L;this.cam.far=this.out.fit(L,this.reach());this.cam.updateProjectionMatrix()}
   for(const o of [...Object.values(this.actors).map(a=>a.root),...Object.values(this.parcels),...Object.values(this.signs)])this.s.remove(o);this.actors={};this.parcels={};this.signs={};if(this.mode==='all'||this.mode==='follow')this.overview(true);
  }
  /** Вешает в сейфах столько ключей, сколько их у фабрики. Где она хранит секреты и как называются ключи, видно только в карточке. */
