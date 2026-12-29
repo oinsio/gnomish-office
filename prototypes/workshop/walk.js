@@ -20,8 +20,8 @@ export class Walk{
  land(){this.y=this.rise=0;this.firm=true;this.mount=null}
  /** Останавливает всё, что ведёт посетителя вперёд. */
  halt(){this.keys.clear();this.pushed=this.cruise=false}
- /** Нажатая клавиша движения выключает движение от колёсика. Повтор от клавиши, которую держат давно, не считается. */
- press(code,again){if(!again&&(STEPS[code]||TURNS[code]))this.cruise=false;this.keys.add(code)}
+ /** «Вперёд» и «назад» выключают движение от колёсика, а поворачивать и шагать боком можно на ходу. Повтор от клавиши, которую держат давно, не считается. */
+ press(code,again){if(!again&&STEPS[code]?.[1])this.cruise=false;this.keys.add(code)}
  /** Какие кнопки мыши сейчас нажаты. Две кнопки сильнее колёсика: отпустил их, и движение остановилось. */
  mouse(buttons){this.pushed=(buttons&BOTH)===BOTH;if(this.pushed)this.cruise=false}
  wheel(){this.cruise=!this.cruise}
