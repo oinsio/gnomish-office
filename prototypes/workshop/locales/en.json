@@ -61,6 +61,7 @@
   "fishing": {
     "cast": "Cast the line",
     "wait": "Waiting for a bite. When the float goes under, press it at once",
+    "slow": "Nothing yet. Keep waiting or double-click the water to cast again",
     "reel": "Reel in",
     "bite": "A bite! Press the float",
     "hook": "Strike",

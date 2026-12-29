@@ -7,8 +7,14 @@ const {PI,sin,cos,max,min,hypot,random,atan2}=Math;
 const LAST={cast:1.05,bite:2.6,pull:1.15,release:.8};
 /** Когда на замахе поплавок отрывается от удочки. */
 const FLY=.45;
-/** Сколько ждать поклёвки, за сколько до неё под водой показывается тень рыбы и сколько видно, что рыба сорвалась. */
-const PATIENCE=[4,11],COMES=2.6,SAD=3;
+/** Сколько ждать поклёвки: самое меньшее и самое большее. Короткое ожидание выпадает так же часто, как длинное: половина рыб клюёт за 19 секунд, а каждая десятая заставляет сидеть дольше минуты. */
+const PATIENCE=[4,90];
+/** После скольких секунд подсказка напоминает, что удочку можно перебросить. */
+const SLOW=30;
+/** Через сколько секунд поплавок вздрагивает, хотя никто не клюёт. */
+const NODS=[5,14];
+/** За сколько до поклёвки под водой показывается тень рыбы и сколько видно, что рыба сорвалась. */
+const COMES=2.6,SAD=3;
 /** Как часто вместо рыбы попадается шестерёнка. */
 const LUCK=.1;
 /** Отойдя дальше или отвернувшись от поплавка, посетитель сматывает удочку. Второе число: насколько он ещё смотрит в ту сторону, единица значит прямо на поплавок. */
@@ -65,7 +71,7 @@ export class Fishing{
  under(e,screen){const o={wait:this.bob,bite:this.bob,show:this.fish}[this.phase];if(!o)return false;const {min:a,max:b}=new THREE.Box3().setFromObject(o),at=[a.x,b.x].flatMap(x=>[a.y,b.y].flatMap(y=>[a.z,b.z].map(z=>screen(x,y,z)))),miss=MISS[e.pointerType==='touch'?'touch':'mouse']*(this.phase==='bite'?WIDER:1);
   return [e.clientX,e.clientY].every((c,i)=>{const all=at.map(q=>q[i]);return c>min(...all)-miss&&c<max(...all)+miss})}
  /** Кто клюнет, известно заранее, чтобы тень в воде была нужного размера. */
- lure(){this.gear=random()<LUCK;this.kind=this.gear?'gear':this.kinds[Math.floor(random()*this.kinds.length)];if(!this.gear){const [a,b]=FISH[this.kind].kg;this.kg=mix(a,b,random()**1.8)}this.long=this.gear?.34:long(this.kg);this.delay=mix(...PATIENCE,random());this.nods=[random()*.35+.15,random()*.25+.6].map(k=>k*this.delay);this.from=random()*2*PI;this.go('wait')}
+ lure(){this.gear=random()<LUCK;this.kind=this.gear?'gear':this.kinds[Math.floor(random()*this.kinds.length)];if(!this.gear){const [a,b]=FISH[this.kind].kg;this.kg=mix(a,b,random()**1.8)}this.long=this.gear?.34:long(this.kg);const [soon,late]=PATIENCE;this.delay=soon*(late/soon)**random();this.nods=[];for(let k=mix(...NODS,random())/2;k<this.delay-1;k+=mix(...NODS,random()))this.nods.push(k);this.from=random()*2*PI;this.go('wait')}
  hook(){this.fish=this.models[this.kind]??=model(this.kind,this.paint);this.fish.scale.setScalar(this.long);this.fish.traverse(o=>o.frustumCulled=false);this.g.add(this.fish);this.splash(1);this.note=['fishing.pull'];this.go('pull')}
  wave(size){const {x,y,z}=this.spot,o=this.waves[this.next++%this.waves.length];o.position.set(x,y+.012,z);o.userData={t:0,size:size*this.big}}
  splash(k){this.wave(1.1*k);this.wave(.6*k);if(this.calm)return;const high=k*Math.sqrt(this.big);for(const o of this.drops){const a=random()*2*PI,v=random()*1.1*high;o.scale.setScalar(this.big);o.visible=true;o.position.set(this.spot.x,this.spot.y,this.spot.z);o.userData={x:cos(a)*v,y:mix(1.4,3.4,random())*high,z:sin(a)*v}}}
@@ -77,7 +83,7 @@ export class Fishing{
   this.stand??={x:walk.x,z:walk.z};const dx=this.spot.x-walk.x,dz=this.spot.z-walk.z,away=!this.fish&&(dx*sin(walk.yaw)+dz*cos(walk.yaw))/hypot(dx,dz)<GLANCE,gone=away||hypot(walk.x-this.stand.x,walk.z-this.stand.z)>LEASH;if(gone&&this.phase==='show')this.act();if(gone&&this.phase!=='release')return this.stop();
   const was=this.t,t=this.t+=dt,past=k=>was<k&&t>=k,{phase}=this;
   if(phase==='cast'&&t>=this.last(phase)){this.wave(.8);this.wave(.4);this.lure()}
-  else if(phase==='wait'){if(this.nods.some(past))this.wave(.35);if(past(SAD))this.note=['fishing.wait'];if(t>=this.delay){this.note=['fishing.bite'];this.wave(.7);this.go('bite')}}
+  else if(phase==='wait'){if(this.nods.some(past))this.wave(.35);if(past(SAD))this.note=['fishing.wait'];if(past(SLOW))this.note=['fishing.slow'];if(t>=this.delay){this.note=['fishing.bite'];this.wave(.7);this.go('bite')}}
   else if(phase==='bite'){if([.5,1,1.5,2].some(past))this.wave(.6);if(t>=LAST.bite){this.note=['fishing.lost'];this.lure()}}
   else if(phase==='pull'&&t>=this.last(phase)){if(!this.gear)this.count++;this.note=this.gear?['fishing.gear']:['fishing.caught',{fish:['fishing.'+this.kind],kg:this.kg,n:this.count}];this.go('show')}
   else if(phase==='release'&&t>=this.last(phase)){this.splash(.8);this.stop()}
