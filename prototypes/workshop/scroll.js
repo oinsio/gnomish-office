@@ -1,4 +1,4 @@
-// Свиток с чертежом куба: свод принципов, с которым сверяется тот, кто принимает решение. Свёрнутый он лежит в кулаке или за поясом, а в двух руках разворачивается.
+// Свиток с чертежом куба: свод принципов, с которым сверяется тот, кто принимает решение. Свёрнутый он лежит в кулаке или на коленях, а в двух руках разворачивается.
 import * as THREE from 'three';
 import {SCROLL} from './moves.js';
 const {PI,sin,cos}=Math,mix=(a,b,t)=>a+(b-a)*t,once=f=>{let v;return()=>v??=f()};
@@ -34,7 +34,7 @@ const unrolled=()=>{const g=new THREE.Group(),right=roll(),left=roll(),geo=new T
   for(let i=0;i<X.length;i++){P.setXYZ(i,X[i]*2*x,P.getY(i),.026*k*cos(X[i]*PI)-.012);U.setX(i,.5-X[i]*k)}P.needsUpdate=U.needsUpdate=true;geo.computeVertexNormals()};
  g.userData.at(0);return g};
 const rolled=(...place)=>{const g=new THREE.Group(),r=roll();thick(r,SCROLL.thick);r.position.set(...place);g.add(r);return g};
-/** Свиток, который лежит на теле гнома: где его середина и насколько он повёрнут. */
-const worn=(at,turn)=>{const g=new THREE.Group(),r=rolled(0,0,0);r.position.set(...at);r.rotation.z=turn;g.add(r);return g};
-/** Свиток в кулаке, развёрнутый в двух руках, заткнутый сзади за пояс и на коленях. */
-export const SCROLLS={scroll:()=>rolled(0,.09,0),scrollOpen:unrolled,scrollTucked:()=>worn(SCROLL.back,.75),scrollLap:()=>worn(SCROLL.lap,PI/2)};
+/** Свиток на коленях лежит поперёк. */
+const laid=()=>{const g=new THREE.Group(),r=rolled(0,0,0);r.position.set(...SCROLL.lap);r.rotation.z=PI/2;g.add(r);return g};
+/** Свиток в кулаке, развёрнутый в двух руках и на коленях. */
+export const SCROLLS={scroll:()=>rolled(0,.09,0),scrollOpen:unrolled,scrollLap:laid};

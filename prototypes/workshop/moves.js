@@ -31,14 +31,14 @@ export const JUMP={ready:.22,fly:.45,land:.36,rise:.55};
 /** С какой скоростью гном идёт по цеху, в мерках цеха за секунду. */
 export const SPEED={walk:2.8,carry:2.4,hoist:2.4,run:4.8,back:1};
 
-/** Свиток: половина ширины развёрнутого листа, длина валика, толщина свёрнутого, место за поясом на спине и место на коленях. */
+/** Свиток: половина ширины развёрнутого листа, длина валика, толщина свёрнутого и место на коленях. */
 const ease=(a,b,u)=>{const t=Math.max(0,Math.min(1,(u-a)/(b-a)));return t*t*(3-2*t)};
-export const SCROLL={half:.27,tall:.5,thick:.05,back:[0,.03,-.29],lap:[0,.205,.47],
+export const SCROLL={half:.27,tall:.5,thick:.05,lap:[0,.205,.47],
  /** Насколько свиток развёрнут в доле u движения: 0 — свёрнут, 1 — раскрыт. */
  parted:u=>ease(.07,.2,u)*(1-ease(.82,.94,u))};
 
 // clip — имя движения в файле. tools — предметы в руках. hands — ладони, левая и правая: fist (кулак), open (раскрыта), thumb (большой палец вверх), write (держит тремя пальцами, как ручку), turn (держит отвёртку).
-// seated — это же движение для гнома, который сидит на полу у куба. seatedTools — предметы сидящего на полу, если они другие. holds — в руках куб. shut — глаза закрыты. calm — рот закрыт: гном с синей бородой смеётся, а за работой сосредоточен. after — предмет появляется, когда прошла эта доля движения. rate — во сколько раз быстрее показывать движение.
+// seated — это же движение для гнома, который сидит на полу у куба. seatedTools — предметы сидящего на полу, если они другие. holds — в руках куб. shut — глаза закрыты. calm — рот закрыт: гном с синей бородой смеётся, а за работой сосредоточен. after — предмет появляется, когда прошла эта доля движения. bare — гном снял то, что висит за спиной. rate — во сколько раз быстрее показывать движение.
 const own=(clip,o)=>({clip,hands:['fist','fist'],...o}),work=(clip,o)=>own(clip,{seated:clip+'_Floor',calm:true,...o});
 /** Отдых гнома в секундах: сколько он сидит без работы, прежде чем пойдёт спать, на сколько это время может вырасти и сколько он сидит на курпешке, прежде чем ляжет и прежде чем встанет. */
 export const NAP={after:45,spread:40,lie:1.1,wake:1};
@@ -50,6 +50,10 @@ export const GNOME={
  think:own('Think',{calm:true}),call:own('Call',{hands:['fist','open']}),approve:own('Approve',{hands:['fist','thumb']}),refuse:own('Refuse',{hands:['open','open'],calm:true}),cheer:own('Cheer',{hands:['open','open']}),rest:own('Rest',{hands:['open','open'],calm:true}),sleep:own('Sleep',{hands:['open','open'],shut:true,calm:true,lies:{low:0,mid:0}}),
  // Кузнечная работа одна, а инструменты меняются: немного молотком, потом отвёрткой, потом паяльником.
  forge:['hammer','screw','solder']};
-/** Движения гнома, который носит с собой свиток. Он держит его в руке, перед решением разворачивает, а когда руки заняты, затыкает сзади за пояс. Когда гном сидит, свиток лежит у него на коленях, а спит гном без свитка. */
-const HOLDS_SCROLL={idle:'Keep',walk:'Walking_A',run:'Running_A'},WITHOUT=['consult','sleep'],also=(move,tool)=>Array.isArray(move)?move:{...move,tools:[...move.tools??[],tool]};
-export const SCROLL_KEEPER=Object.fromEntries(Object.entries(GNOME).map(([cmd,move])=>[cmd,HOLDS_SCROLL[cmd]?{...also(move,'scroll'),clip:HOLDS_SCROLL[cmd],seatedTools:['scrollLap']}:WITHOUT.includes(cmd)?move:also(move,cmd==='rest'?'scrollLap':'scrollTucked')]));
+/** Дополняет движения гнома: change(команда, движение) говорит, что меняется. Списки команд остаются как есть, потому что меняются сами команды. */
+const also=(move,tool)=>({...move,tools:[...move.tools??[],tool]}),altered=change=>Object.fromEntries(Object.entries(GNOME).map(([cmd,move])=>[cmd,Array.isArray(move)?move:change(cmd,move)]));
+/** Движения судьи. Он носит с собой планшет со списком: проверяет по нему работу, сидя держит его на коленях, а в остальное время затыкает сзади за ремень. Спит судья без планшета. */
+export const JUDGE=altered((cmd,move)=>['judge','sleep'].includes(cmd)?move:also(move,cmd==='rest'?'boardLap':'boardTucked'));
+/** Движения арбитра. Он держит свиток в руке, перед решением разворачивает, а когда руки заняты, убирает в тубус. Сидя он снимает тубус и держит свиток на коленях. */
+const HOLDS_SCROLL={idle:'Keep',walk:'Walking_A',run:'Running_A'};
+export const ARBITER=altered((cmd,move)=>HOLDS_SCROLL[cmd]?{...also(move,'scroll'),clip:HOLDS_SCROLL[cmd],seatedTools:['scrollLap']}:cmd==='rest'?{...also(move,'scrollLap'),bare:true}:cmd==='sleep'?{...move,bare:true}:move);

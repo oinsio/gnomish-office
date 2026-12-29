@@ -142,4 +142,4 @@ export const weigh=(name,node,x,y,z,side=x>=0?1:-1)=>{if(node==='Gnome_Beard')re
  if(/рукав|предплечье|перчатка|краг/.test(name)){const h=step(.755,.815,a);return [['lowerarm'+s,1-h],['hand'+s,h]]}
  if(name==='штаны'){const u=step(.93,.8,y),k=step(.56,.44,y),e=mix(.006,.05,step(.72,.84,y)),b=step(-e,e,x)*u;return [['hips',1-u],['upperleg.l',b*(1-k)],['lowerleg.l',b*k],['upperleg.r',(u-b)*(1-k)],['lowerleg.r',(u-b)*k]]}
  if(/сумки|кнопки|инструменты/.test(name)){const w=step(.86,.72,y)*.35;return [['upperleg'+s,w],['hips',1-w]]}
- return /ремень|ремня/.test(name)?[['hips',1]]:spine()};
+ return /ремень|ремня/.test(name)?[['hips',1]]:/тубус/.test(name)?[['chest',1]]:spine()};

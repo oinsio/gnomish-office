@@ -13,6 +13,8 @@ const lazy=f=>{let v;return()=>v??=f()};
 const plan=lazy(()=>picture(256,176,x=>{x.fillStyle='#0b63b5';x.fillRect(0,0,256,176);x.strokeStyle='#ffffff28';for(let i=0;i<256;i+=16){x.strokeRect(i,0,16,176)}for(let i=0;i<176;i+=16)x.strokeRect(0,i,256,16);x.strokeStyle='#8fefff';x.lineWidth=4;x.strokeRect(70,60,70,70);x.strokeRect(96,40,70,70);for(const [a,b] of [[70,60],[140,60],[70,130],[140,130]]){x.beginPath();x.moveTo(a,b);x.lineTo(a+26,b-20);x.stroke()}x.beginPath();x.arc(212,120,22,0,7);x.stroke()}));
 const written=(w,h,marks)=>lazy(()=>picture(w,h,x=>{x.fillStyle='#f6ead0';x.fillRect(0,0,w,h);x.fillStyle='#5a4a48';x.lineWidth=6;x.strokeStyle='#2f9a4a';for(let i=0;i<5;i++){const y=26+i*(h-30)/5;x.fillRect(marks?48:18,y,(w-70)*[1,.75,.9,.6,.8][i],8);if(marks){x.strokeRect(14,y-8,20,20);if(i<3){x.beginPath();x.moveTo(16,y);x.lineTo(23,y+8);x.lineTo(36,y-12);x.stroke()}}}})),list=written(160,190,true),note=written(128,160,false);
 
+/** Планшет, который не в руках: где его середина от поясницы гнома и как он повёрнут. */
+const board=(at,turn)=>{const g=new THREE.Group(),b=brassMake.clipboard();b.position.set(...at);b.rotation.set(...turn);g.add(b);return g};
 export const setBench=c=>dark.color.set(c);
 export const brassMake={
  benchCode:codeBench,benchSpec:specBench,benchCheck:checkBench,benchShip:shipBench,...TABLETOP,...SCROLLS,
@@ -31,6 +33,8 @@ export const brassMake={
  screwdriver:()=>build([amber,cyl(.036,.043,.2,0,.02,0,8),cyl(.043,.027,.03,0,-.095,0,8)],[brass,cyl(.03,.044,.05,0,.145,0)],[steel,cyl(.014,.014,.14,0,.235,0),box(.04,.06,.012,0,.33,0)]),
  loupe:()=>build([wood,cyl(.026,.034,.22,0,.0,0)],[brass,cyl(.022,.03,.05,0,.13,0),new THREE.TorusGeometry(.125,.02,10,32).rotateY(Math.PI/2).translate(0,.28,0)],[lens,cyl(.118,.118,.012,0,0,0,28).rotateZ(Math.PI/2).translate(0,.28,0)]),
  clipboard:()=>build([wood,box(.38,.46,.024,0,0,.015)],[list(),new THREE.PlaneGeometry(.32,.375).rotateY(Math.PI).translate(0,-.015,0)],[brass,box(.14,.05,.045,0,.208,.01)]),
+ // Планшет судьи: заткнут сзади за ремень и лежит на коленях.
+ boardTucked:()=>board([-.04,.17,-.277],[.1,0,-.22]),boardLap:()=>board([0,.195,.42],[1.62,0,0]),
  // Карандаш и паяльник держат, как ручку, поэтому начало координат у них там, где их сжимают пальцы.
  pencil:()=>build([amber,cyl(.021,.021,.28,0,-.105,0,6)],[paper,cyl(.006,.021,.06,0,.065,0,6)],[dark,cyl(.001,.006,.02,0,.105,0,6)],[copper,cyl(.022,.022,.03,0,-.252,0,8)],[leather,cyl(.019,.021,.026,0,-.28,0,8)]),
  card:()=>build([amber,box(.012,.32,.25,0,.2,0)],[note(),new THREE.PlaneGeometry(.22,.28).rotateY(Math.PI/2).translate(.0075,.2,0),new THREE.PlaneGeometry(.22,.28).rotateY(-Math.PI/2).translate(-.0075,.2,0)]),

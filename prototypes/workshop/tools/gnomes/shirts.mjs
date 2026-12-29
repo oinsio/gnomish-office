@@ -1,14 +1,15 @@
 // Рубашки. Каждая вылеплена один раз на фигуре зелёного гнома, а потом подогнана по остальным.
 import {clamp,mix,step,smax,capsule,ellipsoid,ring,shell,hit} from './sdf.mjs';import {rgb,put,over,brass,cloth,leather,stitch,thread} from './paint.mjs';import {KINDS,FIGURES,ELBOW,trunk,fitting,crease} from './figure.mjs';
 const {abs,min,max,sin,cos,sqrt,atan2,exp,PI,floor,hypot}=Math,BASE=KINDS.boy,AY=1.284,dark=(c,k)=>c.map(v=>v*k),line=(e,w)=>exp(-((e/w)**2)),part=v=>v-floor(v),band=(v,a,b,soft=.012)=>step(a-soft,a+soft,v)*step(b+soft,b-soft,v);
-/** neck — вырез, end — край рукава, collar — отложной воротник, trim — цвет закатанных рукавов, edge — кайма ворота, front — что спереди, patch — кожа на плечах. Пятен на рубашках нет, потому что гномы работают в чистоте. */
+/** neck — вырез, end — край рукава, collar — отложной воротник, trim — цвет закатанных рукавов, edge — кайма ворота, front — что спереди, vest — цвет жилета спереди и на спине, patch — кожа на плечах. Пятен на рубашках нет, потому что гномы работают в чистоте. */
 export const SHIRTS={
  linen:{color:'#d6cab4',trim:'#ddd2bd',neck:'slit',end:'roll',collar:true,front:'placket',button:'#6b4327'},
  wrap:{color:'#2a7787',trim:'#ddd3c0',edge:'#174a58',neck:'deep',end:'roll',front:'wrap',studs:true},
  plaid:{color:'#b3322a',trim:'#b3322a',neck:'slit',end:'roll',collar:true,front:'placket',button:'#e8d9b8',print:'plaid'},
  work:{color:'#56707f',trim:'#56707f',neck:'slit',end:'roll',collar:true,front:'placket',button:'brass',pockets:2,seam:'#d79a4c',patch:true},
  knit:{color:'#b57a24',trim:'#b57a24',neck:'none',end:'rib',print:'knit',patch:true},
- vest:{color:'#cfd6da',trim:'#d9dedf',neck:'slit',end:'roll',collar:true,front:'vest',print:'pin'}};
+ vest:{color:'#cfd6da',trim:'#d9dedf',neck:'slit',end:'roll',collar:true,front:'vest',vest:['#6e2331','#571d2b'],print:'pin'},
+ navy:{color:'#cfd6da',trim:'#d9dedf',neck:'slit',end:'roll',collar:true,front:'vest',vest:['#23497c','#1c3b66'],print:'pin'}};
 /** Вырезы: минус внутри выреза. */
 const NECKS={slit:(x,y,z)=>max(abs(x)-(y-1.225)*.42,1.235-y,-z),deep:(x,y,z)=>(max(1.208+abs(x)*2,1.208+3.4*max(0,.03-z))-y)*.45,none:()=>9};
 /** Граница рукава: плюс на рукаве, минус на туловище. */
@@ -59,7 +60,7 @@ export const sew=(id,G)=>{const A=SHIRTS[id],P=[],add=(name,o)=>P.push({name,k:1
   roll:{f:(x,y,z)=>{const [r,a]=polar(y,z);return min(sqrt(((x-CUFF-.006)*.9)**2+(r-r0*.8)**2)-.029,sqrt(((x-CUFF+.02)*.8)**2+(r-r0*.87-.004*sin(a*3))**2)-.028)-crease(a*.25,x*2,0,9)*.004},mat:(x,y,z,c,o)=>cloth(o,x,y,z,c,print(x,y,z,TR))},
   rib:{f:(x,y,z)=>{const [r]=polar(y,z);return shell(r-r0*.92-.006*cos((x-CUFF)*60),0,.017,abs(x-CUFF)-.032,.014)},g:(x,y,z)=>ends.rib.f(x,y,z)-.003*sin(polar(y,z)[1]*30),mat:(x,y,z,c,o)=>{cloth(o,x,y,z,c,CO);over(o,dark(CO,.4),step(.1,-.8,sin(polar(y,z)[1]*30))*.6);o.rough=.97}}};
  add('край рукава',{mirror:true,keep:true,min:[.43,1.1,-.18],max:[.6,1.46,.18],h:.0075,tris:750,k:1,...ends[A.end]});
- if(A.front==='vest'){const WO=rgb('#6e2331'),LI=rgb('#3b2430'),V=(x,y)=>(abs(x)-(y-1.12)*.56)*.87,edge=(x,y,z)=>max(armhole(x,y)+.034,y-1.335,.905-y,z>0?-V(x,y):-9,-(sqrt(x*x+(z+.02)**2)-.098)),f=(x,y,z)=>shell(body(x,y,z)-folds(x,y,z)*.8,.0045,.0065,edge(x,y,z),.004),welt=(x,y)=>max(abs(abs(x)-.115)-.034,abs(y-1.035-(abs(x)-.115)*.18)-.0075),F=(x,y)=>hit(f,[x,y,.8],[0,0,-1]);
+ if(A.front==='vest'){const [WO,LI]=A.vest.map(rgb),V=(x,y)=>(abs(x)-(y-1.12)*.56)*.87,edge=(x,y,z)=>max(armhole(x,y)+.034,y-1.335,.905-y,z>0?-V(x,y):-9,-(sqrt(x*x+(z+.02)**2)-.098)),f=(x,y,z)=>shell(body(x,y,z)-folds(x,y,z)*.8,.0045,.0065,edge(x,y,z),.004),welt=(x,y)=>max(abs(abs(x)-.115)-.034,abs(y-1.035-(abs(x)-.115)*.18)-.0075),F=(x,y)=>hit(f,[x,y,.8],[0,0,-1]);
   // Жилет с латунными пуговицами и цепочкой от часов.
   add('жилет',{keep:true,f,g:(x,y,z)=>f(x,y,z)-(z>0?.0028*step(.001,-.002,welt(x,y)):0)+(z>0&&y<1.13?.004*line(x-.002,.0025):0)-.0008*sin((abs(x)+y)*420)*(z>0),min:[-.32,.86,-.32],max:[.32,1.4,.34],h:.0078,tris:2300,k:1.1,mat:(x,y,z,c,o)=>{const front=z>0||y>1.315,p=atan2(x,z*1.2)*.235,h=part(p/.017+(part(p/.034)>.5?1:-1)*y/.017);cloth(o,x,y,z,c,front?WO:LI);if(front)over(o,dark(WO,.55),band(h,.1,.45,.08)*.45);const e=edge(x,y,z);over(o,rgb('#c9964e'),stitch(e+.002,x+y+z)*.8);over(o,dark(WO,.45),step(-.007,-.003,e)*.6);if(z>0&&y<1.13)over(o,dark(WO,.3),line(x-.002,.0022)*.9);if(front)over(o,dark(WO,.4),line(welt(x,y),.002)*.8)}});
   const pins=[1.098,1.045,.992].map(y=>F(.017,y)),links=[...Array(17)].map((_,i)=>{const t=i/16;return F(mix(.022,.112,t),mix(1.045,1.037,t)-.034*sin(PI*t))});
