@@ -153,3 +153,34 @@
 - scene/model-actions / Модель не умеет одобрять => src/scene/catalog/motion-choice.test.ts
 - scene/model-sets / Окрасы двух наборов => src/scene/catalog/model-set.test.ts
 - ui/look-settings / Первым приходит котёнок из очереди => src/scene/movement/kitten-coats.test.ts
+
+Правила пути задачи, ссылки на трекер и названия ветки задачи не зависят от страницы, поэтому их проверяют быстрые тесты.
+
+- workshop/task-journey / Три этапа по порядку => src/workshop/task-journey.test.ts
+- workshop/task-journey / Задача вернулась на этап => src/workshop/task-journey.test.ts
+- workshop/task-journey / Попыток нет => src/workshop/task-journey.test.ts
+- workshop/task-journey / Попытка записана дважды => src/workshop/task-journey.test.ts
+- workshop/task-journey / Тот же номер попытки после возврата на этап => src/workshop/task-journey.test.ts
+- workshop/task-journey / Название по месту в списке проверок => src/workshop/task-journey.test.ts
+- workshop/task-journey / Этапа нет в конвейере => src/workshop/task-journey.test.ts
+- workshop/task-journey / Есть ли отчёт => src/workshop/task-journey.test.ts
+- workshop/task-journey / Подробности по виду остановки => src/workshop/task-journey.test.ts
+- workshop/task-journey / Незнакомый вид остановки => src/workshop/task-journey.test.ts
+- tracker/task-link / Ссылка на задачу в GitHub => src/tracker/task-link.test.ts
+- tracker/task-link / Ссылки нет => src/tracker/task-link.test.ts
+- observation/task-documents / Название ветки по идентификатору => src/observation/task-documents/task-branch.test.ts
+- observation/task-documents / Из идентификатора не получается название ветки => src/observation/task-documents/task-branch.test.ts
+
+Какой куб выбран и какой обведён, сценарий в браузере видит только через настоящую мышь над трёхмерной сценой. Точное место указателя и кубы друг за другом надёжно задаёт только тест сцены.
+
+- scene/cube-choice / Граница между щелчком и осмотром => src/scene/cube-choice.test.ts
+- scene/cube-choice / Обводка под указателем => src/scene/cube-choice.test.ts
+- scene/cube-choice / Мышь и клавиатура указывают на разные кубы => src/scene/cube-choice.test.ts
+- scene/cube-choice / Указатель ушёл с куба => src/scene/cube-choice.test.ts
+- scene/cube-choice / Обведённый куб унесли => src/scene/cube-choice.test.ts
+- scene/cube-choice / При открытой карточке обводки нет => src/scene/cube-choice.test.ts
+- scene/cube-choice / У задачи без куба обводки нет => src/scene/cube-choice.test.ts
+- scene/cube-choice / Ближний из двух кубов => src/scene/drawing/cube-picking.test.ts
+- scene/cube-choice / Куб в руках у гнома => src/scene/drawing/cube-picking.test.ts
+- scene/cube-choice / Гном заслоняет куб => src/scene/drawing/cube-picking.test.ts
+- scene/cube-choice / Куб в стопке ждущих задач => src/scene/drawing/cube-picking.test.ts

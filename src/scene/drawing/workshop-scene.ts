@@ -14,6 +14,8 @@ import type { SceneOrder } from "../scene-order.ts";
 import type { Staging } from "../workshop-staging.ts";
 import { createCameraman } from "./cameraman.ts";
 import { createCrewDrawing } from "./crew-drawing.ts";
+import { type Look, pickCube } from "./cube-picking.ts";
+import { followPointer } from "./cube-pointing.ts";
 import { drawHall, type HallDrawing } from "./hall-drawing.ts";
 import { drawLandscape, removeLandscape, skyRadius } from "./landscape.ts";
 import { createLights, removeLights } from "./lights.ts";
@@ -91,33 +93,41 @@ function findLabelPoints({ stations }: FloorPlan, camera: PerspectiveCamera, pla
   });
 }
 
-/** Просит кадры. Пока в цехе есть гномы, кадры идут один за другим. Без них хватает одного. */
-function playFrames(stage: Stage, crew: ReturnType<typeof createCrewDrawing>) {
+/**
+ * Просит кадры. Пока в цехе есть гномы, кадры идут один за другим. Без них хватает одного. Перед
+ * каждым кадром, когда все уже на местах, вызывается `prepare`.
+ */
+function playFrames(stage: Stage, crew: ReturnType<typeof createCrewDrawing>, prepare: () => void) {
   let lastFrameMs: number | undefined;
+
+  function moveCrew(camera: PerspectiveCamera, atMs: number) {
+    const passed = (atMs - (lastFrameMs ?? atMs)) / msInSecond;
+    lastFrameMs = crew.isAlive() ? atMs : undefined;
+    if (!crew.isAlive()) return;
+    crew.advance(Math.min(passed, longestFrameSeconds));
+    crew.faceCamera(camera);
+    stage.renderer.shadowMap.needsUpdate = true;
+    askFrame(camera);
+  }
 
   function askFrame(camera: PerspectiveCamera) {
     stage.askFrame(camera, (atMs) => {
-      const passed = (atMs - (lastFrameMs ?? atMs)) / msInSecond;
-      lastFrameMs = crew.isAlive() ? atMs : undefined;
-      if (!crew.isAlive()) return;
-      crew.advance(Math.min(passed, longestFrameSeconds));
-      crew.faceCamera(camera);
-      stage.renderer.shadowMap.needsUpdate = true;
-      askFrame(camera);
+      moveCrew(camera, atMs);
+      prepare();
     });
   }
   return askFrame;
 }
 
 /** Рисует заказ и рисует его заново, когда он изменился. */
-function createPicture(opening: SceneOpening, models: SceneModels) {
+function createPicture(opening: SceneOpening, models: SceneModels, prepare: () => void) {
   const { place, events } = opening;
   const stage = createStage(place);
   let { order } = opening;
   let drawn = drawAll(order, models.props);
   const crew = createCrewDrawing(models, order, opening.chance);
   stage.scene.add(crew.group);
-  const askFrame = playFrames(stage, crew);
+  const askFrame = playFrames(stage, crew, prepare);
 
   function putOnStage() {
     stage.scene.add(drawn.hall.group, drawn.landscape, drawn.lights);
@@ -165,6 +175,10 @@ function createPicture(opening: SceneOpening, models: SceneModels) {
   }
   return {
     canvas: stage.renderer.domElement,
+    askFrame,
+    cubesInHall: () => new Set(crew.cubes().keys()),
+    outline: crew.outline,
+    pick: (look: Look) => pickCube(crew.cubes(), [...crew.obstacles, drawn.hall.group], look),
     replace,
     showCrew,
     placeCrew: crew.placeAtOnce,
@@ -175,31 +189,55 @@ function createPicture(opening: SceneOpening, models: SceneModels) {
   };
 }
 
+/** Сообщает размер места под сцену: сразу и при каждой перемене. Возвращённая функция прекращает это. */
+function followSize(place: HTMLElement, fill: (width: number, height: number) => void) {
+  function tell() {
+    const { clientWidth, clientHeight } = place;
+    if (clientWidth > 0 && clientHeight > 0) fill(clientWidth, clientHeight);
+  }
+  tell();
+  const sizes = new ResizeObserver(tell);
+  sizes.observe(place);
+  return () => sizes.disconnect();
+}
+
+// Requirement: scene/walking / Сцена догоняет данные
+/** Пока страница скрыта, кадров нет, и гномы отстают. Когда её открыли, вызывается `catchUp`. */
+function followVisibility(catchUp: () => void) {
+  function onChange() {
+    if (!document.hidden) catchUp();
+  }
+  document.addEventListener(visibilityChange, onChange);
+  return () => document.removeEventListener(visibilityChange, onChange);
+}
+
 /** Открывает сцену. Пока модели не загрузились, на странице ничего не появляется. */
 export async function openWorkshopScene(opening: SceneOpening): Promise<WorkshopScene> {
   const { place, order, staging, view, events } = opening;
-  const picture = createPicture(opening, await loadModels(order.passports));
+  const models = await loadModels(order.passports);
+  const picture = createPicture(opening, models, () => pointing.refresh());
   const { canvas } = picture;
   const { hall } = order.plan;
-  const onMove = () => picture.showFrom(cameraman.camera);
+  function onMove() {
+    pointing.noticeCamera();
+    picture.showFrom(cameraman.camera);
+  }
   const cameraman = createCameraman({ canvas, hall, view, onMove, onChosen: events.keepView });
+  const { camera } = cameraman;
+  const askFrame = () => picture.askFrame(camera);
+  const pointing = followPointer({ ...picture, camera, choose: events.chooseTask, askFrame });
 
   function show() {
     picture.stretchLandscape(cameraman.camera, cameraman.measureReach());
     picture.showFrom(cameraman.camera);
   }
 
-  function fillPlace() {
-    const { clientWidth, clientHeight } = place;
-    if (clientWidth === 0 || clientHeight === 0) return;
-    picture.fill(clientWidth, clientHeight);
-    cameraman.resize(clientWidth, clientHeight);
-    show();
-  }
   picture.showCrew(staging);
-  fillPlace();
-  const sizes = new ResizeObserver(fillPlace);
-  sizes.observe(place);
+  const forgetSize = followSize(place, (width, height) => {
+    picture.fill(width, height);
+    cameraman.resize(width, height);
+    show();
+  });
 
   let shown = { order, staging };
   function update(next: SceneOrder, nextStaging: Staging | null) {
@@ -214,20 +252,23 @@ export async function openWorkshopScene(opening: SceneOpening): Promise<Workshop
     show();
   }
 
-  // Requirement: scene/walking / Сцена догоняет данные
-  /** Пока страница скрыта, кадров нет, и гномы отстают. Когда её открыли, они сразу на местах. */
-  function catchUp() {
-    if (document.hidden) return;
+  const forgetVisibility = followVisibility(() => {
     picture.placeCrew();
     show();
-  }
-  document.addEventListener(visibilityChange, catchUp);
+  });
 
   function close() {
-    document.removeEventListener(visibilityChange, catchUp);
-    sizes.disconnect();
+    forgetVisibility();
+    forgetSize();
+    pointing.stop();
     cameraman.stop();
     picture.close();
   }
-  return { update, showOverview: cameraman.showOverview, close };
+  return {
+    update,
+    showOverview: cameraman.showOverview,
+    focusOnTask: pointing.focusOn,
+    noticeCard: pointing.noticeCard,
+    close,
+  };
 }

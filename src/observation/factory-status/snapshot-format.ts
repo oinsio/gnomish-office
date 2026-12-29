@@ -47,6 +47,7 @@ function readTasks(entries: unknown): TaskInProgress[] | null {
   const written = entriesSchema.safeParse(entries).data;
   if (!written) return null;
   const tasks = written.map(({ taskId, ...work }) => ({
+    taskId,
     taskNumber: taskNumberIn(taskId),
     ...work,
   }));

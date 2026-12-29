@@ -8,6 +8,7 @@ import {
   factoryDetailsSchema,
   factoryListSchema,
 } from "../../observation/contract.ts";
+import { type TaskDocuments, taskDocumentsSchema } from "../../observation/documents-contract.ts";
 import { type Pipelines, pipelinesSchema } from "../../observation/pipeline-contract.ts";
 import { type Clock, systemClock, type Temporal } from "../../shared/clock.ts";
 import { ApiAddress, StreamEvent } from "../office-address.ts";
@@ -33,6 +34,7 @@ export type ConnectionState = {
   details?: FactoryDetails;
   awaiting?: AwaitingTasks;
   pipelines?: Pipelines;
+  documents?: TaskDocuments;
   /** Номер подключения. Новое подключение получает новый номер. */
   connectionId?: string;
   /** Приложение прислало сведения, которых страница не понимает, и обновить её не удалось. */
@@ -84,7 +86,7 @@ function createReceivers(
   refresh: PageRefresh,
 ): [string, (data: string) => void][] {
   const receive = createReceiver(store, refresh);
-  const { list, details, awaiting, pipelines, connected } = StreamEvent;
+  const { list, details, awaiting, pipelines, documents, connected } = StreamEvent;
   return [
     [
       list,
@@ -95,6 +97,7 @@ function createReceivers(
     [details, receive(details, factoryDetailsSchema, (message) => ({ details: message }))],
     [awaiting, receive(awaiting, awaitingTasksSchema, (message) => ({ awaiting: message }))],
     [pipelines, receive(pipelines, pipelinesSchema, (message) => ({ pipelines: message }))],
+    [documents, receive(documents, taskDocumentsSchema, (message) => ({ documents: message }))],
     [
       connected,
       receive(connected, connectedSchema, ({ connection }) => ({ connectionId: connection })),

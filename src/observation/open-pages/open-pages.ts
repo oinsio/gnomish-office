@@ -3,8 +3,10 @@ import {
   type Factory,
   type FactoryDetails,
   type FactoryList,
+  factoryKey,
   isSameFactory,
 } from "../contract.ts";
+import type { OpenTask, TaskDocuments } from "../documents-contract.ts";
 import type { Pipelines } from "../pipeline-contract.ts";
 
 /** Что получает открытая страница. Каждое сообщение несёт сведения целиком. */
@@ -13,9 +15,18 @@ export type PageListener = {
   acceptDetails: (details: FactoryDetails) => void;
   acceptAwaiting: (tasks: AwaitingTasks) => void;
   acceptPipelines: (pipelines: Pipelines) => void;
+  acceptDocuments: (documents: TaskDocuments) => void;
 };
 
-export type Page = { listener: PageListener; openFactory: Factory | undefined };
+export type Page = {
+  listener: PageListener;
+  openFactory: Factory | undefined;
+  /** Задача, карточка которой открыта на странице. */
+  openTask: OpenTask | undefined;
+};
+
+const openTaskKey = ({ factory, taskId }: OpenTask) =>
+  JSON.stringify([factoryKey(factory), taskId]);
 
 /** Рассылает страницам сведения одного вида и помнит последние. */
 function createBroadcast<Message>(
@@ -54,7 +65,10 @@ export function createPages() {
   const pipelines = createBroadcast<Pipelines>(pages, (listener, message) =>
     listener.acceptPipelines(message),
   );
-  const broadcasts = [details, awaiting, pipelines];
+  const documents = createBroadcast<TaskDocuments>(pages, (listener, message) =>
+    listener.acceptDocuments(message),
+  );
+  const broadcasts = [details, awaiting, pipelines, documents];
 
   /** Отдаёт новой странице последние сведения. Дальше она получает их вместе с остальными. */
   function add(page: Page) {
@@ -72,7 +86,23 @@ export function createPages() {
   const isOpenSomewhere = (factory: Factory) =>
     [...pages].some(({ openFactory }) => openFactory && isSameFactory(openFactory, factory));
 
+  /** Задачи, карточки которых открыты хотя бы на одной странице. */
+  const openTasks = () => {
+    const tasks = [...pages].flatMap(({ openTask }) => openTask ?? []);
+    return [...new Map(tasks.map((task) => [openTaskKey(task), task])).values()];
+  };
+
   const hasNone = () => pages.size === 0;
 
-  return { details, awaiting, pipelines, add, remove, isOpenSomewhere, hasNone };
+  return {
+    details,
+    awaiting,
+    pipelines,
+    documents,
+    add,
+    remove,
+    isOpenSomewhere,
+    openTasks,
+    hasNone,
+  };
 }

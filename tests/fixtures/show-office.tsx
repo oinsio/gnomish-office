@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type {
   AwaitingKnowledge,
@@ -8,6 +8,7 @@ import type {
   FactoryExecutable,
   FactoryList,
 } from "../../src/observation/contract.ts";
+import type { TaskDocuments } from "../../src/observation/documents-contract.ts";
 import type { PipelineKnowledge, Pipelines } from "../../src/observation/pipeline-contract.ts";
 import { modelSets } from "../../src/scene/model-sets.ts";
 import type { SceneAccess } from "../../src/scene/scene-access.ts";
@@ -29,6 +30,7 @@ type Shown = {
   details?: FactoryDetails | undefined;
   awaiting?: AwaitingTasks | undefined;
   pipelines?: Pipelines | undefined;
+  documents?: TaskDocuments | undefined;
   isConnected?: boolean;
   requests?: Partial<OfficeRequests>;
   files?: Record<string, unknown>;
@@ -44,6 +46,7 @@ const silentRequests: OfficeRequests = {
   removePlace: noAnswer,
   openFolder: noAnswer,
   showFactory: () => undefined,
+  showTask: () => undefined,
   chooseClone: noAnswer,
   choosePath: noAnswer,
   hide: noAnswer,
@@ -74,6 +77,7 @@ export function showOffice(shown: Shown = {}) {
       details,
       awaiting,
       pipelines,
+      documents,
       ...rest
     } = { ...shown, ...changed };
     const list = "list" in rest ? rest.list : factoryList([factory("bakery")]);
@@ -81,7 +85,17 @@ export function showOffice(shown: Shown = {}) {
       <Office
         texts={texts}
         connectionStatus={<p>Состояние связи</p>}
-        news={list && { list, details, awaiting, pipelines, isConnected, receivedAt: clock.now() }}
+        news={
+          list && {
+            list,
+            details,
+            awaiting,
+            pipelines,
+            documents,
+            isConnected,
+            receivedAt: clock.now(),
+          }
+        }
         clock={clock}
         scene={scene}
         chance={chance}
@@ -92,6 +106,8 @@ export function showOffice(shown: Shown = {}) {
   const { rerender } = render(page({}));
   return {
     user: userEvent.setup(),
+    /** Меняет язык, не уходя со страницы. */
+    speak: (language: string) => act(async () => void (await texts.i18n.changeLanguage(language))),
     update: (changed: Shown) => rerender(page(changed)),
   };
 }
@@ -142,6 +158,7 @@ export const factoryDetails = (
 /** Известно, что ждёт столько задач. Сведения получены в 14:05 по часам человека. */
 export function knownTasks(count: number): Extract<AwaitingKnowledge, { state: "known" }> {
   const tasks = Array.from({ length: count }, (_, index) => ({
+    taskId: `github:anna/bakery#${155 + index}`,
     taskNumber: String(155 + index),
     title: `Задача ${155 + index}`,
     stopReason: "escalation" as const,

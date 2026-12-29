@@ -25,9 +25,24 @@ test("Три задачи ждут человека: образец ответа
   expect(sample.truncated).toBe(true);
   expect(board()).toEqual({
     tasks: [
-      { taskNumber: "100", title: "Задача 100", stopReason: "checkpoint" },
-      { taskNumber: "101", title: "Задача 101", stopReason: "infra" },
-      { taskNumber: "102", title: "Задача 102", stopReason: "escalation" },
+      {
+        taskId: "github:anna/bakery#100",
+        taskNumber: "100",
+        title: "Задача 100",
+        stopReason: "checkpoint",
+      },
+      {
+        taskId: "github:anna/bakery#101",
+        taskNumber: "101",
+        title: "Задача 101",
+        stopReason: "infra",
+      },
+      {
+        taskId: "github:anna/bakery#102",
+        taskNumber: "102",
+        title: "Задача 102",
+        stopReason: "escalation",
+      },
     ],
     mayBeIncomplete: false,
   });

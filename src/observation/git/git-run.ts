@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { late, within } from "../folder-reading/deadline.ts";
-import { PipelineTrouble } from "../pipeline-contract.ts";
+import { GitTrouble } from "../git-contract.ts";
 import {
   graceAtExitMs,
   type ProgramRun,
@@ -55,22 +55,22 @@ export const hasRepository = (clone: string): Promise<boolean> =>
   );
 
 /** Git отказал. Из его сообщения показываем первую непустую строку. */
-export function describeGitFailure(message: string): PipelineTrouble {
+export function describeGitFailure(message: string): GitTrouble {
   const line = message.split("\n").find((candidate) => candidate.trim() !== "") ?? "";
   const letters = [...line.trim()].slice(0, longestMessage);
-  return { reason: PipelineTrouble.gitFailed, message: letters.join("") };
+  return { reason: GitTrouble.gitFailed, message: letters.join("") };
 }
 
-function toAnswer(run: ProgramRun): GitAnswer | PipelineTrouble {
+function toAnswer(run: ProgramRun): GitAnswer | GitTrouble {
   switch (run.end) {
     case RunEnd.exited:
       return run;
     case RunEnd.missing:
-      return { reason: PipelineTrouble.gitMissing };
+      return { reason: GitTrouble.gitMissing };
     case RunEnd.notStarted:
       return describeGitFailure(run.message);
     case RunEnd.tooLong:
-      return { reason: PipelineTrouble.gitFailed, message: "" };
+      return { reason: GitTrouble.gitFailed, message: "" };
   }
 }
 
@@ -79,20 +79,21 @@ function toAnswer(run: ProgramRun): GitAnswer | PipelineTrouble {
 export function createGitRuns(startGit: StartGit) {
   const running = new Map<StartedProgram, string>();
 
-  async function run(request: GitRequest): Promise<GitAnswer | PipelineTrouble> {
+  /** `reader` называет того, кто потом спросит, остановились ли его запуски. */
+  async function run(request: GitRequest, reader: string): Promise<GitAnswer | GitTrouble> {
     const program = startGit(request);
-    running.set(program, request.clone);
+    running.set(program, reader);
     void program.run.then(() => running.delete(program));
     const finished = await within(gitLimitMs, program.run);
     if (finished !== late) return toAnswer(finished);
     // Об отказе говорим сразу, а останавливается программа своим чередом.
     void program.stop();
-    return { reason: PipelineTrouble.gitSilent };
+    return { reason: GitTrouble.gitSilent };
   }
 
-  /** Ждёт, пока в клоне не останется работающих запусков. */
-  async function whenStopped(clone: string): Promise<void> {
-    const programs = [...running].filter(([, place]) => place === clone);
+  /** Ждёт, пока у этого читателя не останется работающих запусков. */
+  async function whenStopped(reader: string): Promise<void> {
+    const programs = [...running].filter(([, owner]) => owner === reader);
     await Promise.all(programs.map(([program]) => program.run));
   }
 

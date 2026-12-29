@@ -14,12 +14,24 @@ const inWork = (
   taskNumber: string,
   stage = "implement",
   work: FollowedTask["work"] = null,
-): FollowedTask => ({ taskNumber, stage, attempt: 0, work });
+): FollowedTask => ({
+  taskId: `github:anna/bakery#${taskNumber}`,
+  taskNumber,
+  stage,
+  attempt: 0,
+  work,
+});
 const waiting = (
   taskNumber: string,
   stopReason: AwaitingTask["stopReason"] = "infra",
-): AwaitingTask => ({ taskNumber, title: `Задача ${taskNumber}`, stopReason });
+): AwaitingTask => ({
+  taskId: `github:anna/bakery#${taskNumber}`,
+  taskNumber,
+  title: `Задача ${taskNumber}`,
+  stopReason,
+});
 const handed = (taskNumber: string, changed: Partial<HandedTask> = {}): HandedTask => ({
+  taskId: `github:anna/bakery#${taskNumber}`,
   taskNumber,
   stage: "implement",
   stopReason: "escalation",
@@ -134,8 +146,19 @@ describe("Своя и чужая ждущая задача", () => {
       handedTasks: [handed("155", { stage: "deliver" })],
     });
     expect(situation.awaitingTasks).toEqual([
-      { ownership: "foreign", taskNumber: "141", stopReason: "infra" },
-      { ownership: "own", taskNumber: "155", stopReason: "checkpoint", stage: "deliver" },
+      {
+        ownership: "foreign",
+        taskId: "github:anna/bakery#141",
+        taskNumber: "141",
+        stopReason: "infra",
+      },
+      {
+        ownership: "own",
+        taskId: "github:anna/bakery#155",
+        taskNumber: "155",
+        stopReason: "checkpoint",
+        stage: "deliver",
+      },
     ]);
   });
 
@@ -143,7 +166,13 @@ describe("Своя и чужая ждущая задача", () => {
   test.each(["specify", null])("В списке её ещё нет: причина и этап %s из журнала", (stage) => {
     const handedTasks = [handed("155", { stage, handedAt: afterNoon(5) })];
     expect(situationOf({ handedTasks }).awaitingTasks).toEqual([
-      { ownership: "own", taskNumber: "155", stopReason: "escalation", stage },
+      {
+        ownership: "own",
+        taskId: "github:anna/bakery#155",
+        taskNumber: "155",
+        stopReason: "escalation",
+        stage,
+      },
     ]);
   });
 
@@ -159,7 +188,14 @@ describe("Своя и чужая ждущая задача", () => {
       tasksAtStations: [],
       offPipelineTasks: [],
       isAwaitingKnown: true,
-      awaitingTasks: [{ ownership: "foreign", taskNumber: "155", stopReason: "infra" }],
+      awaitingTasks: [
+        {
+          ownership: "foreign",
+          taskId: "github:anna/bakery#155",
+          taskNumber: "155",
+          stopReason: "infra",
+        },
+      ],
       resting: null,
     });
   });
@@ -249,12 +285,9 @@ test.each([
 test("Любая обстановка: каждая задача в одном положении, а порядок сведений на неё не влияет", () => {
   const numbers = fc.constantFrom("1", "2", "3", "10", "PROJ-7");
   const tasksInProgress = fc.uniqueArray(
-    fc.record({
-      taskNumber: numbers,
-      stage: fc.constantFrom("specify", "implement", "lost"),
-      attempt: fc.constant(0),
-      work: fc.constant(null),
-    }),
+    fc
+      .tuple(numbers, fc.constantFrom("specify", "implement", "lost"))
+      .map(([taskNumber, stage]) => inWork(taskNumber, stage)),
     { selector: ({ taskNumber }) => taskNumber },
   );
   const awaitingTasks = fc.array(numbers.map((number) => waiting(number)));

@@ -2,7 +2,11 @@ import { expect, test } from "vitest";
 import type { OpenPage } from "../../observation/observation.ts";
 import { createPageConnections } from "./page-connections.ts";
 
-const openPage = (): OpenPage => ({ showFactory: () => undefined, close: () => undefined });
+const openPage = (): OpenPage => ({
+  showFactory: () => undefined,
+  showTask: () => undefined,
+  close: () => undefined,
+});
 
 // Scenario: observation/awaiting-tasks / Человек открыл другую фабрику
 test("Человек открыл другую фабрику: по номеру подключения находится именно его страница", () => {

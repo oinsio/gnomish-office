@@ -221,6 +221,7 @@ export const stageWorkSchema = z.object({
 }) satisfies z.ZodType<StageWork>;
 
 const taskInProgressSchema = z.object({
+  taskId: z.string(),
   taskNumber: z.string(),
   stage: z.string(),
   attempt: z.number(),
@@ -229,6 +230,7 @@ const taskInProgressSchema = z.object({
 
 /** Задача, которую фабрика передала человеку. Момент в сообщении записан строкой. */
 const handedTaskSchema = z.object({
+  taskId: z.string(),
   taskNumber: z.string(),
   /** `null`, если журнал не назвал этап. */
   stage: z.string().nullable(),
@@ -282,6 +284,7 @@ const troubleSchema = z.discriminatedUnion("reason", [
 export type AskingTrouble = z.infer<typeof troubleSchema>;
 
 const awaitingTaskSchema = z.object({
+  taskId: z.string(),
   taskNumber: z.string(),
   title: z.string(),
   stopReason: z.enum(StopReason).nullable(),

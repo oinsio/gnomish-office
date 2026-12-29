@@ -6,6 +6,7 @@ import {
   type Office,
   startOffice,
 } from "../fixtures/office-process.ts";
+import { drawRarely } from "../fixtures/rare-frames.ts";
 
 type RunningOffice = {
   computer: Computer;
@@ -22,6 +23,10 @@ export const serve = (project: string, home = ".gnomish") =>
 /** Приложение на временном компьютере. Папки перечислены в `paths` каждого теста. */
 export const test = base.extend<{ paths: string[]; office: RunningOffice }>({
   paths: [[serve("bakery")], { option: true }],
+  context: async ({ context }, use) => {
+    await drawRarely(context);
+    await use(context);
+  },
   office: async ({ paths }, use) => {
     const computer = createComputer(paths);
     const port = await findFreePort();

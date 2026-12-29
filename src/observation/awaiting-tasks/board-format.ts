@@ -36,6 +36,7 @@ function translateOutput(output: string): AwaitingList | AskingTrouble {
   if (!board) return { reason: AskingTrouble.unclear };
   return {
     tasks: board.awaitingHuman.map(({ id, title, parkReason }) => ({
+      taskId: id,
       taskNumber: taskNumberIn(id),
       title,
       stopReason: stopReasonNamed(parkReason),

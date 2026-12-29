@@ -28,6 +28,7 @@ function handedAfter(...lines: string[]) {
 }
 
 const task155 = {
+  taskId: "github:anna/bakery#155",
   taskNumber: "155",
   stage: "implement",
   stopReason: "escalation",
@@ -49,6 +50,7 @@ test("Задачу передали дважды на разных этапах:
   const again = line({ stage: "review", parkReason: "infra", finishedAt: minute(9) });
   expect(handedAfter(line(), again)).toEqual([
     {
+      taskId: "github:anna/bakery#155",
       taskNumber: "155",
       stage: "review",
       stopReason: "infra",
@@ -63,7 +65,7 @@ test.each([
   ["Причина не названа", { parkReason: null }, { stopReason: null }],
   ["Этап не назван", { stage: null }, { stage: null }],
   ["Поля этапа нет", { stage: undefined }, { stage: null }],
-  ["Номер без знака #", { taskId: "PROJ-7" }, { taskNumber: "PROJ-7" }],
+  ["Номер без знака #", { taskId: "PROJ-7" }, { taskId: "PROJ-7", taskNumber: "PROJ-7" }],
 ])("%s: задача всё равно передана", (_case, written, known) => {
   expect(handedAfter(line(written))).toEqual([{ ...task155, ...known }]);
 });

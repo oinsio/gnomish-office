@@ -1,8 +1,10 @@
 import {
+  BackSide,
   Box3,
-  type Group,
+  Group,
   type Material,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Raycaster,
   Vector3,
@@ -32,8 +34,37 @@ const drawNumber = (taskNumber: string) =>
     pen.fillText(taskNumber, face.width / 2, face.height / 2);
   });
 
+/** Обводка больше куба во столько раз. */
+const outlineScale = 1.14;
+/** Видна только внутренняя сторона обводки, поэтому сам куб она не закрывает. */
+const outlineMaterial = new MeshBasicMaterial({
+  color: "#ffffff",
+  side: BackSide,
+  toneMapped: false,
+});
+
+/** Увеличенная копия куба с той же серединой. */
+function buildOutline(model: Group): Group {
+  const outline = new Group();
+  model.traverse((part) => {
+    if (!(part instanceof Mesh)) return;
+    const copy = new Mesh(part.geometry, outlineMaterial);
+    copy.applyMatrix4(part.matrixWorld);
+    // Щелчок мимо куба по обводке задачу не выбирает.
+    copy.raycast = () => undefined;
+    outline.add(copy);
+  });
+  const middle = new Box3().setFromObject(model).getCenter(new Vector3());
+  outline.name = "outline";
+  outline.visible = false;
+  outline.position.copy(middle).multiplyScalar(1 - outlineScale);
+  outline.scale.setScalar(outlineScale);
+  return outline;
+}
+
 /** Куб с номером. `remove` освобождает память видеокарты, занятую номером. */
 export function buildCube(model: Group, passport: ModelPassport, taskNumber: string) {
+  model.updateMatrixWorld(true);
   const group = model.clone();
   const texture = drawNumber(taskNumber);
   const painted: Material[] = [];
@@ -52,13 +83,19 @@ export function buildCube(model: Group, passport: ModelPassport, taskNumber: str
     painted.push(material);
     part.material = material;
   });
+  const outline = buildOutline(model);
+  group.add(outline);
+
+  function setOutlined(isOutlined: boolean) {
+    outline.visible = isOutlined;
+  }
 
   function remove() {
     texture.dispose();
     for (const material of painted) material.dispose();
     group.removeFromParent();
   }
-  return { group, remove };
+  return { group, setOutlined, remove };
 }
 
 /** Высота модели, какой она стоит в зале. */

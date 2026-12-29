@@ -1,10 +1,10 @@
 import type { Pipeline } from "../../workshop/pipeline.ts";
 import type { WorkLimit } from "../../workshop/work-limit.ts";
-import { late } from "../folder-reading/deadline.ts";
-import { limitReading } from "../folder-reading/limited-reading.ts";
-import { PipelineTrouble } from "../pipeline-contract.ts";
-import { createGitRepository, type GitRepository } from "./git-repository.ts";
-import { createGitRuns, gitLimitMs, type StartGit } from "./git-run.ts";
+import { createGitRepository, type GitRepository } from "../git/git-repository.ts";
+import { createGitRuns, type StartGit } from "../git/git-run.ts";
+import { isTrouble } from "../git/git-trouble.ts";
+import { createRepositoryCheck, type HasRepository } from "../git/repository-check.ts";
+import type { PipelineTrouble } from "../pipeline-contract.ts";
 import {
   configPath,
   pipelinePath,
@@ -14,11 +14,10 @@ import {
   stagePath,
   translateStages,
 } from "./pipeline-format.ts";
-import { isTrouble } from "./pipeline-knowledge.ts";
 
 type GitAccess = {
   startGit: StartGit;
-  hasRepository: (clone: string) => Promise<boolean>;
+  hasRepository: HasRepository;
 };
 
 /** Конвейер, предел задач в работе и коммит, из которого они прочитаны целиком. */
@@ -50,14 +49,7 @@ async function readWritten(
 /** Читает конвейер из Git клона. Рабочую папку клона не трогает. */
 export function createPipelineSource({ startGit, hasRepository }: GitAccess) {
   const runs = createGitRuns(startGit);
-  const findRepository = limitReading(hasRepository, gitLimitMs);
-
-  /** Почему из клона нельзя читать. Если можно, возвращает `undefined`. */
-  async function findRepositoryTrouble(clone: string): Promise<PipelineTrouble | undefined> {
-    const isPresent = await findRepository(clone);
-    if (isPresent === late) return { reason: PipelineTrouble.gitSilent };
-    return isPresent ? undefined : { reason: PipelineTrouble.noRepository, path: clone };
-  }
+  const findRepositoryTrouble = createRepositoryCheck(hasRepository);
 
   /** Коммит ветки для новых задач. Другую ветку вместо основной называют настройки в основной. */
   async function followSettings(repository: GitRepository, mainCommit: string) {

@@ -232,7 +232,11 @@ describe("Задача ушла из работы", () => {
     ["Свободному гному негде сесть", {}],
     [
       "Задача перешла на этап, которого нет в конвейере",
-      { offPipelineTasks: [{ taskNumber: "170", stage: "lost", attempt: 0 }] },
+      {
+        offPipelineTasks: [
+          { taskId: "github:anna/bakery#170", taskNumber: "170", stage: "lost", attempt: 0 },
+        ],
+      },
     ],
   ])("%s: куб выносят, и гном не возвращается", (_case, situation) => {
     const hall = openCrew(3, { tasksAtStations: [atStation("170", 2)] });

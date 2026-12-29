@@ -5,8 +5,8 @@ import type { JournalTimes, WrittenWork } from "./journal-times.ts";
 
 const dayMs = 86_400_000;
 
-/** Задача, которую фабрика остановила и передала человеку. */
-export type Handing = { taskId: string; stage: string; reason: string };
+/** Задача, которую фабрика остановила и передала человеку. `null`, если причина не записана. */
+export type Handing = { taskId: string; stage: string; reason: string | null };
 
 type LineTime = { at?: Date; version?: number };
 

@@ -1,4 +1,4 @@
-import type { GitRequest, StartGit } from "../../src/observation/pipeline-reading/git-run.ts";
+import type { GitRequest, StartGit } from "../../src/observation/git/git-run.ts";
 import type { ProgramRun } from "../../src/observation/program-run/program-run.ts";
 import { pipelineFiles, simplePipeline } from "./pipeline-files.ts";
 

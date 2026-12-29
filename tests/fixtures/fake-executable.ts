@@ -29,7 +29,7 @@ const allowedToRun = 0o755;
 const longerThanTest = "600";
 
 /** Задача в ответе исполняемого файла. */
-export type BoardRow = { id: string; title: string; parkReason: string };
+export type BoardRow = { id: string; title: string; parkReason: string | null };
 
 export const boardAnswer = (
   awaitingHuman: BoardRow[],

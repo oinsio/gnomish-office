@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 
 const biome = resolve("node_modules/.bin/biome");
@@ -14,7 +14,8 @@ function lint(code: string, path = "src/probe.ts"): string {
   copyFileSync(".gitignore", join(folder, ".gitignore"));
   cpSync("tools/named-strings", join(folder, "tools/named-strings"), { recursive: true });
   copyFileSync("tools/translated-state.grit", join(folder, "tools/translated-state.grit"));
-  mkdirSync(join(folder, "src"));
+  copyFileSync("tools/tracker-names.grit", join(folder, "tools/tracker-names.grit"));
+  mkdirSync(join(folder, dirname(path)), { recursive: true });
   writeFileSync(join(folder, path), code);
   const { stdout, stderr } = spawnSync(biome, ["lint"], { cwd: folder, encoding: "utf8" });
   return stdout + stderr;
@@ -128,4 +129,16 @@ test.each([
   ["таймер", 'setTimeout(() => show(t("hiding.hide")), pauseMs)'],
 ])("Готового текста в состоянии нет: %s", (_kind, action) => {
   expect(lint(afterAnswer(action))).not.toContain(translatedState);
+});
+
+const trackerNamed = "Название трекера вне его адаптера";
+
+test.each([
+  ["строка", 'export const kind = "github";\n'],
+  ["шаблон", "export const kind = (id: string) => `github:$" + "{id}`;\n"],
+  ["выражение", "export const kind = /^github:/;\n"],
+])("Название трекера знает только его адаптер: %s", (_kind, code) => {
+  expect(lint(code, "src/ui/probe.ts")).toContain(trackerNamed);
+  expect(lint(code, "src/tracker/task-link.ts")).toContain(trackerNamed);
+  expect(lint(code, "src/tracker/github/task-link.ts")).not.toContain(trackerNamed);
 });

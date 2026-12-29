@@ -1,7 +1,9 @@
 import { expect } from "@playwright/test";
 import type { FactoryDetails } from "../../../src/observation/contract.ts";
-import type { Handing } from "../ledgers.ts";
-import { Given, Then, When } from "../scenario-test.ts";
+import type { FactoryFiles } from "../factory-files.ts";
+import type { Handing, Ledgers } from "../ledgers.ts";
+import { Given, Then, When, type WorkAtStage } from "../scenario-test.ts";
+import type { Snapshots } from "../snapshots.ts";
 
 type ShownHanding = { taskNumber: string; stage: string; stopReason: string };
 
@@ -33,29 +35,56 @@ Given("в журнале фабрики {value} есть строка с нев�
 
 Given("у фабрики {value} нет журнала", ({ ledgers }, name: string) => ledgers.remove(name));
 
+Given(
+  "фабрика {value} передала человеку задачу {workAtStage} в {value}",
+  ({ ledgers }, name: string, work: WorkAtStage, time: string) =>
+    ledgers.handOver(name, { ...work, reason: "escalation" }, { at: new Date(time) }),
+);
+
 /** Сколько секунд список задач в ожидании остаётся прежним после передачи. */
 const trackerDelaySeconds = 5;
 
+type HandingSources = {
+  factoryFiles: FactoryFiles;
+  ledgers: Ledgers;
+  snapshots: Snapshots;
+};
+
+/** Фабрика останавливает задачу, над которой работала. */
+function handOverNow(
+  { factoryFiles, ledgers, snapshots }: HandingSources,
+  name: string,
+  handing: Handing,
+) {
+  const { taskId, reason } = handing;
+  expect(snapshots.tasksOf(name)).toContain(taskId);
+  for (const executable of factoryFiles.project(name).executables.values()) {
+    executable.answerAfter(trackerDelaySeconds);
+  }
+  factoryFiles.updateTracker(name, ({ awaiting }) => {
+    awaiting.push({ id: taskId, title: `Задача ${taskId}`, parkReason: reason });
+  });
+  ledgers.handOver(name, handing, { at: new Date() });
+  snapshots.changeSlots(name, (slots) => {
+    slots.tasks = slots.tasks.filter((task) => task.taskId !== taskId);
+  });
+}
+
 When(
   "фабрика {value} передаёт человеку задачу {handing}",
-  ({ factoryFiles, ledgers, snapshots }, name: string, handing: Handing) => {
-    const { taskId, reason } = handing;
-    expect(snapshots.tasksOf(name)).toContain(taskId);
-    for (const executable of factoryFiles.project(name).executables.values()) {
-      executable.answerAfter(trackerDelaySeconds);
-    }
-    factoryFiles.updateTracker(name, ({ awaiting }) => {
-      awaiting.push({ id: taskId, title: `Задача ${taskId}`, parkReason: reason });
-    });
-    ledgers.handOver(name, handing, { at: new Date() });
-    snapshots.changeSlots(name, (slots) => {
-      slots.tasks = slots.tasks.filter((task) => task.taskId !== taskId);
-    });
-  },
+  ({ factoryFiles, ledgers, snapshots }, name: string, handing: Handing) =>
+    handOverNow({ factoryFiles, ledgers, snapshots }, name, handing),
+);
+
+/** Причину сценарий не назвал, поэтому и фабрика её не записала. */
+When(
+  "фабрика {value} передаёт человеку задачу {workAtStage}",
+  ({ factoryFiles, ledgers, snapshots }, name: string, work: WorkAtStage) =>
+    handOverNow({ factoryFiles, ledgers, snapshots }, name, { ...work, reason: null }),
 );
 
 const handedTasksOf = ({ handedTasks }: FactoryDetails["factories"][number]) =>
-  handedTasks.map(({ handedAt: _handedAt, ...task }) => task);
+  handedTasks.map(({ handedAt: _handedAt, taskId: _taskId, ...task }) => task);
 
 Then(
   "фабрика {value} передала человеку задачу {handedTask}",

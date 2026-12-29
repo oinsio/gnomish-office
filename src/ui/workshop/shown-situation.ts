@@ -16,6 +16,12 @@ export type TaskNews = {
   awaiting: AwaitingTasks | undefined;
 };
 
+/** Последний список ждущих задач фабрики и когда он получен. Его нет, пока приложение его не узнало. */
+export function findAwaitingList(awaiting: AwaitingTasks | undefined, factory: Factory) {
+  const knowledge = awaiting?.find((about) => isSameFactory(about.factory, factory))?.knowledge;
+  return knowledge && "list" in knowledge ? knowledge : undefined;
+}
+
 /** Обстановка в цехе этой фабрики по последним сведениям. */
 export function findSituation(
   { details, awaiting }: TaskNews,
@@ -25,8 +31,7 @@ export function findSituation(
   const known = details?.factories.find((about) => isSameFactory(about.factory, factory));
   if (!details || !known) return null;
   const { report, tasksInProgress, slotCount, handedTasks } = known;
-  const knowledge = awaiting?.find((about) => isSameFactory(about.factory, factory))?.knowledge;
-  const received = knowledge && "list" in knowledge ? knowledge : undefined;
+  const received = findAwaitingList(awaiting, factory);
   return describeSituation({
     factoryStatus: report.status === unknown ? null : report.status,
     pipeline,

@@ -15,6 +15,7 @@ import { createStatusReading } from "../factory-status/status-reading.ts";
 import type { createPages } from "../open-pages/open-pages.ts";
 import type { Pipelines } from "../pipeline-contract.ts";
 import type { PipelineWatch } from "../pipeline-reading/pipeline-watch.ts";
+import type { DocumentsWatch } from "../task-documents/documents-watch.ts";
 import { createDetailsWatch, type DetailsReading } from "./details-watch.ts";
 
 type Surroundings = {
@@ -22,6 +23,7 @@ type Surroundings = {
   executables: Executables;
   startBoard: StartBoard;
   pipelines: PipelineWatch;
+  documents: DocumentsWatch;
   clock: Clock;
 };
 
@@ -92,7 +94,7 @@ function createNews({ details, pipelines }: Surroundings["pages"], observedSince
 
 /** Читает о фабриках, пока есть открытые страницы, и сообщает страницам, что узнало. */
 export function createFactoryWatch(surroundings: Surroundings) {
-  const { pages, executables, startBoard, pipelines, clock } = surroundings;
+  const { pages, executables, startBoard, pipelines, documents, clock } = surroundings;
   const awaiting = createAwaitingWatch({ startBoard, clock, tell: pages.awaiting.publish });
   const details = createDetailsWatch(
     { readStatus: createStatusReading(clock), readJournals: createJournalsReading() },
@@ -106,6 +108,7 @@ export function createFactoryWatch(surroundings: Surroundings) {
     reading.factories.forEach(forgetFinishedWork);
     news.acceptReading(reading);
     pipelines.follow(reading.factories);
+    documents.followFactories(reading.factories);
     followAwaiting();
   }
 
@@ -134,6 +137,7 @@ export function createFactoryWatch(surroundings: Surroundings) {
     details.stop();
     awaiting.stop();
     pipelines.stop();
+    documents.followTasks([]);
     factories = [];
     news.forget();
   }

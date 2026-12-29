@@ -20,14 +20,23 @@ function run(folder: string, words: string[], input?: string): string {
 
 const data = (text: string) => `data ${Buffer.byteLength(text)}\n${text}\n`;
 
+/** Коммит, который стоит перед новым, и время нового. Без времени оно берётся по порядку. */
+type CommitPlace = { parent?: string | undefined; at?: string | undefined };
+
 /** Поток для `git fast-import`: один коммит, в котором лежат ровно эти файлы. */
-function commitStream(ref: string, files: ReadonlyMap<string, string>): string {
+function commitStream(
+  ref: string,
+  files: ReadonlyMap<string, string>,
+  { parent, at }: CommitPlace,
+): string {
   commitTime += oneMinute;
+  const time = at ? Date.parse(at) / 1000 : commitTime;
   const entries = Array.from(files, ([path, text]) => `M 100644 inline ${path}\n${data(text)}`);
   return [
     `commit ${ref}\n`,
-    `committer Анна <anna@example.com> ${commitTime} +0300\n`,
+    `committer Анна <anna@example.com> ${time} +0300\n`,
     data("Настроить конвейер"),
+    ...(parent ? [`from ${parent}\n`] : []),
     "deleteall\n",
     ...entries,
     "\n",
@@ -39,8 +48,11 @@ export function createGitClone(folder: string, mainBranch = "main") {
   mkdirSync(folder, { recursive: true });
   run(folder, ["init", "--quiet", `--initial-branch=${mainBranch}`]);
 
-  const write = (ref: string, files: ReadonlyMap<string, string>) =>
-    run(folder, ["fast-import", "--quiet", "--force"], commitStream(ref, files));
+  const write = (ref: string, files: ReadonlyMap<string, string>, place: CommitPlace = {}) =>
+    run(folder, ["fast-import", "--quiet", "--force"], commitStream(ref, files, place));
+
+  const lastCommitOf = (ref: string) =>
+    run(folder, ["for-each-ref", "--format=%(objectname)", ref]) || undefined;
 
   return {
     folder,
@@ -49,6 +61,9 @@ export function createGitClone(folder: string, mainBranch = "main") {
       write(`refs/remotes/origin/${branch}`, files),
     commitToLocal: (branch: string, files: ReadonlyMap<string, string>) =>
       write(`refs/heads/${branch}`, files),
+    /** Записывает коммит поверх последнего. Ветка названа полностью: `refs/heads/main`. */
+    addCommit: (ref: string, files: ReadonlyMap<string, string>, at?: string) =>
+      write(ref, files, { parent: lastCommitOf(ref), at }),
     knowMainBranch: () =>
       run(folder, [
         "symbolic-ref",
@@ -59,6 +74,8 @@ export function createGitClone(folder: string, mainBranch = "main") {
     standOn(branch: string) {
       run(folder, ["checkout", "--quiet", "--force", branch]);
     },
+    /** Убирает ветку целиком. Она названа полностью: `refs/heads/main`. */
+    removeRef: (ref: string) => run(folder, ["update-ref", "-d", ref]),
     commitOf: (branch: string) => run(folder, ["rev-parse", `refs/remotes/origin/${branch}`]),
     /** Правит файлы в рабочей папке клона, но коммита не делает. */
     writeFiles: (files: ReadonlyMap<string, string>) => writeFiles(folder, files),

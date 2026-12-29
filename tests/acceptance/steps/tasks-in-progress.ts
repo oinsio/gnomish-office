@@ -82,6 +82,16 @@ When(
   },
 );
 
+When(
+  "фабрика {value} перестаёт вести задачу {value}",
+  ({ snapshots }, name: string, taskId: string) => {
+    expect(snapshots.tasksOf(name)).toContain(taskId);
+    snapshots.changeSlots(name, (slots) => {
+      slots.tasks = slots.tasks.filter((task) => task.taskId !== taskId);
+    });
+  },
+);
+
 type NamedTask = Pick<TaskInProgress, "taskNumber" | "stage">;
 
 const namedTasks = ({ tasksInProgress }: FactoryDetails["factories"][number]) =>
@@ -98,7 +108,8 @@ Then(
   ({ factoryFacts }, name: string, task: NamedTask, attempt: string) =>
     factoryFacts.expectFact(
       name,
-      ({ tasksInProgress }) => tasksInProgress?.map(({ work: _, ...known }) => known),
+      ({ tasksInProgress }) =>
+        tasksInProgress?.map(({ work: _, taskId: _taskId, ...known }) => known),
       [{ ...task, attempt: Number(attempt) }],
     ),
 );

@@ -4,6 +4,8 @@ import type { TaskObservation } from "./task-observation.ts";
 
 /** Задача, которую фабрика ведёт сейчас. */
 export type TaskInProgress = {
+  /** Идентификатор задачи в трекере, как его называет фабрика. */
+  taskId: string;
   taskNumber: string;
   /** Название этапа, на котором фабрика её ведёт. */
   stage: string;

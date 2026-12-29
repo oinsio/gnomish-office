@@ -1,0 +1,10 @@
+# Заголовок знаками Markdown
+
+Три   пробела подряд и	табуляция.
+<b>Жирный</b> &amp; <a href="https://example.com/page">адрес</a>
+[ссылка](https://example.com/link) и https://example.com/plain
+![картинка](https://example.com/picture.png)
+<img src="missing.png" onerror="window.codeFromTaskBody = true">
+<script>window.codeFromTaskBody = true</script>
+
+- [ ] пункт списка

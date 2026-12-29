@@ -53,6 +53,9 @@ When(
   },
 );
 
+/** Сценарий обещает, что за это время ничего не изменится, поэтому его нужно выждать. */
+When("проходит {seconds}", ({ page }, delay: number) => page.waitForTimeout(delay));
+
 When("человек нажимает «Назад» в браузере", async ({ page }) => {
   await page.goBack();
 });

@@ -6,6 +6,7 @@ import {
   placeChangeSchema,
   refreshAnswerSchema,
 } from "../../observation/contract.ts";
+import type { OpenTask } from "../../observation/documents-contract.ts";
 import { hidingAnswerSchema } from "../../observation/hiding-contract.ts";
 import { intervalAnswerSchema } from "../../observation/pipeline-contract.ts";
 import type { ValueOf } from "../../shared/named-values.ts";
@@ -54,8 +55,12 @@ const send = <Answer>(
 export const sendOpenFactory = (connection: string, factory: Factory | undefined) =>
   send(z.object({}), ApiAddress.openFactory, { connection, factory: factory ?? null });
 
+/** Называет приложению задачу, карточка которой открыта на странице с этим подключением. */
+export const sendOpenTask = (connection: string, task: OpenTask | undefined) =>
+  send(z.object({}), ApiAddress.openTask, { connection, task: task ?? null });
+
 /** Просьбы страницы к приложению. */
-export const requests: Omit<OfficeRequests, "showFactory"> = {
+export const requests: Omit<OfficeRequests, "showFactory" | "showTask"> = {
   addPlace: (path) => send(placeChangeSchema, ApiAddress.searchPlaces, { path }),
   removePlace: (path) =>
     send(placeChangeSchema, ApiAddress.searchPlaces, { path }, HttpMethod.delete),
