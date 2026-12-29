@@ -1,5 +1,5 @@
 // Улица для посетителя: какой высоты земля у него под ногами и что мешает пройти за стенами цеха, от крыльца до деревни и озера.
-import {GROUND} from './outside.js';import {PORCH} from './room.js';
+import {mix} from './soft.js';import {GROUND} from './outside.js';import {PORCH} from './room.js';
 /** Радиус посетителя. */
 export const BODY=.3;
 /** Клетка, по которой ищут препятствия рядом. */
@@ -10,9 +10,9 @@ const LIMIT=160;
 const STEEP=1.1;
 /** Уровень озера в пейзаже и насколько глубоко посетитель в него заходит: по колено. */
 const WATER=-.5,WADE=.45;
-/** Как далеко забрасывают удочку: сначала пробуют самое удобное расстояние. И какая глубина нужна рыбе. */
-const CASTS=[6,7,5,8,4],DEEP=.5;
-const {hypot,floor,max,sin,cos}=Math;
+/** Заброс удочки. near и far: на каком расстоянии от посетителя может упасть поплавок, handy: ближе он сам не бросает, past: насколько дальше края глубины он целится, deep: какая глубина нужна рыбе, step: через сколько метров проверяют дорогу до воды. */
+const CAST={near:4,handy:6,far:30,past:2.5,deep:.5,step:.75};
+const {hypot,floor,max,min,abs,sin,cos}=Math;
 export class Country{
  constructor(out,{W,door}){this.out=out;const wall=-W/2-.3,{steps,rise,side,flare,rail}=PORCH;
   /** Крыльцо: ступени и перила по бокам. */
@@ -26,9 +26,17 @@ export class Country{
   // Дальний пейзаж повёрнут на пол-оборота и растянут, а двор и сурки нет.
   shown.solids.forEach(({x,z,r,low,top})=>put({x:-x*k,z:-z*k,r:r*k,low:low*k,top:top*k}));around.solids.forEach(put);if(marmots.g.visible)marmots.solids.forEach(put);return this.map}
  touch(x,z){return [...(this.cells.get(`${floor(x/CELL)} ${floor(z/CELL)}`)??[]).filter(o=>hypot(o.x-x,o.z-z)<o.r),...this.porch.filter(o=>hypot(max(0,o.x0-x,x-o.x1),max(0,o.z0-z,z-o.z1))<BODY)]}
- /** Место на воде, куда посетитель забросит удочку, если смотрит в эту сторону. */
- pool(x,z,yaw){const y=GROUND+WATER*this.out.stretch;for(const far of CASTS){const at={x:x+sin(yaw)*far,y,z:z+cos(yaw)*far};if(this.height(at.x,at.z)<y-DEEP)return at}return null}
+ /** Высота воды в озере. */
+ get level(){return GROUND+WATER*this.out.stretch}
+ /** Достаточно ли здесь глубоко для рыбы. */
+ deep(x,z){return this.height(x,z)<this.level-CAST.deep}
+ /** На какие расстояния поплавок долетит в эту сторону: там глубоко, а леску по дороге не задевают ни земля, ни деревья. eye: посетитель и высота его глаз. */
+ casts({x,y,z},yaw){const water=this.level,road=[],out=[];for(let far=1;far<=CAST.far;far+=CAST.step){const ax=x+sin(yaw)*far,az=z+cos(yaw)*far,line=d=>mix(y,water,d/far);
+   if(far>=CAST.near&&this.deep(ax,az)&&!road.some(({d,land,posts})=>land>line(d)||posts.some(q=>line(d)>q.low&&line(d)<q.top)))out.push(far);
+   road.push({d:far,land:this.height(ax,az),posts:this.touch(ax,az)})}return out}
+ /** Место на воде, куда посетитель забросит удочку. wish: на какое расстояние он показал; без просьбы поплавок летит чуть дальше края глубины. */
+ pool(eye,yaw,wish){const casts=this.casts(eye,yaw);if(!casts.length)return null;const aim=min(CAST.far,wish??max(CAST.handy,casts[0]+CAST.past)),best=casts.reduce((a,b)=>abs(b-aim)<abs(a-aim)?b:a),far=abs(best-aim)<CAST.step?aim:best;return {x:eye.x+sin(yaw)*far,y:this.level,z:eye.z+cos(yaw)*far,far}}
  /** Не пускает ли сама земля: глубокая вода, крутой подъём или край мира. Вниз по склону можно идти всегда. */
- shut(x,z,y){const k=this.out.stretch,h=this.height(x,z),d=.4;if(hypot(x,z)>LIMIT*k||h<GROUND+WATER*k-WADE)return true;
+ shut(x,z,y){const k=this.out.stretch,h=this.height(x,z),d=.4;if(hypot(x,z)>LIMIT*k||h<this.level-WADE)return true;
   return h>y+.01&&hypot(this.height(x+d,z)-this.height(x-d,z),this.height(x,z+d)-this.height(x,z-d))>2*d*STEEP}
 }

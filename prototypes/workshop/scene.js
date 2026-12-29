@@ -145,7 +145,9 @@ export class Scene{
   const m=this.marked&&this.parcels[this.marked];this.mark.visible=!!m;const tip=this.signs[this.marked]?.userData.tip;if(m){this.mark.position.copy(tip??m.position);this.mark.position.y+=(tip?.35:.95)+Math.sin(performance.now()/250)*.08}
   this.face();this.turnNames();this.r.render(this.s,this.cam)}
  screen(x,y,z){const v=new THREE.Vector3(x,y,z).project(this.cam);return [(v.x+1)/2*this.el.clientWidth,(1-v.y)/2*this.el.clientHeight,v.z<1]}
- pick(e){const b=this.r.domElement.getBoundingClientRect(),c=new THREE.Raycaster();c.setFromCamera(new THREE.Vector2((e.clientX-b.x)/b.width*2-1,1-(e.clientY-b.y)/b.height*2),this.cam);
+ /** Куда смотрит курсор: луч из глаз в глубину сцены. */
+ toward(e){const b=this.r.domElement.getBoundingClientRect(),c=new THREE.Raycaster();c.setFromCamera(new THREE.Vector2((e.clientX-b.x)/b.width*2-1,1-(e.clientY-b.y)/b.height*2),this.cam);return c}
+ pick(e){const c=this.toward(e);
   const hits=[],ray=c.ray,near=(pos,r,o)=>{const q=ray.distanceToPoint(pos);if(q<r)hits.push({...o,far:pos.distanceTo(this.cam.position)-(o.task?.6:0)})};
   for(const n in this.parcels){const q=this.parcels[n].position.clone();q.y+=.25;near(q,.42,{task:+n})}for(const n in this.signs)near(this.signs[n].position,.42,{task:+n});for(const id in this.actors){const q=this.actors[id].root.position.clone();q.y+=/cat/.test(id)?.35:.9;near(q,/cat/.test(id)?.4:.6,{person:id})}
   for(const q of this.L.safes)near(new THREE.Vector3(q.x,1.2,q.z),.95,{safe:q.role});

@@ -80,9 +80,11 @@ try{
  const lead=e=>{if(!walking())return;walk.mouse(e.buttons);if(walk.pushed)down=null;if(walk.pushed||e.type==='pointerdown'&&(e.button||e.currentTarget===cv))cv.setPointerCapture(e.pointerId)};
  for(const el of [cv,$('tags')]){el.addEventListener('pointerdown',e=>{down=e.button?null:[e.clientX,e.clientY];if(document.activeElement!==cv)cv.focus({preventScroll:true});lead(e)});el.addEventListener('pointermove',lead);
   el.addEventListener('mousedown',e=>{if(e.button!==1||!walking())return;e.preventDefault();if(roams())walk.wheel()})}
+ // Щелчок по поплавку или по улову значит то же, что клавиша F. Двойной щелчок по воде забрасывает удочку.
+ const hooks=e=>walking()&&sc.out.fishing.under(e,(x,y,z)=>sc.screen(x,y,z));cv.addEventListener('dblclick',e=>{if(walking()&&!e.button&&roams())sc.out.fishing.toss(sc.toward(e).ray,walk,sc.ground().country)});
  cv.addEventListener('lostpointercapture',()=>walk.mouse(0));
- cv.addEventListener('pointermove',e=>{if(walking()&&e.buttons&3)walk.turn(e.movementX,e.movementY);else if(!e.buttons){hover=sc.pick(e);cv.style.cursor=hover?'pointer':''}});
- cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;const k=sc.pick(e);if(k?.board)showBoard();else if(k?.safe)showSafe(k.safe);else if(k?.task)showTask(byNum(k.task));else if(k)showPerson(k.person);else close()});
+ cv.addEventListener('pointermove',e=>{if(walking()&&e.buttons&3)walk.turn(e.movementX,e.movementY);else if(!e.buttons){hover=sc.pick(e);cv.style.cursor=hover||hooks(e)?'pointer':''}});
+ cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;if(hooks(e))return sc.out.fishing.act();const k=sc.pick(e);if(k?.board)showBoard();else if(k?.safe)showSafe(k.safe);else if(k?.task)showTask(byNum(k.task));else if(k)showPerson(k.person);else close()});
  const sk=$('stick'),mv=e=>{const b=sk.getBoundingClientRect(),x=(e.clientX-b.x)/b.width*2-1,y=1-(e.clientY-b.y)/b.height*2,m=Math.max(1,Math.hypot(x,y));walk.stick=[x/m,y/m];sk.firstElementChild.style.transform=`translate(${x/m*34}px,${-y/m*34}px)`};sk.onpointerdown=e=>{sk.setPointerCapture(e.pointerId);mv(e)};sk.onpointermove=e=>e.buttons&&mv(e);sk.onpointerup=sk.onpointercancel=()=>{walk.stick=[0,0];sk.firstElementChild.style.transform=''};
  const at=(e,x,y,z)=>{const [a,b,ok]=sc.screen(x,y,z);e.style.transform=`translate(${a|0}px,${b|0}px) translate(-50%,-100%)`;e.hidden=!ok||a<-80||b<-20||a>innerWidth+80||b>innerHeight+60};
  /** Издалека виден только номер задачи. Вблизи, под мышью и при важных событиях видно, что происходит. */

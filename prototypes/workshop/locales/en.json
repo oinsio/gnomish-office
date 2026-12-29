@@ -48,7 +48,7 @@
     "follow": "Follow"
   },
   "walk": {
-    "hint": "Forward and back: W and S. Turn: A and D. Sidestep: Q and E. Jump: Space. Faster: Shift\nLook around: drag with the right mouse button. Walk forward: hold both buttons. Keep walking: press the wheel\nGo out through the door to visit the village and fish in the lake",
+    "hint": "Forward and back: W and S. Turn: A and D. Sidestep: Q and E. Jump: Space. Faster: Shift\nLook around: drag with the right mouse button. Walk forward: hold both buttons. Keep walking: press the wheel\nGo out through the door to visit the village and the lake. To fish, double-click the water",
     "stand": "Stand up",
     "task": "View task {{n}}",
     "answer": "Look: {{name}} is waiting for you",
@@ -60,13 +60,14 @@
   },
   "fishing": {
     "cast": "Cast the line",
-    "wait": "Waiting for a bite. When the float goes under, strike at once",
+    "wait": "Waiting for a bite. When the float goes under, press it at once",
     "reel": "Reel in",
-    "bite": "A bite! Strike now",
+    "bite": "A bite! Press the float",
     "hook": "Strike",
     "pull": "Got it! Pulling it in",
     "lost": "It got away. Waiting for the next one",
-    "caught": "{{fish}}, {{kg}} kg. Caught: {{n}}",
+    "far": "The water is too far from here. Come closer",
+    "caught": "{{fish}}, {{kg}} kg. Caught: {{n}}. Press the fish to let it go",
     "release": "Let it go",
     "gear": "A gear from the bottom of the lake. The gnomes can use it",
     "take": "Take it",

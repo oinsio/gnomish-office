@@ -15,6 +15,12 @@ const LUCK=.1;
 const LEASH=.4,GLANCE=.25;
 /** Сразу после заброса и после сорвавшейся рыбы удочку не смотать, чтобы поздняя подсечка не закончила рыбалку. */
 const HUSH=1;
+/** Как далеко должен улететь поплавок, чтобы заброс и рыба стали лететь дольше обычного, и насколько дольше на каждый метр. Вторая пара: на сколько выше они летят. */
+const CLOSE=6,SLOWER=.03,HIGHER=.1;
+/** Дальше этого поплавок, круги и брызги растут вместе с расстоянием, иначе с высокого берега их не разглядеть. */
+const CLEAR=9;
+/** Насколько мимо поплавка и рыбы можно щёлкнуть, в точках экрана: мышкой и пальцем. Поплавок под водой видно хуже, поэтому во время поклёвки место шире. */
+const MISS={mouse:14,touch:28},WIDER=2.2;
 /** Удочка в руке: где рукоять и куда смотрит кончик, если считать от глаз, и из скольких колен она сложена. */
 const GRIP=new THREE.Vector3(.36,-.4,-.62),AIM=new THREE.Vector3(-.16,.62,-2.1).normalize(),JOINTS=12,REACH=2.35;
 /** Где висит пойманная рыба, если считать от кончика удочки: на леске и чуть ближе к посетителю. */
@@ -39,33 +45,46 @@ export class Fishing{
   this.drops=Array.from({length:18},()=>solid(tinted(new THREE.OctahedronGeometry(.035),'#dff1fb')));this.drops.forEach(o=>o.visible=false);
   this.tackle=new THREE.Group();this.tackle.add(this.rod,this.bob,this.line);this.tackle.visible=false;this.g.add(this.tackle,this.shade,...this.waves,...this.drops)}
  get busy(){return this.phase!=='idle'}
+ /** Во сколько раз крупнее показать то, что лежит на воде. */
+ get big(){return max(1,this.spot.far/CLEAR)}
+ /** Сколько секунд длится шаг: издалека поплавок и рыба летят дольше. */
+ last(phase){return LAST[phase]+(phase==='bite'?0:SLOWER*max(0,this.spot.far-CLOSE))}
  go(phase){this.phase=phase;this.t=0}
  stop(){if(!this.busy)return;this.go('idle');this.tackle.visible=false;this.shade.material.uniforms.alpha.value=0;this.drop();this.note=null}
  drop(){if(this.fish)this.g.remove(this.fish);this.fish=null}
  /** Что сделает клавиша действия прямо сейчас. Ответа нет, если до воды не добросить. */
  get offer(){const text={idle:this.pool&&'cast',wait:this.t>HUSH&&'reel',bite:'hook',show:this.gear?'take':'release'}[this.phase];return text?'fishing.'+text:null}
- act(){const deed=this.offer?.split('.')[1];if(deed==='cast'){this.spot=this.pool;this.stand=null;this.tackle.visible=true;this.note=['fishing.wait'];this.go('cast')}else if(deed==='hook')this.hook();else if(deed==='release'){this.note=null;this.go('release')}else if(deed)this.stop()}
+ act(){const deed=this.offer?.split('.')[1];if(deed==='cast')this.cast(this.pool);else if(deed==='hook')this.hook();else if(deed==='release'){this.note=null;this.go('release')}else if(deed)this.stop()}
+ cast(spot){this.spot=spot;this.stand=null;this.tackle.visible=true;this.note=['fishing.wait'];this.go('cast')}
+ /** Двойной щелчок забрасывает удочку туда, куда показали. Пока рыба не клюёт, так же её перебрасывают в другое место. ray: луч из глаз посетителя через курсор. */
+ toss({origin,direction:d},walk,country){if(this.busy&&!(this.phase==='wait'&&this.t>HUSH)||!this.steady(walk))return;
+  const flat=hypot(d.x,d.z),wish=d.y<0?(country.level-origin.y)/d.y*flat:undefined,yaw=atan2(d.x,d.z),spot=country.pool(origin,yaw,wish);if(spot)return this.cast(spot);
+  const x=origin.x+sin(yaw)*wish,z=origin.z+cos(yaw)*wish;if(!this.busy&&wish&&!walk.apart(x,z)&&country.deep(x,z)){this.note=['fishing.far'];this.t=0}}
+ steady(walk){return !walk.seat&&walk.firm}
+ /** Показывает ли курсор на поплавок или на улов. screen переводит место в цехе в точки экрана. */
+ under(e,screen){const o={wait:this.bob,bite:this.bob,show:this.fish}[this.phase];if(!o)return false;const {min:a,max:b}=new THREE.Box3().setFromObject(o),at=[a.x,b.x].flatMap(x=>[a.y,b.y].flatMap(y=>[a.z,b.z].map(z=>screen(x,y,z)))),miss=MISS[e.pointerType==='touch'?'touch':'mouse']*(this.phase==='bite'?WIDER:1);
+  return [e.clientX,e.clientY].every((c,i)=>{const all=at.map(q=>q[i]);return c>min(...all)-miss&&c<max(...all)+miss})}
  /** Кто клюнет, известно заранее, чтобы тень в воде была нужного размера. */
  lure(){this.gear=random()<LUCK;this.kind=this.gear?'gear':this.kinds[Math.floor(random()*this.kinds.length)];if(!this.gear){const [a,b]=FISH[this.kind].kg;this.kg=mix(a,b,random()**1.8)}this.long=this.gear?.34:long(this.kg);this.delay=mix(...PATIENCE,random());this.nods=[random()*.35+.15,random()*.25+.6].map(k=>k*this.delay);this.from=random()*2*PI;this.go('wait')}
  hook(){this.fish=this.models[this.kind]??=model(this.kind,this.paint);this.fish.scale.setScalar(this.long);this.fish.traverse(o=>o.frustumCulled=false);this.g.add(this.fish);this.splash(1);this.note=['fishing.pull'];this.go('pull')}
- wave(size,at=this.spot){const o=this.waves[this.next++%this.waves.length];o.position.set(at.x,at.y+.012,at.z);o.userData={t:0,size};}
- splash(k){this.wave(1.1*k);this.wave(.6*k);if(this.calm)return;for(const o of this.drops){const a=random()*2*PI,v=random()*1.1*k;o.visible=true;o.position.set(this.spot.x,this.spot.y,this.spot.z);o.userData={x:cos(a)*v,y:mix(1.4,3.4,random())*k,z:sin(a)*v}}}
+ wave(size){const {x,y,z}=this.spot,o=this.waves[this.next++%this.waves.length];o.position.set(x,y+.012,z);o.userData={t:0,size:size*this.big}}
+ splash(k){this.wave(1.1*k);this.wave(.6*k);if(this.calm)return;const high=k*Math.sqrt(this.big);for(const o of this.drops){const a=random()*2*PI,v=random()*1.1*high;o.scale.setScalar(this.big);o.visible=true;o.position.set(this.spot.x,this.spot.y,this.spot.z);o.userData={x:cos(a)*v,y:mix(1.4,3.4,random())*high,z:sin(a)*v}}}
  /** walk: посетитель, country: земля вокруг цеха. */
  update(dt,walk,country){
-  for(const o of this.waves){const q=o.userData;if(q.size===undefined)continue;q.t+=dt/1.6;o.scale.setScalar(q.size*mix(.12,1,1-(1-min(1,q.t))**2));o.material.uniforms.alpha.value=.55*max(0,1-q.t)}
+  for(const o of this.waves){const q=o.userData;if(q.size===undefined)continue;q.t+=dt/1.6;o.scale.setScalar(q.size*mix(.12,1,1-(1-min(1,q.t))**2));o.material.uniforms.alpha.value=.75*max(0,1-q.t)}
   for(const o of this.drops)if(o.visible){const v=o.userData;v.y-=9*dt;o.position.x+=v.x*dt;o.position.y+=v.y*dt;o.position.z+=v.z*dt;if(o.position.y<this.spot.y)o.visible=false}
-  if(!this.busy){this.pool=walk.seat||!walk.firm?null:country.pool(walk.x,walk.z,walk.yaw);return}
+  if(!this.busy){this.pool=this.steady(walk)?country.pool({x:walk.x,y:walk.y+walk.eye,z:walk.z},walk.yaw):null;if(this.note&&(this.t+=dt)>SAD)this.note=null;return}
   this.stand??={x:walk.x,z:walk.z};const dx=this.spot.x-walk.x,dz=this.spot.z-walk.z,away=!this.fish&&(dx*sin(walk.yaw)+dz*cos(walk.yaw))/hypot(dx,dz)<GLANCE,gone=away||hypot(walk.x-this.stand.x,walk.z-this.stand.z)>LEASH;if(gone&&this.phase==='show')this.act();if(gone&&this.phase!=='release')return this.stop();
   const was=this.t,t=this.t+=dt,past=k=>was<k&&t>=k,{phase}=this;
-  if(phase==='cast'&&t>=LAST.cast){this.wave(.8);this.wave(.4);this.lure()}
+  if(phase==='cast'&&t>=this.last(phase)){this.wave(.8);this.wave(.4);this.lure()}
   else if(phase==='wait'){if(this.nods.some(past))this.wave(.35);if(past(SAD))this.note=['fishing.wait'];if(t>=this.delay){this.note=['fishing.bite'];this.wave(.7);this.go('bite')}}
   else if(phase==='bite'){if([.5,1,1.5,2].some(past))this.wave(.6);if(t>=LAST.bite){this.note=['fishing.lost'];this.lure()}}
-  else if(phase==='pull'&&t>=LAST.pull){if(!this.gear)this.count++;this.note=this.gear?['fishing.gear']:['fishing.caught',{fish:['fishing.'+this.kind],kg:this.kg,n:this.count}];this.go('show')}
-  else if(phase==='release'&&t>=LAST.release){this.splash(.8);this.stop()}
+  else if(phase==='pull'&&t>=this.last(phase)){if(!this.gear)this.count++;this.note=this.gear?['fishing.gear']:['fishing.caught',{fish:['fishing.'+this.kind],kg:this.kg,n:this.count}];this.go('show')}
+  else if(phase==='release'&&t>=this.last(phase)){this.splash(.8);this.stop()}
  }
  /** Ставит всё на места, когда уже известно, где глаза посетителя. */
  pose(cam){
-  if(!this.busy)return;const {phase,t,spot}=this,eye=cam.position,turn=cam.quaternion,world=v=>v.clone().applyQuaternion(turn).add(eye),shake=this.calm?0:1,pulling=phase==='pull'?smooth(0,.12,t)*(1-.6*smooth(.4,LAST.pull,t)):0,shown=phase==='show'?1:phase==='pull'?smooth(.35,LAST.pull,t):phase==='release'?1-smooth(0,.3,t):0;
+  if(!this.busy)return;const {phase,t,spot,big}=this,last=this.last(phase),arc=HIGHER*max(0,spot.far-CLOSE),eye=cam.position,turn=cam.quaternion,world=v=>v.clone().applyQuaternion(turn).add(eye),shake=this.calm?0:1,pulling=phase==='pull'?smooth(0,.12,t)*(1-.6*smooth(.4,last,t)):0,shown=phase==='show'?1:phase==='pull'?smooth(.35,last,t):phase==='release'?1-smooth(0,.3,t):0;
   // Замах: удочка уходит назад, резко идёт вперёд и успокаивается. С рыбой она поднята.
   const swing=phase==='cast'?(t<FLY?1.25*smooth(0,.36,t)*(1-.75*smooth(.36,FLY,t)):.31*(1-smooth(FLY,FLY+.14,t))-.3*sin(PI*min(1,(t-FLY)/.5))):.8*shown+.55*pulling,heavy=this.gear?.25:min(1,(this.kg??0)/2.5);
   const bend=phase==='cast'?.25*sin(min(1,t/FLY)*PI):phase==='bite'?.45+.12*shake*sin(t*31):phase==='pull'?mix(1.5,.5+.5*heavy,shown):phase==='show'?.45+.5*heavy+.03*shake*sin(t*2.3):phase==='release'?.45*shown:.06;
@@ -73,13 +92,13 @@ export class Fishing{
   const tip=world(at);if(phase==='pull')this.reel.rotation.z=-t*14;
   // Рыба вылетает из воды и повисает перед глазами боком, а отпущенная летит обратно.
   const level=atan2(-new THREE.Vector3(0,0,-1).applyQuaternion(turn).x,-new THREE.Vector3(0,0,-1).applyQuaternion(turn).z),held=HANG.clone().applyAxisAngle(UP,level).add(tip),water=new THREE.Vector3(spot.x,spot.y,spot.z);let mouth=held;
-  if(this.fish){const back=phase==='release',k=back?smooth(0,1,t/LAST.release)**1.4:phase==='pull'?smooth(.1,LAST.pull,t):1;mouth=back?lerp(held,water,k,.7):lerp(water,held,k,.9);const flap=this.calm?0:phase==='show'?.35+.65*max(0,sin(t*.9))**8:1;this.fish.position.copy(mouth);this.fish.rotation.set(-PI/2+(back?PI*.8*k:0),0,0);this.fish.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP,level+PI/2+.35*sin(t*.8)*shake+.12*flap*sin(t*17)));const {tail}=this.fish.userData;if(tail)tail.rotation.y=.5*flap*sin(t*17)}
+  if(this.fish){const back=phase==='release',k=back?smooth(0,1,t/last)**1.4:phase==='pull'?smooth(.1,last,t):1;mouth=back?lerp(held,water,k,.7+arc):lerp(water,held,k,.9+arc);const flap=this.calm?0:phase==='show'?.35+.65*max(0,sin(t*.9))**8:1;this.fish.position.copy(mouth);this.fish.rotation.set(-PI/2+(back?PI*.8*k:0),0,0);this.fish.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP,level+PI/2+.35*sin(t*.8)*shake+.12*flap*sin(t*17)));const {tail}=this.fish.userData;if(tail)tail.rotation.y=.5*flap*sin(t*17)}
   // Поплавок.
   const nod=phase==='wait'?this.nods.reduce((a,k)=>max(a,smooth(k-.12,k,t)*(1-smooth(k,k+.35,t))),0):0,start=tip.clone().add(new THREE.Vector3(0,-.4,0)),bob=this.bob;
-  if(phase==='cast')bob.position.copy(t<FLY?start:lerp(start,water,(t-FLY)/(LAST.cast-FLY),1.3));else if(phase==='wait'||phase==='bite'){const down=phase==='bite'?-.13-.09*smooth(0,.2,t)+.05*shake*sin(t*13):-.07*nod+.012*shake*sin(t*2.1);bob.position.copy(water);bob.position.y+=down;if(phase==='bite'){bob.position.x+=.16*sin(t*3.1)*shake;bob.position.z+=.16*sin(t*2.3)*shake}}else bob.position.lerpVectors(mouth,tip,.4);
-  bob.visible=phase!=='release';bob.rotation.set(phase==='wait'?.12*shake*sin(t*1.7):phase==='bite'?.5:0,0,phase==='wait'?.1*shake*sin(t*1.3+1):0);
+  if(phase==='cast')bob.position.copy(t<FLY?start:lerp(start,water,(t-FLY)/(last-FLY),1.3+arc));else if(phase==='wait'||phase==='bite'){const down=phase==='bite'?-.13-.09*smooth(0,.2,t)+.05*shake*sin(t*13):-.07*nod+.012*shake*sin(t*2.1);bob.position.copy(water);bob.position.y+=down*big;if(phase==='bite'){bob.position.x+=.16*big*sin(t*3.1)*shake;bob.position.z+=.16*big*sin(t*2.3)*shake}}else bob.position.lerpVectors(mouth,tip,.4);
+  const grown=max(1,bob.position.distanceTo(eye)/CLEAR);bob.scale.setScalar(grown);bob.visible=phase!=='release';bob.rotation.set(phase==='wait'?.12*shake*sin(t*1.7):phase==='bite'?.5:0,0,phase==='wait'?.1*shake*sin(t*1.3+1):0);
   // Леска провисает, пока никто не тянет.
-  const end=phase==='release'?start:this.fish?mouth:bob.position.clone().add(new THREE.Vector3(0,.12,0)),slack=phase==='wait'?.22:phase==='cast'?.3*smooth(FLY,LAST.cast,t):0,p=this.line.geometry.attributes.position;for(let i=0;i<p.count;i++){const k=i/(p.count-1),q=lerp(tip,end,k,-slack);p.setXYZ(i,q.x,max(q.y,spot.y+.01),q.z)}p.needsUpdate=true;
+  const end=phase==='release'?start:this.fish?mouth:bob.position.clone().add(new THREE.Vector3(0,.12*grown,0)),slack=phase==='wait'?.22:phase==='cast'?.3*smooth(FLY,last,t):0,p=this.line.geometry.attributes.position;for(let i=0;i<p.count;i++){const k=i/(p.count-1),q=lerp(tip,end,k,-slack);p.setXYZ(i,q.x,max(q.y,spot.y+.01),q.z)}p.needsUpdate=true;
   // Тень рыбы подплывает к поплавку перед самой поклёвкой.
   const left=phase==='wait'?this.delay-t:phase==='bite'?0:1e3,seen=this.gear?0:.42*smooth(COMES,COMES*.6,left),far=.35*this.long+2.4*smooth(0,COMES,left),a=this.from+.7*smooth(0,COMES,left);this.shade.material.uniforms.alpha.value=seen;this.shade.position.set(spot.x+sin(a)*far,spot.y+.008,spot.z+cos(a)*far);this.shade.rotation.y=a+PI+.12*sin(t*9)*shake;this.shade.scale.setScalar(this.long??1)}
 }
