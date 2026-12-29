@@ -3,7 +3,11 @@ import { text } from "node:stream/consumers";
 import { z } from "zod";
 import { factorySchema, hiddenRecordSchema } from "../observation/contract.ts";
 import { openTaskSchema } from "../observation/documents-contract.ts";
-import { lawFileWishSchema, openStageSchema } from "../observation/law-contract.ts";
+import {
+  lawFileWishSchema,
+  lawStageWishSchema,
+  openStageSchema,
+} from "../observation/law-contract.ts";
 import type { Observation, OpenPage } from "../observation/observation.ts";
 import { streamEvents } from "./connection/event-stream.ts";
 import type { PageConnections } from "./connection/page-connections.ts";
@@ -117,9 +121,17 @@ const answers: Record<string, RequestHandler> = {
     openStageWishSchema,
     noteOpened((page, { stage }) => page.showStage(stage ?? undefined)),
   ),
+  [`${HttpMethod.post} ${ApiAddress.openLawSwitch}`]: answerWish(
+    openFactoryWishSchema,
+    noteOpened((page, { factory }) => page.showLawSwitch(factory ?? undefined)),
+  ),
   [`${HttpMethod.post} ${ApiAddress.lawFile}`]: answerWish(
     lawFileWishSchema,
     ({ observation }, wish) => observation.readLawFile(wish),
+  ),
+  [`${HttpMethod.post} ${ApiAddress.lawStage}`]: answerWish(
+    lawStageWishSchema,
+    ({ observation }, wish) => observation.readLawStage(wish),
   ),
   [`${HttpMethod.post} ${ApiAddress.factoryClone}`]: answerWish(
     cloneWishSchema,

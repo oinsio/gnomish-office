@@ -79,7 +79,21 @@ export function createSizeReading(ask: (input: string) => Promise<GitAnswer | Gi
     );
   }
 
-  return { readSizes };
+  /** Номера объектов по именам. Имени, по которому в хранилище ничего нет, нет и в ответе. */
+  async function findIds(names: readonly string[]): Promise<Map<string, string> | GitTrouble> {
+    const answer = await ask(names.map((name) => `${name}\n`).join(""));
+    if (isTrouble(answer)) return answer;
+    const headers = answer.output.split("\n").slice(0, -1);
+    if (answer.code !== 0 || headers.length !== names.length) return describeRefusal(answer);
+    return new Map(
+      names.flatMap((name, place) => {
+        const [, id] = objectHeader.exec(headers[place] ?? "") ?? [];
+        return id ? [[name, id] as const] : [];
+      }),
+    );
+  }
+
+  return { readSizes, findIds };
 }
 
 /** Читает объекты хранилища. Их имена функция `ask` передаёт на вход Git, по одному в строке. */

@@ -343,7 +343,26 @@
       "unknown": "unknown kind, {{word}}"
     },
     "check": "{{number}}. {{keeper}}: {{name}}",
-    "namelessCheck": "{{number}}. {{keeper}}"
+    "namelessCheck": "{{number}}. {{keeper}}",
+    "lawSwitch": {
+      "label": "Law",
+      "forNewTasks": "For new tasks",
+      "forNewTasksWithTasks": "For new tasks. Tasks that follow it: {{tasks}}",
+      "tasks": "Tasks: {{tasks}}",
+      "reading": "Finding out the laws of the tasks",
+      "sameStage": "This stage is written the same way as in the law for new tasks",
+      "noStage": "This law has no stage {{stage}}",
+      "waiting": "Task {{task}} is waiting for a person. When it returns to work, the factory will read the law again",
+      "unknown": "Could not find out the law of task {{task}}: {{reason}}",
+      "reason": {
+        "documentsUnread": "the task documents were not read",
+        "baseNotNamed": "the task document does not name the base",
+        "baseIsTag": "the base of the task is a tag",
+        "historyTooShort": "the clone history is shorter than needed"
+      },
+      "commitMissing": "Commit {{commit}} is not in the factory clone",
+      "unread": "Could not read the law from commit {{commit}}"
+    }
   },
   "taskCard": {
     "openInTracker": "Open in tracker",

@@ -19,7 +19,9 @@ export const ApiAddress = {
   openFactory: `${apiRoot}open-factory`,
   openTask: `${apiRoot}open-task`,
   openStage: `${apiRoot}open-stage`,
+  openLawSwitch: `${apiRoot}open-law-switch`,
   lawFile: `${apiRoot}law-file`,
+  lawStage: `${apiRoot}law-stage`,
   factoryClone: `${apiRoot}factory-clone`,
   factoryExecutable: `${apiRoot}factory-executable`,
   hidden: `${apiRoot}hidden`,
@@ -40,6 +42,7 @@ export const StreamEvent = {
   pipelines: "pipelines",
   documents: "documents",
   laws: "laws",
+  taskLaws: "taskLaws",
   /** Номер подключения. Называя его, страница сообщает, что на ней открыто. */
   connected: "connected",
   alive: "alive",

@@ -21,3 +21,26 @@
 .stage-window-new-law p {
   margin: 0;
 }
+
+.law-switch {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 4px;
+}
+
+.law-switch label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+}
+
+.law-switch-commit {
+  opacity: 0.8;
+}
+
+.law-switch-note,
+.law-switch-instead {
+  grid-column: 1 / -1;
+  margin: 0;
+}

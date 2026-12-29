@@ -351,7 +351,26 @@
       "unknown": "вид неизвестен, {{word}}"
     },
     "check": "{{number}}. {{keeper}}: {{name}}",
-    "namelessCheck": "{{number}}. {{keeper}}"
+    "namelessCheck": "{{number}}. {{keeper}}",
+    "lawSwitch": {
+      "label": "Закон",
+      "forNewTasks": "Для новых задач",
+      "forNewTasksWithTasks": "Для новых задач. По нему идут задачи: {{tasks}}",
+      "tasks": "Задачи: {{tasks}}",
+      "reading": "Узнаём законы задач",
+      "sameStage": "Этот этап записан так же, как в законе для новых задач",
+      "noStage": "В этом законе этапа {{stage}} нет",
+      "waiting": "Задача {{task}} ждёт человека. Когда она вернётся в работу, фабрика прочитает закон заново",
+      "unknown": "Закон задачи {{task}} узнать не удалось: {{reason}}",
+      "reason": {
+        "documentsUnread": "документы задачи не прочитаны",
+        "baseNotNamed": "в документе задачи не названа база",
+        "baseIsTag": "базой задачи служит тег",
+        "historyTooShort": "история клона короче, чем нужно"
+      },
+      "commitMissing": "Коммита {{commit}} нет в клоне фабрики",
+      "unread": "Закон из коммита {{commit}} прочитать не удалось"
+    }
   },
   "taskCard": {
     "openInTracker": "Открыть в трекере",

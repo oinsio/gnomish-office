@@ -1,6 +1,7 @@
 import type { AwaitingTasks, FactoryDetails, FactoryList } from "../../src/observation/contract.ts";
 import type { TaskDocuments } from "../../src/observation/documents-contract.ts";
 import type { Pipelines } from "../../src/observation/pipeline-contract.ts";
+import type { TaskLaws } from "../../src/observation/task-law-contract.ts";
 
 const betweenMessages = "\n\n";
 
@@ -10,6 +11,7 @@ type LastMessages = {
   awaiting?: AwaitingTasks;
   pipelines?: Pipelines;
   documents?: TaskDocuments;
+  taskLaws?: TaskLaws;
   connected?: { connection: string };
 };
 
@@ -44,6 +46,7 @@ export async function readEvents(address: string) {
     awaiting: () => last.awaiting,
     pipelines: () => last.pipelines,
     documents: () => last.documents,
+    taskLaws: () => last.taskLaws,
     connection: () => last.connected?.connection,
     projects: () => last.list?.factories.map(({ project }) => project),
     homes: () => last.list?.searchPlaces.map(({ home }) => home),

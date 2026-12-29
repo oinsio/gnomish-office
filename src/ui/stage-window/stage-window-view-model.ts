@@ -3,6 +3,7 @@ import type { Clock } from "../../shared/clock.ts";
 import { describeCommit, useWording } from "../wording.ts";
 import { labelStation } from "../workshop/station-label.ts";
 import { isEverythingUnfolded } from "./folding.ts";
+import { describeLawSwitchModel, type LawSwitchModel } from "./law-switch-view-model.ts";
 import { describeLawText } from "./law-text-view-model.ts";
 import { describeOpenedFile, type OpenedFileModel } from "./opened-file-view-model.ts";
 import { describeSections, type Fold, listFolds } from "./stage-sections-view-model.ts";
@@ -16,7 +17,9 @@ export type StageWindowModel = {
   /** Как окно называет программа чтения с экрана. */
   label: string;
   close: WindowButton;
-  law: { title: string; commit: string };
+  /** Одна строка о законе. Её нет, когда вместо неё стоит переключатель. */
+  law: { title: string; commit: string } | undefined;
+  lawSwitch: LawSwitchModel;
   /** Слова о новом коммите. Кнопки нет, если показать новый закон нельзя. */
   newLaw: { text: string; missing: string | undefined; show: WindowButton | undefined } | undefined;
   /** Файл, открытый по ссылке. Пока он открыт, разделов не видно. */
@@ -53,12 +56,17 @@ export function useStageWindowModel(settings: StageWindowSettings): StageWindowM
   const sections = stage ? describeSections(stage, { t, describeText }) : [];
   const folds = listFolds(sections);
   const title = labelStation(chosen.stage, window.place);
+  const lawSwitch = describeLawSwitchModel(window, chosen.stage, wording);
+  const hasRows = lawSwitch.rows.length > 0;
   return {
     title,
     label: t("stageWindow.label", { station: title }),
     close: { text: t("stageWindow.close"), act: close },
-    law: { title: t("stageWindow.law"), commit: describeCommit(law, wording) },
-    newLaw: describeNewLaw(window.newLaw, t),
+    law: hasRows
+      ? undefined
+      : { title: t("stageWindow.law"), commit: describeCommit(law, wording) },
+    lawSwitch,
+    newLaw: window.taskLaw ? undefined : describeNewLaw(window.newLaw, t),
     file: files.current && describeOpenedFile(files.current, files.goBack, lawTelling),
     everything: {
       text: isEverythingUnfolded(unfolded, folds)

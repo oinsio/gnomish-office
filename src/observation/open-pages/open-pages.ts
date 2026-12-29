@@ -9,6 +9,7 @@ import {
 import type { OpenTask, TaskDocuments } from "../documents-contract.ts";
 import type { OpenStage, StageLaws } from "../law-contract.ts";
 import type { Pipelines } from "../pipeline-contract.ts";
+import type { TaskLaws } from "../task-law-contract.ts";
 
 /** Что получает открытая страница. Каждое сообщение несёт сведения целиком. */
 export type PageListener = {
@@ -18,6 +19,7 @@ export type PageListener = {
   acceptPipelines: (pipelines: Pipelines) => void;
   acceptDocuments: (documents: TaskDocuments) => void;
   acceptLaws: (laws: StageLaws) => void;
+  acceptTaskLaws: (laws: TaskLaws) => void;
 };
 
 export type Page = {
@@ -27,6 +29,8 @@ export type Page = {
   openTask: OpenTask | undefined;
   /** Этап, окно которого открыто на странице. */
   openStage: OpenStage | undefined;
+  /** Фабрика, окно этапа которой показывает на странице переключатель закона. */
+  openLawSwitch: Factory | undefined;
 };
 
 const openTaskKey = ({ factory, taskId }: OpenTask) =>
@@ -65,9 +69,8 @@ function createBroadcast<Message>(
   return { publish, sendLastTo, forget };
 }
 
-/** Открытые страницы. Новая страница сразу получает последние сведения. */
-export function createPages() {
-  const pages = new Set<Page>();
+/** Рассылки сведений каждого вида. */
+function createBroadcasts(pages: ReadonlySet<Page>) {
   const details = createBroadcast<FactoryDetails>(pages, (listener, message) =>
     listener.acceptDetails(message),
   );
@@ -83,7 +86,17 @@ export function createPages() {
   const laws = createBroadcast<StageLaws>(pages, (listener, message) =>
     listener.acceptLaws(message),
   );
-  const broadcasts = [details, awaiting, pipelines, documents, laws];
+  const taskLaws = createBroadcast<TaskLaws>(pages, (listener, message) =>
+    listener.acceptTaskLaws(message),
+  );
+  return { details, awaiting, pipelines, documents, laws, taskLaws };
+}
+
+/** Открытые страницы. Новая страница сразу получает последние сведения. */
+export function createPages() {
+  const pages = new Set<Page>();
+  const sent = createBroadcasts(pages);
+  const broadcasts = Object.values(sent);
 
   /** Отдаёт новой странице последние сведения. Дальше она получает их вместе с остальными. */
   function add(page: Page) {
@@ -115,19 +128,23 @@ export function createPages() {
       openStageKey,
     );
 
+  /** Фабрики, переключатель закона которых открыт хотя бы на одной странице. */
+  const openLawSwitches = () =>
+    withoutRepeats(
+      [...pages].flatMap(({ openLawSwitch }) => openLawSwitch ?? []),
+      factoryKey,
+    );
+
   const hasNone = () => pages.size === 0;
 
   return {
-    details,
-    awaiting,
-    pipelines,
-    documents,
-    laws,
+    ...sent,
     add,
     remove,
     isOpenSomewhere,
     openTasks,
     openStages,
+    openLawSwitches,
     hasNone,
   };
 }

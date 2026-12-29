@@ -1,7 +1,7 @@
 import { writtenAttempt, writtenState, writtenTask } from "../fixtures/written-documents.ts";
 import type { HumanComputer } from "./human-computer.ts";
 import type { ProjectPipelines } from "./project-pipelines.ts";
-import type { NamedAttempt } from "./scenario-test.ts";
+import type { NamedAttempt } from "./task-document-values.ts";
 import { numberOfTask } from "./task-number.ts";
 
 const ownBranches = "refs/heads/";
@@ -9,8 +9,11 @@ const serverCopies = "refs/remotes/origin/";
 
 type Attempt = ReturnType<typeof writtenAttempt>;
 
-/** Одна запись состояния: попытки или испорченный текст. */
-type StateRecord = { attempts: Attempt[]; damaged?: string };
+/**
+ * Одна запись состояния: попытки или испорченный текст. Название и время коммита названы, если
+ * сценарию важно, о чём запись и когда она сделана.
+ */
+type StateRecord = { attempts: Attempt[]; damaged?: string; subject?: string; at?: string };
 
 /** Ветка задачи, какой её описал сценарий. */
 type TaskBranch = {
@@ -43,7 +46,8 @@ function createBranchWriting(computer: HumanComputer, pipelines: ProjectPipeline
     git.removeRef(branch.ref);
     for (const [index, record] of branch.records.entries()) {
       const isLast = index === branch.records.length - 1;
-      git.addCommit(branch.ref, filesOf(branch, record), isLast ? branch.committedAt : undefined);
+      const at = record.at ?? (isLast ? branch.committedAt : undefined);
+      git.addCommit(branch.ref, filesOf(branch, record), at, record.subject);
     }
     computer.remember(branch.clone);
   }
@@ -51,7 +55,8 @@ function createBranchWriting(computer: HumanComputer, pipelines: ProjectPipeline
   /** Добавляет в ветку коммит с последней записью состояния. */
   function writeNext(branch: TaskBranch) {
     const record = branch.records.at(-1) ?? { attempts: [] };
-    pipelines.open(branch.clone).git.addCommit(branch.ref, filesOf(branch, record));
+    const { git } = pipelines.open(branch.clone);
+    git.addCommit(branch.ref, filesOf(branch, record), record.at, record.subject);
   }
 
   /** Ветка задачи, из которой фабрика убрала документы. */
@@ -173,8 +178,14 @@ export function createTaskBranches(computer: HumanComputer, pipelines: ProjectPi
     writeNext(branch);
   }
 
+  /** Ветка задачи, о которой сценарий говорит, не называя её саму. Если её нет, появляется своя. */
+  function ensureOwn(clone: string, taskId: string) {
+    if (!branches.has(numberOfTask(taskId))) addOwn(clone, taskId);
+  }
+
   return {
     addOwn,
+    ensureOwn,
     addServerCopy,
     addWithoutDocuments,
     change,

@@ -1,4 +1,4 @@
-import { createGitClone, type GitClone } from "../fixtures/git-clone.ts";
+import { createGitClone, type GitClone, type WrittenMove } from "../fixtures/git-clone.ts";
 import {
   pipelineFiles,
   simplePipeline,
@@ -45,6 +45,52 @@ function allFiles({ pipeline, damaged, others }: Branch): Map<string, string> {
   const files = new Map([...pipelineFiles(pipeline), ...damaged]);
   const factoryFiles = Array.from(files, ([path, text]) => [`.gnomish/${path}`, text] as const);
   return new Map([...factoryFiles, ...others]);
+}
+
+export type PipelineBranch = Branch;
+
+/** Что нужно знать о клонах, чтобы записывать коммиты закона и историю ветки. */
+type Clones = {
+  open: (clone: string) => KnownClone;
+  cloneOf: (project: string) => string;
+  setStages: (clone: string, names: readonly string[]) => void;
+};
+export type LawCommits = ReturnType<typeof createLawCommits>;
+
+/** Коммиты закона в стороне от основной ветки и история того, как ветка по ним шла. */
+export function createLawCommits(computer: HumanComputer, { open, cloneOf, setStages }: Clones) {
+  /**
+   * Коммит в стороне от веток. В нём то же, что в основной ветке, кроме того, что поменял `change`.
+   * Основная ветка остаётся на своём коммите.
+   */
+  function commitAside(project: string, name: string, change: (branch: Branch) => void) {
+    const clone = cloneOf(project);
+    if (!open(clone).branches.has(mainBranch)) setStages(clone, ["implement"]);
+    const branch = structuredClone(open(clone).branches.get(mainBranch));
+    if (!branch) throw new Error(`В клоне ${clone} нет основной ветки`);
+    change(branch);
+    const { git } = open(clone);
+    const ref = `refs/aside/${name}`;
+    git.addCommit(ref, allFiles(branch));
+    computer.remember(clone);
+    return git.lastCommitOf(ref) ?? "";
+  }
+
+  /** Коммит, на котором сейчас стоит основная ветка клона проекта. */
+  function currentCommit(project: string) {
+    const clone = cloneOf(project);
+    if (!open(clone).branches.has(mainBranch)) setStages(clone, ["implement"]);
+    return open(clone).git.commitOf(mainBranch);
+  }
+
+  /** Заменяет историю основной ветки: когда копия ветки с сервера переходила на какой коммит. */
+  function writeHistory(project: string, moves: readonly WrittenMove[]) {
+    const clone = cloneOf(project);
+    open(clone).git.writeHistory(mainBranch, moves);
+    computer.remember(clone);
+  }
+
+  return { commitAside, currentCommit, writeHistory };
 }
 
 /** Хранилища Git в клонах проектов и конвейеры в их ветках. */

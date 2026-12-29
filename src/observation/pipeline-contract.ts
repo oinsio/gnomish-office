@@ -62,6 +62,9 @@ const pipelineSchema = z.object({
   ),
 }) satisfies z.ZodType<Pipeline>;
 
+/** Этап, как его описывает закон. */
+export const stageSchema = pipelineSchema.shape.stages.element;
+
 /** Почему конвейер неизвестен. */
 export const PipelineTrouble = {
   noClones: "noClones",
@@ -75,7 +78,7 @@ export const PipelineTrouble = {
   ...GitTrouble,
 } as const;
 
-const pipelineTroubleSchema = z.discriminatedUnion("reason", [
+export const pipelineTroubleSchemas = [
   z.object({ reason: z.literal(PipelineTrouble.noClones) }),
   z.object({ reason: z.literal(PipelineTrouble.cloneNotChosen) }),
   z.object({ reason: z.literal(PipelineTrouble.mainBranchUnknown) }),
@@ -86,7 +89,8 @@ const pipelineTroubleSchema = z.discriminatedUnion("reason", [
   z.object({ reason: z.literal(PipelineTrouble.unfamiliarFormat), version: z.string() }),
   z.object({ reason: z.literal(PipelineTrouble.unnamedFormat) }),
   ...gitTroubleSchemas,
-]);
+] as const;
+const pipelineTroubleSchema = z.discriminatedUnion("reason", pipelineTroubleSchemas);
 export type PipelineTrouble = z.infer<typeof pipelineTroubleSchema>;
 
 const pipelineKnowledgeSchema = z.discriminatedUnion("state", [

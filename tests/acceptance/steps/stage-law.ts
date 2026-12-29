@@ -83,8 +83,9 @@ Then(
 Then(
   "не позже чем через {seconds} в окне этапа нет текста {text}",
   async ({ stageWindow }, timeout: number, text: string) => {
-    // Пока файл читается, этого текста тоже нет.
-    await expect(stageWindow.window.locator(".formatted-text")).toBeVisible({ timeout });
+    // Пока файл или закон задачи читается, этого текста тоже нет.
+    const lawText = stageWindow.window.locator(".formatted-text");
+    await expect(lawText.or(stageWindow.taskLawSections).first()).toBeVisible({ timeout });
     await expect(stageWindow.window).not.toContainText(text);
   },
 );
@@ -97,6 +98,11 @@ Then("в окне этапа нет раздела {text}", async ({ stageWindow
 Then("в разделе {text} нет текста {text}", async ({ stageWindow }, name: string, text: string) => {
   await stageWindow.expectUnfolded(stageWindow.section(name));
   await expect(stageWindow.section(name)).not.toContainText(text);
+});
+
+Then("в блоке {text} нет текста {text}", async ({ stageWindow }, name: string, text: string) => {
+  await stageWindow.expectUnfolded(stageWindow.block(name));
+  await expect(stageWindow.block(name)).not.toContainText(text);
 });
 
 Then("в окне этапа нет картинок", async ({ stageWindow }) => {

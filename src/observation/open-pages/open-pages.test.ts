@@ -11,12 +11,14 @@ const createPage = (changed: Partial<Page> = {}) => {
     acceptPipelines: vi.fn(),
     acceptDocuments: vi.fn(),
     acceptLaws: vi.fn(),
+    acceptTaskLaws: vi.fn(),
   };
   return {
     listener,
     openFactory: undefined,
     openTask: undefined,
     openStage: undefined,
+    openLawSwitch: undefined,
     ...changed,
   };
 };

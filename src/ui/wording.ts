@@ -44,12 +44,15 @@ export function isToday(moment: Temporal.Instant, clock: Clock): boolean {
 /** По стольким знакам коммит узнают в Git. */
 const shortCommitLength = 7;
 
+/** Первые знаки коммита. По ним человек узнаёт его в Git. */
+export const shortCommit = (commit: string) => commit.slice(0, shortCommitLength);
+
 /** Коммит, из которого прочитан конвейер, и день этого коммита. */
 export const describeCommit = (
   { commit, committedAt }: { commit: string; committedAt: string },
   wording: Wording,
 ): string =>
   wording.t("pipeline.commit", {
-    commit: commit.slice(0, shortCommitLength),
+    commit: shortCommit(commit),
     date: describeDay(Temporal.Instant.from(committedAt), wording),
   });

@@ -179,6 +179,7 @@ type WorkshopPageProps = Parameters<typeof useWorkshopPage>[0] &
     awaiting: ReceivedNews["awaiting"];
     documents: ReceivedNews["documents"];
     laws: ReceivedNews["laws"];
+    taskLaws: ReceivedNews["taskLaws"];
     requests: OfficeRequests;
     look: Look;
     theme: SceneTheme;
@@ -215,7 +216,7 @@ function TaskCard(settings: Parameters<typeof useTaskCard>[0]) {
 }
 
 function WorkshopPage(props: WorkshopPageProps) {
-  const { connectionStatus, details, awaiting, documents, laws, ...settings } = props;
+  const { connectionStatus, details, awaiting, documents, laws, taskLaws, ...settings } = props;
   const page = useWorkshopPage(settings);
   const { scene, look, theme, clock, chance, requests } = settings;
   const { ready } = page;
@@ -236,7 +237,12 @@ function WorkshopPage(props: WorkshopPageProps) {
         />
       )}
       {opened?.kind === ThingKind.stationLabel && lastReady && (
-        <StageWindow stage={opened.name} {...lastReady} {...{ laws, requests, clock, close }} />
+        <StageWindow
+          stage={opened.name}
+          {...lastReady}
+          {...{ laws, requests, clock, close }}
+          workshop={{ details, awaiting, taskLaws }}
+        />
       )}
     </WorkshopPageView>
   );
@@ -264,6 +270,7 @@ function OfficePages(props: OfficePagesProps) {
         awaiting={news?.awaiting}
         documents={news?.documents}
         laws={news?.laws}
+        taskLaws={news?.taskLaws}
         pipelines={news?.pipelines}
         chooseFactory={selectedFactory.getState().choose}
         leave={leaveWorkshop}

@@ -59,6 +59,7 @@ function openPage({ openPage: open }: ReturnType<typeof createObservation>) {
     acceptPipelines: () => undefined,
     acceptDocuments: () => undefined,
     acceptLaws: () => undefined,
+    acceptTaskLaws: () => undefined,
   };
   const page = open(listener);
   onTestFinished(page.close);

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, screen, within } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, test } from "vitest";
+import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { supportDialogs } from "../../../tests/fixtures/dialog-window.ts";
 import { factory, factoryList } from "../../../tests/fixtures/factory-lists.ts";
 import { fold, inWindow, lawWith } from "../../../tests/fixtures/open-stage.tsx";
+import { inWork } from "../../../tests/fixtures/open-workshop.tsx";
 import {
   factoryDetails,
   knownPipeline,
@@ -147,5 +148,20 @@ describe("Возврат выбора на этап в списке", () => {
     await user.click(fold("Закрыть"));
     await afterClosing();
     expect(document.activeElement).toBe(stagesLine());
+  });
+
+  // Scenario: ui/stage-window / Задач в окне на странице настроек нет
+  test("Приложение не узнаёт законы задач, и слов о них в окне нет", async () => {
+    const showLawSwitch = vi.fn();
+    await openListedStage(
+      {},
+      {
+        details: factoryDetails([{ factory: bakery, ...inWork("170") }]),
+        requests: { showLawSwitch },
+      },
+    );
+    expect(showLawSwitch).not.toHaveBeenCalled();
+    expect(inWindow().queryByRole("radiogroup")).toBeNull();
+    expect(inWindow().queryByText("Узнаём законы задач")).toBeNull();
   });
 });

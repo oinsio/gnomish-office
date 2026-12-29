@@ -11,6 +11,7 @@ import {
 import type { TaskDocuments } from "../../observation/documents-contract.ts";
 import type { StageLaws } from "../../observation/law-contract.ts";
 import type { Pipelines } from "../../observation/pipeline-contract.ts";
+import type { TaskLaws } from "../../observation/task-law-contract.ts";
 import type { SceneAccess } from "../../scene/scene-access.ts";
 import type { Clock, Temporal } from "../../shared/clock.ts";
 import { describeFactory } from "../factory-names.ts";
@@ -45,6 +46,8 @@ export type ReceivedNews = {
   documents: TaskDocuments | undefined;
   /** Тексты этапов, окна которых открыты. */
   laws: StageLaws | undefined;
+  /** Законы задач в работе у фабрик, окно этапа которых открыто. */
+  taskLaws: TaskLaws | undefined;
   isConnected: boolean;
 };
 
