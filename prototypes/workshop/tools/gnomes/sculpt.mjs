@@ -16,7 +16,7 @@ export const sculpt=kind=>{const G=KINDS[kind],like=G.like??kind,boy=like==='boy
   const inn=earIn(u,v-up*.9,w);d=smax(d,-inn,.018);d=smin(d,capsule(u,v,w*1.4,.07,-.04,.0,.14,.03,.0,.016,.012),.04);d=smin(d,sphere(u,v,w,.055,-.02,.012,.018),.02);return d*.45};
  const neck=(x,y,z)=>smin(capsule(x,y,z,0,O-.17,-.03,0,O+.05,-.015,girl?.085:.1),ellipsoid(x,y,z,0,O-.17,.02,.115,.1,.112),.06);
  const base=(x,y,z)=>smin(smin(smin(skull(x,y,z),neck(x,y,z),.045),nose(x,y,z),.028),ear(abs(x),y,z),.03);
- const eye=socket(skull,girl?{x:.145,y:O+.243,r:.118,yaw:.23,out:.012,...slit}:jolly?{x:.15,y:O+.25,r:.119,yaw:.23,w:.088,up:.061,low:.05,tilt:.002,out:.012}:boy?{x:.148,y:O+.246,r:.115,yaw:.23,w:.082,up:.044,low:.051,tilt:.004,out:.01}:{x:.15,y:O+.246,r:.11,yaw:.23,w:.077,up:.031,low:.043,tilt:-.006,out:.008}),lipZ=hit(skull,[0,O+(G.mouth?lipY:.05),.9],[0,0,-1]).oz,laugh=G.laugh&&laughing(G,skull,lipZ);
+ const eye=socket(skull,girl?{x:.145,y:O+.243,r:.118,yaw:.23,out:.012,...slit}:jolly?{x:.15,y:O+.25,r:.119,yaw:.23,w:.088,up:.046,low:.037,tilt:.002,out:.012}:boy?{x:.148,y:O+.246,r:.115,yaw:.23,w:.082,up:.044,low:.051,tilt:.004,out:.01}:{x:.15,y:O+.246,r:.11,yaw:.23,w:.077,up:.031,low:.043,tilt:-.006,out:.008}),lipZ=hit(skull,[0,O+(G.mouth?lipY:.05),.9],[0,0,-1]).oz,laugh=G.laugh&&laughing(G,skull,lipZ);
  /** fine добавляет складку рта и ямку на подбородке. На сетке они слишком узкие и рвутся, поэтому живут только в рельефе. calm — рот закрыт у того, кто умеет смеяться. */
  const face0=(x,y,z,fine,calm)=>{let d=base(x,y,z);
   if(z>.05)d=eye.lids(d,abs(x),y,z);
@@ -81,9 +81,9 @@ export const sculpt=kind=>{const G=KINDS[kind],like=G.like??kind,boy=like==='boy
  if(G.chin){const {f:whole,node,low,tones,ring}=beard[G.chin](G,skull),f=laugh?(x,y,z)=>smax(whole(x,y,z),.022-laugh.mouth(x,y),.01):whole;P.head.beard=f;add('основа бороды',node,{f,g:(x,y,z)=>f(x,y,z)+.003*sin(atan2(x,z)*70+noise(x*12,y*12,z*12)*5),min:[-.36,low,-.08],max:[.36,O+(jolly?.42:.3),.42],h:.0105,tris:900,k:.7,soft:true,mat:(x,y,z,c,o)=>{put(o,rgb(tones[0]));const s=noise(atan2(x,z)*24,y*6,1);over(o,rgb(tones[1]),clamp(.35-s*.5));o.rough=.7}});
   if(ring)add('кольцо бороды','Beard',{keep:true,...ring,mat:(x,y,z,c,o)=>brass(o,x,y,z,c)})}
  if(laugh){add(laugh.part.name,'Head',laugh.part);
-  // Закрытый рот лежит на лице накладкой и по краю полого уходит под кожу, как закрытые веки.
-  const cover=fine=>(x,y,z)=>{const m=laugh.mouth(x,y),d=face0(x,y,z,fine,true);return max(d-.0022+.012*step(.008,.024,m),m-.026,-d-.009,.12-z)};
-  add('закрытый рот','Mouth',{keep:true,set:'calm',apart:['лицо','зубы и язык'],f:cover(),g:cover(true),min:[-.18,O-.11,.12],max:[.18,O+.15,.36],h:.0052,tris:900,k:1.5,soft:true,mat:skin(false,true)})}
+  // Сомкнутый рот лежит на лице накладкой и по краю полого уходит под кожу. Краска и складки взяты с самого лица, а не с накладки, поэтому шва не видно.
+  const cover=(x,y,z)=>{const m=laugh.mouth(x,y),d=face0(x,y,z,false,true);return max(d-.0042+.0065*step(.012,.05,m),m-.054,-d-.009,.12-z)};
+  add('закрытый рот','Mouth',{keep:true,set:'calm',apart:['лицо','зубы и язык'],f:cover,g:(x,y,z)=>face0(x,y,z,true,true),min:[-.18,O-.11,.12],max:[.18,O+.15,.36],h:.0052,tris:900,k:1.5,soft:true,mat:skin(false,true)})}
  if(kind==='elder')
   add('рот','Head',{f:(x,y,z)=>ellipsoid(x,y,z,0,O+.052,.268,.062,.03,.04),min:[-.1,O,.18],max:[.1,O+.11,.34],h:.006,tris:160,k:1,soft:true,mat:(x,y,z,c,o)=>{put(o,rgb('#4a1512'));over(o,rgb('#d8715c'),step(O+.045,O+.033,y));over(o,rgb('#f3e6d2'),step(O+.062,O+.066,y)*.9);o.rough=.35}});
  // ─── Руки ───

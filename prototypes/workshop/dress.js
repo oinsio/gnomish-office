@@ -26,8 +26,8 @@ export const fold=(body,[l,r])=>body.traverse(m=>{const [part,pose,side]=m.name.
 
 /** Рисунки глаза за стеклом: открытый и закрытый. */
 const behindGlass=new WeakMap();
-/** Выражение лица. shut — глаза закрыты: если очки надеты, меняется рисунок за стеклом, а веки самого гнома не видны. calm — рот закрыт у гнома, который умеет смеяться. */
-export const setFace=(body,{shut=false,calm=false})=>{const covered=body.userData.goggles==='eyes';body.traverse(m=>{if(m.name==='Gnome_Mouth')m.visible=calm;if(/^Gnome_(Eyes|Lashes|Lids)$/.test(m.name))m.visible=!covered&&(m.name==='Gnome_Lids')===shut;const eye=behindGlass.get(m);if(eye)m.material=shut?eye.shut:eye.open})};
+/** Выражение лица. shut — глаза закрыты: если очки надеты, меняется рисунок за стеклом, а веки самого гнома не видны. grin — рот приоткрыт у гнома, который это умеет, а в остальное время губы сомкнуты. */
+export const setFace=(body,{shut=false,grin=false})=>{const covered=body.userData.goggles==='eyes';body.traverse(m=>{if(m.name==='Gnome_Mouth')m.visible=!grin;if(/^Gnome_(Eyes|Lashes|Lids)$/.test(m.name))m.visible=!covered&&(m.name==='Gnome_Lids')===shut;const eye=behindGlass.get(m);if(eye)m.material=shut?eye.shut:eye.open})};
 
 /** Снимает со спины то, что на ней висит, или вешает обратно. С тубусом за спиной в кресло не сесть. */
 export const setBack=(body,bare=false)=>body.traverse(m=>{if(/^Back-/.test(m.name))m.visible=!bare});

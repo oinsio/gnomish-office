@@ -38,16 +38,16 @@ export const SCROLL={half:.27,tall:.5,thick:.05,lap:[0,.205,.47],
  parted:u=>ease(.07,.2,u)*(1-ease(.82,.94,u))};
 
 // clip — имя движения в файле. tools — предметы в руках. hands — ладони, левая и правая: fist (кулак), open (раскрыта), thumb (большой палец вверх), write (держит тремя пальцами, как ручку), turn (держит отвёртку).
-// seated — это же движение для гнома, который сидит на полу у куба. seatedTools — предметы сидящего на полу, если они другие. holds — в руках куб. shut — глаза закрыты. calm — рот закрыт: гном с синей бородой смеётся, а за работой сосредоточен. after — предмет появляется, когда прошла эта доля движения. bare — гном снял то, что висит за спиной. rate — во сколько раз быстрее показывать движение.
-const own=(clip,o)=>({clip,hands:['fist','fist'],...o}),work=(clip,o)=>own(clip,{seated:clip+'_Floor',calm:true,...o});
+// seated — это же движение для гнома, который сидит на полу у куба. seatedTools — предметы сидящего на полу, если они другие. holds — в руках куб. shut — глаза закрыты. grin — гном радуется: у того, что с синей бородой, рот приоткрыт в улыбке. after — предмет появляется, когда прошла эта доля движения. bare — гном снял то, что висит за спиной. rate — во сколько раз быстрее показывать движение.
+const own=(clip,o)=>({clip,hands:['fist','fist'],...o}),work=(clip,o)=>own(clip,{seated:clip+'_Floor',...o});
 /** Отдых гнома в секундах: сколько он сидит без работы, прежде чем пойдёт спать, на сколько это время может вырасти и сколько он сидит на курпешке, прежде чем ляжет и прежде чем встанет. */
 export const NAP={after:45,spread:40,lie:1.1,wake:1};
 export const GNOME={
- idle:work('Idle',{calm:false}),walk:own('Walking_A',{rate:1.4}),run:own('Running_A',{rate:1.15}),carry:own('Carry',{rate:1.2,hands:['open','open'],holds:true}),hoist:own('Hoist',{rate:1.2,hands:['open','open'],holds:true}),back:own('Walking_A',{rate:-1}),
- set:own('Set',{once:true,hands:['open','open'],calm:true}),grab:own('Grab',{once:true,hands:['open','open'],calm:true}),jump:own('Jump',{once:true}),
+ idle:work('Idle'),walk:own('Walking_A',{rate:1.4}),run:own('Running_A',{rate:1.15}),carry:own('Carry',{rate:1.2,hands:['open','open'],holds:true}),hoist:own('Hoist',{rate:1.2,hands:['open','open'],holds:true}),back:own('Walking_A',{rate:-1}),
+ set:own('Set',{once:true,hands:['open','open']}),grab:own('Grab',{once:true,hands:['open','open']}),jump:own('Jump',{once:true}),
  take:own('Take',{tools:['card'],after:.46}),hammer:work('Hammer',{tools:['mallet'],hands:['open','fist']}),screw:work('Screw',{tools:['screwdriver'],hands:['open','turn']}),solder:work('Solder',{tools:['welder'],hands:['open','write']}),
- read:work('Read',{tools:['sheet']}),inspect:work('Inspect',{tools:['loupe']}),consult:own('Consult',{tools:['scrollOpen'],calm:true}),judge:own('Judge',{tools:['clipboard','pencil'],hands:['fist','write'],calm:true}),
- think:own('Think',{calm:true}),call:own('Call',{hands:['fist','open']}),approve:own('Approve',{hands:['fist','thumb']}),refuse:own('Refuse',{hands:['open','open'],calm:true}),cheer:own('Cheer',{hands:['open','open']}),rest:own('Rest',{hands:['open','open'],calm:true}),sleep:own('Sleep',{hands:['open','open'],shut:true,calm:true,lies:{low:0,mid:0}}),
+ read:work('Read',{tools:['sheet']}),inspect:work('Inspect',{tools:['loupe']}),consult:own('Consult',{tools:['scrollOpen']}),judge:own('Judge',{tools:['clipboard','pencil'],hands:['fist','write']}),
+ think:own('Think'),call:own('Call',{hands:['fist','open'],grin:true}),approve:own('Approve',{hands:['fist','thumb'],grin:true}),refuse:own('Refuse',{hands:['open','open']}),cheer:own('Cheer',{hands:['open','open'],grin:true}),rest:own('Rest',{hands:['open','open']}),sleep:own('Sleep',{hands:['open','open'],shut:true,lies:{low:0,mid:0}}),
  // Кузнечная работа одна, а инструменты меняются: немного молотком, потом отвёрткой, потом паяльником.
  forge:['hammer','screw','solder']};
 /** Дополняет движения гнома: change(команда, движение) говорит, что меняется. Списки команд остаются как есть, потому что меняются сами команды. */

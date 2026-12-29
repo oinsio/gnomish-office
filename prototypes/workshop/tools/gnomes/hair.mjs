@@ -100,7 +100,7 @@ export const hairdo=(id,head,seat)=>{const {kind,seed,...style}=HAIRDO[id],{bags
  return bags};
 /** Брови, борода и усы. Они у каждого гнома свои и от причёски не зависят. */
 export const faceHair=(kind,head)=>{const G=KINDS[kind],lady=(G.like??kind)==='girl',{brow}={...LOOK,...G.look},{bags,lock,r}=strands({boy:11,girl:23,blonde:97,brunette:43,elder:37,sage:53,jolly:71}[kind],head);
- {const w=lady?brow.w:kind==='elder'?.036:kind==='sage'?.042:.033,Y=lady?brow.y:.428,on=(x,y)=>{const f=hit(head.face,[x,O+y,.8],[0,0,-1]);return [f.out(0,0,lady?.016:.006),f.dir(0,0,1)]};
+ {const w=lady?brow.w:kind==='elder'?.036:kind==='sage'?.042:.033,Y=lady?brow.y:G.brow??.428,on=(x,y)=>{const f=hit(head.face,[x,O+y,.8],[0,0,-1]);return [f.out(0,0,lady?.016:.006),f.dir(0,0,1)]};
   for(const s of [-1,1]){const lift=s>0?.012:-.004,line=t=>[mix(lady?brow.from:.052,lady?brow.to:.245,t),Y+lift*(lady?.5:1)-(lady?0:(kind==='sage'?.05:.03)*max(0,1-t*2.6))+(lady?brow.arch:.038)*sin(PI*min(1,t*.95+(lady?.04:.12)))-(lady?brow.fall:.032)*t],n0=on(s*.14,Y+.02)[1],pt=t=>{const [x,y]=line(t);return on(s*x,y)[0]};
    lock(pt,()=>n0,w,lady?.013:.026,{n:12,fixed:true,root:.9,shade:lady?brow.shade:kind==='sage'?1:.8,shape:t=>t<.1?mix(.6,1,t/.1):Math.pow(max(0,1-((t-.1)/.9)**1.7),.8)});
    if(!lady)for(let i=0;i<16;i++){const t0=r(.02,.8),p0=pt(t0),up=i%4?1:-1,q=line(t0),q2=line(min(1,t0+.1)),al=V.unit([s*(q2[0]-q[0]),q2[1]-q[1],0]),L=(kind==='elder'?.07:.05)*r(.7,1.2)*mix(1,.8,t0),d=V.unit(V.add(al,[0,up*r(.35,.75),-.15*t0])),p=V.add(p0,[0,up*w*.3*(1-t0*.6),.004]);lock(t=>V.add(p,V.add(V.mul(d,L*t),V.mul(n0,.006*sin(PI*t)-.02*t*t*t0))),()=>n0,w*r(.22,.36),.009,{n:6,fixed:true,root:.95,shade:r(.72,.98)*(kind==='sage'?1.15:1),shape:lean})}}}

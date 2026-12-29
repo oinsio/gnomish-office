@@ -4,7 +4,7 @@ const {sin,cos,PI,abs,min,max,sqrt,atan2}=Math;
 /** Кольцо седой бороды: середина, ось и радиус. Ниже кольца висит хвостик. */
 export const RING={at:[0,O-.222,.322],axis:V.unit([0,1,-.32]),r:.039};
 /** Где у бороды верхний край, если идти от подбородка (0) к уху (около 1.5). */
-const edges={tied:a=>O-.045+.1*step(.28,.75,a)+.13*step(.85,1.5,a),short:a=>O-.082+.1*step(.38,.72,a)+.1*step(.65,1.05,a)+.1*step(1,1.3,a)+.17*step(1.25,1.5,a)};
+const edges={tied:a=>O-.045+.1*step(.28,.75,a)+.13*step(.85,1.5,a),short:a=>O-.062+.08*step(.38,.72,a)+.1*step(.65,1.05,a)+.1*step(1,1.3,a)+.17*step(1.25,1.5,a)};
 /** Борода без прядей: на ней растут пряди, и она не даёт увидеть сквозь них кожу. tones — её краски. */
 export const beard={
  wide(){return {f:(x,y,z)=>{const a=abs(x);const d=smin(ellipsoid(x,y,z,0,O+.0,.16,.225,.165,.16),capsule(a,y,z,.262,O+.2,.02,.17,O+.0,.12,.055,.085),.08);return smax(d,-sphere(x,y,z,0,O+.085,.37,.075),.03)},node:'Head',low:O-.22,tones:['#c9ccd8','#8f97b0']}},
