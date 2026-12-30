@@ -214,3 +214,7 @@
 - workshop/task-journey / Подход без попыток => src/workshop/task-journey/law-changes.test.ts
 - workshop/task-journey / Попытка без времени начала => src/workshop/task-journey/law-changes.test.ts
 - workshop/task-journey / Подходы неизвестны => src/workshop/task-journey/law-changes.test.ts
+
+Настоящее сжатие модель не портит, поэтому испортить её может только тест, который подменяет сжатие.
+
+- models/lossless-packing / Сжатие испортило модель => models/build/packing.test.ts
