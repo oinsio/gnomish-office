@@ -218,3 +218,66 @@
 Настоящее сжатие модель не портит, поэтому испортить её может только тест, который подменяет сжатие.
 
 - models/lossless-packing / Сжатие испортило модель => models/build/packing.test.ts
+
+Облик гнома, краска волос и шерсти, сменные части и движение прядей видны только на холсте, а облик ещё и выбирается по случаю. Словесное описание цеха этого не содержит. Поэтому эти сценарии проверяют быстрые тесты сцены с заданным случаем и заданным временем.
+
+- scene/gnome-appearance / Гномы двух наборов => src/scene/catalog/repository-sets.test.ts
+- scene/gnome-appearance / Значения черт набора гномов => src/scene/catalog/repository-sets.test.ts
+- scene/gnome-appearance / Причёску добавили данными => src/scene/catalog/gnome-crew.test.ts
+- scene/gnome-appearance / Вещи каждой роли => src/scene/catalog/repository-sets.test.ts
+- scene/gnome-appearance / Работнику жилет не положен => src/scene/catalog/repository-sets.test.ts
+- scene/gnome-appearance / Причёски модели => src/scene/catalog/repository-sets.test.ts
+- scene/gnome-appearance / Судья в жилете и коротком фартуке => src/scene/drawing/gnome-dress.test.ts
+- scene/gnome-appearance / Вещи сшиты на фигуру модели => src/scene/drawing/gnome-dress.test.ts
+- scene/gnome-appearance / Гнома переодели => src/scene/drawing/gnome-dress.test.ts
+- scene/gnome-appearance / Краска сохраняет светотень => src/scene/drawing/hair-dye.test.ts
+- scene/gnome-appearance / Борода остаётся белой => src/scene/drawing/hair-dye.test.ts
+- scene/gnome-appearance / Причёска красится вместе с бровями => src/scene/drawing/gnome-dress.test.ts
+- scene/gnome-appearance / Гном без краски => src/scene/drawing/gnome-dress.test.ts
+- scene/gnome-appearance / Где видны глаза => src/scene/drawing/gnome-dress.test.ts
+- scene/gnome-appearance / Арбитр сел и снял тубус => src/scene/drawing/gnome-dress.test.ts
+- scene/crew-variety / Семь гномов семи моделей => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / Восьмой гном повторяет модель => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / Судья занял модель для работника => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / Гном из двери получает самую редкую модель => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / Новый гном получает свободные ботинки => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / Роль важнее редкости => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / Причёска подходит модели => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / Каждый гном одет по своей роли => src/scene/crew-appearance.test.ts
+- scene/crew-variety / Первый гном модели носит свой цвет => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / Второй гном той же модели получает краску => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / Свой цвет освободился => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / В наборе нет красок => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / Совпавший облик заменён свободным => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / Облики кончились => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / Цвет стёкол без очков не считается => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / Восемнадцать гномов без повторов => src/scene/crew-appearance.test.ts
+- scene/crew-variety / Набор без черт => src/scene/crew-appearance.test.ts
+- scene/crew-variety / Зал перестроился, облики прежние => src/scene/movement/crew.test.ts
+- scene/crew-variety / Облик ушедшего гнома свободен => src/scene/movement/crew.test.ts
+- scene/crew-variety / Гном отнёс куб и вернулся на диван => src/scene/movement/crew.test.ts
+- scene/living-hair / Коса висит вниз => src/scene/drawing/living-hair.test.ts
+- scene/living-hair / Хвост идёт за головой => src/scene/drawing/living-hair.test.ts
+- scene/living-hair / Короткая причёска не считается => src/scene/drawing/living-hair.test.ts
+- scene/living-hair / Локон лежит на груди => src/scene/drawing/living-hair.test.ts
+- scene/living-hair / Рука отодвигает косу => src/scene/drawing/living-hair.test.ts
+- scene/living-hair / Гном сразу оказался на месте => src/scene/drawing/living-hair.test.ts
+- scene/living-hair / Страницу снова открыли => src/scene/drawing/living-hair.test.ts
+- scene/model-actions / Ладони меняются вместе с движением => src/scene/catalog/motion-choice.test.ts
+- scene/model-actions / Движение не назвало группу => src/scene/catalog/motion-choice.test.ts
+- scene/model-actions / У модели нет частей группы => src/scene/catalog/motion-choice.test.ts
+- scene/model-actions / Движения ролей => src/scene/catalog/repository-sets.test.ts
+- scene/model-actions / Правая ладонь у каждого инструмента своя => src/scene/catalog/repository-sets.test.ts
+- scene/model-actions / Движения котёнка => src/scene/catalog/repository-sets.test.ts
+- scene/model-sets / Набор берёт готовую модель проекта => src/scene/catalog/repository-sets.test.ts
+- scene/model-sets / Лицензию готовой модели называет опись => src/scene/catalog/repository-sets.test.ts
+- scene/model-sets / Все окрасы заданы краской => src/scene/catalog/repository-sets.test.ts
+- scene/kitten-coats / Шерсть и полоски => src/scene/drawing/kitten-paint.test.ts
+- scene/kitten-coats / Одноцветный котёнок => src/scene/drawing/kitten-paint.test.ts
+- scene/kitten-coats / Цвет глаз => src/scene/drawing/kitten-paint.test.ts
+- scene/kitten-coats / Краска не назвала цвет глаз => src/scene/drawing/kitten-paint.test.ts
+- scene/kitten-coats / Тень остаётся тенью => src/scene/drawing/kitten-paint.test.ts
+- scene/kitten-coats / Сколько белого => src/scene/drawing/kitten-paint.test.ts
+- scene/kitten-coats / Что видно у кёрла и у обычного котёнка => src/scene/drawing/kitten-paint.test.ts
+- scene/kitten-coats / Кёрл рядом с обычным котёнком => src/scene/drawing/kitten-paint.test.ts
+- scene/kitten-coats / Белое идёт от грудки к животу => src/scene/drawing/kitten-paint.test.ts
