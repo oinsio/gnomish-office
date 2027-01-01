@@ -41,6 +41,7 @@ export function useSceneOrder(settings: OrderSettings): SceneOrder {
     })),
     stationLabelStyle: modelSet.stationLabelStyle,
     passports: modelSet.passports,
+    gnomes: modelSet.gnomes,
     coatOrder: readCoatOrder(look["coat-orders"], { code: modelSet.code, coats }),
     theme,
     accent: accentColors[look["accent-color"]],

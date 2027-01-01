@@ -28,8 +28,6 @@ const mostPixelRatio = 2;
 /** До этого расстояния от середины зала деревьев нет, если пейзаж не растянут. */
 const clearing = 60;
 
-/** После долгого перерыва гномы не должны пробежать всё пропущенное за один кадр. */
-const longestFrameSeconds = 0.25;
 const msInSecond = 1000;
 const visibilityChange = "visibilitychange" satisfies keyof DocumentEventMap;
 
@@ -101,7 +99,7 @@ function playFrames(stage: Stage, crew: ReturnType<typeof createCrewDrawing>, pr
     const passed = (atMs - (lastFrameMs ?? atMs)) / msInSecond;
     lastFrameMs = crew.isAlive() ? atMs : undefined;
     if (!crew.isAlive()) return;
-    crew.advance(Math.min(passed, longestFrameSeconds));
+    crew.advance(passed);
     crew.faceCamera(camera);
     stage.renderer.shadowMap.needsUpdate = true;
     askFrame(camera);
@@ -209,7 +207,7 @@ function followVisibility(catchUp: () => void) {
 /** Открывает сцену. Пока модели не загрузились, на странице ничего не появляется. */
 export async function openWorkshopScene(opening: SceneOpening): Promise<WorkshopScene> {
   const { place, order, staging, view, events } = opening;
-  const models = await loadModels(order.passports);
+  const models = await loadModels(order);
   const picture = createPicture(opening, models, () => pointing.refresh());
   const { canvas } = picture;
   const { hall } = order.plan;

@@ -1,6 +1,8 @@
-import { existsSync } from "node:fs";
-import { expect } from "@playwright/test";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, type Page } from "@playwright/test";
 import type { Application } from "../application.ts";
+import { builtFolder } from "../built-inventory.ts";
 import {
   addSet,
   changeCoatNames,
@@ -199,18 +201,27 @@ Given("в наборе {value} нет фраз этого диалекта", ({ 
   for (const dialect of dialects) application.changes.edits.push(removeSetTexts(set, dialect));
 });
 
-Given("файлы моделей набора {value} не загружаются", async ({ page }, set: string) => {
-  const models = modelContents(set);
-  expect(models.length).toBeGreaterThan(0);
-  await page.route(/\.glb$/, async (route) => {
+/** Обрывает загрузку моделей с таким содержимым. Имена файлов сборка меняет. */
+const blockModels = (page: Page, models: Buffer[]) =>
+  page.route(/\.glb$/, async (route) => {
     const response = await route.fetch();
     const body = await response.body();
     if (models.some((model) => model.equals(body))) await route.abort();
     else await route.fulfill({ response });
   });
+
+Given("файлы моделей набора {value} не загружаются", ({ page }, set: string) => {
+  const models = modelContents(set);
+  expect(models.length).toBeGreaterThan(0);
+  return blockModels(page, models);
 });
 
-const outputLines = (output: string, words: string[]) =>
+Given("файл готовой модели {value} не загружается", ({ page }, model: string) =>
+  blockModels(page, [readFileSync(join(builtFolder, `${model}.glb`))]),
+);
+
+/** Строки вывода, в которых есть все эти слова. */
+export const outputLines = (output: string, words: string[]) =>
   output.split("\n").filter((line) => words.every((word) => line.includes(word)));
 
 Then(
@@ -242,7 +253,7 @@ Then(
   },
 );
 
-for (const named of ["действие", "движение", "часть"]) {
+for (const named of ["действие", "движение", "часть", "группу"]) {
   Then(
     `проверки называют набор {value}, роль {value} и ${named} {value}`,
     ({ lastCheck }, set: string, role: string, name: string) => {

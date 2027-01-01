@@ -326,6 +326,13 @@ defineParameterType({
   transformer: (role: string, set: string) => ({ role, set }),
 });
 
+/** Часть и группа сменных частей: `Gnome_Hand-wave-l`, которой нет в группе `левая ладонь`. */
+defineParameterType({
+  name: "strangePart",
+  regexp: /`([^`]*)`, которой нет в группе `([^`]*)`/,
+  transformer: (part: string, group: string) => ({ part, group }),
+});
+
 /** Лицензии модели: `own`, источник движений «Woodland Kit» и его лицензию `CC0-1.0`. */
 defineParameterType({
   name: "modelLicense",

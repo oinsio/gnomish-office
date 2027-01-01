@@ -30,6 +30,7 @@ const gnomeWith = (action: Action): ShownCharacter => ({
   id: 1,
   role: "worker",
   coat: undefined,
+  appearance: undefined,
   support: undefined,
   position: { x: 2, z: 3 },
   turn: 1,
@@ -82,5 +83,34 @@ describe("Гном в зале", () => {
     const actor = createActor(modelOf(), passportOf({}), () => 0);
     actor.show(gnomeWith("stand"), 0.8, 0.1);
     expect(actor.body.position).toMatchObject({ x: 2, y: 0.8, z: 3 });
+  });
+
+  // Scenario: scene/model-actions / У модели нет частей группы
+  test("У модели есть только одна часть группы: она видна, когда названа, и не видна иначе", () => {
+    const passport = {
+      ...passportOf({
+        stand: [{ motion: "Idle" }],
+        approve: [{ motion: "Approve", parts: { mouth: "tool.hammer" } }],
+      }),
+      switches: { mouth: ["Gnome_Mouth", "tool.hammer"] },
+    };
+    const actor = createActor(modelOf(clip("Idle", 1), clip("Approve", 2)), passport, () => 0);
+    const hammer = actor.body.getObjectByName("toolhammer");
+    actor.show(gnomeWith("approve"), 0, 0.5);
+    expect(hammer?.visible).toBe(true);
+    expect(actor.body.getObjectByName("body")?.position.y).toBeCloseTo(2);
+    actor.show(gnomeWith("stand"), 0, 0.1);
+    expect(hammer?.visible).toBe(false);
+  });
+
+  // Requirement: scene/model-actions / Движения гномов и котёнка проекта
+  test("Паспорт назвал скорость движения: оно идёт быстрее", () => {
+    const rising = new AnimationClip("Walk", 1, [
+      new NumberKeyframeTrack("body.position[y]", [0, 1], [0, 1]),
+    ]);
+    const passport = passportOf({ walk: [{ motion: "Walk", rate: 1.5 }] });
+    const actor = createActor(modelOf(rising), passport, () => 0);
+    actor.show(gnomeWith("walk"), 0, 0.5);
+    expect(actor.body.getObjectByName("body")?.position.y).toBeCloseTo(0.75);
   });
 });

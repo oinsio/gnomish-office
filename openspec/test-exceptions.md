@@ -221,12 +221,12 @@
 
 Облик гнома, краска волос и шерсти, сменные части и движение прядей видны только на холсте, а облик ещё и выбирается по случаю. Словесное описание цеха этого не содержит. Поэтому эти сценарии проверяют быстрые тесты сцены с заданным случаем и заданным временем.
 
-- scene/gnome-appearance / Гномы двух наборов => src/scene/catalog/repository-sets.test.ts
-- scene/gnome-appearance / Значения черт набора гномов => src/scene/catalog/repository-sets.test.ts
+- scene/gnome-appearance / Гномы двух наборов => src/scene/catalog/gnomes-set.test.ts
+- scene/gnome-appearance / Значения черт набора гномов => src/scene/catalog/gnomes-set.test.ts
 - scene/gnome-appearance / Причёску добавили данными => src/scene/catalog/gnome-crew.test.ts
-- scene/gnome-appearance / Вещи каждой роли => src/scene/catalog/repository-sets.test.ts
-- scene/gnome-appearance / Работнику жилет не положен => src/scene/catalog/repository-sets.test.ts
-- scene/gnome-appearance / Причёски модели => src/scene/catalog/repository-sets.test.ts
+- scene/gnome-appearance / Вещи каждой роли => src/scene/catalog/gnomes-set.test.ts
+- scene/gnome-appearance / Работнику жилет не положен => src/scene/catalog/gnomes-set.test.ts
+- scene/gnome-appearance / Причёски модели => src/scene/catalog/gnomes-set.test.ts
 - scene/gnome-appearance / Судья в жилете и коротком фартуке => src/scene/drawing/gnome-dress.test.ts
 - scene/gnome-appearance / Вещи сшиты на фигуру модели => src/scene/drawing/gnome-dress.test.ts
 - scene/gnome-appearance / Гнома переодели => src/scene/drawing/gnome-dress.test.ts
@@ -253,9 +253,9 @@
 - scene/crew-variety / Цвет стёкол без очков не считается => src/scene/movement/gnome-appearances.test.ts
 - scene/crew-variety / Восемнадцать гномов без повторов => src/scene/crew-appearance.test.ts
 - scene/crew-variety / Набор без черт => src/scene/crew-appearance.test.ts
-- scene/crew-variety / Зал перестроился, облики прежние => src/scene/movement/crew.test.ts
-- scene/crew-variety / Облик ушедшего гнома свободен => src/scene/movement/crew.test.ts
-- scene/crew-variety / Гном отнёс куб и вернулся на диван => src/scene/movement/crew.test.ts
+- scene/crew-variety / Зал перестроился, облики прежние => src/scene/movement/dressing.test.ts
+- scene/crew-variety / Облик ушедшего гнома свободен => src/scene/movement/dressing.test.ts
+- scene/crew-variety / Гном отнёс куб и вернулся на диван => src/scene/movement/dressing.test.ts
 - scene/living-hair / Коса висит вниз => src/scene/drawing/living-hair.test.ts
 - scene/living-hair / Хвост идёт за головой => src/scene/drawing/living-hair.test.ts
 - scene/living-hair / Короткая причёска не считается => src/scene/drawing/living-hair.test.ts
@@ -266,12 +266,12 @@
 - scene/model-actions / Ладони меняются вместе с движением => src/scene/catalog/motion-choice.test.ts
 - scene/model-actions / Движение не назвало группу => src/scene/catalog/motion-choice.test.ts
 - scene/model-actions / У модели нет частей группы => src/scene/catalog/motion-choice.test.ts
-- scene/model-actions / Движения ролей => src/scene/catalog/repository-sets.test.ts
-- scene/model-actions / Правая ладонь у каждого инструмента своя => src/scene/catalog/repository-sets.test.ts
-- scene/model-actions / Движения котёнка => src/scene/catalog/repository-sets.test.ts
-- scene/model-sets / Набор берёт готовую модель проекта => src/scene/catalog/repository-sets.test.ts
-- scene/model-sets / Лицензию готовой модели называет опись => src/scene/catalog/repository-sets.test.ts
-- scene/model-sets / Все окрасы заданы краской => src/scene/catalog/repository-sets.test.ts
+- scene/model-actions / Движения ролей => src/scene/catalog/gnomes-set.test.ts
+- scene/model-actions / Правая ладонь у каждого инструмента своя => src/scene/catalog/gnomes-set.test.ts
+- scene/model-actions / Движения котёнка => src/scene/catalog/gnomes-set.test.ts
+- scene/model-sets / Набор берёт готовую модель проекта => src/scene/catalog/gnomes-set.test.ts
+- scene/model-sets / Лицензию готовой модели называет опись => src/scene/catalog/gnomes-set.test.ts
+- scene/model-sets / Все окрасы заданы краской => src/scene/catalog/gnomes-set.test.ts
 - scene/kitten-coats / Шерсть и полоски => src/scene/drawing/kitten-paint.test.ts
 - scene/kitten-coats / Одноцветный котёнок => src/scene/drawing/kitten-paint.test.ts
 - scene/kitten-coats / Цвет глаз => src/scene/drawing/kitten-paint.test.ts

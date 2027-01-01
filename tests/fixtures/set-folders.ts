@@ -4,6 +4,10 @@ type WrittenPassport = {
   scale?: number;
   motions?: unknown;
   coats?: unknown;
+  switches?: unknown;
+  outfit?: unknown;
+  built?: string;
+  painting?: unknown;
 };
 
 const roles = {
@@ -54,6 +58,7 @@ export const completeSet = () => ({
     "tabby.glb": "/models/tabby.glb",
     "siamese.glb": "/models/siamese.glb",
   },
+  built: {} as Record<string, { file: string; license: string; parts: string[] }>,
   texts: {
     en: {
       name: "Robots",

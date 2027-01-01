@@ -1,4 +1,5 @@
 import type { ValueOf } from "../shared/named-values.ts";
+import type { GnomeCrew } from "./catalog/gnome-crew.ts";
 import type { Passports } from "./catalog/model-set.ts";
 import type { FloorPlan } from "./plan/floor-plan.ts";
 
@@ -36,6 +37,8 @@ export type SceneOrder = {
   stationLabels: readonly StationLabel[];
   stationLabelStyle: StationLabelStyle;
   passports: Passports;
+  /** Модели гномов и черты их облика. Их нет, если у каждой роли одна модель. */
+  gnomes: GnomeCrew | undefined;
   /** Окрасы котят, которые приходят в цех первыми. */
   coatOrder: readonly string[];
   theme: SceneTheme;

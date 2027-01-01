@@ -12,6 +12,7 @@ test("Полный набор собирается: код, паспорта с 
     license: "own",
     scale: 2,
     accentParts: [],
+    seatHeight: 0,
   });
   expect(set.texts.en).toMatchObject({ name: "Robots" });
 });
@@ -164,6 +165,88 @@ describe("Окрасы котёнка", () => {
   });
 });
 
+/** Котёнок, которого красят по общей модели. */
+const paintedKitten = (paint: object, coat: object = {}) => ({
+  built: "cat",
+  painting: {
+    materials: { pelt: "Pelt", strands: "Fur", eyes: "Eye" },
+    eyeSheet: [["green", "amber"], ["blue"]],
+    curlTail: "Curl",
+    plainTail: "Tufts",
+    tailBones: ["Low", "High"],
+    ear: { at: [0, 1, 0], face: [0, 0, 1], up: [0, 1, 0], length: 1, width: 1 },
+  },
+  coats: [
+    { code: "tabby", paint },
+    { code: "siamese", paint: { fur: "#ffffff" }, ...coat },
+  ],
+});
+
+const cat = { file: "/built/cat.glb", license: "own", parts: [] };
+
+/** Набор с готовой моделью `cat` и таким котёнком. */
+const withKitten = (kitten: object, built: object = { cat }) => ({
+  ...withPassport("kitten", kitten),
+  built: built as ReturnType<typeof completeSet>["built"],
+});
+const gapOf = (folder: Parameters<typeof buildModelSet>[0]) => () => buildModelSet(folder);
+
+describe("Готовая модель проекта", () => {
+  // Scenario: scene/model-sets / Набор берёт готовую модель проекта
+  test("Адрес и лицензию готовой модели даёт опись", () => {
+    const { kitten } = buildModelSet(withKitten(paintedKitten({ fur: "#ee9a48" }))).passports;
+    expect(kitten.common).toEqual({ file: "/built/cat.glb", license: "own", built: "cat" });
+    expect(kitten.coats[0]).toMatchObject({ code: "tabby", built: "cat" });
+  });
+
+  const painted = paintedKitten({ fur: "#ee9a48" });
+
+  // Scenario: scene/model-sets / Паспорт называет готовую модель, которой нет в описи
+  // Scenario: scene/model-sets / Паспорт называет и файл, и готовую модель
+  // Scenario: scene/model-sets / Паспорт готовой модели называет лицензию сам
+  // Scenario: scene/model-sets / У готовой модели в описи чужая лицензия
+  test.each([
+    ["модели нет в описи", { ...painted, built: "puppy" }, { cat }, "puppy"],
+    ["описи моделей нет", painted, {}, "cat"],
+    ["названы файл и готовая модель", { ...painted, file: "tabby.glb" }, { cat }, "tabby.glb"],
+    ["паспорт сам назвал лицензию", { ...painted, license: "own" }, { cat }, "license"],
+    ["чужая лицензия", painted, { cat: { ...cat, license: "CC-BY-NC-4.0" } }, "CC-BY-NC-4.0"],
+  ])("Не годится: %s", (_case, kitten, built, named) => {
+    expect(gapOf(withKitten(kitten, built))).toThrow(
+      new RegExp(`^Набор robots: .*«котёнок».*${named}`),
+    );
+  });
+});
+
+describe("Окрас задан краской", () => {
+  // Scenario: scene/model-sets / Окрас задан неверно
+  // Scenario: scene/model-sets / Краска называет цвет глаз, которого нет
+  test.each([
+    ["нет ни файла, ни краски", { fur: "#ffffff" }, { paint: undefined }, "siamese"],
+    ["и файл, и краска", { fur: "#ffffff" }, { file: "tabby.glb", license: "own" }, "siamese"],
+    ["нет цвета шерсти", { stripes: "#ffffff" }, {}, "tabby.*fur"],
+    ["цвет записан не так", { fur: "red" }, {}, "tabby.*fur"],
+    ["белого меньше нуля", { fur: "#ffffff", white: -0.01 }, {}, "tabby.*white"],
+    ["белого больше единицы", { fur: "#ffffff", white: 1.01 }, {}, "tabby.*white"],
+    ["незнакомый цвет глаз", { fur: "#ffffff", eyes: "purple" }, {}, "tabby.*purple"],
+  ])("Не годится: %s", (_case, paint, coat, named) => {
+    expect(gapOf(withKitten(paintedKitten(paint, coat)))).toThrow(
+      new RegExp(`^Набор robots: .*«котёнок».*${named}`),
+    );
+  });
+
+  // Scenario: scene/model-sets / Окрас задан неверно
+  test.each([0, 1])("Белого %d: окрас годится", (white) => {
+    expect(gapOf(withKitten(paintedKitten({ fur: "#ffffff", white })))).not.toThrow();
+  });
+
+  // Scenario: scene/model-sets / Окрас задан неверно
+  test("Краска есть, а общей модели нет", () => {
+    const { built: _none, ...kitten } = paintedKitten({ fur: "#ffffff" });
+    expect(gapOf(withKitten(kitten))).toThrow(/^Набор robots: .*tabby.*общей модели/);
+  });
+});
+
 /** Коды окрасов по порядку. */
 const coatsOf = (code: string) =>
   setFolders
@@ -173,7 +256,7 @@ const coatsOf = (code: string) =>
 // Scenario: scene/model-sets / Окрасы двух наборов
 test("Окрасы двух наборов", () => {
   expect(coatsOf("blocks")).toEqual(["ginger", "grey", "black", "white"]);
-  expect(coatsOf("gnomes")).toHaveLength(1);
+  expect(coatsOf("gnomes")).toHaveLength(15);
 });
 
 describe("Движения персонажа", () => {
@@ -206,5 +289,35 @@ describe("Движения персонажа", () => {
     const motions = { stand: [{ motion: "Idle" }] };
     const folder = withPassport("sofa", { file: "sofa.glb", license: "own", motions });
     expect(() => buildModelSet(folder)).toThrow(/^Набор robots: .*«диван».*motions/);
+  });
+
+  /** Паспорт работника с двумя группами сменных частей. */
+  const switchingWorker = (parts: object | undefined, switches: object | undefined) =>
+    withPassport("worker", {
+      file: "sofa.glb",
+      license: "own",
+      motions: { carryCube: [{ motion: "Carry", parts }] },
+      switches,
+    });
+  const hands = { left: ["Fist-l", "Open-l"], right: ["Fist-r", "Open-r"] };
+
+  // Scenario: scene/model-actions / Сменные части названы неверно
+  test.each([
+    ["группы нет", { tail: "Tip" }, hands, "Carry.*tail"],
+    ["части нет в группе", { left: "Wave-l" }, hands, "Wave-l.*left"],
+    ["часть в двух группах", {}, { ...hands, right: ["Fist-l"] }, "Fist-l"],
+    ["пустая группа", {}, { left: [] }, "left"],
+  ])("Сменные части не годятся: %s", (_case, parts, switches, named) => {
+    expect(gapOf(switchingWorker(parts, switches))).toThrow(
+      new RegExp(`^Набор robots: .*«работник».*${named}`),
+    );
+  });
+
+  // Scenario: scene/model-actions / Сменные части названы неверно
+  test.each([
+    ["групп нет", undefined, undefined],
+    ["движение назвало часть своей группы", { left: "Open-l" }, hands],
+  ])("Сменные части годятся: %s", (_case, parts, switches) => {
+    expect(gapOf(switchingWorker(parts, switches))).not.toThrow();
   });
 });

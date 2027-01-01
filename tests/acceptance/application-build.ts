@@ -14,7 +14,7 @@ export type SourceChanges = {
 
 export const isChanged = ({ locales, edits }: SourceChanges) => locales.size + edits.length > 0;
 
-const parts = ["bin", "src", "tests/fixtures", "package.json", "tsconfig.json"];
+const parts = ["bin", "src", "models/built", "tests/fixtures", "package.json", "tsconfig.json"];
 const configs = ["vite.config.ts", "vite.server.config.ts", "vitest.config.ts"];
 
 /** Копия исходного кода, в которую внесены только эти правки. */

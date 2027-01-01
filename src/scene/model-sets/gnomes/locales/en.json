@@ -1,6 +1,22 @@
 {
   "name": "Gnomes and kittens",
-  "coats": { "usual": "Usual" },
+  "coats": {
+    "pied": "Pied",
+    "pale-calico": "Pale calico",
+    "curl": "Curl",
+    "ginger": "Ginger",
+    "grey-tabby": "Grey tabby",
+    "black-spotted": "White with black spots",
+    "black": "Black",
+    "brown-tabby": "Brown tabby",
+    "white": "White",
+    "calico": "Calico",
+    "smoky": "Smoky",
+    "siamese": "Siamese",
+    "tortoiseshell": "Tortoiseshell",
+    "grey-spotted": "White with grey spots",
+    "tuxedo": "Tuxedo"
+  },
   "phrases": {
     "draining": {
       "1": "No new orders, finishing what's started",

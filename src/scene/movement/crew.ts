@@ -1,7 +1,6 @@
-import { Role } from "../../workshop/staff.ts";
 import { StageProgress } from "../../workshop/stage-progress.ts";
-import type { FloorPlan, Point } from "../plan/floor-plan.ts";
-import type { Action, ActorRole, PropRole } from "../roles.ts";
+import type { FloorPlan, Point, RestFurniture } from "../plan/floor-plan.ts";
+import type { Action, ActorRole, Appearance } from "../roles.ts";
 import { type Character, PostKind, StepKind } from "./character.ts";
 import { actionOfShow } from "./check-show/check-show.ts";
 import { followShows } from "./check-show/late-shows.ts";
@@ -9,14 +8,16 @@ import { placeVisitors } from "./check-show/visiting.ts";
 import {
   arrangeLooseCubes,
   type CrewHall,
+  type CrewLooks,
   placeCubes,
   placeGnomes,
   placeResting,
   type ShownCube,
+  seatAt,
 } from "./crew-hall.ts";
+import { dressCharacters } from "./dressing.ts";
 import { giveErrands } from "./errands.ts";
 import { createFloor } from "./floor/floor-path.ts";
-import { dressKittens, type Wardrobe, wornCoats } from "./kitten-coats.ts";
 import { PlaceKind, type Staging } from "./staging.ts";
 import { jumpLength, live } from "./step-queue.ts";
 import { findMoves } from "./task-moves.ts";
@@ -28,6 +29,8 @@ export type ShownCharacter = {
   role: ActorRole;
   /** Код окраса котёнка. */
   coat: string | undefined;
+  /** Облик гнома. */
+  appearance: Appearance | undefined;
   position: Point;
   turn: number;
   action: Action;
@@ -36,7 +39,7 @@ export type ShownCharacter = {
   /** На каком предмете он стоит и какая доля высоты уже набрана. На полу его нет. */
   support: Support | undefined;
 };
-type Support = { role: Extract<PropRole, "workbench" | "catBed">; share: number };
+type Support = { role: "workbench" | RestFurniture; share: number };
 
 /** За большее время гномы уходят слишком далеко, поэтому длинный кадр считается по частям. */
 const longestStepSeconds = 0.034;
@@ -75,33 +78,34 @@ function actionOf(character: Character, staging: Staging): Action {
   return isShowing ? actionOfShow(current) : "stand";
 }
 
-/** На чём стоит персонаж: на верстаке, на лежанке или на полу. */
-function supportOf(character: Character): Support | undefined {
+/** На чём персонаж: на верстаке, на мебели для отдыха или на полу. */
+function supportOf(character: Character, plan: FloorPlan): Support | undefined {
   const { role, post, steps, isOnBench, jumpSeconds } = character;
   if (jumpSeconds !== undefined) {
     const passed = jumpSeconds / jumpLength;
     return { role: "workbench", share: isOnBench ? 1 - passed : passed };
   }
   if (isOnBench) return { role: "workbench", share: 1 };
-  const isInBed = role === Role.kitten && post?.kind === PostKind.rest && steps.length === 0;
-  return isInBed ? { role: "catBed", share: 1 } : undefined;
+  const isResting = post?.kind === PostKind.rest && steps.length === 0;
+  return isResting ? { role: seatAt(plan, role, post.seat).on, share: 1 } : undefined;
 }
 
-const showCharacter = (character: Character, staging: Staging): ShownCharacter => ({
+const showCharacter = (character: Character, { staging, plan }: CrewHall): ShownCharacter => ({
   id: character.id,
   role: character.role,
   coat: character.coat,
+  appearance: character.appearance,
   position: character.position,
   turn: character.turn,
   action: actionOf(character, staging),
   cube: character.cube,
-  support: supportOf(character),
+  support: supportOf(character, plan),
 });
 
-const showAll = ({ characters, staging }: CrewHall) =>
-  characters
+const showAll = (hall: CrewHall) =>
+  hall.characters
     .filter(({ isInside }) => isInside)
-    .map((character) => showCharacter(character, staging));
+    .map((character) => showCharacter(character, hall));
 
 /**
  * Об одном ли и том же известно в двух расстановках. Если о задачах только что узнали или перестали
@@ -111,17 +115,17 @@ const isKnownAlike = (first: Staging, second: Staging) =>
   first.isPeopled === second.isPeopled && first.isAwaitingKnown === second.isAwaitingKnown;
 
 // Requirement: scene/workers / Все на местах при входе
-/** Ставит все кубы и всех персонажей туда, где им положено, без ходьбы. Котята остаются прежними. */
-function placeAll(hall: CrewHall, keptCoats = wornCoats(hall.characters)) {
+/** Ставит все кубы и всех персонажей туда, где им положено, без ходьбы. С виду они остаются прежними. */
+function placeAll(hall: CrewHall, previous = hall.characters) {
   placeCubes(hall);
   hall.characters = [...placeGnomes(hall), ...placeVisitors(hall), ...placeResting(hall)];
-  dressKittens(hall.characters, hall.wardrobe, keptCoats);
+  dressCharacters(hall.characters, hall.looks, previous);
 }
 
 export type Crew = ReturnType<typeof createCrew>;
 
 /** Гномы и кубы в зале. Время им даёт тот, кто их показывает. */
-export function createCrew(wardrobe: Wardrobe) {
+export function createCrew(looks: CrewLooks) {
   let hall: CrewHall | undefined;
   let time = 0;
   let lastId = 0;
@@ -129,7 +133,7 @@ export function createCrew(wardrobe: Wardrobe) {
 
   function openHall(staging: Staging, plan: FloorPlan) {
     const floor = createFloor(plan);
-    const keptCoats = wornCoats(hall?.characters ?? []);
+    const previous = hall?.characters ?? [];
     hall = {
       plan,
       floor,
@@ -137,10 +141,10 @@ export function createCrew(wardrobe: Wardrobe) {
       characters: [],
       cubes: new Map(),
       createId,
-      wardrobe,
+      looks,
       changeCount: 0,
     };
-    placeAll(hall, keptCoats);
+    placeAll(hall, previous);
   }
 
   function change(known: CrewHall, staging: Staging) {

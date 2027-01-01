@@ -10,8 +10,8 @@ import {
 } from "./character.ts";
 import { isWindingUp } from "./check-show/visit.ts";
 import { type CrewHall, seatAt } from "./crew-hall.ts";
+import { dressCharacters } from "./dressing.ts";
 import { distanceBetween, lengthOf } from "./floor/floor-path.ts";
-import { dressKittens } from "./kitten-coats.ts";
 import { leastGap } from "./walking.ts";
 
 /**
@@ -39,10 +39,10 @@ export const orderOf = ({ count }: Change, phase: number) => count * phases + ph
 
 /** Персонаж, который войдёт в дверь, с кубом или без. */
 export function callNewcomer(change: Change, role: ActorRole, cube?: string): Character {
-  const { characters, createId, plan, wardrobe } = change.hall;
+  const { characters, createId, plan, looks } = change.hall;
   const character = createNewcomer(createId(), role, plan);
   characters.push(character);
-  dressKittens(characters, wardrobe);
+  dressCharacters(characters, looks);
   const phase = cube === undefined ? Phase.clear : Phase.bring;
   addSteps(character, orderOf(change, phase), [{ kind: StepKind.enter, cube }]);
   return character;

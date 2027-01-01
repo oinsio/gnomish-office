@@ -1,14 +1,12 @@
 import type { Chance } from "../../shared/chance.ts";
 import type { Action } from "../roles.ts";
-import type { ActorPassport } from "./model-passport.ts";
+import type { Acting, Motion } from "./model-passport.ts";
 
 /** Через столько секунд персонаж меняет движение, если у действия их несколько. */
 const changeSeconds = 7.5;
 
-export type Motion = NonNullable<ActorPassport["motions"][Action]>[number];
-
 /** Один персонаж и движение, которое он сейчас играет. Случай даёт число от нуля до единицы. */
-export function createMotionChoice(motions: ActorPassport["motions"], chance: Chance) {
+export function createMotionChoice(motions: Acting["motions"], chance: Chance) {
   let shown: { action: Action; motion: Motion | undefined; seconds: number } | undefined;
 
   // Requirement: scene/model-actions / Действие без движения

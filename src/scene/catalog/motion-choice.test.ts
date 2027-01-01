@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Action } from "../roles.ts";
 import type { ActorPassport } from "./model-passport.ts";
 import { createMotionChoice } from "./motion-choice.ts";
+import { hiddenParts } from "./part-switches.ts";
 
 /** Случай, который отвечает этими числами по очереди. */
 const chanceOf =
@@ -92,5 +93,57 @@ describe("Инструмент и недостающие движения", () =
   // Scenario: scene/model-actions / У модели нет ни одного движения
   test("У модели нет ни одного движения", () => {
     expect(createMotionChoice({}, chanceOf()).next("carryCube", 1)).toBeUndefined();
+  });
+});
+
+describe("Сменные части", () => {
+  const rightHand = ["Gnome_Hand-fist-r", "Gnome_Hand-open-r", "Gnome_Hand-thumb-r"];
+  const thumb = { rightHand: "Gnome_Hand-thumb-r" };
+  const open = { rightHand: "Gnome_Hand-open-r" };
+
+  // Scenario: scene/model-actions / Ладони меняются вместе с движением
+  test("Ладони меняются вместе с движением", () => {
+    const choice = createMotionChoice(
+      { stand: [{ motion: "Idle" }], approve: [{ motion: "Approve", parts: thumb }] },
+      chanceOf(),
+    );
+    const shown = (["stand", "approve", "stand"] as const).map((action) => {
+      const hidden = hiddenParts({ rightHand }, choice.next(action, 0.5));
+      return rightHand.filter((part) => !hidden.includes(part));
+    });
+    expect(shown).toEqual([["Gnome_Hand-fist-r"], ["Gnome_Hand-thumb-r"], ["Gnome_Hand-fist-r"]]);
+  });
+
+  // Scenario: scene/model-actions / Ладони меняются вместе с движением
+  test("Движение того же действия сменилось через 7,5 секунды: видна ладонь нового", () => {
+    const motions = { workAtBench: [{ motion: "Hammer" }, { motion: "Screw", parts: open }] };
+    const choice = createMotionChoice(motions, chanceOf(0, 0));
+    const shown = Array.from({ length: 16 }, () => {
+      const hidden = hiddenParts({ rightHand }, choice.next("workAtBench", 0.5));
+      return rightHand.find((part) => !hidden.includes(part));
+    });
+    expect(shown).toEqual([...Array(15).fill("Gnome_Hand-fist-r"), "Gnome_Hand-open-r"]);
+  });
+
+  // Scenario: scene/model-actions / Движение не назвало группу
+  test("Движение не назвало группу: видна первая часть", () => {
+    const switches = { eyes: ["Gnome_Eyes", "Gnome_Lids"], rightHand };
+    expect(hiddenParts(switches, { motion: "Walking_A", parts: thumb })).toEqual([
+      "Gnome_Lids",
+      "Gnome_Hand-fist-r",
+      "Gnome_Hand-open-r",
+    ]);
+  });
+
+  // Scenario: scene/model-actions / Движение не назвало группу
+  test("Групп в паспорте нет: прятать нечего", () => {
+    expect(hiddenParts({}, { motion: "Walking_A" })).toEqual([]);
+  });
+
+  // Scenario: scene/model-actions / У модели нет частей группы
+  test("У действия нет движения: видны первые части групп", () => {
+    expect(hiddenParts({ mouth: ["Gnome_Mouth", "Gnome_Grin"] }, undefined)).toEqual([
+      "Gnome_Grin",
+    ]);
   });
 });
