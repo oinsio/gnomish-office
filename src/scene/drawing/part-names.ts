@@ -6,7 +6,7 @@ export const nameInFile = ({ name, userData }: Object3D): string => userData.nam
 /** Кость скелета по имени из файла модели. */
 export function findBone({ bones }: Skeleton, name: string): Bone {
   const bone = bones.find((known) => nameInFile(known) === name);
-  if (!bone) throw new Error(`В модели гнома нет кости ${name}`);
+  if (!bone) throw new Error(`В модели нет кости ${name}`);
   return bone;
 }
 
