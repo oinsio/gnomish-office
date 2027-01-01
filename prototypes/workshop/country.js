@@ -1,7 +1,5 @@
 // Улица для посетителя: какой высоты земля у него под ногами и что мешает пройти за стенами цеха, от крыльца до деревни и озера.
-import {mix} from './soft.js';import {GROUND} from './outside.js';import {PORCH} from './room.js';
-/** Радиус посетителя. */
-export const BODY=.3;
+import {mix} from './soft.js';import {GROUND} from './outside.js';import {PORCH} from './room.js';import {BODY} from './ground.js';
 /** Клетка, по которой ищут препятствия рядом. */
 const CELL=6;
 /** Дальше начинаются отвесные горы, и туда не пройти. Расстояние от середины цеха, пока пейзаж не растянут. */

@@ -1,12 +1,14 @@
 // Управление дроном: клавиши, мышь, пальцы, два вида камеры и табло. Клавиши те же, что на прогулке, а пробел и X поднимают и опускают дрон.
-import * as THREE from 'three';import {PHASE,CRAFT} from './drone-flight.js';
+import * as THREE from 'three';import {CRAFT} from './drone-flight.js';import {panel as board} from './drone-panel.js';
 const {sin,cos,min,max,hypot,exp,round}=Math,STEPS={KeyW:[0,1],ArrowUp:[0,1],KeyS:[0,-1],ArrowDown:[0,-1],KeyQ:[-1,0],KeyE:[1,0]},TURNS={KeyA:1,ArrowLeft:1,KeyD:-1,ArrowRight:-1},LIFTS={Space:1,KeyX:-1},BOTH=3,WHEEL=1;
 /** Сколько метров в одной мере макета: робот ростом 2 меры, то есть около 180 сантиметров. */
 const METRE=.9;
 /** Как далеко камера держится от дрона сзади и каким углом смотрит. */
 const REAR={far:3.5,near:2.2,most:9,up:.85,fov:56},NOSE={fov:72};
-const ACT={parked:'Взлететь',rising:'Вернуть на площадку',free:'Вернуть на площадку',home:'Управлять самому',landing:'Управлять самому'},SAY={home:'Дрон сам летит на площадку.',landing:'Дрон садится.',edge:'Дальше город кончается, поэтому дрон поворачивает назад.'};
-export const pilot=({cam,canvas,ctl,leave})=>{const $=id=>document.getElementById(id),panel=$('pilot'),act=$('fly-act'),eye=$('fly-eye'),note=$('fly-note'),meter=$('fly-meter'),stick=$('fly-stick'),keys=new Set(),at=new THREE.Vector3(),aim=new THREE.Vector3(),dir=new THREE.Vector3();
+/** Что делает главная кнопка и о чём говорит подсказка, пока дрон занят этим делом. Сами слова лежат в файлах языков. */
+const ACT={parked:'takeOff',rising:'sendBack',free:'sendBack',home:'takeOver',landing:'takeOver'},NEWS={home:'goingHome',landing:'landing'};
+/** leave: человек закончил полёт, say: отдаёт текст по ключу. */
+export const pilot=({cam,canvas,ctl,leave,say})=>{const $=id=>document.getElementById(id),panel=board(),act=$('fly-act'),eye=$('fly-eye'),note=$('fly-note'),meter=$('fly-meter'),stick=$('fly-stick'),keys=new Set(),at=new THREE.Vector3(),aim=new THREE.Vector3(),dir=new THREE.Vector3();
  let flight=null,craft=null,inside=false,pitch=-.15,far=REAR.far,room=1,pushed=false,cruise=false,push=[0,0],lift=0,shown={};canvas.tabIndex=0;canvas.style.outline='none';
  const halt=()=>{keys.clear();pushed=cruise=false;push=[0,0];lift=0},toggle=()=>{flight.toggle();halt();canvas.focus({preventScroll:true})},swap=()=>{inside=!inside;canvas.focus({preventScroll:true})};
  // ─── Клавиши и мышь ───
@@ -24,10 +26,10 @@ export const pilot=({cam,canvas,ctl,leave})=>{const $=id=>document.getElementByI
  for(const [id,k] of [['fly-up',1],['fly-down',-1]]){const b=$(id);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);lift=k;if(k>0&&!flight.flying)flight.toggle()};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>lift=0;b.oncontextmenu=e=>e.preventDefault()}
  act.onclick=toggle;eye.onclick=swap;$('fly-leave').onclick=()=>leave();
  // ─── Табло ───
- const put=(el,text)=>{if(shown[el.id]!==text)el.textContent=shown[el.id]=text},tell=()=>{put(act,ACT[flight.phase]);put(eye,inside?'Вид сзади':'Вид из камеры');put(note,flight.back?SAY.edge:SAY[flight.phase]??'');put(meter,`Высота ${round(flight.height*METRE)} м, скорость ${round(flight.speed*METRE*3.6)} км/ч, заряд ${round(flight.charge*100)}%`);document.body.dataset.fly=inside?'nose':'rear'};
+ const put=(el,text)=>{if(shown[el.id]!==text)el.textContent=shown[el.id]=text},tell=()=>{const news=flight.back?'edge':NEWS[flight.phase];put(act,say(ACT[flight.phase]));put(eye,say(inside?'fromBehind':'fromNose'));put(note,news?say(news):'');put(meter,say('meter',{high:round(flight.height*METRE),speed:round(flight.speed*METRE*3.6),charge:round(flight.charge*100)}));document.body.dataset.fly=inside?'nose':'rear'};
  return {
   /** Сажает человека за управление. craft: сам дрон, который виден на экране. */
-  on:(f,c)=>{if(flight===f)return;[flight,craft]=[f,c];inside=false;pitch=-.15;halt();panel.hidden=false;ctl.enabled=false;at.set(f.p.x,f.p.y,f.p.z);canvas.focus({preventScroll:true});tell()},
+  on:(f,c)=>{if(flight===f)return;[flight,craft]=[f,c];inside=false;pitch=-.15;halt();panel.setAttribute('aria-label',say('title'));for(const q of panel.querySelectorAll('[data-say]'))q.textContent=say(q.dataset.say);panel.hidden=false;ctl.enabled=false;at.set(f.p.x,f.p.y,f.p.z);canvas.focus({preventScroll:true});tell()},
   /** Человек ушёл. Дрон возвращается на площадку сам. */
   off:()=>{if(!flight)return;flight.recall();flight=null;craft.visible=true;panel.hidden=true;ctl.enabled=true;delete document.body.dataset.fly;halt()},
   get on_(){return !!flight},

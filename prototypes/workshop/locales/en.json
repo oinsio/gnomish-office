@@ -231,7 +231,15 @@
     "path": "How tasks travel",
     "belt": "Belt",
     "arrows": "Arrows on the floor",
-    "pathNote": "Changing this restarts the gnomes’ shift."
+    "pathNote": "Changing this restarts the gnomes’ shift.",
+    "crew": "Workshop",
+    "gnomes": "Gnomes",
+    "robots": "Robots",
+    "picture": "Picture quality",
+    "full": "Full",
+    "simple": "Simple",
+    "pictureNote": "The simple picture is for slower computers: no floor reflections and lighter shadows. With “Automatic”, the workshop decides.",
+    "bySelf": "Automatic"
   },
   "clock": {
     "utc": "UTC",
@@ -295,5 +303,102 @@
     "model": "Backup model",
     "mail": "Sending email",
     "payment": "Test payments"
+  },
+  "robots": {
+    "app": {
+      "title": "Robot workshop",
+      "opening": "The robots are starting their shift",
+      "loading": "Assembling the robots",
+      "loadingStep": "Assembling the robots: step {{i}} of {{n}}"
+    },
+    "bar": {
+      "board": "Task screen"
+    },
+    "walk": {
+      "hint": "Forward and back: W and S. Turn: A and D. Sidestep: Q and E. Jump: Space. Faster: Shift\nLook around: drag with the right mouse button. Walk forward: hold both buttons. Keep walking: press the wheel\nGo out through the gate to visit the city. A drone stands on the pad by the workshop, and you can fly it",
+      "board": "View the task screen"
+    },
+    "drone": {
+      "start": "Fly the drone",
+      "title": "Drone flight",
+      "takeOff": "Take off",
+      "sendBack": "Send it back to the pad",
+      "takeOver": "Take the controls",
+      "fromBehind": "View from behind",
+      "fromNose": "View from the camera",
+      "leave": "Finish the flight",
+      "up": "Up",
+      "down": "Down",
+      "keys": "Take off and land: F. Forward and back: W and S. Turn: A and D or the mouse. Sidestep: Q and E. Up: Space. Down: X. Faster: Shift. View: V.",
+      "meter": "Altitude {{high}} m, speed {{speed}} km/h, charge {{charge}}%",
+      "goingHome": "The drone is flying back to the pad by itself.",
+      "landing": "The drone is landing.",
+      "edge": "The city ends here, so the drone turns back."
+    },
+    "group": {
+      "worker": "Robots at work",
+      "cat": "Robot dogs checking",
+      "rest": "Charging"
+    },
+    "who": {
+      "cat": "Robot dog",
+      "resting": "Charging",
+      "asleep": "Asleep while charging"
+    },
+    "idle": {
+      "cat": "Charging until there is something to check.",
+      "worker": "Charging: no free tasks.",
+      "asleep": "There has been no work for a while, so this robot fell asleep while charging. A new task will wake it up.",
+      "ready": "Waiting for the next cube at the desk."
+    },
+    "task": {
+      "queued": "Waiting for a free robot.",
+      "tooLate": "A robot has already taken the task, so it is too late to change the description. You can add a comment instead.",
+      "create": "Add to the screen"
+    },
+    "board": {
+      "title": "Task screen"
+    },
+    "phase": {
+      "catRuns": "A robot dog is on its way to check",
+      "takes": "Taking it from the screen",
+      "cube": "Taking a cube from the dispenser",
+      "store": "Carrying it to the display of finished tasks"
+    },
+    "action": {
+      "forge": "Building the code"
+    },
+    "settings": {
+      "pathNote": "Changing this restarts the robots’ shift."
+    },
+    "secret": {
+      "agent": "Robots’ work"
+    },
+    "gnome": {
+      "0": "Volt",
+      "1": "Spark",
+      "2": "Ampere",
+      "3": "Alfa",
+      "4": "Joule",
+      "5": "Delta",
+      "6": "Quartz",
+      "7": "Omega",
+      "8": "Watt",
+      "9": "Vega",
+      "10": "Titan",
+      "11": "Lyra",
+      "12": "Proton",
+      "13": "Astra",
+      "14": "Kelvin",
+      "15": "Nika",
+      "16": "Atom",
+      "17": "Sigma",
+      "18": "Quantum",
+      "19": "Terra",
+      "20": "Hertz",
+      "21": "Nova",
+      "22": "Bolt",
+      "23": "Rada"
+    }
   }
 }

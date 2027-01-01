@@ -1,8 +1,8 @@
 // Взлётная площадка дрона: низкий круглый помост со светящимися кольцами и стойка, которая показывает заряд.
-import * as THREE from 'three';import {turn,rounded,pill} from './robot-parts.js';import {front} from './robot-form.js';import {box,mesh} from './robot-props.js';import {assemble,light,TEAL} from './robot-steel.js';import {paint} from './robot-hours.js';import {GROUND,shadow} from './city-light.js';
+import * as THREE from 'three';import {turn,rounded,pill} from './robot-parts.js';import {front} from './robot-form.js';import {box,mesh} from './robot-props.js';import {assemble,light,TEAL} from './robot-steel.js';import {paint} from './robot-hours.js';import {GROUND,shadow} from './city-light.js';import {site} from './city-site.js';
 const {PI,sin,cos,min,floor}=Math,HIGH=.2,CELLS=6;
 /** Где стоит площадка и куда смотрит дрон, когда садится: носом к цеху. y — её верх. */
-export const PAD={x:0,z:17.6,y:GROUND+HIGH,yaw:PI,r:1.5};
+export const PAD={x:0,get z(){return 17.6+site.z},y:GROUND+HIGH,yaw:PI,r:1.5};
 const flat=(points,y,h=.006)=>front(points,h,0,{bevel:.0015}).rotateX(-PI/2).translate(0,y,0),ringAt=(r,w,y)=>turn([[r-w/2,y],[r+w/2,y],[r+w/2,y+.006],[r-w/2,y+.006]],{seg:96,round:.001});
 /** Стрелка к середине площадки. */
 const arrow=a=>flat([[-.13,.98],[0,.85],[.13,.98],[.13,1.06],[0,.93],[-.13,1.06]],HIGH).rotateY(a);

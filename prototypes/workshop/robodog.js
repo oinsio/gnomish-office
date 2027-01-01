@@ -55,7 +55,8 @@ let shape;
 export class Robodog{
  constructor(look){this.root=new THREE.Group();this.ray=beam();this.t=Math.random()*3;this.dress(look);this.do('idle')}
  dress(look){this.look=look;const {finish='white',color=ROLES.dog.color}=look,old=this.body;this.skin=materials(finish,color);this.body=embody(shape??=dog(),this.skin,3);if(old){this.root.remove(old.root);for(const m of ['glow','lamp','eye','line'])old.skins[m]?.material.dispose();Object.values(old.skins)[0].skeleton.dispose()}this.body.root.add(this.ray);this.root.add(this.body.root);if(this.now)this.pose(this.now)}
- do(name){if(this.name===name)return;this.name=name;this.move=TRICKS[name];this.t=0;this.was=this.now;this.since=this.was?0:9}
+ /** Начинает движение. Цех даёт своё движение move, если на странице роботов его нет. */
+ do(name,move=TRICKS[name]){if(this.name===name)return;this.name=name;this.move=move;this.t=0;this.was=this.now;this.since=this.was?0:9}
  // Между движениями смешиваются позы, а не повороты суставов. Ноги каждый кадр ставятся заново, поэтому лапы не уходят под пол.
  update(dt){this.t+=dt;this.since+=dt;const next={...CALM,...this.move.at(this.t/this.move.long%1)},k=ease(this.since/.4);if(k<1)this.was=beside(this.was,next);this.now=k<1&&this.was?mix(this.was,next,k):next;this.pose(this.now);this.shine(this.now)}
  /** Показывает состояние светом. На зарядке ободок дышит, а глаза погашены. */

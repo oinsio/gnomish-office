@@ -3,17 +3,21 @@ import {ui} from './i18n.js';import {STEP} from './ground.js';
 const STEPS={KeyW:[0,1],ArrowUp:[0,1],KeyS:[0,-1],ArrowDown:[0,-1],KeyQ:[-1,0],KeyE:[1,0]},TURNS={KeyA:1,ArrowLeft:1,KeyD:-1,ArrowRight:-1};
 /** Прыжок: скорость вверх и притяжение. Он поднимает на 1.2, поэтому с пола можно попасть и на ленту, и на верстак, и на куб. */
 const SPRING=5.4,FALL=12,REACH=SPRING**2/2/FALL+STEP;
-/** Высота глаз: стоя, сидя и там, где просвет самый низкий. */
-const EYE={stand:1.6,sit:1.25,low:.25};
+/** Высота глаз сидя и там, где просвет самый низкий. Стоя она у каждого цеха своя, под рост его жителей. */
+const EYE={sit:1.25,low:.25};
+/** На что посетитель может сесть и как ему это предложить. В капсулу для зарядки он не садится. */
+const SEATS={couch:'walk.sitCouch',seat:'walk.sitSeat'};
 /** Левая и правая кнопки мыши вместе. */
 const BOTH=3;
 const {hypot,min,max,sin,cos,exp}=Math;
 export class Walk{
- x=0;z=0;yaw=0;pitch=-.08;eye=EYE.stand;keys=new Set();stick=[0,0];seat=null;bob=0;
+ x=0;z=0;yaw=0;pitch=-.08;keys=new Set();stick=[0,0];seat=null;bob=0;
  /** y: высота ног, rise: скорость вверх, firm: стоит ли он на чём-нибудь, mount: куб, который его везёт, caught: зажат ли он предметом, lid: высота потолка над ним. */
  y=0;rise=0;firm=true;mount=null;caught=false;lid=Infinity;
  /** Идти вперёд просят две кнопки мыши, пока их держат, и колёсико, пока его не выключат. */
  pushed=false;cruise=false;
+ /** tall: высота глаз стоя. */
+ constructor(tall){this.tall=this.eye=tall}
  enter(L){this.L=L;this.stand();[this.x,this.z]=[L.door.x+1,L.door.z];this.yaw=Math.PI*.68;this.pitch=-.1;this.land();this.halt()}
  stand(){if(!this.seat)return;const s=this.seat;this.seat=null;s.taken=null;[this.x,this.z]=[s.front.x,s.front.z]}
  sit(s){this.seat=s;s.taken='you';this.x=s.x;this.z=s.z;this.yaw=s.yaw;this.pitch=-.05;this.land();this.halt()}
@@ -34,7 +38,7 @@ export class Walk{
    if(going){const v=(this.keys.has('ShiftLeft')?7.5:4)*dt/max(1,push),s=sin(this.yaw),c=cos(this.yaw);this.shift((s*ahead-c*right)*v,(c*ahead+s*right)*v,ground);if(this.firm)this.bob+=dt*9}
    this.fall(dt,ground)}
   // Под аркой, под горкой, под веткой и под потолком посетитель пригибается.
-  this.lid=ground.lid(this.x,this.z);  const h=this.seat?EYE.sit:max(EYE.low,min(EYE.stand+(going&&this.firm?sin(this.bob)*.03:0),ground.roof(this.x,this.z,this.y)-.12-this.y));this.eye+=(h-this.eye)*min(1,dt*(h<this.eye?14:9))}
+  this.lid=ground.lid(this.x,this.z);  const h=this.seat?EYE.sit:max(EYE.low,min(this.tall+(going&&this.firm?sin(this.bob)*.03:0),ground.roof(this.x,this.z,this.y)-.12-this.y));this.eye+=(h-this.eye)*min(1,dt*(h<this.eye?14:9))}
  /** Если куб наехал на посетителя или мебель сменилась под ним, он оказывается сверху. Если туда не достать, ему просто не мешают выйти. */
  free(ground){const stops=()=>ground.stops(this.x,this.z,this.y),top=max(this.y,...stops().map(q=>q.top));if(top>this.y&&top<this.y+REACH)this.rest(top);this.caught=stops().length>0}
  shift(dx,dz,ground){const shut=(x,z)=>this.caught?ground.wall(x,z,this.y):ground.blocked(x,z,this.y);if(!shut(this.x+dx,this.z))this.x+=dx;if(!shut(this.x,this.z+dz))this.z+=dz}
@@ -55,7 +59,7 @@ export class Walk{
   for(const t of sim.tasks)if(t.desk&&!t.moving&&t.status==='work')look(t.desk.x,t.desk.z,3,{text:ui('walk.task',{n:t.n}),task:t});
   for(const t of sim.shown)if(t.cube)look(t.cube.x,t.cube.z,2.2,{text:ui('walk.task',{n:t.n}),task:t});
   for(const p of Object.values(sim.people))if(p.waiting)look(p.x,p.z,3.2,{text:ui('walk.answer',{name:p.name}),task:p.task});else if(!p.task)look(p.x,p.z,2.4,{text:ui('walk.meet',{name:p.name}),person:p.id});
-  for(const h of sim.L.rest)if(!h.taken)look(h.x,h.z,2.6,{text:ui(h.role==='couch'?'walk.sitCouch':'walk.sitSeat'),seat:h});
+  for(const h of sim.L.rest)if(!h.taken&&SEATS[h.role])look(h.x,h.z,2.6,{text:ui(SEATS[h.role]),seat:h});
   for(const q of sim.L.safes)look(q.x,q.z,3.4,{text:ui('walk.safe'),safe:q.role});
   if(Math.abs(this.x)<5.5&&this.z<sim.L.board.z+6&&c<-.6)look(this.x+s,this.z+c,9,{text:ui('walk.board'),board:true});return best}
 }

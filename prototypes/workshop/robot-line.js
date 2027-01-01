@@ -1,6 +1,6 @@
 // Лента в работе: два ряда, горка между ними и кольцо сканера. Кубы едут друг за другом, роботы снимают их и ставят обратно, под горкой ходит робот, а робособака прыгает через ленту.
 // Всё повторяется с одним и тем же шагом, пока длится движение «Берёт и ставит куб», поэтому кубы, роботы и собака никогда не расходятся.
-import * as THREE from 'three';import {track} from './track.js';import {beltway,gate,stand} from './robot-belt.js';import {BELT,DESK,PACE,clamp,ease,mix} from './robot-pose.js';import {MOVES} from './robot-moves.js';import {TRICKS} from './robodog-moves.js';import {Robot} from './robot-live.js';import {Robodog} from './robodog.js';import {cube,blank,CUBE_LIGHT} from './robot-cube.js';import {halo} from './robot-steel.js';
+import * as THREE from 'three';import {track} from './track.js';import {beltway,gate,stand,OK} from './robot-belt.js';import {BELT,DESK,PACE,clamp,ease,mix} from './robot-pose.js';import {MOVES} from './robot-moves.js';import {TRICKS} from './robodog-moves.js';import {Robot} from './robot-live.js';import {Robodog} from './robodog.js';import {cube,blank,CUBE_LIGHT} from './robot-cube.js';import {halo} from './robot-steel.js';
 const {PI,min,abs,sin,cos}=Math,UP=new THREE.Vector3(0,1,0),EDGE=3.3;
 /** Куб едет от задней стены вперёд: слева направо по дальнему ряду, через горку и справа налево по ближнему. */
 const WAY=track([{z:-5.2,from:-4.1,to:EDGE},{z:2.1,from:EDGE,to:-4.1}],BELT);
@@ -36,5 +36,5 @@ export const line=dressed=>{const g=new THREE.Group(),belt=beltway(WAY,[at(GATE)
    const glow=[];let scan=0,ok=0;boxes.forEach(({box,spot},i)=>{const life=(t-i*BEAT)%(COUNT*BEAT),{s,stop,u,calm}=where(life),held=stop!==null&&u>HELD[0]&&u<HELD[1],here=life<LIFE,q=WAY.at(s),size=ease(min(s,WAY.length-s)/.35),d=s-pass,green=ease((d-.1)/.25)*(1-ease((d-1.5)/.8));box.visible=here;spot.visible=here&&!held&&lit;if(!here)return;
     if(held){local.copy(crew[stop].carried());local.decompose(box.position,box.quaternion,one)}
     else{const y=DESK.cube/2+mix(BELT.hover,DESK.top-BELT.low,ease(calm));up.copy(lean(s));box.quaternion.setFromUnitVectors(UP,up);box.position.set(q.x,q.y,q.z).addScaledVector(up,y);spot.position.set(q.x,q.y,q.z).addScaledVector(up,.002);spot.quaternion.copy(box.quaternion)}
-    box.scale.setScalar(.001+.999*size);spot.scale.setScalar(.001+size);box.userData.tint('#3dff7c',lit?green:0);if(lit&&!held)glow.push([s,size]);scan+=ease((d+1)/.35)*(1-ease((d-.25)/.3));ok+=green});
-   belt.userData.live(glow,tint);ring.userData.live(min(1,scan),min(1,ok),dt)}};return g};
+    box.scale.setScalar(.001+.999*size);spot.scale.setScalar(.001+size);box.userData.tint(OK,lit?green:0);if(lit&&!held)glow.push([s,size,tint]);scan+=ease((d+1)/.35)*(1-ease((d-.25)/.3));ok+=green});
+   belt.userData.live(glow);ring.userData.live(min(1,scan),min(1,ok),dt)}};return g};

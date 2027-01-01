@@ -1,13 +1,11 @@
 // Путь ленты по цеху. Ни моделей, ни Three.js здесь нет: только где лежит лента и где на ней стоит куб.
-import {BELT,PLACE} from './moves.js';
 const STEP=.1;
-/** Размеры ленты у гномов. half: половина ширины, bend: радиус поворота, low и over: высота ленты в ряду и наверху горки, flat: половина ровного места наверху, free: половина просвета, в котором проходят, foot: запас у подножия, soft: насколько плавно горка начинается и заканчивается. */
-const GNOMES={half:BELT.half,bend:BELT.bend,low:PLACE.top,over:BELT.over,flat:.7,free:1,foot:.1,soft:.07};
 /** Высота ленты между двумя рядами: она поднимается, идёт ровно над проходом и спускается. Углы сглажены. */
 const hill=(z,from,to,{low,over,flat,foot,soft})=>{const m=(from+to)/2,run=(to-from)/2-flat-foot,at=q=>Math.max(0,Math.min(1,((to-from)/2-foot-Math.abs(q-m))/run));let sum=0;for(let i=-3;i<=3;i++)sum+=at(z+i*soft);return low+(over-low)*sum/7};
 
-/** Строит путь. size: размеры ленты. rows: ряды по порядку, у каждого z и места начала и конца, from и to. Конец ряда и начало следующего стоят друг под другом, между ними лента переходит по горке. */
-export function track(rows,size=GNOMES){
+/** Строит путь. rows: ряды по порядку, у каждого z и места начала и конца, from и to. Конец ряда и начало следующего стоят друг под другом, между ними лента переходит по горке.
+    size: размеры ленты. half: половина ширины, bend: радиус поворота, low и over: высота ленты в ряду и наверху горки, flat: половина ровного места наверху, free: половина просвета, в котором проходят, foot: запас у подножия, soft: насколько плавно горка начинается и заканчивается. */
+export function track(rows,size){
  const {half,bend,low,free}=size;
  const raw=[],bridges=[],line=(a,b)=>{const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/STEP));for(let i=raw.length?1:0;i<=n;i++)raw.push([a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n])};
  /** Четверть круга вокруг угла q: приходит по направлению u, уходит по направлению v. */

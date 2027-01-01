@@ -1,15 +1,15 @@
 // Свет и воздух города вокруг цеха роботов: небо, дымка и общая краска для всего, что стоит на улице. Час суток меняет только числа отсюда, сами дома при этом не меняются.
 import * as THREE from 'three';
 const C=()=>({value:new THREE.Color()}),V=(...a)=>({value:new THREE.Vector3(...a)});
-/** Общие для города числа. lights говорит, горят ли огни, sunny — насколько сильно светит солнце, now — сколько секунд прошло. */
-export const air={haze:C(),sky0:C(),sky1:C(),sky2:C(),cloud0:C(),cloud1:C(),glow:{value:new THREE.Vector4()},sunAt:V(0,1,0),moonAt:V(0,-1,0),from:V(0,1,0),stars:{value:0},lights:{value:0},sunny:{value:1},beam:C(),above:C(),below:C(),now:{value:0}};
+/** Общие для города числа. lights говорит, горят ли огни, sunny — насколько сильно светит солнце, now — сколько секунд прошло, clear — на каком расстоянии от глаз начинается дымка. */
+export const air={clear:{value:50},haze:C(),sky0:C(),sky1:C(),sky2:C(),cloud0:C(),cloud1:C(),glow:{value:new THREE.Vector4()},sunAt:V(0,1,0),moonAt:V(0,-1,0),from:V(0,1,0),stars:{value:0},lights:{value:0},sunny:{value:1},beam:C(),above:C(),below:C(),now:{value:0}};
 /** Небо по направлению взгляда и дымка по расстоянию. Их читают и само небо, и стекло, и вода, поэтому отражения всегда совпадают с небом. */
-export const SKY=`uniform vec3 haze,sky0,sky1,sky2,cloud0,cloud1,sunAt,moonAt,from,beam,above,below;uniform vec4 glow;uniform float stars,lights,sunny,now;
+export const SKY=`uniform vec3 haze,sky0,sky1,sky2,cloud0,cloud1,sunAt,moonAt,from,beam,above,below;uniform vec4 glow;uniform float stars,lights,sunny,now,clear;
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 vec3 skyAt(vec3 v){float y=max(v.y,0.);vec3 c=mix(sky2,sky1,smoothstep(0.,.26,y));c=mix(c,sky0,smoothstep(.18,.85,y));c=mix(haze,c,smoothstep(-.02,.1,v.y));
  vec2 q=v.xz/(y+.16)*vec2(.55,1.25)+now*.0016;float a=soft(q*1.3)*.5+soft(q*2.9+4.)*.28+soft(q*6.3+9.)*.15+soft(q*13.)*.07;a=smoothstep(.5,.78,a)*smoothstep(.03,.2,y);float s=max(dot(v,normalize(sunAt)),0.);c=mix(c,mix(cloud1,cloud0,.45+.55*pow(s,3.)),a*.55);return c+glow.rgb*glow.a*(.26*pow(s,7.)+.45*pow(s,80.));}
-vec3 misty(vec3 c,vec3 w){vec3 e=w-cameraPosition;float d=max(length(e)-50.,0.),k=1.-exp(-d*.0032);return mix(c,haze,k*mix(1.,.72,smoothstep(0.,60.,w.y)));}`;
+vec3 misty(vec3 c,vec3 w){vec3 e=w-cameraPosition;float d=max(length(e)-clear,0.),k=1.-exp(-d*.0032);return mix(c,haze,k*mix(1.,.72,smoothstep(0.,60.,w.y)));}`;
 /** Купол неба. Он всегда дальше всего остального, где бы ни стояла камера. */
 export const sky=()=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:air,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww;}',fragmentShader:`${SKY}varying vec3 d;
  void main(){vec3 v=normalize(d),c=skyAt(v);float s=max(dot(v,normalize(sunAt)),0.),m=max(dot(v,normalize(moonAt)),0.);c+=vec3(1.,.93,.8)*smoothstep(.9994,.9998,s)*step(0.,sunAt.y)*2.;c+=vec3(.75,.82,1.)*(smoothstep(.9994,.9997,m)*1.1+.12*pow(m,160.))*step(0.,moonAt.y);
