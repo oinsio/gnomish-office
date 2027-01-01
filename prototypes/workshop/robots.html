@@ -1,10 +1,10 @@
 <!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Роботы цеха</title>
 <style>
 body{margin:0;overflow:hidden;background:#070b14;color:#dfe9f5;font:16px system-ui,sans-serif}canvas{display:block}
-nav{position:fixed;left:276px;right:0;bottom:0;padding:14px 12px;display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:center;background:linear-gradient(transparent,#070b14e6)}
 button{font:inherit;color:inherit;background:#121b2acc;border:1px solid #2b415c;border-radius:6px;padding:6px 12px;cursor:pointer}button:hover{background:#1b2a40;border-color:#3f6288}button[aria-pressed=true]{background:#0f3a4b;border-color:#35e0ff;color:#d9f8ff;box-shadow:0 0 12px #35e0ff40}button:focus-visible{outline:2px solid #ffc27a;outline-offset:2px}
 #corner{position:fixed;right:16px;top:14px;display:flex;gap:16px}a{color:#8fd8ff}p{position:fixed;left:16px;top:8px;margin:8px 0;opacity:.75;font-size:14px}
-#wear{position:fixed;left:12px;top:44px;width:252px;max-height:calc(100vh - 64px);overflow:auto;padding:4px;display:grid;gap:14px}#wear[hidden]{display:none}#wear button{padding:5px 10px;font-size:14px}fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}fieldset[hidden]{display:none}legend{padding:0 0 5px;opacity:.7;font-size:13px}
+#wear,#moves{position:fixed;top:44px;width:252px;max-height:calc(100vh - 64px);overflow:auto;padding:4px;display:grid;gap:14px}#wear{left:12px}#moves{right:8px;gap:11px}#wear[hidden]{display:none}#wear button,#moves button{padding:5px 10px;font-size:14px}#moves button{padding:4px 9px;font-size:13px}fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}fieldset[hidden]{display:none}legend{padding:0 0 5px;opacity:.7;font-size:13px}
+@media(max-width:900px){p{max-width:50vw}#wear,#moves{top:auto;bottom:0;width:calc(50vw - 20px);max-height:38vh;background:#070b14b0}#wear{left:0}#moves{right:0}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script></head>
 <body><p id="note" data-loading>Собираю роботов…</p><section id="wear" aria-label="Вид роботов" hidden></section><div id="corner"><a href="gnomes.html">Гномы</a><a href="kittens.html">Котята</a></div><nav id="moves" aria-label="Движение"></nav>

@@ -43,5 +43,5 @@ const target=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:4
 export const backdrop=name=>{const v=VIEWS[name],u=floor.material.uniforms;s.background=new THREE.Color(v.back);s.fog=new THREE.Fog(v.back,9,24);hall.visible=track.visible=name==='hall';u.base.value.set(v.base);u.far.value.set(v.back);u.shine.value=v.shine;u.seam.value=v.seam;u.rough.value=v.grit??1;s.environmentIntensity=v.env;bloom.strength=v.bloom;cold.intensity=v.cold;warm.intensity=v.warm};backdrop('hall');
 /** Двигает пол назад на z мер. */
 let gone=0;export const roll=z=>{gone+=z;floor.material.uniforms.go.value=gone%1600;track.position.z=-(gone%DASH)};
-export const PANEL=268;const size=()=>{r.setSize(innerWidth,innerHeight);mix.setPixelRatio(r.getPixelRatio());mix.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.setViewOffset(innerWidth,innerHeight,innerWidth>700?-PANEL/2:0,0,innerWidth,innerHeight)};size();addEventListener('resize',size);
+const size=()=>{r.setSize(innerWidth,innerHeight);mix.setPixelRatio(r.getPixelRatio());mix.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};size();addEventListener('resize',size);
 export const draw=()=>{ctl.update();mix.render()};

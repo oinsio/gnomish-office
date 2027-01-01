@@ -1,5 +1,5 @@
 // Робособака: тело и движения. Она сделана из тех же деталей, что и робот, и ростом ему по бедро.
-import * as THREE from 'three';import {V,loft,ball,plate,band,solid,turn,hoop,seam,rounded,pill,slab,put,stick,forward,shift,Kit,embody} from './robot-parts.js';import {bolt,drum,grille,knob} from './robot-body.js';import {bend,spin,key,wave,ease,clamp,PACE} from './robot-moves.js';import {materials,ROLES,WARM,EYE} from './robot-look.js';
+import * as THREE from 'three';import {V,loft,ball,plate,band,solid,turn,hoop,seam,rounded,pill,slab,put,stick,forward,shift,Kit,embody} from './robot-parts.js';import {bolt,drum,grille,knob} from './robot-body.js';import {bend,spin,key,wave,ease,clamp,PACE} from './robot-pose.js';import {materials,ROLES,WARM,EYE} from './robot-look.js';
 const {PI,sin,cos,min,max,hypot,sqrt}=Math,Q=()=>new THREE.Quaternion();
 const SIDE=.142,HIGH=.58,FRONT=.225,REAR=-.255,LEGS=[['f',FRONT],['b',REAR]],NECK=[0,.722,.256],NOD=[0,.838,.334],BALL=.044;
 const JOINTS={body:[null,[0,HIGH,0]],neck:['body',NECK],head:['neck',NOD],...Object.fromEntries(LEGS.flatMap(([p,z])=>[['l',1],['r',-1]].flatMap(([q,k])=>[[p+'thigh.'+q,['body',[k*SIDE,HIGH,z]]],[p+'shin.'+q,[p+'thigh.'+q,[k*SIDE,.325,z]]],[p+'paw.'+q,[p+'shin.'+q,[k*SIDE,BALL,z]]]])))};
