@@ -95,7 +95,7 @@ function createStubble(gnome: GnomeKind, beard: Shape, mouth: (x: number, y: num
 }
 
 /**
- * Кожа под широкой бородой закрашена её цветом. Рука отводит пряди вместе с основой, и без краски
+ * Кожа под длинной бородой закрашена её цветом. Рука отводит пряди вместе с основой, и без краски
  * открылся бы голый подбородок.
  */
 function createUnderBeard({ shape, tones }: BeardBase) {
@@ -103,11 +103,10 @@ function createUnderBeard({ shape, tones }: BeardBase) {
   return (paint: Paint, { x, y, z }: Spot) => over(paint, color, step(0, -0.008, shape(x, y, z)));
 }
 
-/** Краска кожи у бороды. У седого гнома её нет. */
+/** Краска кожи у бороды, если борода есть. */
 function createBeardPaint(gnome: GnomeKind, { beard, laugh }: HeadShape) {
-  if (beard && laugh) return createStubble(gnome, beard.shape, laugh.mouth);
-  if (beard && gnome.chin === "wide") return createUnderBeard(beard);
-  return undefined;
+  if (!beard) return undefined;
+  return laugh ? createStubble(gnome, beard.shape, laugh.mouth) : createUnderBeard(beard);
 }
 
 /** Кожа гнома. `isShut` говорит, что глаза закрыты. */
