@@ -43,6 +43,8 @@ export function createFollowedLaws(orderCommits: TaskLawSource["orderCommits"]) 
   let followed = new Map<string, FollowedLaw>();
   /** Коммиты закона в каждом клоне с датами, от нового к старому. */
   const ordered = new Map<string, DatedCommit[]>();
+  /** Последний вопрос о датах в каждом клоне. Коммиты двух задач узнаются одновременно. */
+  const lastAsked = new Map<string, Promise<DatedCommit[]>>();
 
   /** Следит ровно за этими задачами. О прежних помнит то, что узнало. */
   function replaceAll(wanted: readonly TaskInClone[]) {
@@ -52,7 +54,9 @@ export function createFollowedLaws(orderCommits: TaskLawSource["orderCommits"]) 
         return [key, followed.get(key) ?? { about, law: undefined, settledTip: undefined }];
       }),
     );
-    if (followed.size === 0) ordered.clear();
+    if (followed.size > 0) return;
+    ordered.clear();
+    lastAsked.clear();
   }
 
   /** Узнаёт даты коммитов закона этого клона, если среди них появился новый. */
@@ -61,7 +65,11 @@ export function createFollowedLaws(orderCommits: TaskLawSource["orderCommits"]) 
     const commits = knownCommits(laws.map(({ law }) => law));
     const dated = ordered.get(clone) ?? [];
     if (commits.every((commit) => dated.some((known) => known.commit === commit))) return;
-    ordered.set(clone, await orderCommits(clone, commits));
+    const asked = orderCommits(clone, commits);
+    lastAsked.set(clone, asked);
+    const answer = await asked;
+    // Поздний ответ на прежний вопрос не знает новых коммитов и стёр бы их даты.
+    if (lastAsked.get(clone) === asked) ordered.set(clone, answer);
   }
 
   /** Законы задач фабрики. Задачи, закон которой ещё узнаётся, в списке нет. */
