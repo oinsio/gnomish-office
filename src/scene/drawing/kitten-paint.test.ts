@@ -9,7 +9,8 @@ import {
 } from "../../../tests/fixtures/built-models.ts";
 import { setNamed } from "../../../tests/fixtures/hall-gnome.ts";
 import type { CoatPaint } from "../catalog/coat-paint.ts";
-import { createTailFan, findPaintedKitten, paintKitten } from "./kitten-paint.ts";
+import { findPaintedKitten, paintKitten } from "./kitten-paint.ts";
+import { createTailFan } from "./tail-fan.ts";
 
 /** Приметы точки шерсти в том порядке, в котором они лежат на картинке модели. */
 const marks = [

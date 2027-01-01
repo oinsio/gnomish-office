@@ -1,7 +1,7 @@
 import type { AnimationClip, Group } from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { type PropRole, propRoles, type SingleModelRole, singleModelRoles } from "../roles.ts";
+import { type GnomeRole, gnomeRoles, type PropRole, propRoles } from "../roles.ts";
 import type { SceneOrder } from "../scene-order.ts";
 
 /** Готовые модели проекта сжаты, поэтому загрузчику нужен распаковщик. */
@@ -27,7 +27,7 @@ export type PropModels = Record<PropRole, Group>;
 export type SceneModels = {
   props: PropModels;
   /** Модели ролей. Их нет у набора, который назвал модели гномов. */
-  actors: Partial<Record<SingleModelRole, ActorModel>>;
+  actors: Partial<Record<GnomeRole, ActorModel>>;
   /** Модели гномов по названиям и файлы с их вещами и причёсками. */
   gnomes: Record<string, ActorModel>;
   shelves: Group[];
@@ -52,7 +52,7 @@ async function loadProps(passports: SceneOrder["passports"]): Promise<PropModels
 
 const loadActors = (passports: SceneOrder["passports"]): Promise<SceneModels["actors"]> =>
   loadNamed(
-    singleModelRoles.flatMap((role) => {
+    gnomeRoles.flatMap((role) => {
       const { file } = passports[role];
       return file === undefined ? [] : [[role, file] as const];
     }),

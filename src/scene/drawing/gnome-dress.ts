@@ -1,45 +1,29 @@
-import {
-  type BufferGeometry,
-  type Group,
-  type MeshStandardMaterial,
-  type Object3D,
-  Skeleton,
-  SkinnedMesh,
-} from "three";
+import { type Group, type MeshStandardMaterial, type Object3D, Skeleton } from "three";
 import { type Costume, describeCostume } from "../catalog/gnome-costume.ts";
 import type { GnomeCrew } from "../catalog/gnome-crew.ts";
 import type { HairStrands } from "../catalog/hair-strands.ts";
 import type { Motion } from "../catalog/model-passport.ts";
 import type { Appearance, Trait } from "../roles.ts";
 import { enclose } from "./body-sphere.ts";
-import { dyeMaterial, dyeRoots } from "./hair-dye.ts";
+import { dyeMaterial } from "./hair-dye.ts";
 import { type HungHair, hangHair } from "./living-hair.ts";
+import { dyeRoots } from "./paint/hair-roots.ts";
 import { showCell } from "./paint/sheet-cell.ts";
 import { nameInFile } from "./part-names.ts";
-
-type Part = SkinnedMesh<BufferGeometry, MeshStandardMaterial>;
-const isSkinned = (part: Object3D): part is Part => part instanceof SkinnedMesh;
-
-function listParts(body: Object3D): Part[] {
-  const parts: Part[] = [];
-  body.traverse((part) => {
-    if (isSkinned(part)) parts.push(part);
-  });
-  return parts;
-}
+import { listSkinnedParts, type SkinnedPart } from "./skinned-parts.ts";
 
 /** Части всех файлов с вещами и причёсками по именам. */
-export type Shelves = ReadonlyMap<string, Part>;
+export type Shelves = ReadonlyMap<string, SkinnedPart>;
 
 export const readShelves = (shelves: readonly Group[]): Shelves =>
-  new Map(shelves.flatMap(listParts).map((part) => [nameInFile(part), part]));
+  new Map(shelves.flatMap(listSkinnedParts).map((part) => [nameInFile(part), part]));
 
 /** Черта, вещи которой висят на прядях, а не на теле. */
 const hairTrait = "hairdo" satisfies Trait;
 
 /** Тело гнома и всё, что у него меняет облик. */
 function readBody(body: Object3D, { body: named }: GnomeCrew) {
-  const own = new Map(listParts(body).map((part) => [nameInFile(part), part]));
+  const own = new Map(listSkinnedParts(body).map((part) => [nameInFile(part), part]));
   const partOf = (name: string | undefined) => (name === undefined ? undefined : own.get(name));
   const [first] = own.values();
   if (!first) throw new Error("В файле модели гнома нет ни одной части");
@@ -132,22 +116,30 @@ function createTailor({ gnome, crew }: Dressing, hairdo: string) {
   return { skeletonFor, hair: () => hair, remove };
 }
 
+/** Надевает на гнома копию вещи из файла. */
+function wearCopy(source: SkinnedPart, dressing: Dressing, costume: Costume, skeleton: Skeleton) {
+  const { gnome, crew } = dressing;
+  const part = source.clone() as SkinnedPart;
+  part.material = materialOf(source.material, dressing, costume);
+  part.castShadow = source.material.name !== crew.body?.materials.glass;
+  gnome.body.add(part);
+  part.bind(skeleton, source.bindMatrix);
+  return part;
+}
+
 /** Надевает на гнома всё, что называет облик. */
 function putOn(dressing: Dressing, appearance: Appearance) {
   const { gnome, shelves, crew } = dressing;
   const costume = describeCostume(crew, appearance);
-  const tailor = createTailor(dressing, appearance.values.hairdo ?? "");
+  // Гнома красят до вещей, потому что причёска берёт материал его собственных волос.
   colorGnome(dressing, costume);
+  const tailor = createTailor(dressing, appearance.values.hairdo ?? "");
   const covered = costume.covered.flatMap((name) => gnome.own.get(name) ?? []);
   const worn = costume.worn.flatMap(({ part: name, trait }) => {
     const source = shelves.get(name);
     if (!source) return [];
-    const part = source.clone() as Part;
-    part.material = materialOf(source.material, dressing, costume);
-    part.castShadow = source.material.name !== crew.body?.materials.glass;
-    gnome.body.add(part);
-    part.bind(tailor.skeletonFor(source.skeleton, trait), source.bindMatrix);
-    return [{ trait, part }];
+    const skeleton = tailor.skeletonFor(source.skeleton, trait);
+    return [{ trait, part: wearCopy(source, dressing, costume, skeleton) }];
   });
 
   // Requirement: scene/gnome-appearance / Вещь снята на время движения

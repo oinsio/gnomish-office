@@ -1,12 +1,14 @@
-import {
-  Color,
-  type Material,
-  type MeshStandardMaterial,
-  SRGBColorSpace,
-  type Texture,
-} from "three";
+import type { MeshStandardMaterial, Texture } from "three";
 import { blendInto, brightest, clampShare, type Rgb, readColor } from "./paint/colors.ts";
-import { type Pixels, readPixels, replaceTexture, sizeOf, wholeOf } from "./paint/pixels.ts";
+import { findOrMake, type MadeMaterials } from "./paint/made-materials.ts";
+import {
+  channels,
+  type Pixels,
+  readPixels,
+  replaceTexture,
+  sizeOf,
+  wholeOf,
+} from "./paint/pixels.ts";
 
 /** Волосы и брови занимают верхнюю половину картинки прядей, а белая борода нижнюю. */
 const dyedShare = 1 / 2;
@@ -16,7 +18,6 @@ const visible = { red: 0.3, green: 0.59, blue: 0.11 };
 const levels = { shade: 0.03, middle: 0.5, light: 0.98 };
 /** Насколько тень гуще краски, середина темнее её, а свет ближе к белому. */
 const tones = { shade: 0.4, middle: 0.92, light: 0.24 };
-const channels = 4;
 
 /** Насколько ярка каждая точка. */
 function measureBrightness(data: Uint8ClampedArray, count: number): Uint8ClampedArray {
@@ -110,22 +111,7 @@ function findPicture(map: Texture): HairPicture {
 }
 
 type DyedHair = { material: MeshStandardMaterial; was: Rgb };
-const dyedHair = new WeakMap<Material, Map<string, DyedHair>>();
-const dyedHeads = new WeakMap<Material, Map<string, MeshStandardMaterial>>();
-
-/** Отдаёт готовое, а если его ещё нет, готовит и запоминает. */
-function findOrMake<Made>(
-  store: WeakMap<Material, Map<string, Made>>,
-  source: Material,
-  color: string,
-  make: () => Made,
-): Made {
-  const known = store.get(source) ?? new Map<string, Made>();
-  store.set(source, known);
-  const ready = known.get(color) ?? make();
-  known.set(color, ready);
-  return ready;
-}
+const dyedHair: MadeMaterials<DyedHair> = new WeakMap();
 
 /** Материал волос, окрашенный этой краской. Картинка рисуется один раз на модель и краску. */
 export function dyeMaterial(source: MeshStandardMaterial, color: string): DyedHair {
@@ -136,49 +122,5 @@ export function dyeMaterial(source: MeshStandardMaterial, color: string): DyedHa
     const material = source.clone();
     material.map = replaceTexture(map, dyeHair(picture, color));
     return { material, was: picture.was };
-  });
-}
-
-/**
- * Корни волос и основа бороды нарисованы на коже головы и видны между прядями. Поэтому видеокарта
- * красит на голове всё, что цветом ближе к прежним волосам, чем к коже. У седых волос своего цвета
- * нет, и их корни остаются как были.
- */
-const rootShader = `#include <map_fragment>
-  {
-    const vec3 eye = vec3(.21, .72, .07), third = vec3(1. / 3.);
-    vec3 color = diffuseColor.rgb, tone = color - dot(color, third);
-    vec3 hair = hairWas - dot(hairWas, third), face = normalize(skin - dot(skin, third));
-    float strength = length(hair);
-    hair /= max(strength, 1e-5);
-    float apart = 1. - dot(hair, face);
-    float nearer = dot(tone, hair - face) / max(length(tone), 1e-5);
-    float bright = max(max(color.r, color.g), max(color.b, 1e-4));
-    float share = smoothstep(-.4 * apart, .4 * apart, nearer)
-      * smoothstep(.08, .25, length(tone) / bright) * step(.02, strength);
-    vec3 dyed = hairNow * min(1.4, dot(color, eye) / max(dot(hairWas, eye), 1e-4));
-    diffuseColor.rgb = mix(color, dyed, share);
-  }`;
-
-/** Материал головы, на котором корни волос окрашены той же краской. */
-export function dyeRoots(
-  head: MeshStandardMaterial,
-  { color, was, skin }: { color: string; was: Rgb; skin: string },
-): MeshStandardMaterial {
-  return findOrMake(dyedHeads, head, color, () => {
-    const material = head.clone();
-    const [red, green, blue] = was.map((value) => value / brightest) as Rgb;
-    const uniforms = {
-      hairWas: { value: new Color().setRGB(red, green, blue, SRGBColorSpace) },
-      hairNow: { value: new Color(color) },
-      skin: { value: new Color(skin) },
-    };
-    material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms);
-      const painted = shader.fragmentShader.replace("#include <map_fragment>", rootShader);
-      shader.fragmentShader = `uniform vec3 hairWas, hairNow, skin;\n${painted}`;
-    };
-    material.customProgramCacheKey = () => "roots";
-    return material;
   });
 }

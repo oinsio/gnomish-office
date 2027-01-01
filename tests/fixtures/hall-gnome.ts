@@ -17,7 +17,8 @@ export function setNamed(code: string) {
   return buildModelSet(folder);
 }
 
-const gnomeNames = ["boy", "girl", "blonde", "brunette", "elder", "sage", "jolly"];
+/** Модели гномов набора «Гномы и котята». */
+export const gnomeNames = ["boy", "girl", "blonde", "brunette", "elder", "sage", "jolly"];
 
 /** Готовые модели гномов и их вещей, как их получает сцена. Предметов и котят здесь нет. */
 export async function openGnomeModels(): Promise<SceneModels> {

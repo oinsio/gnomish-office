@@ -6,3 +6,6 @@ export type PictureSheet = z.infer<typeof sheetSchema>;
 
 /** Один рисунок с общей картинки. */
 export type SheetCell = { sheet: PictureSheet; name: string };
+
+/** Рисунок с общей картинки и цвет, в который он окрашен. */
+export type TintedCell = SheetCell & { tint?: string };

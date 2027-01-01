@@ -11,12 +11,20 @@ const hint = 0.6;
 /** Сколько сторон и наклонов перебирается, когда прядь зажата между рукой и грудью. */
 const search = { sides: 24, leans: 36 };
 
-const way = new Vector3();
+// Пряди считаются каждый кадр, поэтому векторы для расчёта созданы один раз.
+const wayOut = new Vector3();
 const offset = new Vector3();
+const nowhere = new Vector3();
+
+/** Тело, от которого уводят прядь, и сторона, в которую ей лучше выходить. */
+type Clearing = { pose: BodyPose; way: Vector3; seconds: number | undefined };
 
 const isInside = (link: Link, { from, to, radius }: BodyPart, size: number) =>
-  pushOut(offset.copy(link.shown), { from, to }, { reach: radius * size, way, share: 0 }) !==
-  undefined;
+  pushOut(
+    offset.copy(link.shown),
+    { from, to },
+    { reach: radius * size, way: nowhere, share: 0 },
+  ) !== undefined;
 
 const isOutside = (link: Link, { parts, size }: Pick<BodyPose, "parts" | "size">) =>
   !parts.some((part) => isInside(link, part, size));
@@ -28,21 +36,22 @@ function keepLength(link: Link, above: Link, size: number) {
 }
 
 /** Выводит звено из частей тела, в которых оно оказалось. Отдаёт `true`, если оно снаружи. */
-function leaveBody(link: Link, above: Link, { parts, size }: BodyPose): boolean {
+function leaveBody(link: Link, above: Link, { pose, way }: Clearing): boolean {
+  const { parts, size } = pose;
   for (const part of parts) {
     pushOut(link.shown, part, { reach: (part.radius + gap) * size, way, share: hint });
   }
   keepLength(link, above, size);
-  return isOutside(link, { parts, size });
+  return isOutside(link, pose);
 }
 
-const wanted = new Vector3();
+const wantedNow = new Vector3();
 const axis = new Vector3();
 const lean = new Quaternion();
 const around = new Quaternion();
 
 /** Ищет свободное место, отклоняя звено от направления `wanted` всё сильнее. Длина у него прежняя. */
-function searchAround(link: Link, above: Link, pose: BodyPose) {
+function searchAround(link: Link, above: Link, wanted: Vector3, { pose, way }: Clearing) {
   axis.copy(wanted).cross(way).normalize();
   for (let step = 0; step <= search.leans; step += 1) {
     lean.setFromAxisAngle(axis, (Math.PI * step) / search.leans);
@@ -56,13 +65,16 @@ function searchAround(link: Link, above: Link, pose: BodyPose) {
 
 /**
  * Прядь зажата: из руки короткий путь ведёт в грудь, а из груди в руку. Место ищется рядом с тем, где
- * звено было видно в прошлом кадре, чтобы оно не прыгало. Без времени
- * прежнего места нет, и поиск начинается от нынешнего.
+ * звено было видно в прошлом кадре, чтобы оно не прыгало. Без времени прежнего места нет, и поиск
+ * начинается от нынешнего.
  */
-function findFreePlace(link: Link, above: Link, pose: BodyPose, seconds: number | undefined) {
-  wanted.copy(link.shown).sub(above.shown);
-  if (seconds !== undefined) wanted.copy(link.hung).setLength(link.length * pose.size);
-  searchAround(link, above, pose);
+function findFreePlace(link: Link, above: Link, clearing: Clearing) {
+  const { pose, seconds } = clearing;
+  const wanted =
+    seconds === undefined
+      ? wantedNow.copy(link.shown).sub(above.shown)
+      : wantedNow.copy(link.hung).setLength(link.length * pose.size);
+  searchAround(link, above, wanted, clearing);
 }
 
 /** Быстрее этого показанное звено не перескакивает с одной стороны руки на другую. */
@@ -82,15 +94,16 @@ function approach(link: Link, above: Link, size: number, seconds: number | undef
 }
 
 /** Выводит звено наружу. */
-function clearLink(link: Link, above: Link, pose: BodyPose, seconds: number | undefined) {
+function clearLink(link: Link, above: Link, clearing: Clearing) {
+  const { pose, seconds } = clearing;
   approach(link, above, pose.size, seconds);
   keepLength(link, above, pose.size);
   let isFree = isOutside(link, pose);
   for (let round = 0; round < rounds && !isFree; round += 1) {
-    isFree = leaveBody(link, above, pose);
+    isFree = leaveBody(link, above, clearing);
   }
   if (!isFree || hasJumped(link, above, pose.size, seconds)) {
-    findFreePlace(link, above, pose, seconds);
+    findFreePlace(link, above, clearing);
   }
   link.hung.copy(link.shown).sub(above.shown);
 }
@@ -105,9 +118,9 @@ export function clearStrand(
   pose: BodyPose,
   seconds: number | undefined,
 ) {
-  way.copy(pose.ahead).multiplyScalar(manner.onBack ? -1 : 1);
+  const way = wayOut.copy(pose.ahead).multiplyScalar(manner.onBack ? -1 : 1);
   for (const [index, link] of links.entries()) {
     const above = links[index - 1];
-    if (above) clearLink(link, above, pose, seconds);
+    if (above) clearLink(link, above, { pose, way, seconds });
   }
 }

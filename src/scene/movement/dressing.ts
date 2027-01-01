@@ -1,11 +1,11 @@
 import { Role } from "../../workshop/staff.ts";
-import type { Appearance, SingleModelRole } from "../roles.ts";
+import type { Appearance, GnomeRole } from "../roles.ts";
 import { type Character, PostKind } from "./character.ts";
 import type { CrewLooks } from "./crew-hall.ts";
 import { chooseAppearance } from "./gnome-appearances.ts";
 import { dressKittens } from "./kitten-coats.ts";
 
-type Gnome = Character & { role: SingleModelRole };
+type Gnome = Character & { role: GnomeRole };
 const isGnome = (character: Character): character is Gnome => character.role !== Role.kitten;
 
 const appearancesOf = (gnomes: readonly Character[]): Appearance[] =>

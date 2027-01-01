@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { expect, test } from "vitest";
-import { type ActorRole, propRoles, singleModelRoles } from "../roles.ts";
+import { gnomeNames, setNamed } from "../../../tests/fixtures/hall-gnome.ts";
+import { type ActorRole, gnomeRoles, propRoles } from "../roles.ts";
 import type { Acting } from "./model-passport.ts";
 import { buildModelSet, roleNames } from "./model-set.ts";
 import { setFolders } from "./repository-sets.ts";
@@ -15,15 +16,6 @@ test("В репозитории есть оба набора", () => {
 test.each(setFolders)("Набор $name полный", (folder) => {
   expect(() => buildModelSet(folder)).not.toThrow();
 });
-
-const gnomeNames = ["boy", "girl", "blonde", "brunette", "elder", "sage", "jolly"];
-
-/** Набор репозитория с этим кодом. */
-function setNamed(code: string) {
-  const folder = setFolders.find(({ name }) => name === code);
-  if (!folder) throw new Error(`В репозитории нет набора ${code}`);
-  return buildModelSet(folder);
-}
 
 const setsFolder = join(import.meta.dirname, "../model-sets");
 const megabyte = 1_000_000;
@@ -92,7 +84,7 @@ const actors = setFolders.flatMap((folder) => {
     models: models.map((model) => describeModel(folder.name, model)),
   });
   return [
-    ...singleModelRoles.map((role) => {
+    ...gnomeRoles.map((role) => {
       const passport = passports[role];
       return described(role, passport, passport.file === undefined ? crew : [passport]);
     }),

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { repeatedIn } from "../../shared/repeated-values.ts";
 import { Action, traits } from "../roles.ts";
 import { type CoatPaint, type CoatPainting, paintingSchema, readCoatPaint } from "./coat-paint.ts";
 import {
@@ -180,9 +181,8 @@ function readCoat(written: unknown, known: KnownModels, common: Common): ReadPas
 
 /** Замечания к окрасам паспорта. Каждое называет окрас. */
 function findCoatGaps(codes: readonly string[], coats: readonly ReadPassport<Coat>[]): string[] {
-  const repeated = new Set(codes.filter((code, index) => codes.indexOf(code) !== index));
   return [
-    ...[...repeated].map((code) => `называет окрас ${code} дважды`),
+    ...repeatedIn(codes).map((code) => `называет окрас ${code} дважды`),
     ...coats.flatMap((coat, index) =>
       "gap" in coat ? [`в окрасе ${codes[index]} ${coat.gap}`] : [],
     ),

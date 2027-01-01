@@ -1,4 +1,5 @@
-import { Box3, type Object3D, SkinnedMesh, Sphere } from "three";
+import { Box3, type Object3D, Sphere } from "three";
+import { listSkinnedParts } from "./skinned-parts.ts";
 
 /** Насколько шар просторнее персонажа с раскинутыми руками, чтобы в нём поместилась любая поза. */
 const spare = 1.5;
@@ -9,14 +10,12 @@ const spare = 1.5;
  * пропасть. К тому же эта мерка долгая.
  */
 export function enclose(body: Object3D) {
-  const parts: SkinnedMesh[] = [];
+  const parts = listSkinnedParts(body);
   const box = new Box3();
-  body.traverse((part) => {
-    if (!(part instanceof SkinnedMesh)) return;
-    parts.push(part);
-    part.geometry.boundingBox ?? part.geometry.computeBoundingBox();
-    if (part.geometry.boundingBox) box.union(part.geometry.boundingBox);
-  });
+  for (const { geometry } of parts) {
+    geometry.boundingBox ?? geometry.computeBoundingBox();
+    if (geometry.boundingBox) box.union(geometry.boundingBox);
+  }
   const sphere = box.getBoundingSphere(new Sphere());
   sphere.radius *= spare;
   for (const part of parts) part.boundingSphere = sphere;

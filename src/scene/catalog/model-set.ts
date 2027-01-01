@@ -2,10 +2,10 @@ import { z } from "zod";
 import {
   type ActorRole,
   actorRoles,
+  type GnomeRole,
+  gnomeRoles,
   type PropRole,
   propRoles,
-  type SingleModelRole,
-  singleModelRoles,
 } from "../roles.ts";
 import { type StationLabelStyle, signStatuses, stationLabelStyles } from "../scene-order.ts";
 import { crewSchema, findOutfitGaps, type GnomeCrew, readCrew } from "./gnome-crew.ts";
@@ -75,7 +75,7 @@ export type SetFolder = {
 
 /** Паспорта всех ролей набора. */
 export type Passports = Record<PropRole, ModelPassport> &
-  Record<SingleModelRole, ActorPassport> & { kitten: KittenPassport };
+  Record<GnomeRole, ActorPassport> & { kitten: KittenPassport };
 
 /** Полный набор: модель есть для каждой роли, а английская фраза для каждой вывески. */
 export type ModelSet = {
@@ -150,12 +150,12 @@ export function buildModelSet(folder: SetFolder): ModelSet {
   const hasCrew = Object.keys(gnomes?.models ?? {}).length > 0;
   const passports = {
     ...readAll(propRoles, props, readPropPassport),
-    ...readAll(singleModelRoles, actors, hasCrew ? readCrewPassport : readActorPassport),
+    ...readAll(gnomeRoles, actors, hasCrew ? readCrewPassport : readActorPassport),
     ...readAll(["kitten"], actors, readKittenPassport),
   };
   const read = readCrew(crewSchema.parse(gnomes ?? {}), folder.built);
   gaps.push(...read.gaps);
-  for (const role of singleModelRoles) {
+  for (const role of gnomeRoles) {
     const outfitGaps = findOutfitGaps(passports[role]?.outfit ?? {}, read.crew);
     gaps.push(...outfitGaps.map((gap) => `роль «${roleNames[role]}» ${gap}`));
   }

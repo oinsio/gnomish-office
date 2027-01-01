@@ -6,8 +6,9 @@ import type { SceneOrder } from "../scene-order.ts";
 import type { Trimming } from "./actor-drawing.ts";
 import { enclose } from "./body-sphere.ts";
 import { dressGnome, readShelves } from "./gnome-dress.ts";
-import { createTailFan, findPaintedKitten } from "./kitten-paint.ts";
+import { findPaintedKitten } from "./kitten-paint.ts";
 import type { ActorModel, SceneModels } from "./model-files.ts";
+import { createTailFan } from "./tail-fan.ts";
 
 /** Модель персонажа и то, чем её дополнить. */
 type Prepared = { model: ActorModel; trim?: (body: Object3D) => Trimming | undefined };
@@ -23,8 +24,8 @@ export function createPreparation(
   function prepareKitten(coat: Coat | undefined): Prepared {
     const model = models.kittens[coat?.code ?? ""];
     if (!coat || !model) throw new Error(`В наборе нет котёнка окраса «${coat?.code}»`);
-    const scene = findPaintedKitten(model.scene, coat, painting);
     if (!coat.paint || !painting) return { model };
+    const scene = findPaintedKitten(model.scene, coat, painting);
     return {
       model: { ...model, scene },
       trim(body) {

@@ -9,6 +9,7 @@ import {
 } from "../../../tests/fixtures/hall-gnome.ts";
 import type { Limb } from "../catalog/hair-strands.ts";
 import type { SceneModels } from "./model-files.ts";
+import { nameInFile } from "./part-names.ts";
 
 let models: SceneModels;
 beforeAll(async () => {
@@ -50,7 +51,7 @@ function lengthsInFile(hairdo: string) {
   return (strands.hairdos[hairdo] ?? []).map(({ root }) => {
     let length = 0;
     shelf.traverse((part) => {
-      if ((part.userData.name ?? part.name) !== root) return;
+      if (nameInFile(part) !== root) return;
       part.traverse((bone) => {
         if (bone !== part) length += bone.position.length();
       });
@@ -69,7 +70,7 @@ function limbsOf(gnome: HallGnome) {
   if (!(body instanceof SkinnedMesh)) throw new Error("У гнома нет тела");
   const { bones, boneInverses } = body.skeleton;
   const place = ({ bone, at }: Limb["from"]) => {
-    const index = bones.findIndex((known) => (known.userData.name ?? known.name) === bone);
+    const index = bones.findIndex((known) => nameInFile(known) === bone);
     const moved = new Matrix4().multiplyMatrices(
       (bones[index] as Bone).matrixWorld,
       boneInverses[index] as Matrix4,

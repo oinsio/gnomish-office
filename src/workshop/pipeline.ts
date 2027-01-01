@@ -1,4 +1,5 @@
 import type { ValueOf } from "../shared/named-values.ts";
+import { repeatedIn } from "../shared/repeated-values.ts";
 
 /** Кто выполняет работу этапа. */
 export const ExecutorKind = {
@@ -144,4 +145,4 @@ export function createCheck(described: DescribedCheck): Check {
 // Requirement: workshop/pipeline / Порядок этапов
 /** Этап, который назван больше одного раза. В конвейере такого быть не может. */
 export const findRepeatedStage = (names: readonly string[]): string | undefined =>
-  names.find((name, index) => names.indexOf(name) !== index);
+  repeatedIn(names)[0];

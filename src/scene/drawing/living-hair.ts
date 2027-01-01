@@ -1,6 +1,6 @@
 import { type Object3D, Skeleton, Vector3 } from "three";
 import type { HairStrands } from "../catalog/hair-strands.ts";
-import { findBone, nameInFile } from "./part-names.ts";
+import { findBind, findBone, nameInFile } from "./part-names.ts";
 import { createBodyPose } from "./strands/body-parts.ts";
 import { bendStrand, createStrand, restStrand, type Strand, showStrand } from "./strands/strand.ts";
 import { aimStrand } from "./strands/strand-aim.ts";
@@ -102,12 +102,12 @@ function createMovement({ body, skeleton, strands }: Wearer, hung: readonly Stra
 export function hangHair(wearer: Wearer, shelf: Skeleton, hairdo: string) {
   const { skeleton, strands } = wearer;
   const head = findBone(skeleton, strands.head);
-  const headBind = skeleton.boneInverses[skeleton.bones.indexOf(head)];
+  const headBind = findBind(skeleton, head);
   const manners = strands.hairdos[hairdo] ?? [];
-  const hung = manners.flatMap((manner) => {
+  const hung = manners.map((manner) => {
     const root = findBone(shelf, manner.root).clone();
     head.add(root);
-    return headBind ? [createStrand(root, manner, headBind)] : [];
+    return createStrand(root, manner, headBind);
   });
   const own = new Map(
     hung.flatMap(({ bones }) => bones).map((bone) => [nameInFile(bone), bone] as const),

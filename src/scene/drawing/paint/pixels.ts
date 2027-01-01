@@ -6,7 +6,10 @@ import {
   type Texture,
 } from "three";
 
-/** Точки картинки подряд, по четыре числа на точку: красный, зелёный, синий и прозрачность. */
+/** Числа одной точки картинки: красный, зелёный, синий и прозрачность. */
+export const channels = 4;
+
+/** Точки картинки подряд, по `channels` чисел на точку. */
 export type Pixels = { width: number; height: number; data: Uint8ClampedArray };
 
 /** Прямоугольник на картинке. */

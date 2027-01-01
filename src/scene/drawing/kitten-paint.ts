@@ -4,13 +4,9 @@ import {
   Float32BufferAttribute,
   type Group,
   type Material,
-  MathUtils,
   type MeshStandardMaterial,
-  type Object3D,
-  SkinnedMesh,
   SRGBColorSpace,
   type Texture,
-  Vector3,
 } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { type CoatPaint, type CoatPainting, firstEyes } from "../catalog/coat-paint.ts";
@@ -18,21 +14,27 @@ import type { Coat } from "../catalog/model-passport.ts";
 import { brightest, type Rgb } from "./paint/colors.ts";
 import { foldEars } from "./paint/folded-ears.ts";
 import { createFurColor, type FurMarks, markCount } from "./paint/fur-color.ts";
-import { type Pixels, readPixels, replaceTexture, sizeOf, wholeOf } from "./paint/pixels.ts";
+import {
+  channels,
+  type Pixels,
+  readPixels,
+  replaceTexture,
+  sizeOf,
+  wholeOf,
+} from "./paint/pixels.ts";
 import { showCell } from "./paint/sheet-cell.ts";
-import { findBone, nameInFile } from "./part-names.ts";
-
-type Part = SkinnedMesh<BufferGeometry, MeshStandardMaterial>;
-const isPart = (part: Object3D): part is Part => part instanceof SkinnedMesh;
+import { nameInFile } from "./part-names.ts";
+import { listSkinnedParts, type SkinnedPart } from "./skinned-parts.ts";
 
 /** Приметы лежат на одной картинке клетками, по четыре в ряд. */
 const marksInRow = 4;
 const markRows = markCount / marksInRow;
 /** Такая яркость картинки шерсти считается обычной. */
 const usualLight = 196;
-const channels = 4;
 /** Рисунок пряди затемняет цвет. Без этой прибавки пряди были бы темнее мордочки. */
 const strandGlow = 1.5;
+/** У цвета пряди прозрачности нет: только красный, зелёный и синий. */
+const strandChannels = 3;
 /** В этих свойствах точек прядей лежат приметы, по четыре в каждом. */
 const markAttributes = ["_marks_a", "_marks_b", "_marks_c"];
 
@@ -131,13 +133,13 @@ function paintStrands(geometry: BufferGeometry, paint: CoatPaint): BufferGeometr
     colors.push(...color.multiplyScalar(glow.getX(point) * strandGlow));
   }
   const painted = geometry.clone();
-  painted.setAttribute("color", new Float32BufferAttribute(colors, new Vector3().toArray().length));
+  painted.setAttribute("color", new Float32BufferAttribute(colors, strandChannels));
   for (const name of markAttributes) painted.deleteAttribute(name);
   return painted;
 }
 
 /** Красит одну часть котёнка. */
-function paintPart(part: Part, paint: CoatPaint, painting: CoatPainting) {
+function paintPart(part: SkinnedPart, paint: CoatPaint, painting: CoatPainting) {
   const { materials, eyeSheet, curlTail, ear } = painting;
   const { name } = part.material;
   const hasFur = name === materials.pelt || name === materials.strands;
@@ -156,40 +158,19 @@ function paintPart(part: Part, paint: CoatPaint, painting: CoatPainting) {
 export function paintKitten(model: Group, paint: CoatPaint, painting: CoatPainting): Group {
   const painted = clone(model) as Group;
   const hiddenTail = paint.curl ? painting.plainTail : painting.curlTail;
-  painted.traverse((part) => {
-    if (!isPart(part)) return;
+  for (const part of listSkinnedParts(painted)) {
     if (nameInFile(part) === hiddenTail) part.visible = false;
     else paintPart(part, paint, painting);
-  });
+  }
   return painted;
 }
 
 const ready = new WeakMap<Coat, Group>();
 
 /** Модель окраса. Краска рисуется один раз, поэтому второй такой же котёнок появляется сразу. */
-export function findPaintedKitten(model: Group, coat: Coat, painting: CoatPainting | undefined) {
-  if (!coat.paint || !painting) return model;
+export function findPaintedKitten(model: Group, coat: Coat, painting: CoatPainting) {
+  if (!coat.paint) return model;
   const painted = ready.get(coat) ?? paintKitten(model, coat.paint, painting);
   ready.set(coat, painted);
   return painted;
-}
-
-/** С какого подъёма хвоста пряди начинают раскрываться и на каком раскрыты совсем. */
-const fan = { from: 0.1, whole: 0.7 };
-
-/** Раскрывает пушистый хвост, когда он поднят: пряди отгибаются в стороны, как листья пальмы. */
-export function createTailFan(body: Object3D, { curlTail, tailBones }: CoatPainting) {
-  const tail = body.getObjectByName(curlTail);
-  if (!tail || !isPart(tail) || !tail.visible) return undefined;
-  const [low, high] = tailBones.map((name) => findBone(tail.skeleton, name));
-  const start = new Vector3();
-  const end = new Vector3();
-  return () => {
-    low?.getWorldPosition(start);
-    high?.getWorldPosition(end);
-    const raised = end.sub(start).normalize().y;
-    if (tail.morphTargetInfluences) {
-      tail.morphTargetInfluences[0] = MathUtils.smoothstep(raised, fan.from, fan.whole);
-    }
-  };
 }

@@ -28,9 +28,9 @@ export type SignRole = Extract<PropRole, "escalationSign" | "infraSign" | "check
 export const actorRoles = ["worker", "judge", "arbiter", "kitten"] as const;
 export type ActorRole = (typeof actorRoles)[number];
 
-/** Персонажи, у которых в наборе одна модель. У котёнка их несколько, по одной на окрас. */
-export const singleModelRoles = ["worker", "judge", "arbiter"] as const satisfies ActorRole[];
-export type SingleModelRole = (typeof singleModelRoles)[number];
+/** Роли гномов: все, кроме котёнка. */
+export const gnomeRoles = ["worker", "judge", "arbiter"] as const satisfies ActorRole[];
+export type GnomeRole = (typeof gnomeRoles)[number];
 
 // Requirement: scene/model-actions / Список действий
 /** Всё, что умеет показывать персонаж. Каким движением, решает паспорт его модели. */
@@ -91,5 +91,5 @@ export type AppearanceChoices = {
   models: readonly { name: string; suits: Partial<Record<Trait, readonly string[]>> }[];
   traits: readonly ChosenTrait[];
   /** То же для ролей. */
-  outfits: Record<SingleModelRole, Partial<Record<Trait, readonly string[]>>>;
+  outfits: Record<GnomeRole, Partial<Record<Trait, readonly string[]>>>;
 };

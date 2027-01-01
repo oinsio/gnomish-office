@@ -2,3 +2,7 @@
 export type Chance = () => number;
 
 export const systemChance: Chance = () => Math.random();
+
+/** Одно из значений. Каждое выпадает одинаково часто. Из пустого списка выбрать нечего. */
+export const pickByChance = <Item>(items: readonly Item[], chance: Chance): Item | undefined =>
+  items[Math.floor(chance() * items.length)];

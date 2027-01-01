@@ -1,13 +1,10 @@
 import { z } from "zod";
+import { repeatedIn } from "../../shared/repeated-values.ts";
 import type { Motion } from "./model-passport.ts";
 
 /** Группы сменных частей: из каждой группы в каждый момент видна одна часть. */
 export const switchesSchema = z.record(z.string(), z.array(z.string()).min(1));
 export type PartSwitches = z.infer<typeof switchesSchema>;
-
-const repeatedIn = (names: readonly string[]) => [
-  ...new Set(names.filter((name, index) => names.indexOf(name) !== index)),
-];
 
 // Requirement: scene/model-actions / Проверка сменных частей
 /** Что не так с группами и с тем, что из них называют движения. */

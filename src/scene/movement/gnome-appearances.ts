@@ -1,5 +1,5 @@
-import type { Chance } from "../../shared/chance.ts";
-import type { Appearance, AppearanceChoices, SingleModelRole, Trait } from "../roles.ts";
+import { type Chance, pickByChance } from "../../shared/chance.ts";
+import type { Appearance, AppearanceChoices, GnomeRole, Trait } from "../roles.ts";
 
 type Values = Appearance["values"];
 
@@ -20,7 +20,7 @@ function pickRarest<Item>(
 ): Item | undefined {
   const counted = fromRarest(items, countOf);
   const equal = counted.filter(({ count }) => count === counted[0]?.count);
-  return equal[Math.floor(chance() * equal.length)]?.item;
+  return pickByChance(equal, chance)?.item;
 }
 
 /** То, что видно: цвет стёкол без очков, например, не виден. */
@@ -43,7 +43,7 @@ export const haveSameLook = (choices: AppearanceChoices, first: Appearance, seco
 /** Кому нужен облик и кто уже в зале. */
 type Newcomer = {
   choices: AppearanceChoices;
-  role: SingleModelRole;
+  role: GnomeRole;
   /** Облики гномов, которые сейчас в зале. */
   inHall: readonly Appearance[];
   chance: Chance;

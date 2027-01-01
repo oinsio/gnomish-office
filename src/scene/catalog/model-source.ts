@@ -43,13 +43,14 @@ export type ModelSource = {
 /** Слова о том, чем запись не годится. */
 export type Gap = { gap: string };
 
-const isAllowed = (license: string | undefined) => licenseSchema.safeParse(license);
+/** Лицензия, если модель с ней можно брать. */
+const readLicense = (license: string | undefined) => licenseSchema.safeParse(license);
 
 /** Находит готовую модель. Лицензию называет опись, а не паспорт. */
 export function findBuilt(name: string, built: BuiltModels): ModelSource | Gap {
   const model = built[name];
   if (!model) return { gap: `называет готовую модель ${name}, а её нет в описи моделей` };
-  const { success, data } = isAllowed(model.license);
+  const { success, data } = readLicense(model.license);
   if (!success) {
     return { gap: `называет готовую модель ${name}, а её лицензия ${model.license} не подходит` };
   }
@@ -71,7 +72,7 @@ export function findSource(
     return findBuilt(built, known.built);
   }
   if (file === undefined) return { gap: "не называет ни файла, ни готовой модели" };
-  const { success, data } = isAllowed(license);
+  const { success, data } = readLicense(license);
   if (!success) return { gap: `не годится. license: нужна ${allowedLicenses.join(" или ")}` };
   const address = known.models[file];
   if (address === undefined) return { gap: `называет файл ${file}, а его нет в папке models` };

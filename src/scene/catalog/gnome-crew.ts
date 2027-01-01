@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { repeatedIn } from "../../shared/repeated-values.ts";
 import { type Trait, traits } from "../roles.ts";
 import { colorSchema } from "./coat-paint.ts";
 import { hairSchema } from "./hair-strands.ts";
@@ -49,7 +50,7 @@ const traitSchema = z.strictObject({
   /** Какой цвет значение придаёт тому, что видно сквозь него. */
   tints: z.record(z.string(), colorSchema).default({}),
 });
-type WrittenTrait = z.infer<typeof traitSchema>;
+export type WrittenTrait = z.infer<typeof traitSchema>;
 
 const modelSchema = z.strictObject({
   /** Фигура, по которой сшиты вещи. */
@@ -100,10 +101,6 @@ export const traitsOf = (crew: Pick<WrittenCrew, "traits">): [Trait, WrittenTrai
 export const fillPattern = (pattern: string, words: Partial<Record<string, string>>) =>
   pattern.replace(/\{(\w+)\}/g, (_whole, word: string) => words[word] ?? "");
 
-const repeatedIn = (values: readonly string[]) => [
-  ...new Set(values.filter((value, index) => values.indexOf(value) !== index)),
-];
-
 /** Черта, значения которой подходят не всякой модели. */
 const fittedTrait = "hairdo" satisfies Trait;
 
@@ -113,6 +110,7 @@ const modelsWearing = ({ models }: WrittenCrew, trait: Trait, value: string) =>
     ([, { hairdos }]) => trait !== fittedTrait || hairdos.includes(value),
   );
 
+/** Значения, для которых в файлах с вещами нет части. */
 function findPartGaps(crew: WrittenCrew, shelfParts: readonly string[]): string[] {
   return traitsOf(crew).flatMap(([trait, { values, none, part }]) => {
     if (part === undefined) return [];
@@ -145,21 +143,23 @@ function findPictureGaps(crew: WrittenCrew): string[] {
   });
 }
 
-function findModelGaps(crew: WrittenCrew, built: BuiltModels): string[] {
-  const gaps = [...Object.keys(crew.models), ...crew.shelves].flatMap((name) => {
+/** Готовые модели гномов и вещей, которые взять нельзя. */
+const findModelGaps = ({ models, shelves }: WrittenCrew, built: BuiltModels): string[] =>
+  [...Object.keys(models), ...shelves].flatMap((name) => {
     const found = findBuilt(name, built);
     return "gap" in found ? [found.gap] : [];
   });
-  const { hairdo } = crew.traits;
-  if (!hairdo) return gaps;
-  const unfit = Object.entries(crew.models).flatMap(([model, { hairdos }]) => {
+
+/** Модели без причёсок и модели, которые называют незнакомую причёску. */
+function findHairdoGaps({ models, traits: { hairdo } }: WrittenCrew): string[] {
+  if (!hairdo) return [];
+  return Object.entries(models).flatMap(([model, { hairdos }]) => {
     const unknown = hairdos.filter((value) => !hairdo.values.includes(value));
     return [
       ...(hairdos.length === 0 ? [`модели ${model} не подходит ни одна причёска`] : []),
       ...unknown.map((value) => `модель ${model} называет причёску ${value}, а её нет в наборе`),
     ];
   });
-  return [...gaps, ...unfit];
 }
 
 const findRepeats = (crew: WrittenCrew) =>
@@ -176,6 +176,7 @@ export function readCrew(crew: WrittenCrew, built: BuiltModels) {
   const sourceOf = (name: string) => findBuilt(name, built) as ModelSource;
   const gaps = [
     ...findModelGaps(crew, built),
+    ...findHairdoGaps(crew),
     ...findRepeats(crew),
     ...findPartGaps(crew, shelfParts),
     ...findPictureGaps(crew),

@@ -1,13 +1,13 @@
-import type { Appearance, AppearanceChoices, SingleModelRole, Trait } from "../roles.ts";
-import { fillPattern, type GnomeCrew, traitsOf } from "./gnome-crew.ts";
+import type { Appearance, AppearanceChoices, GnomeRole, Trait } from "../roles.ts";
+import { fillPattern, type GnomeCrew, traitsOf, type WrittenTrait } from "./gnome-crew.ts";
 import type { ActorPassport } from "./model-passport.ts";
-import type { SheetCell } from "./picture-sheet.ts";
+import type { SheetCell, TintedCell } from "./picture-sheet.ts";
 
 // Requirement: scene/gnome-appearance / Модели гномов и черты в наборе
 /** Что можно выбрать гному набора. */
 export const listChoices = (
   crew: GnomeCrew,
-  { worker, judge, arbiter }: Record<SingleModelRole, Pick<ActorPassport, "outfit">>,
+  { worker, judge, arbiter }: Record<GnomeRole, Pick<ActorPassport, "outfit">>,
 ): AppearanceChoices => ({
   models: Object.entries(crew.models).map(([name, { hairdos }]) => ({
     name,
@@ -16,9 +16,6 @@ export const listChoices = (
   traits: traitsOf(crew).map(([trait, { values, unseenWith }]) => ({ trait, values, unseenWith })),
   outfits: { worker: worker.outfit, judge: judge.outfit, arbiter: arbiter.outfit },
 });
-
-/** Рисунок с общей картинки и цвет, в который он окрашен. */
-type TintedCell = SheetCell & { tint?: string };
 
 /** Что надеть на гнома: части из файлов с вещами и рисунки на них. */
 export type Costume = {
@@ -48,10 +45,25 @@ function isLike(name: string, pattern: string): boolean {
   return name.length - end.length >= from && name.endsWith(end);
 }
 
+/** Образцы названий частей одной черты: главная часть и добавочные, которые подходят к облику. */
+function listPatterns(
+  { part, none, extras }: WrittenTrait,
+  value: string,
+  values: Appearance["values"],
+): string[] {
+  if (part === undefined || value === none) return [];
+  const isWanted = (needed: (typeof extras)[number]["with"]) =>
+    Object.entries(needed).every(([trait, allowed]) =>
+      allowed.includes(values[trait as Trait] ?? ""),
+    );
+  const wanted = extras.filter((extra) => isWanted(extra.with));
+  return [part, ...wanted.map((extra) => extra.part)];
+}
+
 /** Переводит облик в части и рисунки. */
 export function describeCostume(crew: GnomeCrew, { model, values }: Appearance): Costume {
   const figure = crew.models[model]?.figure;
-  const written = traitsOf(crew).flatMap(([trait, rules]) => {
+  const chosen = traitsOf(crew).flatMap(([trait, rules]) => {
     const value = values[trait];
     return value === undefined ? [] : [{ trait, rules, value }];
   });
@@ -65,20 +77,13 @@ export function describeCostume(crew: GnomeCrew, { model, values }: Appearance):
   const eyes = cellOf("iris");
   const tint = crew.traits.glass?.tints[values.glass ?? ""];
   return {
-    worn: written.flatMap(({ trait, rules: { part, none, extras }, value }) => {
-      if (part === undefined || value === none) return [];
-      const wanted = extras.filter((extra) =>
-        Object.entries(extra.with).every(([other, allowed]) =>
-          allowed.includes(values[other as Trait] ?? ""),
-        ),
-      );
-      const patterns = [part, ...wanted.map((extra) => extra.part)];
-      const filled = patterns.map((pattern) => fill(pattern, value));
+    worn: chosen.flatMap(({ trait, rules, value }) => {
+      const patterns = listPatterns(rules, value, values).map((pattern) => fill(pattern, value));
       return crew.shelfParts
-        .filter((name) => filled.some((pattern) => isLike(name, pattern)))
-        .map((name) => ({ part: name, trait }));
+        .filter((part) => patterns.some((pattern) => isLike(part, pattern)))
+        .map((part) => ({ part, trait }));
     }),
-    covered: written.flatMap(({ rules, value }) => rules.covers[value] ?? []),
+    covered: chosen.flatMap(({ rules, value }) => rules.covers[value] ?? []),
     dye: values.hairColor,
     eyes,
     eyesBehindGlass: eyes && { ...eyes, ...(tint !== undefined && { tint }) },

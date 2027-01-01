@@ -15,19 +15,21 @@ const friction = 12;
 /** Насколько важно, что прядь тянет к своему месту, когда она выходит из тела. */
 const fallingHint = 0.5;
 
+// Пряди считаются каждый кадр, поэтому векторы для расчёта созданы один раз.
 const way = new Vector3();
-const pull = new Vector3();
+const goalNow = new Vector3();
+const pace = new Vector3();
 const before = new Vector3();
 const offset = new Vector3();
 
 /** Передаёт пряди рывок тела: её место стало двигаться с другой скоростью. */
 export function jerkStrand({ links }: Strand, size: number, seconds: number) {
   for (const link of links) {
-    pull.copy(link.to).sub(link.from).divideScalar(seconds);
-    offset.copy(pull).sub(link.pace);
+    pace.copy(link.to).sub(link.from).divideScalar(seconds);
+    offset.copy(pace).sub(link.pace);
     offset.set(offset.x * lag.aside, offset.y * lag.up, offset.z * lag.aside);
     link.speed.sub(offset.clampLength(0, lag.strongest * size));
-    link.pace.copy(pull);
+    link.pace.copy(pace);
   }
 }
 
@@ -40,11 +42,19 @@ type Touch = { part: BodyPart; place: number };
 /** Часть расчёта: какая доля кадра прошла, сколько длится шаг и весь кадр. */
 type Step = { share: number; seconds: number; frameSeconds: number };
 
-/** Выводит звено из тела и возвращает ему длину. Отдаёт часть тела, которой оно коснулось. */
-function fitLink(link: Link, above: Link, thickness: number, body: Body): Touch | undefined {
+/**
+ * Выводит звено из тела в сторону места, к которому его тянет, и возвращает ему длину. Отдаёт часть
+ * тела, которой оно коснулось.
+ */
+function fitLink(
+  link: Link,
+  above: Link,
+  goal: Vector3,
+  { thickness, body }: Movement,
+): Touch | undefined {
   let touched: Touch | undefined;
   const { between, size, floor } = body;
-  way.copy(pull).sub(link.at).normalize();
+  way.copy(goal).sub(link.at).normalize();
   for (let round = 0; round < fittings; round += 1) {
     for (const { part, from, to } of between) {
       const reach = (part.radius + thickness) * size;
@@ -64,34 +74,36 @@ export type Body = { between: readonly PartBetween[]; size: number; floor: numbe
 /** Там, где прядь касается тела, она не скользит, а едет вместе с ним. */
 function rubAgainst(link: Link, { part, place }: Touch, { seconds, frameSeconds }: Step) {
   const { from, to, before: was } = part;
-  pull.copy(from).sub(was.from);
-  pull.lerp(offset.copy(to).sub(was.to), place);
-  pull.divideScalar(frameSeconds).sub(link.pace);
-  link.speed.lerp(pull, shareIn(friction, seconds));
+  pace.copy(from).sub(was.from);
+  pace.lerp(offset.copy(to).sub(was.to), place);
+  pace.divideScalar(frameSeconds).sub(link.pace);
+  link.speed.lerp(pace, shareIn(friction, seconds));
 }
 
 /** Тянет звено к его месту, а рядом с телом ведёт вдоль тела. */
-function moveLink(link: Link, above: Link, { thickness, body, step }: Movement) {
+function moveLink(link: Link, above: Link, goal: Vector3, movement: Movement) {
+  const { body, step } = movement;
   const { seconds } = step;
-  offset.copy(pull).sub(link.at).multiplyScalar(link.firmness).add(link.load);
+  offset.copy(goal).sub(link.at).multiplyScalar(link.firmness).add(link.load);
   link.speed.addScaledVector(offset, seconds).divideScalar(1 + seconds * link.drag);
   before.copy(link.at);
   link.at.addScaledVector(link.speed, seconds).addScaledVector(link.pace, seconds);
-  const touch = fitLink(link, above, thickness, body);
+  const touch = fitLink(link, above, goal, movement);
   link.speed.copy(link.at).sub(before).divideScalar(seconds).sub(link.pace);
   link.speed.clampLength(0, fastest * body.size);
   if (touch) rubAgainst(link, touch, step);
 }
 
+/** С чем считается один шаг пряди. */
 type Movement = { thickness: number; body: Body; step: Step };
 
 /** Двигает прядь на один короткий шаг. */
 export function moveStrand({ links, manner }: Strand, body: Body, step: Step) {
   const movement = { thickness: manner.thickness, body, step };
   for (const [index, link] of links.entries()) {
-    pull.copy(link.from).lerp(link.to, step.share);
+    const goal = goalNow.copy(link.from).lerp(link.to, step.share);
     const above = links[index - 1];
-    if (above) moveLink(link, above, movement);
-    else link.at.copy(pull);
+    if (above) moveLink(link, above, goal, movement);
+    else link.at.copy(goal);
   }
 }

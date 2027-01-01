@@ -1,4 +1,4 @@
-import type { Chance } from "../../shared/chance.ts";
+import { type Chance, pickByChance } from "../../shared/chance.ts";
 import type { Action } from "../roles.ts";
 import type { Acting, Motion } from "./model-passport.ts";
 
@@ -12,17 +12,15 @@ export function createMotionChoice(motions: Acting["motions"], chance: Chance) {
   // Requirement: scene/model-actions / Действие без движения
   const motionsOf = (action: Action) => motions[action] ?? motions.stand ?? [];
 
-  const pick = (from: readonly Motion[]) => from[Math.floor(chance() * from.length)];
-
   // Requirement: scene/model-actions / Несколько движений у действия
   /** Движение, которым показать действие в следующие секунды. Без него персонаж неподвижен. */
   function next(action: Action, seconds: number): Motion | undefined {
     if (shown?.action !== action) {
-      shown = { action, motion: pick(motionsOf(action)), seconds: 0 };
+      shown = { action, motion: pickByChance(motionsOf(action), chance), seconds: 0 };
     } else if (shown.seconds >= changeSeconds) {
       const { motion } = shown;
       const others = motionsOf(action).filter((other) => other !== motion);
-      shown = { action, motion: pick(others) ?? motion, seconds: 0 };
+      shown = { action, motion: pickByChance(others, chance) ?? motion, seconds: 0 };
     }
     shown.seconds += seconds;
     return shown.motion;

@@ -1,4 +1,4 @@
-import type { Chance } from "../../shared/chance.ts";
+import { type Chance, pickByChance } from "../../shared/chance.ts";
 import { Role } from "../../workshop/staff.ts";
 import type { Character } from "./character.ts";
 
@@ -22,8 +22,7 @@ function chooseCoat(
   const free = coats.filter((coat) => !worn.has(coat));
   const first = coatOrder.find((coat) => free.includes(coat));
   if (first !== undefined) return first;
-  const choices = free.length > 0 ? free : coats;
-  return choices[Math.floor(chance() * choices.length)];
+  return pickByChance(free.length > 0 ? free : coats, chance);
 }
 
 const isKitten = ({ role }: Character) => role === Role.kitten;

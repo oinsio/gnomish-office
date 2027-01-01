@@ -1,6 +1,6 @@
 import { type Bone, MathUtils, Matrix4, Quaternion, type Skeleton, Vector3 } from "three";
 import { ArmSegment, type HairStrands, type Limb } from "../../catalog/hair-strands.ts";
-import { findBone } from "../part-names.ts";
+import { findBind, findBone } from "../part-names.ts";
 
 /** Округлая часть тела там, где она сейчас. */
 export type BodyPart = {
@@ -17,9 +17,7 @@ type Frame = { bone: Bone; bind: Matrix4; moved: Matrix4 };
 
 function createFrame(skeleton: Skeleton, name: string): Frame {
   const bone = findBone(skeleton, name);
-  const bind = skeleton.boneInverses[skeleton.bones.indexOf(bone)];
-  if (!bind) throw new Error(`У кости ${name} нет исходного положения`);
-  return { bone, bind, moved: new Matrix4() };
+  return { bone, bind: findBind(skeleton, bone), moved: new Matrix4() };
 }
 
 const up = new Vector3(0, 1, 0);
@@ -87,21 +85,22 @@ export function createBodyPose(skeleton: Skeleton, { head, chest, body }: HairSt
 }
 export type BodyPose = ReturnType<typeof createBodyPose>["pose"];
 
+const axis = new Vector3();
+const nearest = new Vector3();
+const away = new Vector3();
+const straight = new Vector3();
+
 /** Насколько рука сейчас лежит поперёк груди или поднята: тогда прядь ложится поверх неё. */
 const acrossChest = { from: 0.25, to: 0.45 };
 
 /** Доля, с которой прядь ложится поверх этой части руки, а не сбоку от неё. */
-export function shareOverArm({ arm, from, to }: BodyPart, left: Vector3, along: Vector3) {
-  along.copy(to).sub(from).normalize();
+export function shareOverArm({ arm, from, to }: BodyPart, left: Vector3) {
+  const along = axis.copy(to).sub(from).normalize();
   if (arm?.segment === ArmSegment.upper) return Math.max(0, along.y);
   if (arm?.segment === ArmSegment.hand) return 0;
   return MathUtils.smoothstep(Math.abs(along.dot(left)), acrossChest.from, acrossChest.to);
 }
 
-const axis = new Vector3();
-const nearest = new Vector3();
-const away = new Vector3();
-const straight = new Vector3();
 /** Сдвиг почти вдоль поверхности был бы слишком длинным. Меньше этой доли он не считается. */
 const leastShare = 0.35;
 

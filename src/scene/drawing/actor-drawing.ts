@@ -1,4 +1,4 @@
-import { type AnimationAction, AnimationMixer, Mesh, type Object3D, SkinnedMesh } from "three";
+import { type AnimationAction, AnimationMixer, Mesh, type Object3D } from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { Chance } from "../../shared/chance.ts";
 import type { Acting, Motion } from "../catalog/model-passport.ts";
@@ -7,6 +7,7 @@ import { hiddenParts } from "../catalog/part-switches.ts";
 import type { ShownCharacter } from "../movement/crew.ts";
 import type { ActorModel } from "./model-files.ts";
 import { nameInFile } from "./part-names.ts";
+import { listSkinnedParts } from "./skinned-parts.ts";
 
 /** За столько секунд одно движение плавно сменяет другое. */
 const blendSeconds = 0.2;
@@ -94,9 +95,7 @@ export function createActor(
   function remove() {
     player.stop();
     trimming?.remove();
-    body.traverse((part) => {
-      if (part instanceof SkinnedMesh) part.skeleton.dispose();
-    });
+    for (const { skeleton } of listSkinnedParts(body)) skeleton.dispose();
     body.removeFromParent();
   }
   return { body, show, rest: () => trimming?.rest(), remove };
