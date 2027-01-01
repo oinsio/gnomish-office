@@ -54,7 +54,8 @@ test.beforeEach(({ office }) => openBakery(office.computer));
 test("Страницу обновили при открытой карточке: карточки нет", async ({ page, office }) => {
   await openCard(page, office.address, "170");
   await page.reload();
-  await expect(page.getByRole("button", { name: "Задача 170:" })).toBeAttached();
+  // Без видеокарты цех строится дольше обычных пяти секунд, поэтому предел здесь общий на весь тест.
+  await page.getByRole("button", { name: "Задача 170:" }).waitFor({ state: "attached" });
   await expect(card(page)).toHaveCount(0);
 });
 
