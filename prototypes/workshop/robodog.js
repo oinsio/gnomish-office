@@ -1,7 +1,7 @@
 // Робособака: тело и движения. Она сделана из тех же деталей, что и робот, и ростом ему по бедро.
-import * as THREE from 'three';import {V,loft,ball,plate,band,solid,turn,hoop,seam,rounded,pill,slab,put,stick,forward,shift,Kit,embody} from './robot-parts.js';import {bolt,drum,grille,knob} from './robot-body.js';import {bend,spin,key,wave,ease,clamp,PACE} from './robot-pose.js';import {materials,ROLES,WARM,EYE} from './robot-look.js';
+import * as THREE from 'three';import {V,loft,ball,plate,band,solid,turn,hoop,seam,rounded,pill,slab,put,stick,forward,shift,Kit,embody} from './robot-parts.js';import {bolt,drum,grille,knob} from './robot-body.js';import {bend,spin,key,mix,wave,ease,clamp,PACE} from './robot-pose.js';import {materials,ROLES,WARM,EYE} from './robot-look.js';
 const {PI,sin,cos,min,max,hypot,sqrt}=Math,Q=()=>new THREE.Quaternion();
-const SIDE=.142,HIGH=.58,FRONT=.225,REAR=-.255,LEGS=[['f',FRONT],['b',REAR]],NECK=[0,.722,.256],NOD=[0,.838,.334],BALL=.044;
+const SIDE=.142,HIGH=.58,FRONT=.225,REAR=-.255,LEGS=[['f',FRONT],['b',REAR]],NECK=[0,.722,.256],NOD=[0,.838,.334],BALL=.044,KNEE=.043;
 const JOINTS={body:[null,[0,HIGH,0]],neck:['body',NECK],head:['neck',NOD],...Object.fromEntries(LEGS.flatMap(([p,z])=>[['l',1],['r',-1]].flatMap(([q,k])=>[[p+'thigh.'+q,['body',[k*SIDE,HIGH,z]]],[p+'shin.'+q,[p+'thigh.'+q,[k*SIDE,.325,z]]],[p+'paw.'+q,[p+'shin.'+q,[k*SIDE,BALL,z]]]])))};
 const dog=()=>{const kit=new Kit(JOINTS),add=(b,m,...g)=>kit.add(b,m,...g),pair=(b,m,...g)=>kit.pair(b,m,...g),lay=(rows)=>loft(rows.map(([z,w,up,down,y,n=3])=>[z,w,down,up,-y,n]));
  // Туловище: тёмный остов, снизу стальной короб, сверху светлый панцирь.
@@ -57,18 +57,22 @@ export const TRICKS={
  idle:{name:'Стоит',long:6.5,at:u=>{const look=key(u,[0,[-2,0,0]],[.14,[-2,0,0]],[.2,[-8,34,10]],[.4,[-8,34,10]],[.47,[4,-26,-13]],[.7,[4,-26,-13]],[.78,[-2,0,0]]);return {body:[.006*wave(u),.528+.003*wave(u,3),0],turn:[0,look[1]*.05,0],neck:[4-look[0]*.2,look[1]*.35,0],head:look,feet:four((p,q)=>foot(p,q,0,0,p==='f'?.035:-.02))}}},
  trot:{name:'Бежит рысцой',long:TROT,moves:true,at:u=>({body:[0,.522+.012*cos((u*2-.3)*2*PI),0],turn:[1.2*wave(u,2),2*wave(u),1.5*wave(u)],neck:[6+2*wave(u,2,.1),0,0],head:[1.5*wave(u,2,.2),0,0],feet:trot(u)})},
  haul:{name:'Везёт куб',long:TROT,moves:true,cube:'back',at:u=>({body:[0,.505+.007*cos((u*2-.3)*2*PI),0],turn:[.6*wave(u,2),1.2*wave(u),.8*wave(u)],neck:[20,0,0],head:[3+wave(u,2,.2),0,0],feet:trot(u,.055)})},
- sit:{name:'Сидит',long:5,at:u=>{const look=key(u,[0,[-6,0,0]],[.3,[-6,0,0]],[.38,[-14,12,17]],[.72,[-14,12,17]],[.8,[-6,0,0]]);return {body:[0,.415,-.02],turn:[-31,0,0],neck:[-14,look[1]*.4,0],head:look,feet:four((p,q)=>p==='f'?foot(p,q,-.01,0,-.03):foot(p,q,.02,0,.12))}}},
+ // Когда собака сидит или лежит, согнутые голени лежат на полу от колена до опоры. Ниже её опускать нельзя, иначе шарнир посередине голени уходит в бедро.
+ sit:{name:'Сидит',long:5,at:u=>{const look=key(u,[0,[-6,0,0]],[.3,[-6,0,0]],[.38,[-14,12,17]],[.72,[-14,12,17]],[.8,[-6,0,0]]);return {body:[0,.38,-.01],turn:[-46,0,0],neck:[1,look[1]*.4,0],head:look,feet:four((p,q)=>p==='f'?foot(p,q,-.01,0,-.03):foot(p,q,.012,0,.145))}}},
  play:{name:'Зовёт играть',long:1.5,at:u=>{const w=wave(u,2);return {body:[.018*w,.43+.012*wave(u,2,.2),-.03],turn:[24,4*w,3*w],neck:[-20,-3*w,0],head:[-10,5*w,9*wave(u)],feet:four((p,q)=>p==='f'?foot(p,q,.02,0,.15):foot(p,q,.01,0,.0))}}},
- rest:{name:'Заряжается лёжа',long:5,low:true,at:u=>({body:[0,.156+.0015*wave(u),0],turn:[0,0,0],neck:[44,0,0],head:[16,0,0],feet:four((p,q)=>foot(p,q,.02,0,.012))})}};
+ rest:{name:'Заряжается лёжа',long:5,low:true,at:u=>({body:[0,.19,0],turn:[0,0,0],neck:[44+.6*wave(u),0,0],head:[16,0,0],feet:four((p,q)=>foot(p,q,.012,0,.073))})}};
 let shape;
 export class Robodog{
  constructor(look){this.root=new THREE.Group();this.t=Math.random()*3;this.dress(look);this.do('idle')}
  dress(look){this.look=look;const {finish='white',color=ROLES.dog.color}=look,old=this.body;this.skin=materials(finish,color);this.body=embody(shape??=dog(),this.skin,1);if(old){this.root.remove(old.root);for(const m of ['glow','lamp','eye','line'])old.skins[m]?.material.dispose();Object.values(old.skins)[0].skeleton.dispose();for(const [n,b] of Object.entries(this.body.bones)){b.quaternion.copy(old.bones[n].quaternion);b.position.copy(old.bones[n].position)}}this.root.add(this.body.root)}
- do(name){if(this.name===name)return;this.name=name;this.move=TRICKS[name];this.t=0;this.was=Object.fromEntries(Object.entries(this.body.bones).map(([n,b])=>[n,[b.quaternion.clone(),b.position.clone()]]));this.since=this.posed?0:9}
- update(dt){this.t+=dt;this.since+=dt;this.pose(this.move.at(this.t/this.move.long%1));this.posed=true;const k=ease(this.since/.4);if(k<1)for(const [n,b] of Object.entries(this.body.bones)){const [q,p]=this.was[n];b.quaternion.slerpQuaternions(q.clone(),b.quaternion.clone(),k);b.position.lerpVectors(p,b.position.clone(),k)}
+ do(name){if(this.name===name)return;this.name=name;this.move=TRICKS[name];this.t=0;this.was=this.now;this.since=this.was?0:9}
+ // Между движениями смешиваются позы, а не повороты суставов. Ноги каждый кадр ставятся заново, поэтому лапы не уходят под пол.
+ update(dt){this.t+=dt;this.since+=dt;const next=this.move.at(this.t/this.move.long%1),k=ease(this.since/.4);this.now=k<1?mix(this.was,next,k):next;this.pose(this.now)
   const m=this.skin,rest=this.move.low,c=this.t%3.7;m.glow.emissive.lerp(new THREE.Color(rest?'#35e0ff':WARM),min(1,dt*5));m.glow.emissiveIntensity=rest?.9+.7*sin(this.t*1.6):1.9;m.eye.emissiveIntensity=rest||c<.1?.02:EYE}
  pose(s){const {bones,home}=this.body,W={},P={},set=(n,q,from)=>{if(from)P[n]=home[n].clone().sub(home[from]).applyQuaternion(W[from]).add(P[from]);bones[n].quaternion.copy(from?W[from].clone().invert().multiply(q):q);W[n]=q};
   P.body=V(...s.body);bones.body.position.copy(P.body);set('body',spin(s.turn));set('neck',W.body.clone().multiply(spin(s.neck)),'body');set('head',spin(s.head),'neck');
-  for(const [p] of LEGS)for(const q of ['l','r']){const [a,b,c]=['thigh','shin','paw'].map(n=>p+n+'.'+q),H=home[a].clone().sub(home.body).applyQuaternion(W.body).add(P.body),[one,two]=bend(H,V(...s.feet[p+q]),home[a].distanceTo(home[b]),home[b].distanceTo(home[c]),V(0,0,-1),1);set(a,one,'body');set(b,two,a);set(c,Q(),b)}}
+  // Чем дальше вперёд стоит лапа, тем ниже колено. Когда собака садится или ложится, лапа подтягивается назад, чтобы колено осталось на полу.
+  for(const [p] of LEGS)for(const q of ['l','r']){const [a,b,c]=['thigh','shin','paw'].map(n=>p+n+'.'+q),H=home[a].clone().sub(home.body).applyQuaternion(W.body).add(P.body),F=V(...s.feet[p+q]),A=home[a].distanceTo(home[b]),B=home[b].distanceTo(home[c]),up=H.y-KNEE;if(up<A)F.z=min(F.z,H.z-sqrt(A*A-up*up)+B);
+   const [one,two]=bend(H,F,A,B,V(0,0,-1),1);set(a,one,'body');set(b,two,a);set(c,Q(),b)}}
  /** Место на спине, куда ставят куб. */
  carried(){const b=this.body.bones.body;b.updateWorldMatrix(true,false);return b.matrixWorld.clone().multiply(new THREE.Matrix4().makeTranslation(0,.1,-.03))}}
