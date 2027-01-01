@@ -38,4 +38,4 @@ body[data-fly] :is(#bar,#walkui,#tags){display:none}@media(pointer:coarse){body[
 <section id="panel" hidden role="dialog" aria-labelledby="ptitle"></section>
 <div id="load"><h2 id="lt" data-t="app.opening"></h2><p id="lp" data-t="app.loading" data-loading></p></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
-<script src="fresh.js" data-open="main.js"></script></body></html>
+<script>fetch('fresh.js',{cache:'no-cache'}).then(()=>{const s=document.createElement('script');s.src='fresh.js';s.dataset.open='main.js';document.head.append(s)})</script></body></html>

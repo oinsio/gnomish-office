@@ -10,4 +10,4 @@ body[data-fly] #note{display:none}@media(max-width:900px){body[data-fly] #wear{d
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script></head>
 <body><p id="note" data-loading>Собираю роботов…</p><section id="wear" aria-label="Вид роботов" hidden></section><div id="corner"><a href="gnomes.html">Гномы</a><a href="kittens.html">Котята</a></div><nav id="moves" aria-label="Движение"></nav>
-<script src="fresh.js" data-open="robots.js"></script></body></html>
+<script>fetch('fresh.js',{cache:'no-cache'}).then(()=>{const s=document.createElement('script');s.src='fresh.js';s.dataset.open='robots.js';document.head.append(s)})</script></body></html>
