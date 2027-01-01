@@ -1,5 +1,5 @@
 // Сцена «Комната»: цех роботов с тремя этапами. Работники заняты делом, роборука перекладывает куб, а один робот ходит с кубом по янтарной дорожке и проходит в ворота.
-import * as THREE from 'three';import {Post} from './robot-post.js';import {Robodog} from './robodog.js';import {PACE} from './robot-pose.js';import {rounded} from './robot-parts.js';import {room} from './robot-room.js';import {arm} from './robot-arm.js';import {dress} from './robot-hours.js';import {BAY} from './robot-walls.js';
+import * as THREE from 'three';import {Post} from './robot-post.js';import {Robodog} from './robodog.js';import {PACE} from './robot-pose.js';import {rounded} from './robot-parts.js';import {room} from './robot-room.js';import {arm} from './robot-arm.js';import {dress,outdoors} from './robot-hours.js';import {BAY} from './robot-walls.js';
 const W=7*BAY,D=5*BAY,{hypot,atan2,PI}=Math;
 /** Участки этапов. */
 const ZONES=[['Спецификация',-6.35],['Код',-1.55],['Проверка',3.25]].map(([name,x])=>({name,x,z:-2.55,w:4.3,d:4.1}));
@@ -14,7 +14,7 @@ const LOOP=(()=>{const p=rounded([[-W/2-3.4,LANE],[6.6,LANE],[6.6,LANE+1.75],[-W
 const spot=s=>{const {p,long}=LOOP,q=((s%long)+long)%long,i=p.findLastIndex(v=>v[2]<=q),a=p[i],b=p[(i+1)%p.length],l=(b[2]||long)-a[2],k=l?(q-a[2])/l:0;return [a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]};
 /** Ставит идущего на круг: он смотрит туда, где будет через шаг. */
 const walk=(place,s)=>{const [x,z]=spot(s),[a,b]=spot(s+.3);place.position.set(x,0,z);place.rotation.y=atan2(a-x,b-z)};
-/** Вся сцена. wear меняет тему и время суток и отдаёт вид для подиума. */
+/** Вся сцена. wear меняет тему и время суток и отдаёт вид для подиума. shut закрывает цех крышей и стенами, чтобы смотреть на него с улицы. */
 export const hall=(dressed,theme,hour)=>{const g=new THREE.Group(),shop=room(PLAN),posts=CREW.map(([role,work,i],n)=>{const p=new Post(dressed(role),'0'+(n+2));p.do(work,{things:'screens'});p.place.position.set(mid(ZONES[i])-.1,0,-1.45);g.add(p.place);return [p,role]}),carrier=new Post(dressed('worker'),'07'),dog=new Robodog(dressed('dog')),yellow=arm();carrier.do('carry');dog.do('trot');yellow.position.set(6.85,0,-4.05);yellow.rotation.y=-.35;g.add(shop,carrier.place,dog.root,yellow);let t=0,gone=6.5;
- g.userData={wear:(theme,hour)=>{const v=dress(theme,hour);shop.userData.wear(v);return {...v,hall:[W/2,D/2]}},dress:dressed=>{for(const [p,role] of posts)p.dress(dressed(role));carrier.dress(dressed('worker'));dog.dress(dressed('dog'))},paint:color=>{for(const p of [carrier,...posts.map(([p])=>p)])p.paint(color)},
-  live:(dt,eye)=>{t+=dt;gone+=PACE*dt;walk(carrier.place,gone);walk(dog.root,gone-1.7);for(const [p] of posts)p.update(dt,eye);carrier.update(dt,eye);dog.update(dt);yellow.userData.live(t);shop.userData.live(t,dt,eye,[carrier.place.position,dog.root.position])}};return g};
+ g.userData={wear:(theme,hour,shut=false)=>{const v=dress(theme,hour);g.userData.shut=shut;shop.userData.wear(v,shut?v.now.lights:0);return {...shut?outdoors(v):v,hall:[W/2,D/2]}},dress:dressed=>{for(const [p,role] of posts)p.dress(dressed(role));carrier.dress(dressed('worker'));dog.dress(dressed('dog'))},paint:color=>{for(const p of [carrier,...posts.map(([p])=>p)])p.paint(color)},
+  live:(dt,eye)=>{t+=dt;gone+=PACE*dt;walk(carrier.place,gone);walk(dog.root,gone-1.7);for(const [p] of posts)p.update(dt,eye);carrier.update(dt,eye);dog.update(dt);yellow.userData.live(t);shop.userData.live(t,dt,eye,[carrier.place.position,dog.root.position],g.userData.shut)}};return g};

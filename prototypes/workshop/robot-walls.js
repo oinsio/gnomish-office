@@ -17,9 +17,9 @@ export const pipe=(points,r,bend=.16,seg=12)=>{const p=points.map(q=>V(...q)),pa
 /** Хомут на трубе и колодка, которой он держится за стену. dir — куда идёт труба. */
 const clamp=(at,r,dir)=>[put(turn([[r,-.03],[r+.018,-.03],[r+.018,.03],[r,.03]],{seg:20}),at,dir),dir[1]?box(.05,.04,at[2],.008,[at[0],at[1],at[2]/2]):box(.04,.05,at[2],.008,[at[0],at[1],at[2]/2])];
 // ─── Общее у всех кусков ───
-const W=BAY/2,ribs=(from,to,z=0,step=.2,deep=.05)=>{const n=Math.max(1,Math.round((to-from)/step)),s=(to-from)/n;return [[from,z],...Array.from({length:n},(_,i)=>[[.22,0],[.34,deep],[.66,deep],[.78,0]].map(([k,d])=>[from+(i+k)*s,z+d])).flat(),[to,z]]};
-/** Цоколь со скосом, карниз, верх стены и наружная сторона. */
-const shell=(w=W)=>({trim:[run([[.17,0],[.17,.1]],-w,w),run([[.02,.5],[.02,.56]],-w,w),run([[.06,4.5],[.06,4.56]],-w,w)],rib:[run([[.17,.1],[.15,.1],[.15,.4],[.02,.5]],-w,w),run([[0,4.4],[.1,4.4],[.1,4.5],[.06,4.5]],-w,w),run([[.06,4.84],[.2,4.84],[.24,4.9],[.24,HIGH-.06],[.2,HIGH],[-THICK,HIGH]],-w,w)],panel:[run([[.06,4.56],[.06,4.84]],-w,w)],shell:[run([[-THICK,HIGH],[-THICK,-.3]],-w,w)]});
+const W=BAY/2;export const ribs=(from,to,z=0,step=.2,deep=.05)=>{const n=Math.max(1,Math.round((to-from)/step)),s=(to-from)/n;return [[from,z],...Array.from({length:n},(_,i)=>[[.22,0],[.34,deep],[.66,deep],[.78,0]].map(([k,d])=>[from+(i+k)*s,z+d])).flat(),[to,z]]};
+/** Цоколь со скосом, карниз и верх стены. Наружная сторона лежит в robot-facade.js. */
+const shell=(w=W)=>({trim:[run([[.17,0],[.17,.1]],-w,w),run([[.02,.5],[.02,.56]],-w,w),run([[.06,4.5],[.06,4.56]],-w,w)],rib:[run([[.17,.1],[.15,.1],[.15,.4],[.02,.5]],-w,w),run([[0,4.4],[.1,4.4],[.1,4.5],[.06,4.5]],-w,w),run([[.06,4.84],[.2,4.84],[.24,4.9],[.24,HIGH-.06],[.2,HIGH],[-THICK,HIGH]],-w,w)],panel:[run([[.06,4.56],[.06,4.84]],-w,w)]});
 const more=(o,add)=>{for(const [k,l] of Object.entries(add))(o[k]??=[]).push(...l);return o};
 /** Трубы под карнизом идут вдоль всей стены. */
 const PIPES=[[4.74,.055],[4.62,.034]],along=(w=W)=>({pipe:PIPES.flatMap(([y,r])=>[put(turn([[0,0],[r,0],[r,2*w],[0,2*w]],{seg:16}),[-w,y,.2],[1,0,0])])});
@@ -42,9 +42,9 @@ const column=lamp=>()=>{const o={rib:[rise([[-.25,0],[-.25,.14],[-.14,.28],[.14,
 /** Колонна в углу цеха. Она смотрит на середину, то есть вдоль X и вдоль Z сразу. Внизу на ней жёлтые полосы, посередине лампа. Сзади она закрыта, поэтому прячет торец стены, когда соседняя стена не видна. */
 const corner=()=>{const c=.62,skew=g=>g.rotateY(PI/4).translate(.02,0,.02),face=c*Math.SQRT1_2;return {rib:[rise([[0,c],[c,0]],.56,HIGH)],panel:[rise([[0,c+.07],[c+.07,0]],0,.5)],trim:[skew(box(.24,1.5,.02,.01,[0,2.75,face-.012])),skew(box(.5,.9,.02,.01,[0,1.2,face-.012]))],amber:[skew(box(.05,1.3,.02,.008,[0,2.75,face]))],yellow:[0,1,2].map(i=>skew(front([[-.2,.84+i*.24],[.2,1.04+i*.24],[.2,1.16+i*.24],[-.2,.96+i*.24]],.012,face-.008,{bevel:.003}))),shell:[box(THICK,HIGH+.3,THICK,.01,[-THICK/2,HIGH/2-.15,-THICK/2]),rise([[c+.07,0],[0,0],[0,c+.07]],0,HIGH),sheet([[0,0],[c,0],[0,c]],.02,HIGH-.02,{r:.004,bevel:.002})]}};
 // ─── Ворота ───
-const arch=(half,high,cut,low=0)=>[[-half,low],[half,low],[half,high-cut],[half-cut,high],[-half+cut,high],[-half,high-cut]];
+export const arch=(half,high,cut,low=0)=>[[-half,low],[half,low],[half,high-cut],[half-cut,high],[-half+cut,high],[-half,high-cut]];
 /** Рама: два контура, открытые снизу. Внешний обходим снизу слева направо, внутренний обратно. */
-const frame=(out,hole)=>{const path=o=>[o[0],...o.slice(2).reverse(),o[1]];return [...path(out),...path(hole).reverse()].map(([x,y])=>[x,y])};
+export const frame=(out,hole)=>{const path=o=>[o[0],...o.slice(2).reverse(),o[1]];return [...path(out),...path(hole).reverse()].map(([x,y])=>[x,y])};
 /** Портал ворот: стальная рама со срезанными углами, лампы, жёлтые полосы на стойках и порог. Он занимает два куска стены. */
 const portal=()=>{const {half:h,high:H,cut:c}=GATE,out=arch(h+.72,H+.74,c+.4),hole=arch(h+.1,H+.1,c+.04),o=shell(BAY);o.trim=o.trim.slice(2);o.rib=o.rib.slice(1);o.rib.push(...BOTH.map(k=>run([[.17,0],[.17,.1],[.15,.1],[.15,.4],[.02,.5]],...[k*BAY,k*(h+.6)].sort((a,b)=>a-b))));
  const post=(x,y,w,t,z)=>BOTH.map(k=>box(w,t,.02,.006,[k*x,y,z]));return more(o,{...along(BAY),wall:BOTH.map(k=>rise(ribs(...[k*BAY,k*(h+.6)].sort((a,b)=>a-b)),.5,4.42)).concat(rise(ribs(-h-.6,h+.6),H+.6,4.42)),
@@ -54,7 +54,7 @@ const portal=()=>{const {half:h,high:H,cut:c}=GATE,out=arch(h+.72,H+.74,c+.4),ho
 /** Створка ворот. Её край в начале отсчёта, сама она уходит вдоль X. k говорит, в какую сторону. */
 const leaf=k=>()=>{const {half:h,high:H,cut:c}=GATE,l=h+.06,flip=o=>o.map(([x,y,r])=>[k*x,y,r]),body=flip([[0,.02],[l,.02],[l,H-c],[l-c,H+.02],[0,H+.02]]),pane=flip([[.26,1.5,.06],[l-.3,1.5,.06],[l-.3,2.35,.06],[.26,2.35,.06]]);return {panel:[front(body,.1,-.05,{bevel:.014})],hull:[front(inset(body,.07),.03,.045,{bevel:.01,r:.05,holes:[inset(pane,-.05)]})],glass:[front(pane,.02,.042,{bevel:.003,r:.05})],trim:[box(.05,H-.2,.13,.01,[k*.028,H/2+.02,0])],teal:[box(.016,H-.5,.012,.004,[k*.075,H/2,.078])],yellow:[0,1,2].map(i=>front(flip([[.5,.5+i*.22],[.98,.74+i*.22],[.98,.86+i*.22],[.5,.62+i*.22]]),.01,.072,{bevel:.002})),steel:[box(.05,.5,.05,.012,[k*(l-.16),1.1,.09])]}};
 /** Ворота: портал и две створки. live(k) раздвигает их, где k от 0 до 1. */
-const gate=()=>{const g=assemble('wall gate',portal,paint),leaves=BOTH.map(k=>{const o=assemble('wall leaf'+k,leaf(k),paint);o.position.z=-.3;g.add(o);return [o,k]}),step=new THREE.PlaneGeometry(2*GATE.half,.34).rotateX(-PI/2).translate(0,.006,.42);step.attributes.uv.array.forEach((v,i,a)=>{if(i%2===0)a[i]=v*9});g.add(mesh(step,paint.hazard));g.userData.live=k=>{for(const [o,s] of leaves)o.position.x=s*k*(GATE.half-.02)};g.userData.live(0);return g};
+const gate=()=>{const g=assemble('wall gate',portal,paint),leaves=BOTH.map(k=>{const o=assemble('wall leaf'+k,leaf(k),paint);o.position.z=-.3;const back=assemble('wall leaf'+-k,leaf(-k),paint);back.rotation.y=PI;o.add(back);g.add(o);return [o,k]}),step=new THREE.PlaneGeometry(2*GATE.half,.34).rotateX(-PI/2).translate(0,.006,.42);step.attributes.uv.array.forEach((v,i,a)=>{if(i%2===0)a[i]=v*9});g.add(mesh(step,paint.hazard));g.userData.live=k=>{for(const [o,s] of leaves)o.position.x=s*k*(GATE.half-.02)};g.userData.live(0);return g};
 // ─── Вся стена ───
 /** Что есть у стен кроме колонн. Буква в плане стены называет кусок: s — глухой, v — глухой с решёткой, d — трубы вниз, w — окно, G — ворота на два куска. */
 const KINDS={s:[solid],v:[solid,vent],d:[solid,drop],w:[windowBay],G:[]};
