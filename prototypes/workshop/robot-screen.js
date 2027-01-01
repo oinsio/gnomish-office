@@ -31,6 +31,6 @@ const sheet=(x,w,h,tasks)=>{x.fillStyle='#02070c';x.fillRect(0,0,w,h);const g=x.
    if(t.stage)for(let s=0;s<t.stages;s++){x.fillStyle=s<t.stage?TEAL:'#28505f';plate(x,a+b-26-(t.stages-s)*34,y+q*.29-5,26,10,5)}})})};
 const face=()=>{const g=new THREE.PlaneGeometry(W-.03,H-L,60,1),p=g.attributes.position,n=g.attributes.normal;for(let i=0;i<p.count;i++){const {p:q,r}=bent(p.getX(i));p.setXYZ(i,q.x+r.x*.011,p.getY(i)+(L+H)/2,q.z+r.z*.011);n.setXYZ(i,r.x,0,r.z)}return g};
 /** Экран. paint({tasks}) пишет на нём задачи, live(t) понемногу меняет свет. Поля задачи те же, что в цехе с гномами: n, title, status и color. */
-export const screen=()=>{const g=new THREE.Group(),led=light(BLUE,1.1),body=assemble('screen',parts,{led}),c=document.createElement('canvas'),map=new THREE.CanvasTexture(c);c.width=(W-.03)*PX|0;c.height=(H-L)*PX|0;map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=8;
+export const screen=()=>{const g=new THREE.Group(),led=light(BLUE,1.1),body=assemble('task screen',parts,{led}),c=document.createElement('canvas'),map=new THREE.CanvasTexture(c);c.width=(W-.03)*PX|0;c.height=(H-L)*PX|0;map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=8;
  const glass=new THREE.Mesh(face(),new THREE.MeshStandardMaterial({color:'#000000',emissive:'#ffffff',emissiveMap:map,emissiveIntensity:.95,roughness:.2}));g.add(body,glass);
  g.userData={paint:({tasks})=>{sheet(c.getContext('2d'),c.width,c.height,tasks);map.needsUpdate=true},live:t=>{led.emissiveIntensity=1+.2*sin(t*1.1)}};g.userData.paint({tasks:[]});return g};
