@@ -49,14 +49,14 @@ let shape;/** Где в кулаке лежит рукоять, если счи�
 const FIST=[.036*BIG,.09*BIG],FINGERS=[[12,80,84],[12,82,86]];
 export class Robot{
  constructor(look){this.root=new THREE.Group();this.tools={};this.t=Math.random()*3;this.dress(look);this.do('idle')}
- /** Меняет роль и отделку. look: {role, finish, color, beacon}. */
- dress(look){this.look=look;const {role,finish='white',color=ROLES[role].color,beacon=false}=look,old=this.body;this.skin=materials(finish,color);this.body=embody(shape??=robot(),this.skin);if(old){this.root.remove(old.root);for(const m of ['glow','lamp','eye','line','beacon'])old.skins[m]?.material.dispose();Object.values(old.skins)[0].skeleton.dispose();for(const [n,b] of Object.entries(this.body.bones)){b.quaternion.copy(old.bones[n].quaternion);b.position.copy(old.bones[n].position)}for(const t of Object.values(this.tools))this.body.bones['hand.r'].add(t)}
-  this.root.add(this.body.root);for(const n of ['beacon','beaconBase'])this.body.skins[n].visible=beacon}
+ /** Меняет роль и отделку. look: {role, finish, color}. */
+ dress(look){this.look=look;const {role,finish='white',color=ROLES[role].color}=look,old=this.body;this.skin=materials(finish,color);this.body=embody(shape??=robot(),this.skin);if(old){this.root.remove(old.root);for(const m of ['glow','lamp','eye','line'])old.skins[m]?.material.dispose();Object.values(old.skins)[0].skeleton.dispose();for(const [n,b] of Object.entries(this.body.bones)){b.quaternion.copy(old.bones[n].quaternion);b.position.copy(old.bones[n].position)}for(const t of Object.values(this.tools))this.body.bones['hand.r'].add(t)}
+  this.root.add(this.body.root)}
  do(name){if(this.name===name)return;this.name=name;this.move=MOVES[name];this.t=0;this.was=Object.fromEntries(Object.entries(this.body.bones).map(([n,b])=>[n,[b.quaternion.clone(),b.position.clone()]]));this.since=this.posed?0:9;for(const [n,t] of Object.entries(this.tools))t.visible=n===this.move.tool}
  /** Даёт в правую руку инструмент. Он лежит в кулаке, поэтому движется вместе с кистью. */
  give(name,tool){this.tools[name]=tool;tool.position.set(FIST[0],-FIST[1],0);tool.scale.set(BIG,BIG,name==='driver'?1:BIG);tool.visible=this.move.tool===name;this.body.bones['hand.r'].add(tool)}
  update(dt){this.t+=dt;this.since+=dt;const s=this.move.at(this.t/this.move.long%1);this.pose(s);this.shown=s;this.posed=true;const k=ease(this.since/.45);if(k<1)for(const [n,b] of Object.entries(this.body.bones)){const [q,p]=this.was[n];b.quaternion.slerpQuaternions(q.clone(),b.quaternion.clone(),k);b.position.lerpVectors(p,b.position.clone(),k)}
-  const m=this.skin,blink=this.move.ring&&this.name==='call'?.55+.45*sin(this.t*7):1;m.glow.emissive.lerp(new THREE.Color(this.move.ring??WARM),min(1,dt*6));m.glow.emissiveIntensity=2.3*blink;m.beacon.emissiveIntensity=this.name==='call'?.3+3.4*max(0,sin(this.t*7)):1.1;
+  const m=this.skin,blink=this.move.ring&&this.name==='call'?.55+.45*sin(this.t*7):1;m.glow.emissive.lerp(new THREE.Color(this.move.ring??WARM),min(1,dt*6));m.glow.emissiveIntensity=2.3*blink;
   // Глаза моргают коротко и редко.
   const c=this.t%4.3;m.eye.emissiveIntensity=c<.11?.02:EYE}
  /** Поворот, который делает кость отвесной. */

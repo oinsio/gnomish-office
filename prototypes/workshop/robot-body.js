@@ -1,4 +1,4 @@
-// Тело робота. Рост без маячка 2 меры. Он стоит прямо, руки опущены, X смотрит влево от робота, Y вверх, Z вперёд.
+// Тело робота. Рост 2 меры. Он стоит прямо, руки опущены, X смотрит влево от робота, Y вверх, Z вперёд.
 import {V,loft,ball,plate,band,solid,turn,rounded,pill,slab,seam,along,put,stick,forward,shift,Kit} from './robot-parts.js';import * as THREE from 'three';
 const {PI,sin,cos,max,abs}=Math;
 const HIP=.158,ARM=.262,NOD=[0,1.686,-.05];
@@ -77,9 +77,7 @@ const skull=add=>{const C=[0,1.848,-.012],set=g=>shift(forward(g),...C),R=(z,w,u
  // Камеры: тёмная планка и два синих объектива.
  const at=([x,y])=>{const r=Math.min(1,Math.hypot(x,y)/.1195),z=.03*Math.sqrt(1-r*r)+.0005,n=V(x/.0143,y/.0143,z/.0009).normalize();return {p:V(C[0]+x,C[1]+.001+y,C[2]+.128+z),n}},up=.004;
  add('head','metal',plate(at,pill(0,up,.172,.053),{up:.0036,bevel:.002,sink:.004,rings:12}));add('head','dark',plate(at,pill(0,up,.164,.045),{up:.0046,bevel:.0006,sink:.001,rings:12}));
- for(const k of [1,-1]){add('head','metal',stick(turn([[.0135,0],[.0195,0],[.0195,.005],[.0165,.0072],[.014,.0045]],{seg:30,round:.0014}),at,[k*.055,up],.003));add('head','eye',stick(turn([[0,.001],[.0142,.001],[.0125,.0042],[.0075,.0066],[0,.0076]],{seg:28,round:.002}),at,[k*.055,up],.003))}
- // Маячок. Его можно снять, поэтому он держится на своих материалах.
- const dir=[.24,1,-.1],q=[.062,1.997,-.05];add('head','beaconBase',put(turn([[0,-.012],[.026,-.012],[.026,.008],[.021,.013],[0,.013]]),q,dir));add('head','beacon',put(turn([[0,.013],[.018,.013],[.018,.05],[.014,.056],[0,.056]]),q,dir));add('head','beaconBase',put(turn([[0,.056],[.0185,.054],[.0185,.06],[0,.062]],{round:.001}),q,dir))};
+ for(const k of [1,-1]){add('head','metal',stick(turn([[.0135,0],[.0195,0],[.0195,.005],[.0165,.0072],[.014,.0045]],{seg:30,round:.0014}),at,[k*.055,up],.003));add('head','eye',stick(turn([[0,.001],[.0142,.001],[.0125,.0042],[.0075,.0066],[0,.0076]],{seg:28,round:.002}),at,[k*.055,up],.003))}};
 const arm=(kit,pair)=>{
  // Наплечник: толстая броня. Она начинается у ворота, выгибается над плечом и отвесно спускается снаружи, а спереди и сзади загибается к диску.
  const X=.112,Y=.108,Z=.117,over=X*PI/2,on=([z,a])=>{const at=(a,z)=>{const c=(1-Math.min(.999,abs(z/Z))**3)**(1/3),t=Math.min(a,over)/X;return V(ARM-.004+X*sin(t)*c,1.51+(a>over?over-a:Y*cos(t)*c),z)},e=.001,p=at(a,z),n=at(a,z+e).sub(at(a,z-e)).cross(at(a+e,z).sub(at(a-e,z))).normalize();return {p,n}};

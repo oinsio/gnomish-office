@@ -33,6 +33,6 @@ export const materials=(finish,color)=>{const f=FINISHES[finish],T=common(),own=
   disc:once('disc'+finish+color,()=>P({color:new THREE.Color(color).multiplyScalar(2.2),map:T.spun,metalness:.3,roughness:.36,clearcoat:.4,clearcoatRoughness:.2})),
   glass:once('glass',()=>P({color:'#04050a',roughness:.06,metalness:0,clearcoat:1,clearcoatRoughness:.02})),bulb:once('bulb',()=>P({color:'#2b221b',emissive:'#ff9a45',emissiveIntensity:.05,roughness:.07,metalness:.5,clearcoat:1,clearcoatRoughness:.03})),
   screen:once('screen',()=>P({color:'#ffffff',map:T.inside,emissive:'#ffffff',emissiveMap:T.inside,emissiveIntensity:.5,roughness:.12,clearcoat:1,clearcoatRoughness:.05})),
-  glow:light(WARM,2.3),lamp:light('#ffab45',2.2),eye:P({color:'#081230',emissive:'#3f7dff',emissiveIntensity:EYE,roughness:.22,clearcoat:1}),line:light(CYAN,1.6),arc:light('#2fb4e6',1.15),beacon:light('#ff9a2a',1.6),beaconBase:once('beaconBase',()=>P({color:'#3a3a3e',metalness:.9,roughness:.35}))}};
+  glow:light(WARM,2.3),lamp:light('#ffab45',2.2),eye:P({color:'#081230',emissive:'#3f7dff',emissiveIntensity:EYE,roughness:.22,clearcoat:1}),line:light(CYAN,1.6),arc:light('#2fb4e6',1.15)}};
 /** Как ярко светятся глаза. */
 export const EYE=.1;

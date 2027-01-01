@@ -1,9 +1,9 @@
 // Витрина роботов: три роли и робособака рядом или по одному, кнопки движений и варианты вида.
 import * as THREE from 'three';import {s,cam,ctl,draw,roll,backdrop} from './robot-stage.js';import {Robot,MOVES,DESK,PACE} from './robot-moves.js';import {Robodog,TRICKS} from './robodog.js';import {ROLES,FINISHES} from './robot-look.js';import {cube,desk,driver,scanner,question,cards} from './robot-props.js';
 try{
- const CREW=['judge','worker','arbiter'],SPOTS={judge:[-1.45,-.25],worker:[0,0],arbiter:[1.45,-.25],dog:[.78,.95]},cast={},look={who:'all',finish:'white',roles:'color',beacon:'off',back:'hall'};
+ const CREW=['judge','worker','arbiter'],SPOTS={judge:[-1.45,-.25],worker:[0,0],arbiter:[1.45,-.25],dog:[.78,.95]},cast={},look={who:'all',finish:'white',roles:'color',back:'hall'};
  /** Цвет корпуса: у каждой роли свой или один на всех. */
- const dressed=role=>({role,finish:look.finish,beacon:look.beacon==='on',color:look.roles==='color'?ROLES[role].color:ROLES.worker.color});
+ const dressed=role=>({role,finish:look.finish,color:look.roles==='color'?ROLES[role].color:ROLES.worker.color});
  for(const [i,role] of CREW.entries()){const place=new THREE.Group(),a=new Robot(dressed(role)),table=desk(),box=cube('0'+(5+i)),ask=question(),options=cards();a.give('driver',driver());a.give('scanner',scanner());place.add(a.root,table,box,ask,options);s.add(place);cast[role]={a,place,table,box,ask,options}}
  {const place=new THREE.Group(),a=new Robodog(dressed('dog')),box=cube('08');box.scale.setScalar(.7);place.add(a.root,box);s.add(place);cast.dog={a,place,box}}
  /** «Каждый за своим делом»: у ролей разная работа, а собака везёт куб или ждёт рядом. */
@@ -18,7 +18,7 @@ try{
  const wear=document.getElementById('wear'),nav=document.getElementById('moves'),button=(text,data,act)=>{const b=document.createElement('button');b.type='button';b.textContent=text;Object.assign(b.dataset,data);b.onclick=()=>{act();pressed()};return b},row=(to,title,list)=>{const f=document.createElement('fieldset'),l=document.createElement('legend');l.textContent=title;f.append(l,...list);to.append(f)};
  const pressed=()=>{seat();for(const b of document.querySelectorAll('button')){const {key,value,kind,name}=b.dataset;b.setAttribute('aria-pressed',key?look[key]===value:name===(kind==='dog'?trick:move))}for(const f of nav.children)f.hidden=look.who!=='all'&&(f.dataset.kind==='dog')!==(look.who==='dog')};
  const choice=(title,key,names,act)=>row(wear,title,Object.entries(names).map(([value,name])=>button(name,{key,value},()=>{look[key]=value;act?.()}))),redress=()=>{for(const role of [...CREW,'dog'])cast[role].a.dress(dressed(role))};
- choice('Кого показать','who',{all:'Всех',worker:'Работника',judge:'Судью',arbiter:'Арбитра',dog:'Робособаку'},view);choice('Корпус','finish',Object.fromEntries(Object.entries(FINISHES).map(([k,f])=>[k,f.name])),redress);choice('Цвет ролей','roles',{color:'У каждой роли свой',same:'Все синие'},redress);choice('Маячок на голове','beacon',{off:'Без маячка',on:'С маячком'},redress);choice('Фон','back',{hall:'Цех',studio:'Студия'},()=>backdrop(look.back));
+ choice('Кого показать','who',{all:'Всех',worker:'Работника',judge:'Судью',arbiter:'Арбитра',dog:'Робособаку'},view);choice('Корпус','finish',Object.fromEntries(Object.entries(FINISHES).map(([k,f])=>[k,f.name])),redress);choice('Цвет ролей','roles',{color:'У каждой роли свой',same:'Все синие'},redress);choice('Фон','back',{hall:'Цех',studio:'Студия'},()=>backdrop(look.back));
  for(const [kind,title,list] of [['robot','Робот',MOVES],['dog','Робособака',TRICKS]]){row(nav,title,[...kind==='robot'?[button('Каждый за своим делом',{kind,name:'duty'},()=>go(kind,'duty'))]:[],...Object.entries(list).map(([name,m])=>button(m.name,{kind,name},()=>go(kind,name)))]);nav.lastChild.dataset.kind=kind}
  go('robot','idle');for(const c of Object.values(cast)){c.place.position.set(c.goal[0],0,c.goal[1]);c.place.rotation.y=c.goal[2]}view();wear.hidden=false;document.getElementById('note').textContent='Мышью можно вращать и приближать.';
  // ─── Кадр ───
