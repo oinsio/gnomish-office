@@ -20,7 +20,8 @@ export type Knot = {
 
 type KnotMeasures = { at: Vector; axis: Vector; size?: number; path: Vector[] };
 
-const aboveNeck = ([x, y, z]: Vector): Vector => [x, NECK + y, z];
+/** Место, высота которого отсчитана от шеи. */
+export const aboveNeck = ([x, y, z]: Vector): Vector => [x, NECK + y, z];
 
 const tied = ({ at, axis, size = 1, path }: KnotMeasures): Knot => ({
   at: aboveNeck(at),

@@ -11,20 +11,21 @@ import {
   withinShare,
 } from "../../build/geometry/solids.ts";
 import type { Shape } from "../../build/model-description.ts";
+import { nearest } from "../gnomes/nearest.ts";
 import { brass, buckle, type Palette } from "../paint.ts";
 import { type ApronPiece, fitByHeight } from "./apron-piece.ts";
 import type { ApronStyle } from "./apron-styles.ts";
 import { type ApronSheet, bib, bibTop, strapX } from "./apron-top.ts";
-import { join, onBothSides } from "./repeated-shapes.ts";
+import { onBothSides } from "./repeated-shapes.ts";
 
 const { atan2, cos, max, min, PI, sin, sqrt } = Math;
 
 /** Заклёпка: выпуклая шляпка на тонком диске. */
 export const stud = (radius: number): Shape =>
-  join([
+  nearest(
     ellipsoid([0, 0, 0.002], [radius, radius, radius * 0.75]),
     disc([0, 0, 0.001], radius * 1.35, 0.003, 0.002),
-  ]);
+  );
 
 /** Сажает предмет на подол: под каким углом вокруг тела и на какой высоте. */
 export const landOnHem = (shape: Shape, angle: number, y: number): Frame =>
@@ -51,12 +52,12 @@ function hemStudPlaces({ end, hasBib, hasTrim }: ApronStyle): [angle: number, y:
 }
 
 const medal = (): Shape =>
-  join([
+  nearest(
     disc([0, 0, 0.008], 0.034, 0.009, 0.004),
     box([0, 0.03, 0.006], [0.026, 0.014, 0.007], 0.003),
     sphere([0, 0, 0.012], 0.0165),
     ring([0, 0, 0.016], 0.0265, 0.0045),
-  ]);
+  );
 
 /** Колесо вентиля: обод, шесть спиц и ступица. Ручек по краю нет, поэтому на штурвал оно не похоже. */
 function valveWheel(): Shape {
@@ -75,7 +76,7 @@ function valveWheel(): Shape {
   ];
   const rim = ring([0, 0, 0.016], radius, 0.0075);
   const hub = disc([0, 0, 0.014], 0.0125, 0.011, 0.004);
-  return join([rim, spokes, hub, ...pocketCorners]);
+  return nearest(rim, spokes, hub, ...pocketCorners);
 }
 
 const raised =
@@ -104,10 +105,10 @@ function strapMetal(style: ApronStyle, onChest: Landing): Shape[] {
   const claspShape = inFrame(onChest(strapX, clasp), strapBuckle(style));
   if (style.hasValve) {
     // Рамка, кольцо и медальон на лямках.
-    const ringOnStrap = join([
+    const ringOnStrap = nearest(
       ring([0, 0, 0.012], 0.031, 0.0068),
       box([0, 0.036, 0.008], [0.017, 0.009, 0.009], 0.004),
-    ]);
+    );
     const eyelet = tube([0, 0, 0.007], 0.0185, [0.0115, 0.008], 0.004);
     return [claspShape, inFrame(onChest(strapX, 1.232), ringOnStrap), inFrame(pinPlace, eyelet)];
   }
@@ -155,11 +156,11 @@ export function metalPiece(
     fit: fitByHeight,
     keep: true,
     rigid: true,
-    shape: join([
-      onBothSides(join(strapMetal(style, onChest))),
+    shape: nearest(
+      onBothSides(nearest(...strapMetal(style, onChest))),
       ...studs,
       ...specialMetal(style, onChest, skirt.shape),
-    ]),
+    ),
     min: [-0.42, 0.55, -0.1],
     max: [0.42, 1.32, 0.42],
     step: 0.0052,

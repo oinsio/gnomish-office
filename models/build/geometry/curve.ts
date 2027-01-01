@@ -1,5 +1,6 @@
 import type { Vector } from "../model-description.ts";
 import { clamp } from "./numbers.ts";
+import { subtract, unit } from "./vectors.ts";
 
 /** Гладкая линия через заданные точки. Начинается при 0 и кончается при 1. */
 export function curve(points: Vector[]): (share: number) => Vector {
@@ -27,3 +28,13 @@ export function curve(points: Vector[]): (share: number) => Vector {
     return [along(0), along(1), along(2)];
   };
 }
+
+/**
+ * Куда идёт линия в этом месте. Смотрим на две точки по разные стороны от него, на расстоянии `reach`
+ * в долях длины.
+ */
+export const directionAlong = (
+  line: (share: number) => Vector,
+  share: number,
+  reach: number,
+): Vector => unit(subtract(line(Math.min(1, share + reach)), line(Math.max(0, share - reach))));

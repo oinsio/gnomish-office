@@ -84,8 +84,11 @@ function reliefOf(heights: Float32Array, size: number): Uint8Array {
 
 const beardInks = ["#65739c", "#c2c8d8", "#fbfcff"];
 
+/** Сколько рисунков прядей лежит рядом на картинке волос. */
+export const stripCount = 4;
+
 /** Картинка волос: цвет, рельеф и длина стороны в точках. */
-export type HairPicture = { color: Uint8Array; normal: Uint8Array; S: number };
+export type HairPicture = { color: Uint8Array; normal: Uint8Array; size: number };
 
 /**
  * Краска для прядей: в верхнем ряду картинки четыре рисунка волос, в нижнем четыре рисунка белой
@@ -100,15 +103,15 @@ export function hairPaint(colors: string[], size = 1024, beard = beardInks): Hai
   ];
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const column = Math.floor((x * 4) / size);
+      const column = Math.floor((x * stripCount) / size);
       const row = Math.floor((y * 2) / size);
       const { inks, strength } = rows[row] as (typeof rows)[number];
-      const place = { across: (x * 4) / size - column, along: (y * 2) / size - row };
+      const place = { across: (x * stripCount) / size - column, along: (y * 2) / size - row };
       const streaks = streaksAt(place, column * 7.3 + row * 31);
       const pixel = y * size + x;
       color.set(colorAt(place, streaks, inks, strength), pixel * 3);
       heights[pixel] = heightAt(place, streaks);
     }
   }
-  return { color, normal: reliefOf(heights, size), S: size };
+  return { color, normal: reliefOf(heights, size), size };
 }

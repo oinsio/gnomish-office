@@ -59,10 +59,13 @@ export type Look = {
 /** Борода: широкая, собранная в кольцо или короткая. */
 export type BeardShape = "wide" | "tied" | "short";
 
+/** Гномы, на чьи фигуры шьют одежду. */
+export type FigureName = "boy" | "girl" | "elder";
+
 export type GnomeKind = Figure & {
   name: string;
   /** На чью фигуру он похож. Одежду ему отдельно не шьют. */
-  like?: string;
+  like?: FigureName;
   trousers: string;
   /** Краски волос от корня до кончика. */
   hair: string[];
@@ -260,3 +263,6 @@ export const KINDS: Record<GnomeName, GnomeKind> = {
 export const FIGURES = Object.fromEntries(
   Object.entries(KINDS).filter(([, { like }]) => !like),
 ) as Partial<Record<GnomeName, GnomeKind>>;
+
+/** На чью фигуру похож гном. У тех, на кого шьют одежду, она своя. */
+export const figureOf = (name: GnomeName): FigureName => KINDS[name].like ?? (name as FigureName);

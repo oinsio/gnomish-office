@@ -1,6 +1,7 @@
 import { clamp } from "../../build/geometry/numbers.ts";
 import type { Vector } from "../../build/model-description.ts";
 import { NECK } from "../gnomes/knots.ts";
+import { stripCount } from "./hair-paint.ts";
 import type { HairMesh } from "./strand-mesh.ts";
 import { STILL } from "./strands.ts";
 
@@ -38,7 +39,10 @@ export function under(
     const angle = atan2(x, z + 0.05);
     mesh.points.push(x, y, z);
     mesh.normals.push(normals[at] as number, normals[at + 1] as number, normals[at + 2] as number);
-    mesh.uv.push((1.5 + aside(angle, y)) / 4, 0.08 + grain * clamp((y - NECK + 0.2) / 0.9));
+    mesh.uv.push(
+      (1.5 + aside(angle, y)) / stripCount,
+      0.08 + grain * clamp((y - NECK + 0.2) / 0.9),
+    );
     mesh.colors.push(glow, glow, glow, 1);
     mesh.tailShares.push(STILL);
   }

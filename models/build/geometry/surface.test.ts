@@ -4,7 +4,7 @@ import { sculptSurface } from "./sculpt-surface.ts";
 import { simplify } from "./simplify.ts";
 import { sphere } from "./solids.ts";
 import { compact, normals } from "./surface.ts";
-import { cross, dot, subtract, vectorAt } from "./vectors.ts";
+import { cornersAt, cross, dot, subtract, vectorAt } from "./vectors.ts";
 
 const middle: Vector = [0.1, 0.2, 0.3];
 const ball = sphere(middle, 0.5);
@@ -17,14 +17,8 @@ const sculpted = sculptSurface(ball, box, 0.05);
 const pointsOf = ({ points }: Surface) =>
   Array.from({ length: points.length / 3 }, (_, vertex) => vectorAt(points, vertex));
 const facesOf = ({ points, triangles }: Surface) =>
-  Array.from(
-    { length: triangles.length / 3 },
-    (_, face) =>
-      vectorAt(triangles, face).map((vertex) => vectorAt(points, vertex)) as [
-        Vector,
-        Vector,
-        Vector,
-      ],
+  Array.from({ length: triangles.length / 3 }, (_, face) =>
+    cornersAt(points, vectorAt(triangles, face)),
   );
 
 /** Объём тела внутри сетки. Он верен, только если сетка без дыр и все треугольники смотрят наружу. */
@@ -77,6 +71,17 @@ test("направления вершин шара смотрят от его с
     dot(vectorAt(facings, vertex), subtract(point, middle)),
   );
   expect(Math.min(...likeness)).toBeGreaterThan(0.49);
+});
+
+test("из двух граней у вершины больше значит та, чей угол шире", () => {
+  // Первая грань смотрит вдоль Z и занимает у общей вершины 90 градусов, вторая вдоль X и 45.
+  const points = Float64Array.from([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 1]);
+  const triangles = Int32Array.from([0, 1, 2, 0, 2, 3]);
+  expect(vectorAt(normals({ points, triangles }), 0)).toEqual([
+    expect.closeTo(0.447214, 6),
+    0,
+    expect.closeTo(0.894427, 6),
+  ]);
 });
 
 test("вершины, которыми не пользуется ни один треугольник, пропадают", () => {

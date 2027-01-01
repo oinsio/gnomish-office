@@ -1,6 +1,6 @@
 import { add, mixVectors } from "../../build/geometry/vectors.ts";
 import type { Vector } from "../../build/model-description.ts";
-import { boneNumber, type Place } from "../../build/skeleton/pose.ts";
+import { boneNumber, onSupport, type Place } from "../../build/skeleton/pose.ts";
 import {
   around,
   between,
@@ -80,12 +80,7 @@ export function createPuppet(bones: JointBone[], places: Place[]) {
 
   /** Ставит кость так, как она стоит на своей опоре в покое. */
   function follow(name: string) {
-    const { rotation, place } = boneOf(name);
-    const support = supportOf(name);
-    places[numberOf(name)] = {
-      rotation: combine(support.rotation, rotation),
-      place: add(support.place, turn(support.rotation, place)),
-    };
+    places[numberOf(name)] = onSupport(supportOf(name), boneOf(name));
   }
 
   /** Поворачивает кость так, чтобы её направление `along` смотрело в сторону `way`. */

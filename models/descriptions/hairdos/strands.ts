@@ -4,7 +4,7 @@ import { subtract } from "../../build/geometry/vectors.ts";
 import type { Bone, BoneShare, Vector } from "../../build/model-description.ts";
 import type { Place } from "../../build/skeleton/pose.ts";
 import { noRotation } from "../../build/skeleton/rotations.ts";
-import { KNOTS, MANE, NECK } from "../gnomes/knots.ts";
+import { aboveNeck, KNOTS, MANE } from "../gnomes/knots.ts";
 
 // Живые пряди: косы, хвосты и распущенные волосы. Здесь сказано, где стоят их кости и какие точки
 // причёски они ведут, а движение им считает страница, пока цех открыт.
@@ -22,7 +22,7 @@ const cutIntoLinks = (line: (share: number) => Vector, links: number, side = 1):
   });
 
 const maneChain = (place: keyof typeof MANE, side: number) =>
-  cutIntoLinks(curve(MANE[place].map(([x, y, z]) => [x, NECK + y, z])), maneLinks, side);
+  cutIntoLinks(curve(MANE[place].map(aboveNeck)), maneLinks, side);
 
 /**
  * Цепочки костей: где лежат их звенья, когда гномка стоит. Последняя точка отмечает кончик. У

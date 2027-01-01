@@ -1,5 +1,6 @@
 import { cross, scale, subtract, unit } from "../../build/geometry/vectors.ts";
 import type { Vector } from "../../build/model-description.ts";
+import { ARM_HEIGHT } from "./figure.ts";
 
 /** Хват на левой ладони. Мерки даны для ладони размером 1. */
 export type Hold = {
@@ -26,4 +27,4 @@ export const HOLDS = {
 };
 
 /** Где ладонь прикреплена к руке. */
-export const PALM: Vector = [0.775, 1.286, 0];
+export const PALM: Vector = [0.775, ARM_HEIGHT, 0];

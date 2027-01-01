@@ -1,12 +1,13 @@
+import { directionAlong } from "../../build/geometry/curve.ts";
 import { mix, step } from "../../build/geometry/numbers.ts";
-import { add, cross, scale, subtract, unit } from "../../build/geometry/vectors.ts";
+import { acrossAxis, add, cross, scale, subtract, unit } from "../../build/geometry/vectors.ts";
 import type { Vector } from "../../build/model-description.ts";
-import { acrossAxis } from "./directions.ts";
+import { stripCount } from "./hair-paint.ts";
 import { leaf, type WidthAlong } from "./widths.ts";
 
-const { abs, cos, max, min, sin, sqrt } = Math;
+const { abs, cos, max, sin, sqrt } = Math;
 
-/** Сетка волос. `C` это цвет вершин, по четыре числа. */
+/** Сетка волос. `colors` это цвет вершин, по четыре числа. */
 export type HairMesh = {
   points: number[];
   normals: number[];
@@ -56,7 +57,7 @@ export type Strand = {
 /** Как выглядит прядь, если путь ей уже выбран. */
 export type StrandLook = Omit<Strand, "path" | "facing">;
 
-/** Случайные свойства пряди: одна из четырёх полос краски, зеркальна ли она и общий тон. */
+/** Случайные свойства пряди: одна из полос краски, зеркальна ли она и общий тон. */
 export type StrandTint = { strip: number; isFlipped: boolean; tone: number };
 
 /** Вершина поперёк пряди: сдвиг вбок и вверх в долях ширины и толщины. */
@@ -84,7 +85,7 @@ const thinnest = 0.012;
 
 /** Поперечные оси пряди: вдоль ширины и наружу. */
 function crossAxes({ path, facing, twist = 0 }: Strand, point: Vector, share: number) {
-  const along = unit(subtract(path(min(1, share + 0.02)), path(max(0, share - 0.02))));
+  const along = directionAlong(path, share, 0.02);
   const outward = acrossAxis(facing(point, share), along);
   const aside = unit(cross(along, outward));
   if (twist === 0) return { aside, outward };
@@ -111,7 +112,7 @@ function addCrossSection(mesh: HairMesh, strand: Strand, tint: StrandTint, share
   const addVertex = (place: Vector, normal: Vector, column: number, brightness: number) => {
     mesh.points.push(...place);
     mesh.normals.push(...normal);
-    mesh.uv.push(column / 4, colorPlace);
+    mesh.uv.push(column / stripCount, colorPlace);
     mesh.colors.push(brightness, brightness, brightness, 1);
     mesh.tailShares.push(tail(share));
   };

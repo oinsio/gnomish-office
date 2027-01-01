@@ -2,7 +2,7 @@ import { noise } from "../../build/geometry/noise.ts";
 import { mix, step } from "../../build/geometry/numbers.ts";
 import type { CurlMarks } from "./curl-head.ts";
 import { inOval, softly } from "./soft-spots.ts";
-import { tailAt } from "./tail.ts";
+import { onTail, tailAt } from "./tail.ts";
 
 // Спина у кошечки породы кёрл почти чёрная с редкими светлыми штрихами, лапы в полосках, а хвост
 // светлый только у основания.
@@ -71,8 +71,9 @@ const darkOnTail = (share: number): number =>
 export function bodyCurl(x: number, y: number, z: number): CurlMarks {
   const aside = abs(x);
   const spot = { x, y, z, aside, ragged: 0.007 * noise(x * 30, y * 24, z * 34) };
-  const { distance, share } = tailAt(x, y, z);
-  const tail = step(0.02, 0.07, share) * step(0.13, 0.09, distance);
+  const place = tailAt(x, y, z);
+  const { share } = place;
+  const tail = onTail(place);
   const onLegs = step(0.225, 0.2, y);
   const onChest = step(0.14, 0.175, z) * step(0.125, 0.1, aside) * step(0.19, 0.215, y);
   const dark = mix(mix(darkOnBack(spot), darkOnLegs(spot), onLegs), darkOnChest(spot), onChest);

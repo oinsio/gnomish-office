@@ -1,7 +1,7 @@
 import { globSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { BuildFailure } from "./build-failure.ts";
+import { BuildFailure, reasonOf } from "./build-failure.ts";
 import type { ModelDescription } from "./model-description.ts";
 
 const descriptionEnding = ".model.ts";
@@ -37,8 +37,7 @@ export async function readDescription(
   try {
     return { model, url, description: (await import(/* @vite-ignore */ url)).default };
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    const message = `Описание модели ${model} не читается: ${reason}. Исправь описание модели`;
+    const message = `Описание модели ${model} не читается: ${reasonOf(error)}. Исправь описание модели`;
     throw new BuildFailure(message, { cause: error });
   }
 }

@@ -1,9 +1,9 @@
 import { facingOf } from "../../build/geometry/frame.ts";
 import { clamp, mix } from "../../build/geometry/numbers.ts";
 import {
+  acrossAxis,
   add,
   cross,
-  dot,
   mixVectors,
   scale,
   subtract,
@@ -85,7 +85,7 @@ export function wrapStrap(skull: Shape, path: StrapPath): HeadStrap {
     const point = mixVectors(pointAt(index), pointAt(index + 1), passed);
     const along = unit(subtract(pointAt(min(segments, index + 2)), pointAt(max(0, index - 1))));
     const facing = facingOf(skull, point, 0.004);
-    const outward = unit(subtract(facing, scale(along, dot(facing, along))));
+    const outward = acrossAxis(facing, along);
     return { point, along, up: cross(outward, along), outward };
   }
 

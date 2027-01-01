@@ -1,9 +1,6 @@
 import { layeredNoise } from "../../build/geometry/noise.ts";
 import { clamp } from "../../build/geometry/numbers.ts";
-import type { Piece } from "../../build/model-description.ts";
-import { brass, DARK_LEATHER, leather, over, put, rgb, steel } from "../paint.ts";
-
-type Mat = Piece["paintSpot"];
+import { DARK_LEATHER, leather, over, type PaintSpot, put, rgb, steel } from "../paint.ts";
 
 /** Чем застёгнут ботинок. */
 export const BootClasp = {
@@ -24,17 +21,17 @@ export type BootStyle = {
   isFurred: boolean;
   /** Ремни из латуни, а не из кожи. */
   isPlated: boolean;
-  paintSole: Mat;
+  paintSole: PaintSpot;
 };
 
-const leatherSole: Mat = (spot, paint) => leather(paint, spot, DARK_LEATHER);
+const leatherSole: PaintSpot = (spot, paint) => leather(paint, spot, DARK_LEATHER);
 
-const steelSole: Mat = (spot, paint) => {
+const steelSole: PaintSpot = (spot, paint) => {
   steel(paint, spot);
   over(paint, rgb("#4c4f59"), 0.5);
 };
 
-const paleSole: Mat = ({ x, y, z, ridge }, paint) => {
+const paleSole: PaintSpot = ({ x, y, z, ridge }, paint) => {
   put(paint, rgb("#d9c7a0"));
   const blotch = layeredNoise(x * 20, y * 20, z * 20, 2);
   over(paint, rgb("#6d5636"), clamp(-ridge * 1.4) * 0.7 + clamp(-blotch) * 0.5);
@@ -56,5 +53,3 @@ export const BOOTS: Record<"brass" | "leather" | "plated" | "fur", BootStyle> = 
   },
   fur: { ...plain, hide: "#7d4a35", clasp: BootClasp.round, isFurred: true, paintSole: paleSole },
 };
-
-export const paintBrass: Mat = (spot, paint) => brass(paint, spot);

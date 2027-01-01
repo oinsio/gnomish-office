@@ -1,7 +1,7 @@
 import { clamp, mix } from "../../build/geometry/numbers.ts";
 import { add, cross, dot, scale, subtract } from "../../build/geometry/vectors.ts";
 import type { Vector } from "../../build/model-description.ts";
-import { boneNumber, type Place, pose } from "../../build/skeleton/pose.ts";
+import { boneNumber, onSupport, type Place, pose } from "../../build/skeleton/pose.ts";
 import {
   around,
   between,
@@ -14,7 +14,7 @@ import {
   turn,
 } from "../../build/skeleton/rotations.ts";
 import type { JointBone, RoundedTrack } from "../motions/skeleton-parts.ts";
-import { HEAD } from "./joints.ts";
+import { BACK, HEAD } from "./joints.ts";
 import { TAIL, tailBone } from "./tail.ts";
 
 // Сон клубком. У кота Vuena спящий котёнок лежал на животе и держал голову на весу. Здесь поза своя,
@@ -27,14 +27,6 @@ const seconds = 6;
 const framesPerSecond = 4;
 /** Сколько секунд длится один вдох с выдохом. */
 const breathSeconds = 3;
-
-/** Кости спины и места на спине стоящего котёнка, которые они ведут. */
-const BACK_BONES: [bone: string, z: number][] = [
-  ["Hips", -0.19],
-  ["Waist", -0.09],
-  ["Spine", 0.01],
-  ["Chest", 0.11],
-];
 
 /** Дуга спины: её радиус, угол у середины спины, середина круга на полу и высота над полом. */
 const ARC = { radius: 0.18, angle: -22 * degree, x: -0.2, z: -0.03, height: 0.14 };
@@ -100,7 +92,7 @@ type NapPose = ReturnType<typeof createNapPose>;
 /** Место на дуге спины. `breath` это вдох от 0 до 1. */
 function spineAt(z: number, breath: number): { middle: Vector; turned: Rotation } {
   const angle = ARC.angle + z / ARC.radius;
-  const lean = mix(...LEAN, clamp((z + 0.19) / 0.3));
+  const lean = mix(...LEAN, clamp((z - BACK.Hips) / (BACK.Chest - BACK.Hips)));
   const outX = sin(angle);
   const outZ = -cos(angle);
   const puff = 0.007 * breath * sin(PI * clamp((z + 0.28) / 0.5));
@@ -117,7 +109,7 @@ function spineAt(z: number, breath: number): { middle: Vector; turned: Rotation 
 }
 
 function laySpine({ lay }: NapPose, breath: number) {
-  for (const [name, z] of BACK_BONES) {
+  for (const [name, z] of Object.entries(BACK)) {
     const { middle, turned } = spineAt(z, breath);
     lay(name, [0, spineHeight, z], middle, turned);
   }
@@ -179,12 +171,6 @@ function layTail({ lay, laidOf, restOf, carried }: NapPose, time: number) {
 /** Правое ухо иногда вздрагивает. */
 const earTwitch = (time: number): Rotation =>
   around([0, 0, 1], max(0, 1 - abs(time - 4.75) / 0.3) * 0.22);
-
-/** Кость на своей опоре. */
-const onSupport = (support: Place, { place, rotation }: Place): Place => ({
-  rotation: combine(support.rotation, rotation),
-  place: add(support.place, turn(support.rotation, place)),
-});
 
 /** Положение кости относительно её опоры. */
 const fromSupport = (support: Place, { place, rotation }: Place): Place => {

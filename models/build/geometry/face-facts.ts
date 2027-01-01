@@ -1,5 +1,5 @@
 import type { Surface, Vector } from "../model-description.ts";
-import { cross, subtract, vectorAt } from "./vectors.ts";
+import { cornersAt, perpendicularTo, vectorAt } from "./vectors.ts";
 
 /** Треугольник без площади тоже должен куда-то смотреть, поэтому на ноль не делим. */
 const smallestSize = 1e-12;
@@ -32,8 +32,7 @@ export function inspectFaces({ points, triangles }: Surface) {
   );
   const areas: number[] = [];
   const facings = faces.map((corners) => {
-    const [a, b, c] = corners.map((vertex) => vectorAt(points, vertex)) as [Vector, Vector, Vector];
-    const facing = cross(subtract(b, a), subtract(c, a));
+    const facing = perpendicularTo(cornersAt(points, corners));
     const size = Math.hypot(...facing) || smallestSize;
     areas.push(size / 2);
     return facing.map((value) => value / size) as Vector;

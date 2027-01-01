@@ -2,19 +2,17 @@ import { smax, smin } from "../../build/geometry/blend.ts";
 import { landOn } from "../../build/geometry/frame.ts";
 import { mix, step } from "../../build/geometry/numbers.ts";
 import { capsule, ellipsoid, sphere } from "../../build/geometry/solids.ts";
-import type { Shape, Spot, Vector } from "../../build/model-description.ts";
+import type { Shape, Spot } from "../../build/model-description.ts";
 import { beard } from "./beard-shapes.ts";
 import { createEar } from "./ear.ts";
 import { socket } from "./eye-socket.ts";
 import { type HeadMeasures, headMeasures } from "./head-measures.ts";
 import { type GnomeName, KINDS } from "./kinds.ts";
-import { NECK } from "./knots.ts";
+import { aboveNeck, NECK } from "./knots.ts";
 import { laughing } from "./laugh.ts";
 import { createLips } from "./lips.ts";
 
 const { abs, max } = Math;
-
-const aboveNeck = ([x, y, z]: Vector): Vector => [x, NECK + y, z];
 
 /** Череп с челюстью и щеками, без носа и ушей. */
 function skullShape(measures: HeadMeasures): Shape {

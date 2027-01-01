@@ -82,8 +82,8 @@ function addAttributes(data: FileData, part: BoundPart) {
     ),
     NORMAL: data.addNumbers(packNormals(part.normals), "VEC3", shares, shortView),
     TEXCOORD_0: data.addNumbers(uv, "VEC2", shares, shortView),
-    JOINTS_0: data.addNumbers(part.J, "VEC4", {}, vertexView),
-    WEIGHTS_0: data.addNumbers(part.W, "VEC4", shares, vertexView),
+    JOINTS_0: data.addNumbers(part.boneNumbers, "VEC4", {}, vertexView),
+    WEIGHTS_0: data.addNumbers(part.boneShares, "VEC4", shares, vertexView),
     ...(part.colors && {
       COLOR_0: data.addNumbers(toBytes(part.colors), "VEC4", shares, vertexView),
     }),

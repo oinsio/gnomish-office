@@ -2,17 +2,17 @@ import { curve } from "../../build/geometry/curve.ts";
 import { clamp, mix, step } from "../../build/geometry/numbers.ts";
 import { add, scale, subtract, unit } from "../../build/geometry/vectors.ts";
 import type { Vector } from "../../build/model-description.ts";
+import { RING, upperEdge } from "../gnomes/beard-shapes.ts";
+import { NECK } from "../gnomes/knots.ts";
 import {
   type BeardTools,
   grow,
   leaveSkin,
   onBeard,
-  taper,
   type Whisker,
-  whiskerTaper,
+  whiskerWidth,
 } from "./beard-locks.ts";
-import { RING, upperEdge } from "./beard-shapes.ts";
-import { NECK } from "./knots.ts";
+import { pointed } from "./widths.ts";
 
 const { abs, cos, min, PI, sin } = Math;
 
@@ -20,7 +20,7 @@ const white = { white: true, fixed: true };
 const [, ringY, ringZ] = RING.at;
 
 /** Короткая прядь с острым кончиком. */
-const sharp = taper(0.35, 0.2, { belly: 1.3, point: 1.1 });
+const sharp = pointed({ start: 0.2, widest: 0.35, bend: 1.3, tip: 1.1 });
 
 /** Длинная прядь: у кожи узкая и сходится к кольцу. */
 const gathered = (share: number) =>
@@ -51,14 +51,14 @@ const outward = (point: Vector): Vector =>
  * Длинные пряди идут от щёк и подбородка вниз и сходятся в кольце. Верхние ряды лежат поверх нижних,
  * поэтому начинаем с нижнего.
  */
-function combIntoRing({ lock, r, shape }: BeardTools) {
-  const surface = onBeard(shape, axisAt);
+function combIntoRing({ strands: { lay, pick }, beard }: BeardTools) {
+  const surface = onBeard(beard, axisAt);
   for (const [row, { count, shade }] of [...rows.entries()].reverse()) {
     for (let index = 0; index < count; index++) {
-      const angle = (((index + 0.5 + (row % 2) * 0.4) / count) * 2 - 1) * 1.62 + r(-0.04, 0.04);
-      const top = upperEdge.tied(abs(angle)) - row * 0.042 + r(-0.012, 0.012);
-      const bend = r(-0.1, 0.1);
-      const puff = r(0.018, 0.04) * (1 - row * 0.18);
+      const angle = (((index + 0.5 + (row % 2) * 0.4) / count) * 2 - 1) * 1.62 + pick(-0.04, 0.04);
+      const top = upperEdge.tied(abs(angle)) - row * 0.042 + pick(-0.012, 0.012);
+      const bend = pick(-0.1, 0.1);
+      const puff = pick(0.018, 0.04) * (1 - row * 0.18);
       const lift = 0.026 - 0.006 * row;
       if (top < ringY + 0.06) continue;
       const points = Array.from({ length: 9 }, (_, knot): Vector => {
@@ -72,12 +72,16 @@ function combIntoRing({ lock, r, shape }: BeardTools) {
           puff * sin(PI * min(1, share * 1.05)) * (1 - share * 0.55);
         return place.out(0, 0, height);
       });
-      lock(curve(points), outward, r(0.034, 0.046), 0.026, {
+      lay({
+        path: curve(points),
+        facing: outward,
+        width: pick(0.034, 0.046),
+        thickness: 0.026,
         ...white,
-        n: 12,
-        shade: shade * r(0.9, 1.08),
+        segments: 12,
+        shade: shade * pick(0.9, 1.08),
         root: 0.55,
-        twist: r(-0.3, 0.3),
+        twist: pick(-0.3, 0.3),
         shape: gathered,
       });
     }
@@ -85,16 +89,16 @@ function combIntoRing({ lock, r, shape }: BeardTools) {
 }
 
 /** На скулах и у ушей короткие пряди выбиваются наружу. */
-function ruffleCheek({ lock, r, shape }: BeardTools, side: number) {
-  const surface = onBeard(shape, axisAt);
+function ruffleCheek({ strands: { lay, pick }, beard }: BeardTools, side: number) {
+  const surface = onBeard(beard, axisAt);
   for (let index = 0; index < 17; index++) {
-    const angle = mix(0.75, 1.68, (index + r(0, 0.8)) / 17);
-    const place = surface(side * angle, upperEdge.tied(angle) + r(-0.09, 0.015));
+    const angle = mix(0.75, 1.68, (index + pick(0, 0.8)) / 17);
+    const place = surface(side * angle, upperEdge.tied(angle) + pick(-0.09, 0.015));
     const normal = place.direct(0, 0, 1);
-    const way = unit([side * r(0.05, 0.4), -1, r(-0.35, 0.1)]);
-    const length = r(0.1, 0.17);
-    const flyaway = r(0.02, 0.06);
-    const bend = r(-0.03, 0.03);
+    const way = unit([side * pick(0.05, 0.4), -1, pick(-0.35, 0.1)]);
+    const length = pick(0.1, 0.17);
+    const flyaway = pick(0.02, 0.06);
+    const bend = pick(-0.03, 0.03);
     const path = grow({
       root: place.out(0, 0, 0.002),
       way,
@@ -103,12 +107,16 @@ function ruffleCheek({ lock, r, shape }: BeardTools, side: number) {
       lift: (t) => leaveSkin(t) + 0.02 * sin(PI * t) + flyaway * t * t,
       drift: (t) => [bend * t * t, 0, 0],
     });
-    lock(path, () => normal, r(0.02, 0.036), 0.02, {
+    lay({
+      path,
+      facing: () => normal,
+      width: pick(0.02, 0.036),
+      thickness: 0.02,
       ...white,
-      n: 7,
-      shade: r(0.94, 1.1),
+      segments: 7,
+      shade: pick(0.94, 1.1),
       root: 0.6,
-      twist: r(-0.4, 0.4),
+      twist: pick(-0.4, 0.4),
       shape: sharp,
     });
   }
@@ -145,24 +153,28 @@ const tailLayers = [
 ];
 
 /** Хвостик под кольцом. */
-function hangTail({ lock, r }: BeardTools) {
+function hangTail({ strands: { lay, pick } }: BeardTools) {
   for (const { count, depth, width, shade } of tailLayers) {
     for (let index = 0; index < count; index++) {
-      const angle = ((index + r(0, 0.7)) / count) * 2 * PI;
-      const end = r(0.74, 1.08);
-      const turn = r(-0.5, 0.5);
-      const flare = r(-0.012, 0.03);
+      const angle = ((index + pick(0, 0.7)) / count) * 2 * PI;
+      const end = pick(0.74, 1.08);
+      const turn = pick(-0.5, 0.5);
+      const flare = pick(-0.012, 0.03);
       const path = (t: number) =>
         add(
           inTail(t * end, angle + turn * t, depth),
           scale([sin(angle), 0, cos(angle) * 0.6], flare * t * t),
         );
-      lock(path, () => [sin(angle), 0, cos(angle)], width * r(0.8, 1.2), 0.018, {
+      lay({
+        path,
+        facing: () => [sin(angle), 0, cos(angle)],
+        width: width * pick(0.8, 1.2),
+        thickness: 0.018,
         ...white,
-        n: 9,
-        shade: shade * r(0.92, 1.08),
+        segments: 9,
+        shade: shade * pick(0.92, 1.08),
         root: 0.55,
-        twist: r(-0.3, 0.3),
+        twist: pick(-0.3, 0.3),
         shape: sharp,
       });
     }
@@ -216,8 +228,8 @@ export function combTied(tools: BeardTools) {
   for (const side of [-1, 1]) ruffleCheek(tools, side);
   hangTail(tools);
   for (const side of [-1, 1]) {
-    for (const { points, width, thickness, shade } of whiskers) {
-      tools.tache(side, points, width, thickness, { white: true, shape: whiskerTaper, shade });
+    for (const { points, ...look } of whiskers) {
+      tools.layMoustache(side, points, { ...look, white: true, shape: whiskerWidth });
     }
   }
 }

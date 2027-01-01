@@ -1,10 +1,10 @@
-import { createRandom } from "../../build/geometry/noise.ts";
+import { createRandom, createSpread } from "../../build/geometry/noise.ts";
 import { mix } from "../../build/geometry/numbers.ts";
 import { add, scale, unit } from "../../build/geometry/vectors.ts";
 import type { Shape, Vector } from "../../build/model-description.ts";
 import { earFrame, inShell } from "./ear.ts";
 import { headPiece } from "./fur-flow.ts";
-import { createFur, createSpread } from "./fur-strands.ts";
+import { createFur } from "./fur-strands.ts";
 import type { KittenHead } from "./kitten.ts";
 
 const { PI, sin } = Math;

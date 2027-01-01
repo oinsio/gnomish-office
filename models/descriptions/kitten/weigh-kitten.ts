@@ -2,6 +2,7 @@ import { clamp, step } from "../../build/geometry/numbers.ts";
 import type { BoneShare, Vector } from "../../build/model-description.ts";
 import { earFrame } from "./ear.ts";
 import { headPiece } from "./fur-flow.ts";
+import { BACK } from "./joints.ts";
 import { lidPiece } from "./kitten.ts";
 import { BENDS, tailAt, tailBone } from "./tail.ts";
 
@@ -37,9 +38,9 @@ function weighTail(share: number, tail: number): BoneShare[] {
 function weighTorso([x, y, z]: Vector, suffix: string, tail: number): BoneShare[] {
   const between = (from: number, to: number) => clamp((z - from) / (to - from));
   const isFront = z > -0.03;
-  const front = between(-0.09, 0.01);
-  const waist = between(-0.19, -0.09);
-  const chest = between(0.01, 0.11);
+  const front = between(BACK.Waist, BACK.Spine);
+  const waist = between(BACK.Hips, BACK.Waist);
+  const chest = between(BACK.Spine, BACK.Chest);
   const legZ = isFront ? 0.133 : -0.187;
   const leg = step(0.3, 0.19, y) * step(0.02, 0.06, abs(x)) * step(0.15, 0.09, abs(z - legZ));
   const knee = step(0.145, 0.07, y);

@@ -1,7 +1,14 @@
 import { clamp } from "../../build/geometry/numbers.ts";
-import { add, cross, mixVectors, scale, subtract, unit } from "../../build/geometry/vectors.ts";
+import {
+  acrossAxis,
+  add,
+  cross,
+  mixVectors,
+  scale,
+  subtract,
+  unit,
+} from "../../build/geometry/vectors.ts";
 import type { Vector } from "../../build/model-description.ts";
-import { acrossAxis } from "./directions.ts";
 
 const { cos, floor, max, min, sin } = Math;
 

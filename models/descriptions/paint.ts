@@ -2,9 +2,12 @@ import { cut } from "../build/geometry/blend.ts";
 import { layeredNoise } from "../build/geometry/noise.ts";
 import { clamp, step } from "../build/geometry/numbers.ts";
 import { box, ring } from "../build/geometry/solids.ts";
-import type { Paint, Shape, Spot } from "../build/model-description.ts";
+import type { Paint, Piece, Shape, Spot } from "../build/model-description.ts";
 
 const { abs, floor, min, sin } = Math;
+
+/** Как покрасить точку куска. */
+export type PaintSpot = Piece["paintSpot"];
 
 export type Color = [red: number, green: number, blue: number];
 /** Краска материала: основной цвет, свет и тень. */
@@ -82,6 +85,9 @@ export function brass(paint: Paint, spot: Spot, [base, light, dark] = BRASS) {
   paint.metal = 0.72;
   paint.rough = 0.34 + clamp(-broad) * 0.35 - clamp(ridge) * 0.1;
 }
+
+/** Красит латунью кусок целиком. */
+export const paintBrass: PaintSpot = (spot, paint) => brass(paint, spot);
 
 export function steel(paint: Paint, spot: Spot) {
   brass(paint, spot, STEEL);

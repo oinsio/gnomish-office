@@ -10,6 +10,7 @@ import {
   reverse,
   turn,
 } from "../../build/skeleton/rotations.ts";
+import { hemRadii, shareDownHem } from "../gnomes/figure.ts";
 import type { GnomeKind } from "../gnomes/kinds.ts";
 import { type Ball, distanceBetween, legBalls } from "./leg-room.ts";
 import {
@@ -19,7 +20,7 @@ import {
   type RoundedTrack,
   SIDES,
 } from "./skeleton-parts.ts";
-import { APRON_HINGES, hem } from "./soft-bones.ts";
+import { APRON_HINGES, hemShares } from "./soft-bones.ts";
 
 // Подол лежит на бёдрах: его тянет вниз, а ноги поднимают ровно настолько, насколько мешают.
 
@@ -42,20 +43,16 @@ type Half = { lift: number; rise: number };
 /** Насколько нога мешает половине подола и далеко ли это от ремня. */
 type Push = { depth: number; arm: number };
 
-function hemPoints({ waist, belly }: GnomeKind): HemPoint[] {
+function hemPoints(gnome: GnomeKind): HemPoint[] {
   const rows = [0, 1, 2, 3, 4, 5];
   const columns = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
   return rows.flatMap((row) =>
     columns.map((column) => {
       const y = 0.86 - row * 0.055;
       const angle = column * 0.17;
-      const down = clamp((0.94 - y) / 0.38);
-      const point: Vector = [
-        sin(angle) * (waist + 0.026 + 0.075 * down),
-        y,
-        cos(angle) * (waist * 0.84 + 0.05 + (belly ? 0.03 : 0.018) + 0.06 * down),
-      ];
-      const [left, right, hips] = hem(point[0], y);
+      const { aside, ahead } = hemRadii(gnome, clamp(shareDownHem(y)));
+      const point: Vector = [sin(angle) * aside, y, cos(angle) * ahead];
+      const [left, right, hips] = hemShares(point[0], y);
       return { point, halves: [left, right], hips };
     }),
   );

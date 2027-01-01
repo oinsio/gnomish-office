@@ -1,5 +1,5 @@
 import { facingOf } from "../../build/geometry/frame.ts";
-import { createRandom } from "../../build/geometry/noise.ts";
+import { createRandom, createSpread } from "../../build/geometry/noise.ts";
 import { clamp, mix } from "../../build/geometry/numbers.ts";
 import {
   add,
@@ -12,7 +12,7 @@ import {
 } from "../../build/geometry/vectors.ts";
 import type { Shape, Surface, Vector } from "../../build/model-description.ts";
 import { flow } from "./fur-flow.ts";
-import { createFur, createSpread, type StrandPath } from "./fur-strands.ts";
+import { createFur, type StrandPath } from "./fur-strands.ts";
 import type { KittenHead } from "./kitten.ts";
 import { createPointPicker, createSpacing } from "./root-places.ts";
 import { type Tuft, tuftAt } from "./tuft-kinds.ts";

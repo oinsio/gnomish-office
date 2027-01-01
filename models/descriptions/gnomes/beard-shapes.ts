@@ -44,7 +44,7 @@ type BeardBase = {
 
 const sideburn = capsule([0.262, NECK + 0.2, 0.02], [0.17, NECK, 0.12], 0.055, 0.085);
 
-/** Широкая борода деда. Её пряди описаны вместе с бровями. */
+/** Широкая борода деда. */
 function wide(): BeardBase {
   const body = ellipsoid([0, NECK, 0.16], [0.225, 0.165, 0.16]);
   const mouth = sphere([0, NECK + 0.085, 0.37], 0.075);

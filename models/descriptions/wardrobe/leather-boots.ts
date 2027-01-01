@@ -1,16 +1,19 @@
 // Ботинки из кожи с ремнями. Пары отличаются пряжками, носком, опушкой и краской.
+
 import { inFrame, landOn } from "../../build/geometry/frame.ts";
 import { layeredNoise, noise } from "../../build/geometry/noise.ts";
 import { clamp, step } from "../../build/geometry/numbers.ts";
 import { disc, sphere, strip } from "../../build/geometry/solids.ts";
 import type { Paint, Shape, Spot, Vector } from "../../build/model-description.ts";
-import { crease } from "../gnomes/figure.ts";
+import { crease, LEG_ASIDE } from "../gnomes/figure.ts";
+import { nearest } from "../gnomes/nearest.ts";
 import {
   buckle,
   LEATHER,
   leather,
   over,
   type Palette,
+  paintBrass,
   put,
   rgb,
   roundBuckle,
@@ -18,9 +21,8 @@ import {
   THREAD,
 } from "../paint.ts";
 import { type BootPiece, solePiece } from "./boot-piece.ts";
-import { BootClasp, type BootStyle, paintBrass } from "./boot-styles.ts";
-import { foot, fromLeg, legX } from "./foot.ts";
-import { join } from "./repeated-shapes.ts";
+import { BootClasp, type BootStyle } from "./boot-styles.ts";
+import { foot, fromLeg } from "./foot.ts";
 
 const { abs, atan2, cos, floor, max, min, sin, sqrt } = Math;
 
@@ -58,12 +60,12 @@ const bothStraps: Shape = (x, y, z) => min(cuffStrap(x, y, z), instepStrap(x, y,
 function paintStraps(spot: Spot, paint: Paint) {
   leather(paint, spot);
   if (spot.y <= 0.3) return;
-  const around = atan2(spot.x - legX, spot.z) * 0.13;
+  const around = atan2(spot.x - LEG_ASIDE, spot.z) * 0.13;
   over(paint, THREAD, stitch(abs(spot.y - cuffHeight) - 0.041, around) * 0.75);
 }
 
 const wool: Shape = (x, y, z) => {
-  const angle = atan2(x - legX, z + 0.01);
+  const angle = atan2(x - LEG_ASIDE, z + 0.01);
   const [c, s] = [cos(angle), sin(angle)];
   const roll = sqrt((fromLeg(x, z) - 0.117) ** 2 + ((y - 0.362) * 0.8) ** 2) - 0.037;
   return (
@@ -96,7 +98,7 @@ function toeCap(): BootPiece {
   const plate = strip(0.004, 0.009, 0.006);
   const rivets = Array.from({ length: 9 }, (_, index) => {
     const angle = (index - 4) * 0.33;
-    const from: Vector = [legX + 0.012 + sin(angle) * 0.5, 0.074, 0.15 + cos(angle) * 0.5];
+    const from: Vector = [LEG_ASIDE + 0.012 + sin(angle) * 0.5, 0.074, 0.15 + cos(angle) * 0.5];
     const [x, y, z] = landOn(foot, from, [-sin(angle), 0, -cos(angle)]).origin;
     return sphere([x + sin(angle) * 0.013, y, z + cos(angle) * 0.013], 0.0095);
   });
@@ -105,7 +107,7 @@ function toeCap(): BootPiece {
   return {
     name: "носок ботинка",
     keep: true,
-    shape: join([plateOnToe, ...rivets]),
+    shape: nearest(plateOnToe, ...rivets),
     min: [-0.02, 0.03, 0.12],
     max: [0.32, 0.24, 0.36],
     step: 0.0068,
@@ -116,22 +118,23 @@ function toeCap(): BootPiece {
 }
 
 /** Латунная шишка: диск с шариком. */
-const boss = join([disc([0, 0, 0.004], 0.026, 0.009, 0.004), sphere([0, 0, 0.01], 0.013)]);
+const boss = nearest(disc([0, 0, 0.004], 0.026, 0.009, 0.004), sphere([0, 0, 0.01], 0.013));
 
 /** Пряжки стоят на верхнем ремне сбоку, на подъёме и на верхнем ремне спереди. */
 function clasps({ clasp, isFurred }: BootStyle, straps: Shape): Shape {
-  const outer = join([straps, foot]);
-  const instep = landOn(outer, [legX + 0.4, 0.19, 0.05], [-1, 0, -0.08]);
+  const outer = nearest(straps, foot);
+  const instep = landOn(outer, [LEG_ASIDE + 0.4, 0.19, 0.05], [-1, 0, -0.08]);
   const instepBuckle = clasp === BootClasp.square ? buckle(0.026, 0.03) : roundBuckle(0.028);
   if (isFurred) return inFrame(instep, instepBuckle);
-  const side = landOn(outer, [legX + 0.35, cuffHeight, 0.24], [-0.75, 0, -0.55]);
-  const front = landOn(outer, [legX - 0.06, cuffHeight, 0.4], [0.15, 0, -1]);
-  if (clasp === BootClasp.bosses) return join([side, instep, front].map((at) => inFrame(at, boss)));
-  return join([
+  const side = landOn(outer, [LEG_ASIDE + 0.35, cuffHeight, 0.24], [-0.75, 0, -0.55]);
+  const front = landOn(outer, [LEG_ASIDE - 0.06, cuffHeight, 0.4], [0.15, 0, -1]);
+  if (clasp === BootClasp.bosses)
+    return nearest(...[side, instep, front].map((at) => inFrame(at, boss)));
+  return nearest(
     inFrame(instep, instepBuckle),
     inFrame(side, buckle(0.034, 0.041)),
     inFrame(front, sphere([0, 0, 0.002], 0.013)),
-  ]);
+  );
 }
 
 export function leatherBoots(style: BootStyle): BootPiece[] {

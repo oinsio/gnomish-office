@@ -1,16 +1,19 @@
 // Мерные инструменты вдеты в кожаные петли над карманом: линейка, штангенциркуль и карандаш. Они
 // наклонены вперёд, иначе у деда с животом их закрывает пряжка ремня.
+
 import { Frame, inFrame } from "../../build/geometry/frame.ts";
 import { step } from "../../build/geometry/numbers.ts";
 import { strip } from "../../build/geometry/solids.ts";
 import type { Shape } from "../../build/model-description.ts";
-import { brass, leather, over, stitch, THREAD } from "../paint.ts";
+import { nearest } from "../gnomes/nearest.ts";
+import { measuringToolsName } from "../gnomes/piece-names.ts";
+import { TOOL_LOOPS_HEIGHT } from "../motions/soft-bones.ts";
+import { leather, over, paintBrass, stitch, THREAD } from "../paint.ts";
 import { landOnHem, stud } from "./apron-metal.ts";
 import { type ApronPiece, fitHem } from "./apron-piece.ts";
 import { aroundHem, plainHem } from "./apron-skirt.ts";
 import { darkenLeather } from "./color-tones.ts";
-import { caliper, nearest, pencil, ruler, type ToolPart } from "./measuring-tools.ts";
-import { join } from "./repeated-shapes.ts";
+import { caliper, indexOfNearest, pencil, ruler, type ToolPart } from "./measuring-tools.ts";
 
 const { abs, cos, max, sin } = Math;
 
@@ -22,8 +25,6 @@ const loops: { angle: number; tool: ToolPart[]; lean: number }[] = [
 ];
 /** Углы заклёпок между петлями. */
 const pinAngles = [-0.56, -0.19, 0.17, 0.56];
-/** Высота ремешка с петлями. */
-const loopHeight = 0.858;
 
 const strapLeather = darkenLeather(0.86);
 
@@ -32,7 +33,7 @@ const bulge = (x: number): number =>
   max(0, ...loops.map(({ angle }) => step(0.036, 0.017, abs(x - sin(angle) * 0.27))));
 
 const toStrapEdge: Shape = (x, y, z) =>
-  max(abs(y - loopHeight) - 0.0165, (abs(aroundHem(x, z)) - 0.66) * 0.26, -z);
+  max(abs(y - TOOL_LOOPS_HEIGHT) - 0.0165, (abs(aroundHem(x, z)) - 0.66) * 0.26, -z);
 
 const band = strip(0, 0.0058, 0.004);
 const loopStrap: Shape = (x, y, z) =>
@@ -60,8 +61,10 @@ const pinsPiece = (): ApronPiece => ({
   fit: fitHem,
   keep: true,
   rigid: true,
-  shape: join(
-    pinAngles.map((angle) => inFrame(landOnHem(loopStrap, angle, loopHeight), stud(0.0085))),
+  shape: nearest(
+    ...pinAngles.map((angle) =>
+      inFrame(landOnHem(loopStrap, angle, TOOL_LOOPS_HEIGHT), stud(0.0085)),
+    ),
   ),
   min: [-0.2, 0.835, 0.1],
   max: [0.2, 0.88, 0.36],
@@ -69,7 +72,7 @@ const pinsPiece = (): ApronPiece => ({
   triangleCount: 259,
   detail: 1.3,
   probe: 0.0008,
-  paintSpot: (spot, paint) => brass(paint, spot),
+  paintSpot: paintBrass,
 });
 
 /** Ставит инструмент в петлю на подоле `skirt`. */
@@ -88,11 +91,11 @@ function toolsPiece(skirt: Shape): ApronPiece {
     }));
   });
   return {
-    name: "мерные инструменты",
+    name: measuringToolsName,
     fit: fitHem,
     keep: true,
     rigid: true,
-    shape: join(parts.map(({ shape }) => shape)),
+    shape: nearest(...parts.map(({ shape }) => shape)),
     min: [-0.2, 0.78, 0.12],
     max: [0.2, 1.07, 0.42],
     step: 0.0034,
@@ -101,7 +104,9 @@ function toolsPiece(skirt: Shape): ApronPiece {
     probe: 0.0008,
     paintSpot: (spot, paint) => {
       const { x, y, z } = spot;
-      const part = parts[nearest(parts.map(({ shape }) => shape(x, y, z)))] as (typeof parts)[0];
+      const part = parts[
+        indexOfNearest(parts.map(({ shape }) => shape(x, y, z)))
+      ] as (typeof parts)[0];
       part.paintSpot(spot, paint, part.frame.at(x, y, z));
     },
   };

@@ -13,7 +13,7 @@ export const bytesToAlign = (length: number) => (alignment - (length % alignment
 function chunkHeader(length: number, kind: number): Buffer {
   const header = Buffer.alloc(chunkHeaderBytes);
   header.writeUInt32LE(length, 0);
-  header.writeUInt32LE(kind, alignment);
+  header.writeUInt32LE(kind, 4);
   return header;
 }
 

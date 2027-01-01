@@ -13,8 +13,11 @@ export const APRON_HINGES: [bone: string, hinge: Vector][] = [
 /** Кости левой, средней и правой прядей бороды. */
 export const BEARD_LOCKS = ["beard.l", "beard.m", "beard.r"];
 
+/** Высота ремешка на подоле, в петлях которого висят мерные инструменты. */
+export const TOOL_LOOPS_HEIGHT = 0.858;
+
 /** Доли костей в точке подола: левая половина, правая половина и таз. */
-export function hem(x: number, y: number): Vector {
+export function hemShares(x: number, y: number): Vector {
   const free = step(0.935, 0.83, y);
   const left = step(-0.2, 0.2, x);
   return [free * left, free * (1 - left), 1 - free];

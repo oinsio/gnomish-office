@@ -1,7 +1,6 @@
-import { createRandom } from "../../build/geometry/noise.ts";
+import { createRandom, createSpread } from "../../build/geometry/noise.ts";
 import { add, cross, scale, unit } from "../../build/geometry/vectors.ts";
 import type { Vector } from "../../build/model-description.ts";
-import { createSpread } from "./fur-strands.ts";
 
 const { cos, PI, sin } = Math;
 

@@ -56,3 +56,9 @@ export function createRandom(seed: number): () => number {
     return ((bits ^ (bits >>> 14)) >>> 0) / wholeRange;
   };
 }
+
+/** Случайное число между двумя. */
+export const createSpread =
+  (random: () => number) =>
+  (from: number, to: number): number =>
+    from + (to - from) * random();

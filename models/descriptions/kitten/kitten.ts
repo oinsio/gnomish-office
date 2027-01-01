@@ -78,14 +78,17 @@ function lidOfKitten(side: 1 | -1): Piece {
   };
 }
 
+export const kittenHead: KittenHead = { shape: headShape, ear };
+
 /**
- * Куски котёнка: голова, туловище с лапами и хвостом и два века. Вместе с ними отдаёт формы головы и
- * туловища, по которым растёт шерсть.
+ * Куски котёнка: голова, туловище с лапами и хвостом и два века.
  *
- * Поле `k` говорит, насколько подробна картинка в этом месте. Под прядями краску не видно, поэтому
- * место на картинке отдано мордочке, ушам и лапам.
+ * Поле `detail` говорит, насколько подробна картинка в этом месте. Под прядями краску не видно,
+ * поэтому место на картинке отдано мордочке, ушам и лапам.
  */
-export function kitten(): Piece[] & { head: KittenHead; body: Shape } {
-  const pieces = [headOfKitten(), bodyOfKitten(), lidOfKitten(1), lidOfKitten(-1)];
-  return Object.assign(pieces, { head: { shape: headShape, ear }, body: bodyShape });
-}
+export const kittenPieces = (): Piece[] => [
+  headOfKitten(),
+  bodyOfKitten(),
+  lidOfKitten(1),
+  lidOfKitten(-1),
+];

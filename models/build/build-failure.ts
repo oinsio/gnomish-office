@@ -13,7 +13,9 @@ export class BuildFailure extends Error {
   override name = "BuildFailure";
 }
 
-const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+/** Текст ошибки. Описание может бросить что угодно, а не только `Error`. */
+export const reasonOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
 /** Выполняет шаг сборки. Ошибку описания дополняет именем модели и шагом. */
 export async function runStep<T>(

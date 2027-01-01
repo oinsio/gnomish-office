@@ -3,7 +3,7 @@ import { clamp, mix, step } from "../../build/geometry/numbers.ts";
 import type { Paint, Piece, Shape, Spot } from "../../build/model-description.ts";
 import { type Color, over, put, rgb } from "../paint.ts";
 import type { FaceState, HeadShape } from "./head-shape.ts";
-import { type GnomeKind, type GnomeName, KINDS } from "./kinds.ts";
+import { figureOf, type GnomeKind, type GnomeName, KINDS } from "./kinds.ts";
 import { NECK } from "./knots.ts";
 import { createLidPaint, type EarPaint, onLips, paintEars, paintNostrils } from "./skin-details.ts";
 import { blush, deepSkin, litSkin } from "./skin-tones.ts";
@@ -63,7 +63,7 @@ type ManTones = {
 };
 
 function tonesOf(name: GnomeName): ManTones {
-  const isOld = name === "elder" || name === "sage";
+  const isOld = figureOf(name) === "elder";
   // У деда усы закрывают и губы, и ноздри.
   const isHidden = name === "elder";
   return {

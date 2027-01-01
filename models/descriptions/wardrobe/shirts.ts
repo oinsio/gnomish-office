@@ -4,8 +4,8 @@ import { ellipsoid, ring } from "../../build/geometry/solids.ts";
 import type { Piece } from "../../build/model-description.ts";
 import { fitting, type MovePoint, trunk } from "../gnomes/figure.ts";
 import { type Figure, KINDS } from "../gnomes/kinds.ts";
-import { brass } from "../paint.ts";
-import { join } from "./repeated-shapes.ts";
+import { nearest } from "../gnomes/nearest.ts";
+import { paintBrass } from "../paint.ts";
 import { collarPieces } from "./shirt-collars.ts";
 import { cuffPiece } from "./shirt-cuffs.ts";
 import { cutShirt, type ShirtCut } from "./shirt-cut.ts";
@@ -19,10 +19,10 @@ import { onEveryFigure, unlessModelled, type WornPiece, wornLimit } from "./worn
 
 const { max, min } = Math;
 
-const stud = join([
+const stud = nearest(
   ellipsoid([0, 0, 0.003], [0.0115, 0.0115, 0.0065]),
   ring([0, 0, 0.004], 0.0115, 0.0026),
-]);
+);
 
 /** Заклёпки вдоль края запаха. */
 function studsPiece({ top }: ShirtCut): ShirtPiece {
@@ -32,14 +32,14 @@ function studsPiece({ top }: ShirtCut): ShirtPiece {
   return {
     name: "заклёпки рубашки",
     keep: true,
-    shape: join(studs),
+    shape: nearest(...studs),
     min: [-0.05, 0.95, 0.1],
     max: [0.11, 1.2, 0.36],
     step: 0.0036,
     triangleCount: 302,
     detail: 1.2,
     probe: 0.0008,
-    paintSpot: (spot, paint) => brass(paint, spot),
+    paintSpot: paintBrass,
   };
 }
 

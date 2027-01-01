@@ -1,6 +1,6 @@
 import { levelAt, pointAt, wave } from "./keyframes.ts";
 import type { Arm, Foot, Script, Shot } from "./shot.ts";
-import { onBelt, type Room, STANDING } from "./stances.ts";
+import { ANKLE_ON_FLOOR, onBelt, type Room, STANDING } from "./stances.ts";
 
 const { abs, max } = Math;
 
@@ -21,8 +21,8 @@ function thinkShot({ far, bust }: Room, share: number): Shot {
     body: [1, head[1] * 0.25, 2],
     head,
     feet: {
-      l: { place: [0.19, 0.247, 0.05], rotation: [0, 18, 0] },
-      r: { place: [-0.17, 0.247, -0.03], rotation: [-14 * tap, -12, 0] },
+      l: { place: [0.19, ANKLE_ON_FLOOR, 0.05], rotation: [0, 18, 0] },
+      r: { place: [-0.17, ANKLE_ON_FLOOR, -0.03], rotation: [-14 * tap, -12, 0] },
     },
     right: {
       on: "chest",
@@ -126,7 +126,7 @@ function cheerShot(share: number): Shot {
     elbow: [side, -0.3, 0.1],
   });
   const foot = (side: number): Foot => ({
-    place: [side * (0.17 + air * 0.35), 0.247 + air * 1.05, -0.02 - air * 0.3],
+    place: [side * (0.17 + air * 0.35), ANKLE_ON_FLOOR + air * 1.05, -0.02 - air * 0.3],
     rotation: [air * 110, side * 10, 0],
   });
   return {

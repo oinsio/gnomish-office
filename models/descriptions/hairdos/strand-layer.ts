@@ -1,6 +1,7 @@
-import { createRandom } from "../../build/geometry/noise.ts";
+import { createRandom, createSpread } from "../../build/geometry/noise.ts";
 import { subtract } from "../../build/geometry/vectors.ts";
 import type { MovePoint } from "../gnomes/figure.ts";
+import { stripCount } from "./hair-paint.ts";
 import { addStrand, emptyMesh, type HairMesh, type Strand } from "./strand-mesh.ts";
 
 /** Как прижимают волосы очки на глазах и очки, поднятые на лоб. */
@@ -36,7 +37,7 @@ export type StrandLayer = {
 export function createStrandLayer(seed: number, press?: GogglesPress): StrandLayer {
   const random = createRandom(seed);
   const meshes: Record<string, HairMesh> = { [always]: emptyMesh() };
-  const pick = (from: number, to: number) => from + (to - from) * random();
+  const pick = createSpread(random);
   const happens = (probability: number) => random() < probability;
 
   function meshFor(name: string): HairMesh {
@@ -51,7 +52,7 @@ export function createStrandLayer(seed: number, press?: GogglesPress): StrandLay
   }
 
   function lay(strand: Strand) {
-    const strip = Math.floor(random() * 4);
+    const strip = Math.floor(random() * stripCount);
     const isFlipped = happens(0.5);
     const tint = { strip, isFlipped, tone: (strand.shade ?? 1) * pick(0.84, 1.1) };
     if (!press || strand.fixed) {

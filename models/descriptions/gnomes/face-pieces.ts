@@ -3,21 +3,21 @@ import { step } from "../../build/geometry/numbers.ts";
 import { disc, ellipsoid, sphere } from "../../build/geometry/solids.ts";
 import { scale } from "../../build/geometry/vectors.ts";
 import type { Piece, Shape } from "../../build/model-description.ts";
-import { brass, over, put, rgb } from "../paint.ts";
+import { over, paintBrass, put, rgb } from "../paint.ts";
 import { besideLobe, earOutward } from "./ear.ts";
 import type { Strokes } from "./eyelashes.ts";
 import { lookOf } from "./head-measures.ts";
 import type { HeadShape } from "./head-shape.ts";
-import { type GnomeName, KINDS } from "./kinds.ts";
+import { figureOf, type GnomeName, KINDS } from "./kinds.ts";
 import { NECK } from "./knots.ts";
 import { ladySkin } from "./lady-skin.ts";
 import { manSkin } from "./man-skin.ts";
 import { nearest } from "./nearest.ts";
+import { faceName } from "./piece-names.ts";
 
 const { abs, exp, max, sin } = Math;
 
-/** Имена кусков, которые упоминают друг друга. */
-const faceName = "лицо";
+/** Имена кусков, которые упоминает лицо. */
 const lidsName = "закрытые веки";
 const shutLashesName = "ресницы закрытых век";
 
@@ -124,15 +124,15 @@ function earStud({ ear }: HeadShape): Piece {
     triangleCount: 220,
     detail: 1.4,
     probe: 0.0008,
-    paintSpot: (spot, paint) => brass(paint, spot),
+    paintSpot: paintBrass,
   };
 }
 
 /** Лицо, ресницы и веки. У гномки с гвоздиками в ушах ещё и они. */
 export function facePieces(head: HeadShape, name: GnomeName): Piece[] {
   const gnome = KINDS[name];
-  const look = lookOf(gnome, name);
-  const isOld = (gnome.like ?? name) === "elder";
+  const look = lookOf(name);
+  const isOld = figureOf(name) === "elder";
   const skin = (isShut: boolean) =>
     look ? ladySkin(head, gnome, look, isShut) : manSkin(head, name, { isShut, isCalm: false });
   const lashColor = isOld ? "#2a1a1c" : "#170a0e";

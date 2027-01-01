@@ -1,5 +1,5 @@
 import { clamp } from "../../build/geometry/numbers.ts";
-import { add, dot, scale, subtract, unit } from "../../build/geometry/vectors.ts";
+import { add, dot, scale, unit } from "../../build/geometry/vectors.ts";
 import type { Vector } from "../../build/model-description.ts";
 import { NECK } from "../gnomes/knots.ts";
 
@@ -37,10 +37,6 @@ export function bendThrough(directions: [Vector, ...Vector[]], share: number): V
   const [closest, ...others] = closer;
   return closest ? bendThrough([closest, ...others], share) : first;
 }
-
-/** Составляющая, перпендикулярная оси, длиной в единицу. */
-export const acrossAxis = (direction: Vector, axis: Vector): Vector =>
-  unit(subtract(direction, scale(axis, dot(direction, axis))));
 
 /** Куда смотрит лицевая сторона пряди: на макушке вверх, а у висящей пряди в сторону. */
 export const facingOfDraped = ([x, y, z]: Vector): Vector => unit([x, max(0, y - BROAD), z + 0.05]);

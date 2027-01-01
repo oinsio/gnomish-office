@@ -16,10 +16,13 @@ export const roomOf = ({ belly, bust }: GnomeKind): Room => ({
   bust: bust ? 0.05 : 0,
 });
 
+/** Высота голеностопа, когда подошва стоит на полу. */
+export const ANKLE_ON_FLOOR = 0.247;
+
 /** Гном стоит. */
 export const STANDING: Feet = {
-  l: { place: [0.19, 0.247, 0.0], rotation: [0, 14, 0] },
-  r: { place: [-0.19, 0.247, -0.06], rotation: [0, -14, 0] },
+  l: { place: [0.19, ANKLE_ON_FLOOR, 0.0], rotation: [0, 14, 0] },
+  r: { place: [-0.19, ANKLE_ON_FLOOR, -0.06], rotation: [0, -14, 0] },
 };
 
 /** Гном сидит на полу, а куб стоит у него между сапогами. */

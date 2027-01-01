@@ -1,24 +1,23 @@
 import type { Shape } from "../../build/model-description.ts";
-import type { LockLook } from "../gnomes/beard-locks.ts";
-import { comb } from "../gnomes/beards.ts";
-import { type GnomeName, KINDS } from "../gnomes/kinds.ts";
+import { type BeardShape, type GnomeName, KINDS } from "../gnomes/kinds.ts";
+import type { BeardTools } from "./beard-locks.ts";
 import { layEyebrows } from "./eyebrows.ts";
 import { createMoustache } from "./moustache.ts";
+import { combShort } from "./short-beard.ts";
 import { createStrandLayer } from "./strand-layer.ts";
 import type { HairMesh } from "./strand-mesh.ts";
-import { growWideBeard } from "./wide-beard.ts";
+import { combTied } from "./tied-beard.ts";
+import { combWide } from "./wide-beard.ts";
 
 /** То, что бровям и бороде нужно знать о голове гнома. */
 type BeardedHead = { face: Shape; skull: Shape; beard?: Shape };
 
-type Measures = [width: number, thickness: number, look?: LockLook];
-
-const lookOf = (...[width, thickness, { n, ...look } = {}]: Measures) => ({
-  width,
-  thickness,
-  ...look,
-  ...(n !== undefined && { segments: n }),
-});
+/** Как причёсывают бороду каждого вида. */
+const comb: Record<BeardShape, (tools: BeardTools) => void> = {
+  wide: combWide,
+  tied: combTied,
+  short: combShort,
+};
 
 /** Откуда берутся случайные числа у каждого гнома. */
 const seeds: Record<GnomeName, number> = {
@@ -41,17 +40,6 @@ export function faceHair(
   const { chin } = KINDS[kind];
   if (!chin) return strands.meshes;
   if (!beard) throw new Error(`у гнома ${kind} нет основы бороды`);
-  const layMoustache = createMoustache(strands);
-  if (chin === "wide") {
-    growWideBeard(strands, beard, layMoustache);
-    return strands.meshes;
-  }
-  comb[chin]?.({
-    lock: (path, facing, ...measures) => strands.lay({ path, facing, ...lookOf(...measures) }),
-    r: strands.pick,
-    shape: beard,
-    skull,
-    tache: (side, way, ...measures) => layMoustache(side, way, lookOf(...measures)),
-  });
+  comb[chin]({ strands, layMoustache: createMoustache(strands), beard, skull });
   return strands.meshes;
 }

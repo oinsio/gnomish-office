@@ -4,7 +4,7 @@ import type { Vector } from "../../build/model-description.ts";
 import { toUnit } from "../../build/skeleton/rotations.ts";
 import { type Keyframe, levelAt, pointAt, wave } from "./keyframes.ts";
 import type { Arm, Script, Shot } from "./shot.ts";
-import { onBelt, type Room, STANDING } from "./stances.ts";
+import { ANKLE_ON_FLOOR, onBelt, type Room, STANDING } from "./stances.ts";
 import { FRONT } from "./workplace.ts";
 
 // Движения с карточкой, планшетом и свитком.
@@ -14,7 +14,7 @@ function takeShot({ far }: Room, share: number): Shot {
   const up = levelAt(share, [0.06, 0], [0.34, 1], [0.48, 1], [0.68, 0]);
   const atEyes: Vector = [-0.14 - far, 0.95, 0.56 + far * 0.1];
   const foot = (side: number, z: number) => ({
-    place: [side * 0.17, 0.247 + 0.06 * up, z] satisfies Vector,
+    place: [side * 0.17, ANKLE_ON_FLOOR + 0.06 * up, z] satisfies Vector,
     rotation: [24 * up, side * 8, 0] satisfies Vector,
   });
   return {

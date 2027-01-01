@@ -3,7 +3,7 @@ import { layeredNoise, noise } from "../../build/geometry/noise.ts";
 import { clamp, mix, step } from "../../build/geometry/numbers.ts";
 import { onEar } from "./ear.ts";
 import { softly } from "./soft-spots.ts";
-import { tailAt } from "./tail.ts";
+import { onTail, tailAt } from "./tail.ts";
 
 // Рисунки двух живых кошек, чёрно-белой и трёхцветной, сняты с фотографий. Поэтому каждое пятно стоит
 // на своём месте, а левый бок не похож на правый.
@@ -155,8 +155,9 @@ export function headPortraits(x: number, y: number, z: number): PortraitMarks {
 
 /** Рисунки кошек на туловище. Хвост у чёрно-белой чёрный, а у трёхцветной рыжий только у основания. */
 export function bodyPortraits(x: number, y: number, z: number): PortraitMarks {
-  const { distance, share } = tailAt(x, y, z);
-  const tail = step(0.02, 0.07, share) * step(0.13, 0.09, distance);
+  const place = tailAt(x, y, z);
+  const { share } = place;
+  const tail = onTail(place);
   const inside = (patches: Patch[]) => softly(inPatches(patches, x, y, z), 0.3);
   return [
     max(tail, inside(BLACK_PATCHES)),

@@ -14,8 +14,12 @@ const { abs, max, min, sqrt } = Math;
 
 /** Высота середины пояса. */
 export const BELT = 0.935;
+/** Высота, на которой вытянута рука. */
+export const ARM_HEIGHT = 1.286;
 /** Локтевой сустав. */
-export const ELBOW: Vector = [0.454, 1.286, -0.014];
+export const ELBOW: Vector = [0.454, ARM_HEIGHT, -0.014];
+/** Как далеко от середины стоит нога. */
+export const LEG_ASIDE = 0.155;
 
 /** Переносит точку с одного места на другое. */
 export type MovePoint = (point: Vector) => Vector;
@@ -118,23 +122,37 @@ export function fitting(
   };
 }
 
+/** Таз: на нём держатся ремень и штаны. */
+export const hips = (waist: number): Shape =>
+  ellipsoid([0, 0.86, 0], [waist * 0.98, 0.13, waist * 0.84]);
+
+/** Насколько точка выше середины ремня. Спереди ремень сидит чуть выше, чем сзади. */
+export const aboveBelt = (y: number, z: number): number => y - BELT - z * 0.05;
+
 /** Пояс: полоса вокруг таза. */
 export function belt(figure: Figure): Shape {
   const body = torso(figure);
-  const hips = ellipsoid([0, 0.86, 0], [figure.waist * 0.98, 0.13, figure.waist * 0.84]);
+  const pelvis = hips(figure.waist);
   const band = strip(0.034, 0.011, 0.006);
   return (x, y, z) => {
     const level = mix(BELT, y, 0.25);
-    return band(min(body(x, level, z), hips(x, level, z)), abs(y - BELT - z * 0.05) - 0.037);
+    return band(min(body(x, level, z), pelvis(x, level, z)), abs(aboveBelt(y, z)) - 0.037);
   };
 }
 
-/** Подол: расширяется книзу и обходит живот. */
+/** Какая доля подола выше этой точки: 0 у ремня и 1 у нижнего края. */
+export const shareDownHem = (y: number): number => (0.94 - y) / 0.38;
+
+/** Как далеко подол отстоит от оси тела в стороны и вперёд. Книзу он расширяется и обходит живот. */
+export const hemRadii = ({ waist, belly }: Figure, down: number) => ({
+  aside: waist + 0.026 + 0.075 * down,
+  ahead: waist * 0.84 + 0.05 + (belly ? 0.03 : 0.018) + 0.06 * down,
+});
+
+/** Форма подола. */
 export const flare =
-  ({ waist, belly }: Figure): Shape =>
+  (figure: Figure): Shape =>
   (x, y, z) => {
-    const down = clamp((0.94 - y) / 0.38, -0.2, 1.2);
-    const aside = waist + 0.026 + 0.075 * down;
-    const ahead = waist * 0.84 + 0.05 + (belly ? 0.03 : 0.018) + 0.06 * down;
+    const { aside, ahead } = hemRadii(figure, clamp(shareDownHem(y), -0.2, 1.2));
     return (sqrt((x / aside) ** 2 + (z / ahead) ** 2) - 1) * min(aside, ahead) * 0.96;
   };

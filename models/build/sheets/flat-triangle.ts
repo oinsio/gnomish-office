@@ -1,4 +1,12 @@
-import { add, cross, scale, subtract } from "../geometry/vectors.ts";
+import {
+  add,
+  cornersAt,
+  cross,
+  scale,
+  subtract,
+  type Triangle,
+  vectorAt,
+} from "../geometry/vectors.ts";
 import type { Chart, Vector } from "../model-description.ts";
 import type { PieceShape } from "./sheet-jobs.ts";
 
@@ -15,7 +23,8 @@ const marginPixels = 1.2;
 /** Насколько дальше края искать точки. */
 const searchMargin = 1.5;
 
-const mixVectors = ([a, b, c]: Three<Vector>, [p, q, r]: Shares): Vector => [
+/** Складывает значения трёх вершин по их долям. */
+const mixCorners = ([a, b, c]: Triangle, [p, q, r]: Shares): Vector => [
   a[0] * p + b[0] * q + c[0] * r,
   a[1] * p + b[1] * q + c[1] * r,
   a[2] * p + b[2] * q + c[2] * r,
@@ -39,9 +48,7 @@ export function flattenTriangle(
   places: ReadonlyMap<number, Flat>,
   face: number,
 ) {
-  const vertices = [0, 1, 2].map((corner) => surface.triangles[face * 3 + corner]) as Three<number>;
-  const vectorsFrom = (list: Float64Array) =>
-    vertices.map((v) => [list[v * 3], list[v * 3 + 1], list[v * 3 + 2]]) as Three<Vector>;
+  const vertices = vectorAt(surface.triangles, face);
   const corners = vertices.map((vertex) => places.get(vertex)) as Three<Flat>;
   const [origin, second, third] = corners;
   const toSecond: Flat = [second[0] - origin[0], second[1] - origin[1]];
@@ -49,8 +56,8 @@ export function flattenTriangle(
   const area = toSecond[0] * toThird[1] - toSecond[1] * toThird[0];
   if (Math.abs(area) < tooSmall) return undefined;
 
-  const points = vectorsFrom(surface.points);
-  const directions = vectorsFrom(normals);
+  const points = cornersAt(surface.points, vertices);
+  const directions = cornersAt(normals, vertices);
   const edgeToSecond: Vector = subtract(points[1], points[0]);
   const edgeToThird: Vector = subtract(points[2], points[0]);
   const longestSide = Math.max(
@@ -82,8 +89,8 @@ export function flattenTriangle(
     /** Насколько доля вершины может уйти за край. */
     margin: (marginPixels * longestSide) / Math.abs(area),
     sharesAt,
-    pointAt: (shares: Shares) => mixVectors(points, shares),
-    normalAt: (shares: Shares) => mixVectors(directions, shares),
+    pointAt: (shares: Shares) => mixCorners(points, shares),
+    normalAt: (shares: Shares) => mixCorners(directions, shares),
     directionsFor,
   };
 }

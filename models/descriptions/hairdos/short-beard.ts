@@ -2,22 +2,22 @@ import { landOn } from "../../build/geometry/frame.ts";
 import { mix, step } from "../../build/geometry/numbers.ts";
 import { add, scale, subtract, unit } from "../../build/geometry/vectors.ts";
 import type { Vector } from "../../build/model-description.ts";
+import { upperEdge } from "../gnomes/beard-shapes.ts";
+import { NECK } from "../gnomes/knots.ts";
 import {
   type BeardTools,
   findOnBeard,
   grow,
   leaveSkin,
-  taper,
   type Whisker,
-  whiskerTaper,
+  whiskerWidth,
 } from "./beard-locks.ts";
-import { upperEdge } from "./beard-shapes.ts";
-import { NECK } from "./knots.ts";
+import { pointed } from "./widths.ts";
 
 const { abs, min, PI, sin } = Math;
 
 /** Прядь в виде язычка пламени. */
-const flame = taper(0.3, 0.3, { belly: 1.6, point: 0.95 });
+const flame = pointed({ start: 0.3, widest: 0.3, bend: 1.6, tip: 0.95 });
 
 /**
  * Ряды прядей, верхний стоит первым: сколько в ряду прядей, как далеко к ушам он заходит, насколько
@@ -35,12 +35,13 @@ const rows = [
  * Пряди короткие и лежат рядами от подбородка к ушам. На щеках кончики отлетают в стороны, а спереди
  * сходятся в острый клин.
  */
-function combRows({ lock, r, shape }: BeardTools) {
-  const findPlace = findOnBeard(shape, 0.03);
+function combRows({ strands: { lay, pick }, beard }: BeardTools) {
+  const findPlace = findOnBeard(beard, 0.03);
   for (const [row, { count, reach, below, shade }] of [...rows.entries()].reverse()) {
     for (let index = 0; index < count; index++) {
-      const angle = (((index + 0.5 + (row % 2) * 0.45) / count) * 2 - 1) * reach + r(-0.04, 0.04);
-      const place = findPlace(angle, upperEdge.short(abs(angle)) - below + r(-0.01, 0.01));
+      const angle =
+        (((index + 0.5 + (row % 2) * 0.45) / count) * 2 - 1) * reach + pick(-0.04, 0.04);
+      const place = findPlace(angle, upperEdge.short(abs(angle)) - below + pick(-0.01, 0.01));
       if (!place) continue;
       const root = place.out(0, 0, 0);
       const normal = place.direct(0, 0, 1);
@@ -50,9 +51,9 @@ function combRows({ lock, r, shape }: BeardTools) {
         -1,
         mix(-0.3, 0.22, front),
       ]);
-      const length = mix(0.115, 0.15, front) * r(0.85, 1.15);
-      const flyaway = mix(0.06, 0.02, front) * r(0.6, 1.3);
-      const bend = r(-0.03, 0.03);
+      const length = mix(0.115, 0.15, front) * pick(0.85, 1.15);
+      const flyaway = mix(0.06, 0.02, front) * pick(0.6, 1.3);
+      const bend = pick(-0.03, 0.03);
       const path = grow({
         root,
         way,
@@ -61,12 +62,16 @@ function combRows({ lock, r, shape }: BeardTools) {
         lift: (t) => leaveSkin(t) + 0.022 * sin(PI * min(1, t * 1.1)) + flyaway * t * t,
         drift: (t) => [bend * t * t, 0.03 * (1 - front) * t ** 3, 0],
       });
-      lock(path, () => normal, r(0.034, 0.05), 0.026, {
+      lay({
+        path,
+        facing: () => normal,
+        width: pick(0.034, 0.05),
+        thickness: 0.026,
         fixed: true,
-        n: 8,
-        shade: shade * r(0.9, 1.1),
+        segments: 8,
+        shade: shade * pick(0.9, 1.1),
         root: 0.62,
-        twist: r(-0.4, 0.4),
+        twist: pick(-0.4, 0.4),
         shape: flame,
       });
     }
@@ -76,27 +81,31 @@ function combRows({ lock, r, shape }: BeardTools) {
 const middle: Vector = [0, NECK + 0.2, 0];
 
 /** Бакенбарды поднимаются перед ушами к волосам. */
-function combSideburns({ lock, r, skull }: BeardTools, side: number) {
+function combSideburns({ strands: { lay, pick }, skull }: BeardTools, side: number) {
   for (let index = 0; index < 13; index++) {
     const share = index / 12;
-    const aside = mix(0.275, 0.3, share) + r(-0.012, 0.012);
-    const height = NECK + mix(0.1, 0.37, share) + r(-0.01, 0.01);
-    const forward = mix(0.1, 0.05, share) + r(-0.03, 0.04);
+    const aside = mix(0.275, 0.3, share) + pick(-0.012, 0.012);
+    const height = NECK + mix(0.1, 0.37, share) + pick(-0.01, 0.01);
+    const forward = mix(0.1, 0.05, share) + pick(-0.03, 0.04);
     const target: Vector = [side * aside, height, forward];
     const outside = add(middle, scale(unit(subtract(target, middle)), 0.7));
     const place = landOn(skull, outside, subtract(middle, target));
     const normal = place.direct(0, 0, 1);
     const path = grow({
       root: place.out(0, 0, 0.004),
-      way: unit([side * 0.15, -1, r(-0.75, -0.3)]),
-      length: r(0.08, 0.13),
+      way: unit([side * 0.15, -1, pick(-0.75, -0.3)]),
+      length: pick(0.08, 0.13),
       normal,
       lift: (t) => 0.01 + 0.015 * sin(PI * t) + 0.05 * t * t,
     });
-    lock(path, () => normal, r(0.026, 0.04), 0.02, {
+    lay({
+      path,
+      facing: () => normal,
+      width: pick(0.026, 0.04),
+      thickness: 0.02,
       fixed: true,
-      n: 7,
-      shade: r(0.88, 1.05),
+      segments: 7,
+      shade: pick(0.88, 1.05),
       root: 0.7,
       shape: flame,
     });
@@ -149,8 +158,8 @@ export function combShort(tools: BeardTools) {
   combRows(tools);
   for (const side of [-1, 1]) combSideburns(tools, side);
   for (const side of [-1, 1]) {
-    for (const { points, width, thickness, shade } of whiskers) {
-      tools.tache(side, points, width, thickness, { shape: whiskerTaper, shade });
+    for (const { points, ...look } of whiskers) {
+      tools.layMoustache(side, points, { ...look, shape: whiskerWidth });
     }
   }
 }

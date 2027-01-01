@@ -12,6 +12,12 @@ const sizes = { rotation: 4, translation: 3, scale: 3 } as const;
 export const boneNumber = (bones: Bone[], name: string): number =>
   bones.findIndex((bone) => bone.name === name);
 
+/** Ставит кость на опору. Место и поворот кости даны относительно опоры. */
+export const onSupport = (support: Place, { place, rotation }: Place): Place => ({
+  rotation: combine(support.rotation, rotation),
+  place: add(support.place, turn(support.rotation, place)),
+});
+
 /** Значение дорожки в момент `time`. */
 function readTrack({ path, times, values }: Track, time: number): number[] {
   const size = sizes[path];
@@ -47,15 +53,8 @@ export function pose(bones: Bone[], motion?: Motion, time = 0): Place[] {
   const places: Place[] = [];
   bones.forEach(({ parent }, index) => {
     const support = places[parent];
-    const { place, rotation } = own[index] as Place;
-    places.push(
-      support
-        ? {
-            rotation: combine(support.rotation, rotation),
-            place: add(support.place, turn(support.rotation, place)),
-          }
-        : { rotation, place },
-    );
+    const bone = own[index] as Place;
+    places.push(support ? onSupport(support, bone) : bone);
   });
   return places;
 }

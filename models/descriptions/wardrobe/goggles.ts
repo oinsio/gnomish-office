@@ -2,27 +2,33 @@
 import { cut } from "../../build/geometry/blend.ts";
 import { mix, step } from "../../build/geometry/numbers.ts";
 import { box, disc, sphere, tube, withinShare } from "../../build/geometry/solids.ts";
-import type { Paint, Piece, Shape, Spot, Surface } from "../../build/model-description.ts";
+import type { Paint, Shape, Spot, Surface } from "../../build/model-description.ts";
 import type { MovePoint } from "../gnomes/figure.ts";
 import type { GnomeName } from "../gnomes/kinds.ts";
-import { brass, type Color, DARK_LEATHER, leather, over, stitch, THREAD } from "../paint.ts";
+import {
+  type Color,
+  DARK_LEATHER,
+  leather,
+  over,
+  type PaintSpot,
+  paintBrass,
+  stitch,
+  THREAD,
+} from "../paint.ts";
 import type { GoggleSeat, GoggleSeats } from "./goggle-seats.ts";
 import { strapLength } from "./head-strap.ts";
 import { type WornPiece, type WornPlace, wornLimit } from "./worn-piece.ts";
 
 const { abs, atan2, cos, hypot, min, PI, sin, sqrt } = Math;
 
-type Mat = Piece["paintSpot"];
-
 /** Темнота внутри оправы. */
 const Darkness: Color = [0.022, 0.018, 0.02];
 
-const paintMetal: Mat = (spot, paint) => brass(paint, spot);
-const paintLeather: Mat = (spot, paint) => leather(paint, spot, DARK_LEATHER);
+const paintLeather: PaintSpot = (spot, paint) => leather(paint, spot, DARK_LEATHER);
 
 /** Внутри оправы темно: там, где от оси ближе `radius` и ниже `top`. */
 const darkInside =
-  (outside: Mat, radius: number, top: number): Mat =>
+  (outside: PaintSpot, radius: number, top: number): PaintSpot =>
   (spot: Spot, paint: Paint) => {
     outside(spot, paint);
     const fromAxis = hypot(spot.x, spot.y);
@@ -158,7 +164,7 @@ const eyePieces = (): GogglePiece[] => [
     triangleCount: 1900,
     detail: 1.9,
     probe: 0.0008,
-    paintSpot: darkInside(paintMetal, 0.1045, 0.072),
+    paintSpot: darkInside(paintBrass, 0.1045, 0.072),
   },
 ];
 
@@ -181,7 +187,7 @@ const bridgePieces = (): GogglePiece[] => [
     step: 0.004,
     triangleCount: 380,
     detail: 1.6,
-    paintSpot: paintMetal,
+    paintSpot: paintBrass,
   },
 ];
 
@@ -209,7 +215,7 @@ const loopPiece = (): GogglePiece => ({
   step: 0.0045,
   triangleCount: 300,
   detail: 1.4,
-  paintSpot: paintMetal,
+  paintSpot: paintBrass,
 });
 
 const bucklePiece = (): GogglePiece => ({
@@ -221,7 +227,7 @@ const bucklePiece = (): GogglePiece => ({
   step: 0.0045,
   triangleCount: 420,
   detail: 1.4,
-  paintSpot: paintMetal,
+  paintSpot: paintBrass,
 });
 
 /** Куски очков. Для головы каждого гнома нужны свои изгиб ремня и наклон. */

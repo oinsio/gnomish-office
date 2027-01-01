@@ -1,11 +1,11 @@
-import { createRandom } from "../../build/geometry/noise.ts";
+import { createRandom, createSpread } from "../../build/geometry/noise.ts";
 import { mix, step } from "../../build/geometry/numbers.ts";
 import { add, cross, scale, unit } from "../../build/geometry/vectors.ts";
 import type { Shape, Vector } from "../../build/model-description.ts";
 import { earFrame, inShell } from "./ear.ts";
 import { onSide } from "./ear-tufts.ts";
 import { bodyPiece, headPiece } from "./fur-flow.ts";
-import { createFur, createSpread, type Strand } from "./fur-strands.ts";
+import { createFur, type Strand } from "./fur-strands.ts";
 import type { KittenHead } from "./kitten.ts";
 import { marks } from "./marks.ts";
 import { along } from "./pelt.ts";
@@ -106,7 +106,7 @@ function earHair(side: number, spread: Spread): Strand {
  * ушах.
  *
  * У пряди хвоста две формы. На лежащем хвосте она идёт вдоль него, а на поднятом отгибается вбок, как
- * лист пальмы. Разница между формами лежит в полях `dP` и `dN`, а хвост раскрывает сцена.
+ * лист пальмы. Разница между формами лежит в полях `pointShifts` и `normalShifts`, а хвост раскрывает сцена.
  */
 export function plume(head: KittenHead, body: Shape) {
   const random = createRandom(23);

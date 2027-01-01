@@ -10,9 +10,10 @@ import { KITTEN_EYES } from "./gnomes/choices.ts";
 import { kittenEyes } from "./gnomes/kitten-eye-pictures.ts";
 import { balls } from "./gnomes/round-meshes.ts";
 import { hairPaint } from "./hairdos/hair-paint.ts";
+import { bodyShape } from "./kitten/body-shape.ts";
 import { tufts } from "./kitten/ear-tufts.ts";
 import { eye, rims } from "./kitten/eye.ts";
-import { kitten, lidPiece } from "./kitten/kitten.ts";
+import { kittenHead, kittenPieces, lidPiece } from "./kitten/kitten.ts";
 import { kittenRig } from "./kitten/kitten-rig.ts";
 import { drawMarkSheet } from "./kitten/mark-sheet.ts";
 import { type FurryPiece, pelt } from "./kitten/pelt.ts";
@@ -45,14 +46,21 @@ const description: ModelDescription = {
   license: "own",
   origin: vuena,
   sheets: {
-    Pelt: { size: sheetSize, draftSize: sheetSize, pieces: () => ({ list: kitten(), around: [] }) },
+    Pelt: {
+      size: sheetSize,
+      draftSize: sheetSize,
+      pieces: () => ({ list: kittenPieces(), around: [] }),
+    },
   },
   parts: ({ Pelt: shaped = [] }) => {
-    const { head, body } = kitten();
     const list = createPartList((piece, _node, point, side) => weighKitten(piece, point, side));
     for (const each of shaped) list.add(each, { node: `Kitten_${each.piece.node}` });
-    const fur = pelt(findFurry(shaped), head, body);
-    const hairy = { Fur: fur, Tufts: tufts(head, body), Curl: plume(head, body) };
+    const fur = pelt(findFurry(shaped), kittenHead, bodyShape);
+    const hairy = {
+      Fur: fur,
+      Tufts: tufts(kittenHead, bodyShape),
+      Curl: plume(kittenHead, bodyShape),
+    };
     for (const [name, mesh] of Object.entries(hairy)) {
       list.put({ ...mesh, name: `Kitten_${name}`, material: 1 }, (vertex) =>
         weighKitten(mesh.who[vertex] as string, vectorAt(mesh.on, vertex), undefined),
@@ -70,8 +78,8 @@ const description: ModelDescription = {
     const eyes = kittenEyes(KITTEN_EYES, isDraft ? 192 : 256);
     const hairPicture = (map: Uint8Array): Picture => ({
       color: map,
-      width: hair.S,
-      height: hair.S,
+      width: hair.size,
+      height: hair.size,
       channels: 3,
       quality: 0.9,
     });

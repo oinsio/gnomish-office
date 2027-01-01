@@ -1,6 +1,6 @@
 import { levelAt, pointAt } from "./keyframes.ts";
 import type { Arm, Foot, Script, Shot } from "./shot.ts";
-import { onSide } from "./stances.ts";
+import { ANKLE_ON_FLOOR, onSide } from "./stances.ts";
 import { JUMP } from "./workplace.ts";
 
 // Прыжок. Высоту полёта добавляет цех, здесь только само тело: присел, распрямился, поджал ноги,
@@ -21,13 +21,13 @@ const inFlight = (share: number) => takeOff + (landing - takeOff) * share;
 function feetAt(share: number): { l: Foot; r: Foot } {
   const place = pointAt(
     share,
-    [0, [0.2, 0.247, -0.07]],
-    [takeOff, [0.2, 0.247, -0.07]],
+    [0, [0.2, ANKLE_ON_FLOOR, -0.07]],
+    [takeOff, [0.2, ANKLE_ON_FLOOR, -0.07]],
     [inFlight(0.15), [0.17, 0.255, -0.1]],
     [inFlight(0.5), [0.2, 0.42, 0.06]],
     [inFlight(0.9), [0.2, 0.27, 0.02]],
-    [landing, [0.2, 0.247, -0.04]],
-    [1, [0.2, 0.247, -0.07]],
+    [landing, [0.2, ANKLE_ON_FLOOR, -0.04]],
+    [1, [0.2, ANKLE_ON_FLOOR, -0.07]],
   );
   const tilt = levelAt(
     share,

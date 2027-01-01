@@ -5,13 +5,11 @@ import { type Forearm, forearm, gloves } from "./hands.ts";
 import type { Head } from "./head.ts";
 import { type HeadShape, headShape } from "./head-shape.ts";
 import { jollyKit } from "./jolly-kit.ts";
-import { type GnomeKind, type GnomeName, KINDS } from "./kinds.ts";
+import { type FigureName, figureOf, type GnomeKind, type GnomeName, KINDS } from "./kinds.ts";
 import { NECK } from "./knots.ts";
 import { plainKit, plainKits } from "./plain-kit.ts";
 import { sageKit } from "./sage-kit.ts";
 import { beltPiece, type LegMeasures, trousers } from "./trousers.ts";
-
-type FigureName = "boy" | "girl" | "elder";
 
 const manLegs: LegMeasures = { hip: 0.12, knee: 0.112, cuff: [0.128, 0.085, 0.136] };
 
@@ -55,7 +53,6 @@ function withUsualMeasures(piece: Piece): Piece {
 
 function headOf(shape: HeadShape, hairFullness: number): Head {
   return {
-    O: NECK,
     skull: shape.skull,
     cap: hairCap(shape, hairFullness),
     face: shape.face({ hasFolds: false, isCalm: true }),
@@ -67,12 +64,12 @@ function headOf(shape: HeadShape, hairFullness: number): Head {
 }
 
 /** Куски гнома без сменных вещей и его голова, по которой сажают причёски, бороды и очки. */
-type Sculpture = Piece[] & { head: Head };
+type Sculpture = { pieces: Piece[]; head: Head };
 
 /** Лепит гнома: голову, руки, штаны и сумки. Одежда, перчатки и обувь описаны в гардеробе. */
 export function sculpt(name: GnomeName): Sculpture {
   const gnome = KINDS[name];
-  const figure = (gnome.like ?? name) as FigureName;
+  const figure = figureOf(name);
   const shape = headShape(name);
   const { forearm: arm, legs, hair } = limbs[figure];
   const pieces = [
@@ -86,5 +83,5 @@ export function sculpt(name: GnomeName): Sculpture {
     beltPiece(gnome),
     ...kitOf(name, gnome, figure),
   ].map(withUsualMeasures);
-  return Object.assign(pieces, { head: headOf(shape, hair) });
+  return { pieces, head: headOf(shape, hair) };
 }

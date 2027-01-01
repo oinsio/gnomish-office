@@ -1,4 +1,4 @@
-import { add, cross, dot, scale, subtract, unit } from "../../build/geometry/vectors.ts";
+import { acrossAxis, add, cross, scale, unit } from "../../build/geometry/vectors.ts";
 import type { Vector } from "../../build/model-description.ts";
 import type { Knot } from "../gnomes/knots.ts";
 import { addAll } from "./directions.ts";
@@ -92,7 +92,7 @@ export function layStrayHairs(
     if (edge === null) continue;
     const root = above(towards(edge + pick(0.02, 0.7), turn), 0.05);
     const facing = outward(root);
-    const towardsEnd = unit(subtract(end, scale(facing, dot(end, facing))));
+    const towardsEnd = acrossAxis(end, facing);
     const lifted = add(scale(facing, pick(0.25, 0.6)), [pick(-0.4, 0.4), 0, 0]);
     layStrayHair(strands, {
       root,

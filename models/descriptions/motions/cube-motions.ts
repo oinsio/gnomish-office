@@ -1,4 +1,5 @@
-import { add, scale, subtract } from "../../build/geometry/vectors.ts";
+import { mix } from "../../build/geometry/numbers.ts";
+import { add } from "../../build/geometry/vectors.ts";
 import type { Vector } from "../../build/model-description.ts";
 import { levelAt, wave } from "./keyframes.ts";
 import type { Arm, Script, Shot } from "./shot.ts";
@@ -55,11 +56,10 @@ const palmOnCube = ({ far }: Room, side: number, free = 0): Arm => ({
 function setShot(room: Room, share: number): Shot {
   const release = SET.free / SET.long;
   const high = highCube(room);
-  const aboveTable: Vector = [standingCube[0], high[1], standingCube[2]];
   const lean = levelAt(share, [0, 0], [release * 0.75, 1], [release + 0.06, 1], [1, 0]);
   const free = levelAt(share, [0, 0], [release, 0], [release + 0.25, 1], [1, 1]);
   const ahead = levelAt(share, [0, 0], [release * 0.75, 1], [1, 1]);
-  const [, , z] = add(high, scale(subtract(aboveTable, high), ahead));
+  const z = mix(high[2], standingCube[2], ahead);
   const y = levelAt(
     share,
     [0, high[1]],

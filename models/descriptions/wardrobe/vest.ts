@@ -3,9 +3,9 @@ import { inFrame, landOn } from "../../build/geometry/frame.ts";
 import { mix, step } from "../../build/geometry/numbers.ts";
 import { ellipsoid, ring, strip } from "../../build/geometry/solids.ts";
 import type { Shape } from "../../build/model-description.ts";
-import { brass, cloth, over, rgb, stitch } from "../paint.ts";
+import { nearest } from "../gnomes/nearest.ts";
+import { cloth, over, paintBrass, rgb, stitch } from "../paint.ts";
 import { darken } from "./color-tones.ts";
-import { join } from "./repeated-shapes.ts";
 import type { ShirtCut } from "./shirt-cut.ts";
 import type { ShirtPiece } from "./shirt-piece.ts";
 import { fraction, line, stripe, toArmhole } from "./shirt-weave.ts";
@@ -80,10 +80,10 @@ function clothPiece(shape: Shape, [frontCode, backCode]: [string, string]): Shir
   };
 }
 
-const button = join([
+const button = nearest(
   ellipsoid([0, 0, 0.002], [0.0115, 0.0115, 0.007]),
   ring([0, 0, 0.004], 0.0105, 0.0028),
-]);
+);
 
 /** Звенья цепочки через одно повёрнуты боком, поэтому кажутся уже. */
 const wideLink = ellipsoid([0, 0, 0.004], [0.0068, 0.0046, 0.0044]);
@@ -102,14 +102,14 @@ function brassPiece(shape: Shape): ShirtPiece {
   return {
     name: "пуговицы жилета",
     keep: true,
-    shape: join([...buttons, ...links]),
+    shape: nearest(...buttons, ...links),
     min: [-0.02, 0.95, 0.1],
     max: [0.15, 1.13, 0.36],
     step: 0.0036,
     triangleCount: 720,
     detail: 1.2,
     probe: 0.0008,
-    paintSpot: (spot, paint) => brass(paint, spot),
+    paintSpot: paintBrass,
   };
 }
 

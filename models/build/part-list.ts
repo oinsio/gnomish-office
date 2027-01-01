@@ -1,4 +1,5 @@
-import type { BoneShare, Part, Piece, ShapedPiece } from "./model-description.ts";
+import { vectorAt } from "./geometry/vectors.ts";
+import type { BoneShare, Part, Piece, ShapedPiece, Vector } from "./model-description.ts";
 
 type GrowingPart = Part & {
   points: number[];
@@ -11,11 +12,11 @@ type GrowingPart = Part & {
 export type WeighPiece = (
   piece: string,
   node: string,
-  point: [number, number, number],
+  point: Vector,
   side: number | undefined,
 ) => BoneShare[];
 
-/** Куда и как положить кусок. Без `P` и `N` берутся координаты самого куска. */
+/** Куда и как положить кусок. Без `points` и `normals` берутся точки и направления самого куска. */
 export type Placement = {
   node: string;
   material?: number;
@@ -25,6 +26,12 @@ export type Placement = {
 
 const partName = (piece: Piece, node: string, side: number) =>
   piece.sided ? `${node}-${side > 0 ? "l" : "r"}` : node;
+
+/** Вершина своей или, если `side` равен -1, отражённой стороны. */
+function onSide(side: number, list: ArrayLike<number>, vertex: number): Vector {
+  const [x, y, z] = vectorAt(list, vertex);
+  return [side * x, y, z];
+}
 
 /** Собирает части модели: куски с одним именем складывает в одну часть и привязывает к костям. */
 export function createPartList(weigh: WeighPiece) {
@@ -52,20 +59,15 @@ export function createPartList(weigh: WeighPiece) {
     const { piece, surface, sheetSize } = shaped;
     const { node, material = 0, points = surface.points, normals = shaped.normals } = placement;
     const part = partFor(partName(piece, node, side), material);
-    const at = (list: ArrayLike<number>, vertex: number): [number, number, number] => [
-      side * (list[vertex * 3] as number),
-      list[vertex * 3 + 1] as number,
-      list[vertex * 3 + 2] as number,
-    ];
     for (const chart of shaped.charts) {
       const placed = new Map<number, number>();
       const base = part.points.length / 3;
       chart.verts.forEach((vertex, index) => {
         placed.set(vertex, base + index);
-        const point = at(points, vertex);
+        const point = onSide(side, points, vertex);
         const [u, v] = chart.uv[index] as [number, number];
         part.points.push(...point);
-        part.normals.push(...at(normals, vertex));
+        part.normals.push(...onSide(side, normals, vertex));
         part.uv.push(
           (chart.x + u * chart.scale) / sheetSize,
           (chart.y + v * chart.scale) / sheetSize,
@@ -73,9 +75,11 @@ export function createPartList(weigh: WeighPiece) {
         part.bones.push(weigh(piece.name, node, point, piece.mirror ? side : undefined));
       });
       for (const face of chart.faces) {
-        const [a, b, c] = [0, 1, 2].map((corner) =>
-          placed.get(surface.triangles[face * 3 + corner] as number),
-        ) as [number, number, number];
+        const [a, b, c] = vectorAt(surface.triangles, face).map((vertex) => placed.get(vertex)) as [
+          number,
+          number,
+          number,
+        ];
         // У отражённого треугольника порядок вершин обратный, иначе он смотрел бы внутрь.
         part.triangles.push(...(side > 0 ? [a, b, c] : [a, c, b]));
       }

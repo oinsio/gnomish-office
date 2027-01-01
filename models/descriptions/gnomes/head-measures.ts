@@ -2,7 +2,7 @@ import { step } from "../../build/geometry/numbers.ts";
 import type { Vector } from "../../build/model-description.ts";
 import type { EarMeasures } from "./ear.ts";
 import type { EyeMeasures } from "./eye-opening.ts";
-import { type GnomeKind, type GnomeName, KINDS, LOOK, type Look } from "./kinds.ts";
+import { figureOf, type GnomeKind, type GnomeName, KINDS, LOOK, type Look } from "./kinds.ts";
 import { NECK } from "./knots.ts";
 import type { LipMeasures } from "./lips.ts";
 
@@ -40,9 +40,8 @@ export type HeadMeasures = {
 };
 
 /** Есть ли у гнома лицо гномки, и какое оно. */
-export function lookOf(gnome: GnomeKind, name: GnomeName): Look | undefined {
-  return (gnome.like ?? name) === "girl" ? { ...LOOK, ...gnome.look } : undefined;
-}
+export const lookOf = (name: GnomeName): Look | undefined =>
+  figureOf(name) === "girl" ? { ...LOOK, ...KINDS[name].look } : undefined;
 
 function ladyMeasures(gnome: GnomeKind, look: Look): HeadMeasures {
   const { nose: radius, jaw, mouth } = gnome;
@@ -185,6 +184,6 @@ function manMeasures(gnome: GnomeKind, name: GnomeName): HeadMeasures {
 /** Мерки головы гнома. */
 export function headMeasures(name: GnomeName): HeadMeasures {
   const gnome = KINDS[name];
-  const look = lookOf(gnome, name);
+  const look = lookOf(name);
   return look ? ladyMeasures(gnome, look) : manMeasures(gnome, name);
 }

@@ -1,15 +1,13 @@
 import { landOn } from "../../build/geometry/frame.ts";
 import { clamp, mix, step } from "../../build/geometry/numbers.ts";
 import { scale, unit } from "../../build/geometry/vectors.ts";
-import type { Shape, Vector } from "../../build/model-description.ts";
-import { whiskerTaper } from "../gnomes/beard-locks.ts";
+import type { Vector } from "../../build/model-description.ts";
 import { NECK } from "../gnomes/knots.ts";
+import { type BeardTools, type Whisker, whiskerWidth } from "./beard-locks.ts";
 import { addAll } from "./directions.ts";
-import type { LayMoustache } from "./moustache.ts";
-import type { StrandLayer } from "./strand-layer.ts";
 import { lean } from "./widths.ts";
 
-const { abs, cos, max, min, PI, round, sin } = Math;
+const { abs, cos, max, min, PI, sin } = Math;
 
 /** Ряд прядей бороды. Угол `angle` отсчитан от подбородка к уху. */
 type Row = {
@@ -27,55 +25,51 @@ type Row = {
 /** Ряды снизу вверх: верхние лежат поверх нижних. */
 const rows: Row[] = [
   {
-    count: 13,
+    count: 22,
     reach: 1.3,
     heightAt: (angle) => -0.1 + 0.1 * angle * angle * 0.55,
     length: 0.21,
-    width: 0.05,
+    width: 0.031,
     shade: 0.9,
     down: 1.05,
   },
   {
-    count: 15,
+    count: 26,
     reach: 1.42,
     heightAt: (angle) => -0.045 + 0.09 * angle * angle * 0.6,
     length: 0.215,
-    width: 0.048,
+    width: 0.02976,
     shade: 0.95,
     down: 1,
   },
   {
-    count: 16,
+    count: 27,
     reach: 1.52,
     heightAt: (angle) => 0.005 + 0.08 * angle * angle * 0.6,
     length: 0.2,
-    width: 0.044,
+    width: 0.02728,
     shade: 1,
     down: 0.92,
   },
   {
-    count: 14,
+    count: 24,
     reach: 1.55,
     heightAt: (angle) => 0.055 + 0.065 * angle * angle * 0.6,
     length: 0.17,
-    width: 0.042,
+    width: 0.02604,
     shade: 1.03,
     down: 0.9,
   },
   {
-    count: 12,
+    count: 20,
     reach: 1.62,
     heightAt: (angle) => 0.105 + 0.036 * angle * angle,
     length: 0.13,
-    width: 0.036,
+    width: 0.02232,
     shade: 1.05,
     down: 0.95,
   },
 ];
-
-/** Во сколько раз больше прядей, чем в таблице, и во сколько раз они тоньше. */
-const denser = 1.7;
-const thinner = 0.62;
 
 /** Книзу борода сужается клином и ложится на грудь: так она проходит между руками. */
 function narrowDown([x, y, z]: Vector): Vector {
@@ -86,9 +80,9 @@ function narrowDown([x, y, z]: Vector): Vector {
   return [narrowed, y, z + low * max(0, chest - z)];
 }
 
-function layRows({ lay, pick }: StrandLayer, beard: Shape) {
-  function layStrand(row: Row, index: number, count: number) {
-    const angle = (((index + 0.5) / count) * 2 - 1) * row.reach + pick(-0.05, 0.05);
+function layRows({ strands: { lay, pick }, beard }: BeardTools) {
+  function layStrand(row: Row, index: number) {
+    const angle = (((index + 0.5) / row.count) * 2 - 1) * row.reach + pick(-0.05, 0.05);
     const [aside, ahead] = [sin(angle), cos(angle)];
     const isNearEar = abs(angle) > 1.25;
     const root = landOn(
@@ -113,7 +107,7 @@ function layRows({ lay, pick }: StrandLayer, beard: Shape) {
         );
       },
       facing: () => facing,
-      width: row.width * thinner * pick(0.8, 1.2),
+      width: row.width * pick(0.8, 1.2),
       thickness: 0.026,
       white: true,
       segments: 7,
@@ -125,15 +119,14 @@ function layRows({ lay, pick }: StrandLayer, beard: Shape) {
   }
 
   for (const row of rows) {
-    const count = round(row.count * denser);
-    for (let index = 0; index < count; index++) layStrand(row, index, count);
+    for (let index = 0; index < row.count; index++) layStrand(row, index);
   }
 }
 
 /** Пряди усов слева: путь от середины губы к щеке. Правые им зеркальны. */
-const moustache: { path: Vector[]; width: number; thickness: number; shade: number }[] = [
+const whiskers: Whisker[] = [
   {
-    path: [
+    points: [
       [0.004, 0.103, 0.37],
       [0.07, 0.102, 0.372],
       [0.14, 0.072, 0.35],
@@ -146,7 +139,7 @@ const moustache: { path: Vector[]; width: number; thickness: number; shade: numb
     shade: 1.06,
   },
   {
-    path: [
+    points: [
       [0.01, 0.12, 0.365],
       [0.07, 0.13, 0.36],
       [0.14, 0.108, 0.335],
@@ -158,7 +151,7 @@ const moustache: { path: Vector[]; width: number; thickness: number; shade: numb
     shade: 1.1,
   },
   {
-    path: [
+    points: [
       [0.012, 0.085, 0.372],
       [0.06, 0.07, 0.375],
       [0.115, 0.035, 0.36],
@@ -170,7 +163,7 @@ const moustache: { path: Vector[]; width: number; thickness: number; shade: numb
     shade: 1,
   },
   {
-    path: [
+    points: [
       [0.02, 0.1, 0.375],
       [0.09, 0.095, 0.375],
       [0.16, 0.06, 0.352],
@@ -184,11 +177,11 @@ const moustache: { path: Vector[]; width: number; thickness: number; shade: numb
 ];
 
 /** Широкая белая борода деда и его усы. */
-export function growWideBeard(strands: StrandLayer, beard: Shape, layMoustache: LayMoustache) {
-  layRows(strands, beard);
+export function combWide(tools: BeardTools) {
+  layRows(tools);
   for (const side of [-1, 1]) {
-    for (const { path, ...look } of moustache) {
-      layMoustache(side, path, { ...look, white: true, shape: whiskerTaper });
+    for (const { points, ...look } of whiskers) {
+      tools.layMoustache(side, points, { ...look, white: true, shape: whiskerWidth });
     }
   }
 }

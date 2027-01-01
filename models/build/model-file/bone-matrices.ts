@@ -3,7 +3,7 @@ import type { Bone } from "../model-description.ts";
 /** Таблица поворота и сдвига, 16 чисел по столбцам. */
 export type Matrix = number[];
 
-/** Номера чисел в таблице вида 4 на 4. */
+/** Сколько строк и столбцов в таблице. */
 const side = 4;
 
 function multiply(a: Matrix, b: Matrix): Matrix {

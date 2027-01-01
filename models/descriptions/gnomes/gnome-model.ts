@@ -58,8 +58,8 @@ export function describeGnome(kind: GnomeName): ModelDescription {
       const hair = hairPaint(gnome.hair, isDraft ? 512 : 1024, gnome.beardHair);
       const hairPicture = (color: Uint8Array): Picture => ({
         color,
-        width: hair.S,
-        height: hair.S,
+        width: hair.size,
+        height: hair.size,
         channels: 3,
         quality: 0.9,
       });

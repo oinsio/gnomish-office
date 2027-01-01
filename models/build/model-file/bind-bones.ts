@@ -7,8 +7,8 @@ const smallestShare = 0.002;
 /** Доли записаны целыми числами, и вместе они дают ровно столько. */
 const wholeShare = 255;
 
-/** Номера костей каждой вершины и их доли, по четыре числа. */
-export type BoundPart = Part & { J: Uint8Array; W: Uint8Array };
+/** Часть, у которой для каждой вершины записаны номера костей и их доли, по четыре числа. */
+export type BoundPart = Part & { boneNumbers: Uint8Array; boneShares: Uint8Array };
 
 /** Складывает доли одной кости и оставляет самые заметные. */
 function strongest(shares: BoneShare[]): BoneShare[] {
@@ -32,8 +32,8 @@ function toWholeShares(shares: BoneShare[]): number[] {
 /** Заменяет имена костей номерами. */
 export function bindBones(part: Part, bones: Bone[]): BoundPart {
   const numbers = new Map(bones.map(({ name }, index) => [name, index]));
-  const J = new Uint8Array(part.bones.length * bonesPerVertex);
-  const W = new Uint8Array(part.bones.length * bonesPerVertex);
+  const boneNumbers = new Uint8Array(part.bones.length * bonesPerVertex);
+  const boneShares = new Uint8Array(part.bones.length * bonesPerVertex);
   part.bones.forEach((shares, vertex) => {
     const kept = strongest(shares);
     if (kept.length === 0) throw new Error(`вершину части ${part.name} не ведёт ни одна кость`);
@@ -41,9 +41,9 @@ export function bindBones(part: Part, bones: Bone[]): BoundPart {
     kept.forEach(([bone], index) => {
       const number = numbers.get(bone);
       if (number === undefined) throw new Error(`нет кости ${bone}`);
-      J[vertex * bonesPerVertex + index] = number;
-      W[vertex * bonesPerVertex + index] = whole[index] as number;
+      boneNumbers[vertex * bonesPerVertex + index] = number;
+      boneShares[vertex * bonesPerVertex + index] = whole[index] as number;
     });
   });
-  return { ...part, J, W };
+  return { ...part, boneNumbers, boneShares };
 }

@@ -1,13 +1,20 @@
 import { box, sphere } from "../../build/geometry/solids.ts";
-import type { Piece, Vector } from "../../build/model-description.ts";
-import { brass, LEATHER, leather, type Palette, rgb, steel } from "../paint.ts";
+import type { Vector } from "../../build/model-description.ts";
+import {
+  LEATHER,
+  leather,
+  type PaintSpot,
+  type Palette,
+  paintBrass,
+  rgb,
+  steel,
+} from "../paint.ts";
 import { nearest } from "./nearest.ts";
 
-const paintBrass: Piece["paintSpot"] = (spot, paint) => brass(paint, spot);
-export const paintSteel: Piece["paintSpot"] = (spot, paint) => steel(paint, spot);
+export const paintSteel: PaintSpot = (spot, paint) => steel(paint, spot);
 
 /** Кожа такого же износа, как обычная, но своего основного цвета. */
-export function paintHide(color: string): Piece["paintSpot"] {
+export function paintHide(color: string): PaintSpot {
   const palette: Palette = [rgb(color), LEATHER[1], LEATHER[2]];
   return (spot, paint) => leather(paint, spot, palette);
 }

@@ -5,7 +5,7 @@ import { strip } from "../../build/geometry/solids.ts";
 import type { Shape } from "../../build/model-description.ts";
 import { flare } from "../gnomes/figure.ts";
 import { KINDS } from "../gnomes/kinds.ts";
-import { brass, over, stitch } from "../paint.ts";
+import { over, paintBrass, stitch } from "../paint.ts";
 import { type ApronPiece, fitByHeight, fitHem } from "./apron-piece.ts";
 import type { ApronCloth, ApronStyle } from "./apron-styles.ts";
 import { type ApronSheet, bib, bibTop, body } from "./apron-top.ts";
@@ -135,6 +135,6 @@ export function trimPiece({ end }: ApronStyle, skirt: ApronSheet): ApronPiece {
     step: 0.0065,
     triangleCount: 1872,
     detail: 1.1,
-    paintSpot: (spot, paint) => brass(paint, spot),
+    paintSpot: paintBrass,
   };
 }

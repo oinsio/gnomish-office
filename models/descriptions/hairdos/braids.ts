@@ -1,15 +1,15 @@
+import { directionAlong } from "../../build/geometry/curve.ts";
 import { clamp, mix, step } from "../../build/geometry/numbers.ts";
-import { add, cross, scale, subtract, unit } from "../../build/geometry/vectors.ts";
+import { acrossAxis, add, cross, scale, subtract, unit } from "../../build/geometry/vectors.ts";
 import type { Vector } from "../../build/model-description.ts";
 import type { Knot } from "../gnomes/knots.ts";
-import { acrossAxis } from "./directions.ts";
 import type { HeadMap } from "./head-map.ts";
 import { layPartedHair } from "./parted-hair.ts";
 import { awayFromAxis, createSpine, type Spine } from "./spine.ts";
 import type { StrandLayer } from "./strand-layer.ts";
 import { even, longTail, plump } from "./widths.ts";
 
-const { max, min, PI, sin } = Math;
+const { min, PI, sin } = Math;
 
 /** Узел косы: `tie` говорит, в какой доле длины стоит кольцо. Ниже висит кисточка. */
 type BraidKnot = Knot & { tie: number };
@@ -27,8 +27,7 @@ function createBraid({ line, tie }: BraidKnot, side: number): Braid {
     const [x, y, z] = line(clamp(share));
     return [side * x, y, z];
   };
-  const alongAt = (share: number) =>
-    unit(subtract(axisAt(min(1, share + 0.02)), axisAt(max(0, share - 0.02))));
+  const alongAt = (share: number) => directionAlong(axisAt, share, 0.02);
   const spine = createSpine(axisAt, { segments: 40, aside: [0, 1, 0], length: 1.1 });
   return { axisAt, alongAt, spine, tie };
 }

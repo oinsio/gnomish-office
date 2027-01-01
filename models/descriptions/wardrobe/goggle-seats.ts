@@ -3,7 +3,7 @@ import { mix, step } from "../../build/geometry/numbers.ts";
 import { add, cross, scale, unit } from "../../build/geometry/vectors.ts";
 import type { Shape, Vector } from "../../build/model-description.ts";
 import type { MovePoint } from "../gnomes/figure.ts";
-import { type GnomeName, KINDS } from "../gnomes/kinds.ts";
+import { figureOf, type GnomeName } from "../gnomes/kinds.ts";
 import { NECK } from "../gnomes/knots.ts";
 import { type HeadStrap, type StrapHeight, type StrapLevel, wrapStrap } from "./head-strap.ts";
 
@@ -133,7 +133,7 @@ function bendBridge(frame: Frame, k: number, face: Shape): MovePoint {
 
 /** Посадки очков на голову гнома: на глазах и на лбу. */
 export function seats(gnome: GnomeName, head: GoggleHead): GoggleSeats {
-  const isLady = (KINDS[gnome].like ?? gnome) === "girl";
+  const isLady = figureOf(gnome) === "girl";
   const measures = isLady ? ladySeat : gnomeSeat;
   const { size, eyes } = measures;
   const onEyes = new Frame([eyes.at[0], NECK + eyes.at[1], eyes.at[2]], eyes.toward);

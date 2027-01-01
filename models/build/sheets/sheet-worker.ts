@@ -1,4 +1,5 @@
 import { parentPort, workerData } from "node:worker_threads";
+import { reasonOf } from "../build-failure.ts";
 import type { ModelDescription, Sheet } from "../model-description.ts";
 import { paintPiece } from "./paint-piece.ts";
 import { createPieceShaper } from "./shape-piece.ts";
@@ -32,7 +33,7 @@ function answer({ id, job }: JobRequest): JobAnswer {
   try {
     return { id, shape: perform(job) };
   } catch (error) {
-    return { id, problem: error instanceof Error ? error.message : String(error) };
+    return { id, problem: reasonOf(error) };
   }
 }
 

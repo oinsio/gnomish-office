@@ -3,6 +3,10 @@ import { facingOf } from "./frame.ts";
 
 /** Сторона блока ячеек. Блок, который далеко от поверхности, подробно не считаем. */
 const blockSide = 6;
+/** От середины блока до его угла чуть меньше такой доли стороны. */
+const cornerReach = 0.9;
+/** Запас для форм, которые называют не точное расстояние, а близкое к нему. */
+const spareReach = 1.35;
 /** Значение, которое заведомо снаружи. */
 const farAway = 9;
 /** Концы двенадцати рёбер ячейки. Бит номера угла говорит, сдвинут ли он по оси. */
@@ -44,7 +48,7 @@ function measureGrid(shape: Shape, from: Vector, to: Vector, step: number): Grid
   const distances = new Float32Array(size[0] * size[1] * size[2]).fill(farAway);
   const valueAt = (i: number, j: number, k: number) =>
     shape(from[0] + i * step, from[1] + j * step, from[2] + k * step);
-  const nearSurface = blockSide * step * 0.9 * 1.35;
+  const nearSurface = blockSide * step * cornerReach * spareReach;
 
   function measureBlock(block: Vector) {
     const middle = valueAt(...(block.map((each) => each + blockSide / 2) as Vector));

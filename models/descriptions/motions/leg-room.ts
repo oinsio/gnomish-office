@@ -17,6 +17,7 @@ import {
   toUnit,
   turn,
 } from "../../build/skeleton/rotations.ts";
+import { LEG_ASIDE } from "../gnomes/figure.ts";
 import {
   boneNamed,
   type GnomeMotion,
@@ -39,7 +40,7 @@ const LEG_PARTS: LegPart[] = [
   {
     bone: "upperleg",
     from: [0.12, 0.8, 0],
-    to: [0.155, 0.5, 0.008],
+    to: [LEG_ASIDE, 0.5, 0.008],
     radii: [0.12, 0.114],
     count: 6,
   },
@@ -52,8 +53,8 @@ const LEG_PARTS: LegPart[] = [
   },
   {
     bone: "lowerleg",
-    from: [0.155, 0.35, -0.01],
-    to: [0.155, 0.25, -0.01],
+    from: [LEG_ASIDE, 0.35, -0.01],
+    to: [LEG_ASIDE, 0.25, -0.01],
     radii: [0.134, 0.108],
     count: 3,
   },

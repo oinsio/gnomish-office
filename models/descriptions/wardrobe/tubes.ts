@@ -7,9 +7,20 @@ import { unit } from "../../build/geometry/vectors.ts";
 import type { Paint, Piece, Shape, Spot, Vector } from "../../build/model-description.ts";
 import { fitting, torso } from "../gnomes/figure.ts";
 import { KINDS } from "../gnomes/kinds.ts";
-import { brass, buckle, leather, over, type Palette, put, rgb, stitch, THREAD } from "../paint.ts";
+import { nearest } from "../gnomes/nearest.ts";
+import {
+  brass,
+  buckle,
+  leather,
+  over,
+  type Palette,
+  paintBrass,
+  put,
+  rgb,
+  stitch,
+  THREAD,
+} from "../paint.ts";
 import { darkenLeather } from "./color-tones.ts";
-import { join } from "./repeated-shapes.ts";
 import { fitFrom, onEveryFigure, type WornPiece, wornLimit } from "./worn-piece.ts";
 
 const { abs, atan2, cos, min, PI, sin, sqrt } = Math;
@@ -62,8 +73,8 @@ function caps(): Shape {
   const bottom = discY([0, -half + 0.022, 0], radius + 0.009, 0.036, 0.012);
   const topRing = tube([0, 0, half - 0.016], radius + 0.001, [0.0085, 0.021], 0.005);
   const middleRing = tube([0, 0, -0.03], radius + 0.001, [0.006, 0.014], 0.004);
-  const studs = join(
-    [half - 0.016, -half + 0.03].map((y) => sphere([0, y, radius + 0.009], 0.0085)),
+  const studs = nearest(
+    ...[half - 0.016, -half + 0.03].map((y) => sphere([0, y, radius + 0.009], 0.0085)),
   );
   return (x, y, z) => {
     const angle = withinShare(atan2(x, z), PI / 4);
@@ -78,8 +89,8 @@ function caps(): Shape {
 }
 
 const paperRolls = (): Shape =>
-  join(
-    rolls.map(({ x, z, thickness, out }) =>
+  nearest(
+    ...rolls.map(({ x, z, thickness, out }) =>
       discY([x, half - 0.03 + out / 2, z], thickness, 0.03 + out / 2, 0.004),
     ),
   );
@@ -143,7 +154,7 @@ function strapPieces(body: Shape): (Wearing & { rigid?: boolean })[] {
       triangleCount: 520,
       detail: 1.3,
       probe: 0.0008,
-      paintSpot: (spot, paint) => brass(paint, spot),
+      paintSpot: paintBrass,
     },
   ];
 }

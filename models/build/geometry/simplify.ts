@@ -2,7 +2,7 @@ import type { Surface, Vector } from "../model-description.ts";
 import { createCheapestFirst } from "./cheapest-first.ts";
 import { createShapeError } from "./shape-error.ts";
 import { compact } from "./surface.ts";
-import { cross, subtract, vectorAt } from "./vectors.ts";
+import { cornersAt, dot, length, perpendicularTo, type Triangle, vectorAt } from "./vectors.ts";
 
 /** Ребро, которое можно стянуть в точку. Версии говорят, не изменились ли с тех пор его концы. */
 type Edge = { cost: number; a: number; b: number; versions: [number, number]; point: Vector };
@@ -16,18 +16,20 @@ const goneVersion = -1;
 
 /** Сетка, в которой можно стягивать рёбра. */
 function createShrinkingMesh(surface: Surface) {
-  const P = surface.points.slice();
-  const F = surface.triangles.slice();
-  const isAlive = new Uint8Array(F.length / 3).fill(1);
-  const facesOf: number[][] = Array.from({ length: P.length / 3 }, () => []);
-  for (let at = 0; at < F.length; at++) facesAt(F[at] as number).push(Math.floor(at / 3));
-  let count = F.length / 3;
+  const points = surface.points.slice();
+  const triangles = surface.triangles.slice();
+  const isAlive = new Uint8Array(triangles.length / 3).fill(1);
+  const facesOf: number[][] = Array.from({ length: points.length / 3 }, () => []);
+  for (let at = 0; at < triangles.length; at++)
+    facesAt(triangles[at] as number).push(Math.floor(at / 3));
+  let count = triangles.length / 3;
 
   function facesAt(vertex: number): number[] {
     return facesOf[vertex] as number[];
   }
-  const cornersOf = (face: number): Vector => vectorAt(F, face);
-  const pointOf = (vertex: number): Vector => vectorAt(P, vertex);
+  const cornersOf = (face: number): Vector => vectorAt(triangles, face);
+  const pointOf = (vertex: number): Vector => vectorAt(points, vertex);
+  const triangleOf = (face: number): Triangle => cornersAt(points, cornersOf(face));
   const livingFacesAt = (vertex: number) => facesAt(vertex).filter((face) => isAlive[face]);
 
   /** Вершины всех треугольников вокруг вершины, вместе с ней самой. */
@@ -35,14 +37,14 @@ function createShrinkingMesh(surface: Surface) {
 
   /** Переносит `kept` в точку и отдаёт ей треугольники вершины `removed`. */
   function join(kept: number, removed: number, point: Vector) {
-    P.set(point, kept * 3);
+    points.set(point, kept * 3);
     for (const face of livingFacesAt(removed)) {
       if (cornersOf(face).includes(kept)) {
         isAlive[face] = 0;
         count--;
         continue;
       }
-      F.set(
+      triangles.set(
         cornersOf(face).map((vertex) => (vertex === removed ? kept : vertex)),
         face * 3,
       );
@@ -55,21 +57,23 @@ function createShrinkingMesh(surface: Surface) {
   return {
     cornersOf,
     pointOf,
+    triangleOf,
     livingFacesAt,
     around,
     join,
     countFaces: () => count,
     finish: () =>
-      compact({ points: P, triangles: F.filter((_, at) => isAlive[Math.floor(at / 3)]) }),
+      compact({ points, triangles: triangles.filter((_, at) => isAlive[Math.floor(at / 3)]) }),
   };
 }
 
 type ShrinkingMesh = ReturnType<typeof createShrinkingMesh>;
 
 /** Направление треугольника и его удвоенная площадь. */
-function planeOf([a, b, c]: [Vector, Vector, Vector]): { facing: Vector; area: number } {
-  const [x, y, z] = cross(subtract(b, a), subtract(c, a));
-  const area = Math.sqrt(x * x + y * y + z * z);
+function planeOf(triangle: Triangle): { facing: Vector; area: number } {
+  const perpendicular = perpendicularTo(triangle);
+  const area = length(perpendicular);
+  const [x, y, z] = perpendicular;
   return area < noArea
     ? { facing: [0, 0, 0], area: 0 }
     : { facing: [x / area, y / area, z / area], area };
@@ -80,14 +84,12 @@ function turnsOver(mesh: ShrinkingMesh, moved: number, other: number, point: Vec
   return mesh.livingFacesAt(moved).some((face) => {
     const corners = mesh.cornersOf(face);
     if (corners.includes(other)) return false;
-    const before = planeOf(corners.map(mesh.pointOf) as [Vector, Vector, Vector]).facing;
-    const [a, b, c] = corners.map((vertex) =>
-      vertex === moved ? point : mesh.pointOf(vertex),
-    ) as [Vector, Vector, Vector];
-    const [x, y, z] = cross(subtract(b, a), subtract(c, a));
-    const area = Math.sqrt(x * x + y * y + z * z);
-    const turn = x * before[0] + y * before[1] + z * before[2];
-    return area < almostNoArea || turn < smallestTurn * area;
+    const before = planeOf(mesh.triangleOf(face)).facing;
+    const after = perpendicularTo(
+      corners.map((vertex) => (vertex === moved ? point : mesh.pointOf(vertex))) as Triangle,
+    );
+    const area = length(after);
+    return area < almostNoArea || dot(after, before) < smallestTurn * area;
   });
 }
 
@@ -98,12 +100,10 @@ const squareBetween = (a: Vector, b: Vector) =>
 function measureShape(mesh: ShrinkingMesh, vertexCount: number) {
   const error = createShapeError(vertexCount);
   for (let face = 0; face < mesh.countFaces(); face++) {
-    const corners = mesh.cornersOf(face);
-    const points = corners.map(mesh.pointOf) as [Vector, Vector, Vector];
-    const { facing, area } = planeOf(points);
-    const [[x, y, z]] = points;
-    const offset = area === 0 ? 0 : -(facing[0] * x + facing[1] * y + facing[2] * z);
-    for (const vertex of corners) error.addPlane(vertex, facing, offset, area);
+    const triangle = mesh.triangleOf(face);
+    const { facing, area } = planeOf(triangle);
+    const offset = area === 0 ? 0 : -dot(facing, triangle[0]);
+    for (const vertex of mesh.cornersOf(face)) error.addPlane(vertex, facing, offset, area);
   }
   return error;
 }

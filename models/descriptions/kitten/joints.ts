@@ -30,5 +30,8 @@ export const JOINTS: Record<string, Vector> = {
   ...Object.fromEntries(BENDS.map((share, index) => [tailBone(index), TAIL(share)])),
 };
 
+/** Места на спине стоящего котёнка, которые целиком ведёт одна кость. */
+export const BACK = { Hips: -0.19, Waist: -0.09, Spine: 0.01, Chest: 0.11 };
+
 /** Середина головы. */
 export const HEAD: Vector = [0, 0.63, 0.165];

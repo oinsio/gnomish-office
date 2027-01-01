@@ -1,6 +1,8 @@
+import { directionAlong } from "../../build/geometry/curve.ts";
 import { clamp, mix, step } from "../../build/geometry/numbers.ts";
-import { add, cross, dot, scale, subtract, unit } from "../../build/geometry/vectors.ts";
+import { acrossAxis, add, cross, scale, unit } from "../../build/geometry/vectors.ts";
 import type { Shape, Vector } from "../../build/model-description.ts";
+import { stripCount } from "../hairdos/hair-paint.ts";
 import { bodyPiece } from "./fur-flow.ts";
 import type { KittenHead } from "./kitten.ts";
 import { marks } from "./marks.ts";
@@ -32,7 +34,7 @@ export type Strand = {
   lean?: number;
   /** Приметы окраса, если прядь красится не так, как кожа под ней. */
   ownMarks?: number[];
-  /** Место на коже под пряддью. Без него прядь держится там, где лежит. */
+  /** Место на коже под прядью. Без него прядь держится там, где лежит. */
   skin?: StrandPath;
 };
 
@@ -43,8 +45,6 @@ const ACROSS = [
   [1, 0],
 ] as const;
 
-/** Сколько рисунков прядей лежит рядом на картинке волос. */
-const stripCount = 4;
 /** Первые приметы у пряди одни на всю длину, а рисунок живых кошек начинается с этой. */
 const firstPortraitMark = 6;
 
@@ -82,8 +82,8 @@ function marksAlong({ piece, path, ownMarks }: Strand): (share: number) => numbe
 
 /** Место на пряди и её оси: куда смотрит верх и куда бок. */
 function sectionAt({ path, normal }: Strand, share: number) {
-  const along = unit(subtract(path(min(1, share + 0.05)), path(max(0, share - 0.05))));
-  const up = unit(subtract(normal, scale(along, dot(normal, along))));
+  const along = directionAlong(path, share, 0.05);
+  const up = acrossAxis(normal, along);
   return { point: path(share), up, aside: unit(cross(along, up)) };
 }
 
@@ -163,9 +163,3 @@ export function createFur(random: () => number, head: KittenHead, body: Shape) {
 
   return { mesh, addStrand };
 }
-
-/** Случайное число между двумя. */
-export const createSpread =
-  (random: () => number) =>
-  (from: number, to: number): number =>
-    from + (to - from) * random();

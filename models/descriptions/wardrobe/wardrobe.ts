@@ -30,12 +30,12 @@ export const fittings = (): Record<GnomeName, GoggleSeats> =>
 /** Вещи, у которых одна общая картинка. Рубашек много, поэтому у них своя. */
 export const wardrobePieces = (): PieceSet<WornPiece> => ({
   list: [...goggles(fittings()), ...boots(), ...aprons(), ...gloves(), ...tubes()],
-  around: [...sculpt("boy"), ...sew("linen", KINDS.boy)],
+  around: [...sculpt("boy").pieces, ...sew("linen", KINDS.boy)],
 });
 
 export const shirtPieces = (): PieceSet<WornPiece> => ({
   list: shirts(),
-  around: [...sculpt("boy"), ...glove("strap", KINDS.boy.wrist)],
+  around: [...sculpt("boy").pieces, ...glove("strap", KINDS.boy.wrist)],
 });
 
 /** Чем держатся причёски и волосы у корней на каждой голове, под которую причёски сделаны. */
@@ -63,8 +63,8 @@ function usualClothes(gnome: GnomeName): Piece[] {
   ];
 }
 
-/** Сам гном без сменных вещей. У списка есть поле `head` с мерками головы. */
+/** Сам гном без сменных вещей. */
 export const gnomePieces = (gnome: GnomeName) => ({
-  list: sculpt(gnome),
+  list: sculpt(gnome).pieces,
   around: usualClothes(gnome),
 });

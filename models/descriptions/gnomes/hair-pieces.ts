@@ -2,9 +2,10 @@ import { smax } from "../../build/geometry/blend.ts";
 import { noise } from "../../build/geometry/noise.ts";
 import { clamp, step } from "../../build/geometry/numbers.ts";
 import type { Piece } from "../../build/model-description.ts";
-import { brass, over, put, rgb } from "../paint.ts";
+import { over, paintBrass, put, rgb } from "../paint.ts";
 import type { HeadShape } from "./head-shape.ts";
 import { NECK } from "./knots.ts";
+import { beardRingName } from "./piece-names.ts";
 
 const { atan2, sin } = Math;
 
@@ -62,10 +63,10 @@ export function beardPieces({ beard }: HeadShape, top: number): Piece[] {
     base,
     {
       ...ring,
-      name: "кольцо бороды",
+      name: beardRingName,
       node: "Beard",
       keep: true,
-      paintSpot: (spot, paint) => brass(paint, spot),
+      paintSpot: paintBrass,
     },
   ];
 }

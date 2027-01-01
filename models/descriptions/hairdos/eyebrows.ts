@@ -2,7 +2,8 @@ import { landOn } from "../../build/geometry/frame.ts";
 import { mix } from "../../build/geometry/numbers.ts";
 import { add, scale, unit } from "../../build/geometry/vectors.ts";
 import type { Shape, Vector } from "../../build/model-description.ts";
-import { type GnomeName, KINDS, LOOK } from "../gnomes/kinds.ts";
+import { lookOf } from "../gnomes/head-measures.ts";
+import { type GnomeName, KINDS, type Look } from "../gnomes/kinds.ts";
 import { NECK } from "../gnomes/knots.ts";
 import { addAll } from "./directions.ts";
 import type { StrandLayer } from "./strand-layer.ts";
@@ -32,8 +33,7 @@ type Brow = {
   hairs?: { length: number; shade: number };
 };
 
-function ladyBrow(kind: GnomeName): Brow {
-  const { w: width, ...brow } = (KINDS[kind].look ?? LOOK).brow;
+function ladyBrow({ brow: { w: width, ...brow } }: Look): Brow {
   return {
     ...brow,
     width,
@@ -65,10 +65,10 @@ const ownBrows: Partial<Record<GnomeName, Partial<Brow>>> = {
   sage: { width: 0.042, frown: 0.05, shade: 1, hairs: { length: 0.05, shade: 1.15 } },
 };
 
-const isLady = (kind: GnomeName) => (KINDS[kind].like ?? kind) === "girl";
-
-const browOf = (kind: GnomeName): Brow =>
-  isLady(kind) ? ladyBrow(kind) : { ...manBrow, y: KINDS[kind].brow ?? 0.428, ...ownBrows[kind] };
+function browOf(kind: GnomeName): Brow {
+  const look = lookOf(kind);
+  return look ? ladyBrow(look) : { ...manBrow, y: KINDS[kind].brow ?? 0.428, ...ownBrows[kind] };
+}
 
 const browWidth = pointedEvenly({ start: 0.6, widest: 0.1, bend: 1.7, tip: 0.8 });
 const hairsPerBrow = 16;

@@ -2,8 +2,9 @@
 import { mix, step } from "../../build/geometry/numbers.ts";
 import { sphere, strip, withinShare } from "../../build/geometry/solids.ts";
 import type { Piece, Shape } from "../../build/model-description.ts";
-import type { MovePoint } from "../gnomes/figure.ts";
+import { ARM_HEIGHT, type MovePoint } from "../gnomes/figure.ts";
 import { type GnomeName, KINDS } from "../gnomes/kinds.ts";
+import { nearest } from "../gnomes/nearest.ts";
 import {
   BRASS,
   brass,
@@ -15,13 +16,10 @@ import {
   stitch,
   THREAD,
 } from "../paint.ts";
-import { join } from "./repeated-shapes.ts";
 import { onEveryFigure, type WornPiece, wornLimit } from "./worn-piece.ts";
 
 const { abs, atan2, cos, exp, max, min, PI, sin, sqrt } = Math;
 
-/** Высота, на которой вытянута рука. */
-const armHeight = 1.286;
 /** Где крага начинается у локтя и где кончается у кисти. */
 const cuff = 0.604;
 const end = 0.752;
@@ -43,8 +41,8 @@ const GLOVES = {
 
 export type GloveName = keyof typeof GLOVES;
 
-const fromArm = (y: number, z: number) => sqrt((y - armHeight) ** 2 + z * z);
-const aroundArm = (y: number, z: number) => atan2(z, y - armHeight);
+const fromArm = (y: number, z: number) => sqrt((y - ARM_HEIGHT) ** 2 + z * z);
+const aroundArm = (y: number, z: number) => atan2(z, y - ARM_HEIGHT);
 
 /** Заклёпки по кругу: где на руке, как далеко от её оси, сколько их и на какой угол повёрнут круг. */
 function studs(at: number, radius: number, count: number, { size = 0.0088, turn = 0 } = {}): Shape {
@@ -67,9 +65,9 @@ function gloveMetal(style: GloveStyle, radiusAt: (x: number) => number): Shape {
       studs(at, radius + 0.017, 8),
     ];
   });
-  if (!style.hasLeatherStrap) return join(rings);
+  if (!style.hasLeatherStrap) return nearest(...rings);
   const edge = cuff + 0.034;
-  return join([...rings, studs(edge, radiusAt(edge) + 0.009, 6, { size: 0.0095, turn: 0.3 })]);
+  return nearest(...rings, studs(edge, radiusAt(edge) + 0.009, 6, { size: 0.0095, turn: 0.3 }));
 }
 
 /** Одна пара перчаток на запястье толщиной `wrist`. */
@@ -137,7 +135,7 @@ export function glove(id: GloveName, wrist: number): Piece[] {
 function fitWrist(gnome: GnomeName): MovePoint | undefined {
   const share = KINDS[gnome].wrist / KINDS.boy.wrist;
   if (share === 1) return undefined;
-  return ([x, y, z]) => [x, armHeight + (y - armHeight) * share, z * share];
+  return ([x, y, z]) => [x, ARM_HEIGHT + (y - ARM_HEIGHT) * share, z * share];
 }
 
 /** Все перчатки для гардероба, подогнанные по запястью каждого гнома. */

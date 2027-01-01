@@ -6,7 +6,7 @@ import type { EyeSocket } from "./eye-socket.ts";
 
 const { abs, cos, PI, sin, sqrt } = Math;
 
-/** Готовая сетка: точки, направления, места на картинке и треугольники. `C` это цвет вершин. */
+/** Готовая сетка: точки, направления, места на картинке и треугольники. `colors` это цвет вершин. */
 type Mesh = {
   points: number[];
   normals: number[];

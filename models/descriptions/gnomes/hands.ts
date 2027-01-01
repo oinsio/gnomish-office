@@ -3,15 +3,13 @@ import { clamp, step } from "../../build/geometry/numbers.ts";
 import { box, capsule } from "../../build/geometry/solids.ts";
 import type { Piece, Shape } from "../../build/model-description.ts";
 import { GLOVE_LEATHER, leather, over, put, rgb } from "../paint.ts";
-import { crease } from "./figure.ts";
+import { ARM_HEIGHT, crease } from "./figure.ts";
 import { HAND_POSES, type HandPose } from "./hand-poses.ts";
 import { PALM } from "./holds.ts";
 import type { Figure } from "./kinds.ts";
 import { blush, litSkin } from "./skin-tones.ts";
 
 const { max, min, sqrt } = Math;
-
-const armHeight = 1.286;
 
 /** Толщина голой руки у локтя и у запястья. */
 export type Forearm = [elbow: number, wrist: number];
@@ -27,7 +25,7 @@ export function forearm([elbow, wrist]: Forearm, skin: string): Piece {
     node: "Body",
     mirror: true,
     keep: true,
-    shape: capsule([0.5, armHeight, -0.01], [0.68, armHeight, 0], elbow, wrist),
+    shape: capsule([0.5, ARM_HEIGHT, -0.01], [0.68, ARM_HEIGHT, 0], elbow, wrist),
     min: [0.4, 1.18, -0.11],
     max: [0.77, 1.4, 0.11],
     step: 0.01,
@@ -49,7 +47,7 @@ function handShape({ fingers, thumb }: HandPose, size: number): Shape {
   const wrist = capsule([0.74, 0, 0], [0.8, 0, 0], 0.05);
   return (px, py, pz) => {
     const x = (px - PALM[0]) / size + PALM[0];
-    const y = (py - armHeight) / size;
+    const y = (py - ARM_HEIGHT) / size;
     const z = pz / size;
     let distance = smin(palm(x, y, z), wrist(x, y, z), 0.05);
     for (const finger of fingers) distance = smin(distance, finger(x, y, z), 0.009);
@@ -69,7 +67,7 @@ export const gloves = ({ hand, wrist }: Figure): Piece[] =>
   Object.entries(HAND_POSES).map(([pose, shape]) => {
     const palm = handShape(shape, hand);
     const cuff: Shape = (x, y, z) =>
-      max(sqrt((y - armHeight) ** 2 + z * z) - wrist + 0.004, 0.63 - x, x - 0.8);
+      max(sqrt((y - ARM_HEIGHT) ** 2 + z * z) - wrist + 0.004, 0.63 - x, x - 0.8);
     return {
       name: "перчатка",
       node: `Hand-${pose}`,

@@ -6,6 +6,7 @@ import {
   type SourceFile,
 } from "../../build/model-file/source-file.ts";
 import { noRotation, type Rotation } from "../../build/skeleton/rotations.ts";
+import { LEG_ASIDE } from "../gnomes/figure.ts";
 import {
   boneNamed,
   type GnomeMotion,
@@ -20,8 +21,6 @@ import {
 const longerLeg = 1.7;
 const longerTorso = 0.85;
 const longerHand = 1.22;
-/** На столько бедро отстоит от середины таза. */
-const thighAside = 0.155;
 
 /** Например: `upperarm.l`. */
 const gnomeBone =
@@ -42,7 +41,7 @@ type Moved = { from: Vector; to: Vector };
 function moveJoint(name: string, from: Vector): Moved {
   const stretch = stretchOf(name);
   const to = from.map((value, axis) => value * (stretch[axis] as number)) as Vector;
-  if (name.startsWith("upperleg")) to[0] = Math.sign(from[0]) * thighAside;
+  if (name.startsWith("upperleg")) to[0] = Math.sign(from[0]) * LEG_ASIDE;
   return { from, to };
 }
 

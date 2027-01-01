@@ -2,8 +2,8 @@
 import { step } from "../../build/geometry/numbers.ts";
 import { box, disc, discY } from "../../build/geometry/solids.ts";
 import type { Paint, Shape, Spot } from "../../build/model-description.ts";
-import { brass, type Color, over, put, rgb, steel } from "../paint.ts";
-import { join } from "./repeated-shapes.ts";
+import { nearest } from "../gnomes/nearest.ts";
+import { type Color, over, paintBrass, put, rgb, steel } from "../paint.ts";
 
 const { abs, max, min, round, sqrt } = Math;
 
@@ -28,8 +28,6 @@ function putMatte(paint: Paint, color: Color, rough: number) {
   paint.metal = 0;
 }
 
-const metal: ToolPart["paintSpot"] = (spot, paint) => brass(paint, spot);
-
 /** Деревянная линейка с латунным концом. */
 export const ruler: ToolPart[] = [
   {
@@ -40,7 +38,7 @@ export const ruler: ToolPart[] = [
       over(paint, rgb("#4a2a12"), short + tick(Y, 0.0625, 0.0018) * 0.6);
     },
   },
-  { shape: box([0, 0.176, 0], [0.018, 0.009, 0.006], 0.002), paintSpot: metal },
+  { shape: box([0, 0.176, 0], [0.018, 0.009, 0.006], 0.002), paintSpot: paintBrass },
 ];
 
 /** Губка штангенциркуля. К концу она сужается, поэтому её длина зависит от точки. */
@@ -54,12 +52,12 @@ const jaw =
 /** Штангенциркуль. Верхняя губка неподвижная, нижняя ездит по штанге вместе с рамкой. */
 export const caliper: ToolPart[] = [
   {
-    shape: join([
+    shape: nearest(
       box([0, 0.07, 0], [0.0105, 0.125, 0.0045], 0.002),
       jaw(0.186),
       jaw(0.128),
       box([0, 0.094, 0.001], [0.0185, 0.032, 0.0075], 0.003),
-    ]),
+    ),
     paintSpot: (spot, paint, { X, Y }) => {
       steel(paint, spot);
       over(paint, rgb("#eef2f7"), 0.35);
@@ -67,7 +65,7 @@ export const caliper: ToolPart[] = [
       over(paint, rgb("#2c313a"), tick(Y, 0.0085, 0.0012) * step(0.004, -0.002, X) * 0.85);
     },
   },
-  { shape: disc([0, 0.09, 0.011], 0.0105, 0.006, 0.002), paintSpot: metal },
+  { shape: disc([0, 0.09, 0.011], 0.0105, 0.006, 0.002), paintSpot: paintBrass },
 ];
 
 function pencilColor(y: number): Color {
@@ -88,4 +86,5 @@ export const pencil: ToolPart[] = [
   },
 ];
 
-export const nearest = (distances: number[]): number => distances.indexOf(min(...distances));
+/** Номер ближайшего тела. */
+export const indexOfNearest = (distances: number[]): number => distances.indexOf(min(...distances));

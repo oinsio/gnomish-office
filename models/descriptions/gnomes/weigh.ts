@@ -1,15 +1,13 @@
 import { mix, step } from "../../build/geometry/numbers.ts";
 import type { BoneShare, Vector } from "../../build/model-description.ts";
 import type { WeighPiece } from "../../build/part-list.ts";
-import { beardBones, hem } from "../motions/soft-bones.ts";
+import { beardBones, hemShares, TOOL_LOOPS_HEIGHT } from "../motions/soft-bones.ts";
+import { beardRingName, faceName, measuringToolsName } from "./piece-names.ts";
 
 const { abs, max } = Math;
 
 /** Окончание имени кости, у которой есть пара. */
 type Side = ".l" | ".r";
-
-const faceName = "лицо";
-const measuringTools = "мерные инструменты";
 
 /** Туловище: грудь, таз и то, что между ними. */
 function torsoBones([, y]: Vector): BoneShare[] {
@@ -44,7 +42,7 @@ function bootBones([, y, z]: Vector, side: Side): BoneShare[] {
 
 /** Лежит ли кусок на подоле. */
 const isOnSkirt = (piece: string, node: string, y: number) =>
-  piece === measuringTools ||
+  piece === measuringToolsName ||
   /юбка/.test(piece) ||
   (/^Apron/.test(node) && /заклёпки|окантовка/.test(piece) && y < 0.93);
 
@@ -53,7 +51,7 @@ const isOnSkirt = (piece: string, node: string, y: number) =>
  * инструменты висят в петлях, поэтому берут доли с их высоты.
  */
 function skirtBones(piece: string, [x, y]: Vector): BoneShare[] {
-  const [left, right, hips] = hem(x, piece === measuringTools ? 0.858 : y);
+  const [left, right, hips] = hemShares(x, piece === measuringToolsName ? TOOL_LOOPS_HEIGHT : y);
   return [
     ["apron.l", left],
     ["apron.r", right],
@@ -128,7 +126,7 @@ export const weigh: WeighPiece = (piece, node, point, side) => {
   const [x, y, z] = point;
   const sideName = (side ?? (x >= 0 ? 1 : -1)) > 0 ? ".l" : ".r";
   if (node === "Gnome_Beard") {
-    return piece === "кольцо бороды" ? [["beard.m", 1]] : beardBones(x, y, z, "tied");
+    return piece === beardRingName ? [["beard.m", 1]] : beardBones(x, y, z, "tied");
   }
   if (/^(Gnome_(Head|Lashes|Lids|Mouth)|Goggles)/.test(node)) return headBones(piece, point);
   if (/^Boots/.test(node)) return bootBones(point, sideName);
