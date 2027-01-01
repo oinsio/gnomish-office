@@ -15,5 +15,9 @@ export function createPaths(root: string, paths: readonly string[]): void {
 export function createTemporaryFolder(paths: readonly string[] = []) {
   const path = realpathSync(mkdtempSync(join(tmpdir(), "gnomish-office-")));
   createPaths(path, paths);
-  return { path, remove: () => rmSync(path, { recursive: true, force: true }) };
+  // Остановленное приложение могло запустить программу, которая ещё пишет в папку. Поэтому сорванное
+  // удаление повторяем. Паузу короче секунды Node пропускает.
+  const remove = () =>
+    rmSync(path, { recursive: true, force: true, maxRetries: 2, retryDelay: 1000 });
+  return { path, remove };
 }
