@@ -10,17 +10,21 @@ const glow=(color,k)=>new THREE.MeshBasicMaterial({color:new THREE.Color(color).
  s.environment=new THREE.PMREMGenerator(r).fromScene(e,.012).texture;s.environmentIntensity=.62}
 // ─── Свет ───
 const sun=new THREE.DirectionalLight('#fff0dd',1.9);sun.position.set(-2.6,5.4,4.6);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-4,right:4,top:4,bottom:-3,near:1,far:14});sun.shadow.bias=-.0004;sun.shadow.normalBias=.012;sun.shadow.radius=5;
-const cold=new THREE.DirectionalLight('#58c8ff',1.5);cold.position.set(4,3,-4.5);const warm=new THREE.DirectionalLight('#ff9d45',.65);warm.position.set(-4.5,1.8,-3.5);s.add(new THREE.HemisphereLight('#cfe2ff','#20242e',.4),sun,cold,warm);
+const cold=new THREE.DirectionalLight('#58c8ff',1.5);cold.position.set(4,3,-4.5);const warm=new THREE.DirectionalLight('#ff9d45',.65);warm.position.set(-4.5,1.8,-3.5);const air=new THREE.HemisphereLight('#cfe2ff','#20242e',.4);s.add(air,sun,cold,warm);
+/** Обычный свет подиума. У комнаты свой, он зависит от темы и времени суток. */
+const STUDIO={sun:{color:'#fff0dd',k:1.9,at:[-2.6,5.4,4.6]},air:{up:'#cfe2ff',down:'#20242e',k:.4}};
 // ─── Пол ───
 // Отражение размыто вверх и вниз, как на полированном бетоне. Швы плит едут назад, когда роботы идут.
-const FLOOR={name:'Floor',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},go:{value:0},base:{value:new THREE.Color()},far:{value:new THREE.Color()},shine:{value:1},seam:{value:1},rough:{value:1}},
+const FLOOR={name:'Floor',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},go:{value:0},base:{value:new THREE.Color()},far:{value:new THREE.Color()},shine:{value:1},seam:{value:1},rough:{value:1},hall:{value:new THREE.Vector2()}},
  vertexShader:'uniform mat4 textureMatrix;varying vec4 q;varying vec3 w;void main(){q=textureMatrix*vec4(position,1.);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`uniform sampler2D tDiffuse;uniform vec3 base,far;uniform float go,shine,seam,rough;varying vec4 q;varying vec3 w;
+ fragmentShader:`uniform sampler2D tDiffuse;uniform vec3 base,far;uniform float go,shine,seam,rough;uniform vec2 hall;varying vec4 q;varying vec3 w;
  float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
- void main(){vec2 u=q.xy/q.w,p=vec2(w.x,w.z+go);float grit=n(p*vec2(3.,34.))*.5+n(p*vec2(9.,120.))*.5,j=h(gl_FragCoord.xy)-.5;grit=mix(.5,grit,rough);vec3 c=vec3(0.);float a=0.;for(int i=0;i<16;i++){float k=(float(i)+j-7.5)/7.5,e=exp(-k*k*2.2);vec3 t=texture2D(tDiffuse,u+vec2((grit-.5)*.006+.0022*sin(float(i)*2.4),k*.034)).rgb;if(t.r>=0.&&t.g>=0.&&t.b>=0.&&t.r+t.g+t.b<60.){c+=min(t,vec3(6.))*e;a+=e;}}c/=max(a,.001);
+ void main(){if(hall.x>0.&&(abs(w.x)>hall.x||abs(w.z)>hall.y))discard;vec2 u=q.xy/q.w,p=vec2(w.x,w.z+go);float grit=n(p*vec2(3.,34.))*.5+n(p*vec2(9.,120.))*.5,j=h(gl_FragCoord.xy)-.5;grit=mix(.5,grit,rough);vec3 c=vec3(0.);float a=0.;for(int i=0;i<16;i++){float k=(float(i)+j-7.5)/7.5,e=exp(-k*k*2.2);vec3 t=texture2D(tDiffuse,u+vec2((grit-.5)*.006+.0022*sin(float(i)*2.4),k*.034)).rgb;if(t.r>=0.&&t.g>=0.&&t.b>=0.&&t.r+t.g+t.b<60.){c+=min(t,vec3(6.))*e;a+=e;}}c/=max(a,.001);
  vec3 v=normalize(cameraPosition-w);float f=.13+.6*pow(1.-max(v.y,0.),3.2);vec2 g=abs(fract(p/1.6)-.5)*1.6;float line=smoothstep(.0,.007,min(.8-g.x,.8-g.y));vec3 o=base*(.8+.4*grit)*mix(1.,mix(.35,1.,line),seam)+c*f*(.55+.65*grit)*shine;
- float d=length(w.xz);gl_FragColor=vec4(mix(o,far,smoothstep(5.,17.,d)),1.);}`};
+ float d=length(w.xz);gl_FragColor=vec4(hall.x>0.?o:mix(o,far,smoothstep(5.,17.,d)),1.);}`};
 const floor=new Reflector(new THREE.CircleGeometry(24,96),{textureWidth:1024,textureHeight:1024,multisample:4,clipBias:.001,shader:FLOOR});floor.rotation.x=-Math.PI/2;const shade=new THREE.Mesh(new THREE.CircleGeometry(12,64).rotateX(-Math.PI/2),new THREE.ShadowMaterial({opacity:.55}));shade.position.y=.0015;shade.receiveShadow=true;s.add(floor,shade);
+// Отражение видит и то, что спрятано от человека: потолок с лампами и стену, которая загораживает цех.
+floor.getReflectionCamera(cam).layers.enable(1);const round=shade.geometry,tile=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);
 /** Светящийся пунктир дорожки. Он тоже едет вместе с полом. */
 const track=new THREE.Group(),DASH=.62;for(let i=-9;i<14;i++)for(const x of [-2.75,2.75])track.add(box(.05,.004,.34,glow('#ffa63d',2.2),x,.003,-i*DASH));s.add(track);
 // ─── Цех позади ───
@@ -40,9 +44,12 @@ const ao=new GTAOPass(s,cam,4,4);ao.updateGtaoMaterial({radius:.11,distanceExpon
 // На острой кромке точка изредка считается неверно, а свечение растягивает её на весь экран, и он чернеет. Такую точку берём у соседней.
 const clean=new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D tDiffuse;varying vec2 u;bool ok(vec4 c){return c.r>=0.&&c.g>=0.&&c.b>=0.&&c.r+c.g+c.b<1e4;}void main(){vec4 c=texture2D(tDiffuse,u);vec2 d=1.5/vec2(textureSize(tDiffuse,0));for(int i=0;i<4&&!ok(c);i++)c=texture2D(tDiffuse,u+d*vec2(i<2?1.:-1.,i%2==0?1.:-1.));gl_FragColor=ok(c)?vec4(min(c.rgb,vec3(30.)),1.):vec4(0.,0.,0.,1.);}'});
 const target=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:4}),mix=new EffectComposer(r,target),bloom=new UnrealBloomPass(new THREE.Vector2(4,4),.2,.45,1);mix.addPass(new RenderPass(s,cam));mix.addPass(clean);mix.addPass(ao);mix.addPass(bloom);mix.addPass(new OutputPass());
-/** Меняет фон. big расширяет тени для мест цеха, которые не помещаются в обычный круг. */
-export const backdrop=(name,big=false)=>{const v=VIEWS[name],u=floor.material.uniforms;s.background=new THREE.Color(v.back);s.fog=new THREE.Fog(v.back,...v.fog??[9,24]);hall.visible=!!v.hall;track.visible=!!v.trail;u.base.value.set(v.base);u.far.value.set(v.back);u.shine.value=v.shine;u.seam.value=v.seam;u.rough.value=v.grit??1;s.environmentIntensity=v.env;bloom.strength=v.bloom;cold.intensity=v.cold;warm.intensity=v.warm;const w=big?6.5:4;Object.assign(sun.shadow.camera,{left:-w,right:w}).updateProjectionMatrix()};backdrop('hall');
+/** Меняет фон. view — название фона или готовый вид комнаты из robot-hours.js. big расширяет тени для мест цеха, которые не помещаются в обычный круг. */
+export const backdrop=(view,big=false)=>{const v=typeof view==='string'?VIEWS[view]:view,u=floor.material.uniforms,w=v.hall?.[0]?v.hall[0]+1:big?6.5:4,at=new THREE.Vector3(...(v.sun??STUDIO.sun).at),{sun:b,air:a}={...STUDIO,...v};s.background=new THREE.Color(v.back);s.fog=new THREE.Fog(v.back,...v.fog??[9,24]);hall.visible=v.hall===true;track.visible=!!v.trail;u.base.value.set(v.base);u.far.value.set(v.far??v.back);u.shine.value=v.shine;u.seam.value=v.seam;u.rough.value=v.grit??1;u.hall.value.set(...v.hall?.[0]?v.hall:[0,0]);s.environmentIntensity=v.env;bloom.strength=v.bloom;cold.intensity=v.cold;warm.intensity=v.warm;
+ air.color.set(a.up);air.groundColor.set(a.down);air.intensity=a.k;sun.color.set(b.color);sun.intensity=b.k;if(v.hall?.[0]){at.setLength(20);shade.geometry=tile;shade.scale.set(2*v.hall[0],1,2*v.hall[1])}else{shade.geometry=round;shade.scale.setScalar(1)}sun.position.copy(at);Object.assign(sun.shadow.camera,{left:-w,right:w,top:v.hall?.[0]?w:4,bottom:v.hall?.[0]?-w:-3,far:v.hall?.[0]?36:14}).updateProjectionMatrix()};backdrop('hall');
 /** Двигает пол назад на z мер. */
 let gone=0;export const roll=z=>{gone+=z;floor.material.uniforms.go.value=gone%1600;track.position.z=-(gone%DASH)};
 const size=()=>{r.setSize(innerWidth,innerHeight);mix.setPixelRatio(r.getPixelRatio());mix.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};size();addEventListener('resize',size);
+/** Настраивает камеру под место: угол зрения, как далеко можно отойти и как далеко видно. */
+export const lens=({fov=28,max=19,near=.05,far=80}={})=>{ctl.maxDistance=max;Object.assign(cam,{fov,near,far}).updateProjectionMatrix()};
 export const draw=()=>{ctl.update();mix.render()};
