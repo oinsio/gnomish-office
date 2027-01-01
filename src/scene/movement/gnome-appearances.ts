@@ -5,7 +5,6 @@ type Values = Appearance["values"];
 
 /** Черта, для которой свой цвет модели важнее редкости. */
 const hairColor = "hairColor" satisfies Trait;
-const hairdo = "hairdo" satisfies Trait;
 
 /** Сначала те, что встречаются в зале реже всего. */
 const fromRarest = <Item>(items: readonly Item[], countOf: (item: Item) => number) =>
@@ -63,13 +62,13 @@ const countValue = (inHall: readonly Appearance[], trait: Trait) => (value: stri
   inHall.filter(({ values }) => values[trait] === value).length;
 
 /**
- * Насколько причёска частая. Из равно частых чаще считается та, которую уже носит гном той же модели:
- * иначе два одинаковых лица легко получали бы одну причёску.
+ * Насколько значение частое. Из равно частых чаще считается то, которое носят гномы той же модели:
+ * иначе гномы с одним лицом легко получали бы одинаковые вещи.
  */
-function countHairdo(inHall: readonly Appearance[], { name }: Model) {
+function countForModel(inHall: readonly Appearance[], { name }: Model, trait: Trait) {
   const sameModel = inHall.filter(({ model }) => model === name);
-  const everywhere = countValue(inHall, hairdo);
-  const onSameModel = countValue(sameModel, hairdo);
+  const everywhere = countValue(inHall, trait);
+  const onSameModel = countValue(sameModel, trait);
   return (value: string) => everywhere(value) + onSameModel(value) / (inHall.length + 1);
 }
 
@@ -86,8 +85,7 @@ function pickValues(newcomer: Newcomer, model: Model): Appearance {
   for (const { trait } of choices.traits) {
     if (trait === hairColor && isOwnColorFree(newcomer, model)) continue;
     const allowed = allowedValues(newcomer, model, trait);
-    const countOf = trait === hairdo ? countHairdo(inHall, model) : countValue(inHall, trait);
-    const value = pickRarest(allowed, countOf, chance);
+    const value = pickRarest(allowed, countForModel(inHall, model, trait), chance);
     if (value !== undefined) values[trait] = value;
   }
   return { model: model.name, values };

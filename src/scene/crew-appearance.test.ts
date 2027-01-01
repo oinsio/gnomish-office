@@ -76,8 +76,8 @@ describe("Гномы цеха с набором «Гномы и котята»",
     );
   });
 
-  // Scenario: scene/crew-variety / Восемнадцать гномов без повторов
-  test.each([10, 32])("Без повторов: работников %d, судей 5, арбитров 3", (workers) => {
+  // Scenario: scene/crew-variety / Восемнадцать гномов без одинаковых
+  test.each([10, 32])("Без одинаковых: работников %d, судей 5, арбитров 3", (workers) => {
     const choices = choicesIn("gnomes") as AppearanceChoices;
     fc.assert(
       fc.property(seeds, (seed) => {
@@ -88,6 +88,64 @@ describe("Гномы цеха с набором «Гномы и котята»",
         expect(findTwins(appearances, choices)).toEqual([]);
       }),
       { numRuns: 30 },
+    );
+  });
+
+  /** Сколько гномов носит самое частое из этих значений. */
+  const mostCommon = (worn: readonly (string | undefined)[]) =>
+    Math.max(...worn.map((value) => worn.filter((other) => other === value).length));
+
+  /** Облики восемнадцати гномов: всех или только работников. */
+  function appearancesOf(seed: number, wanted: "все" | "работники") {
+    return enterWith("gnomes", 10, seed)
+      .filter(({ role }) => wanted === "все" || role === "worker")
+      .flatMap(({ appearance }) => appearance ?? []);
+  }
+
+  // Scenario: scene/crew-variety / Черты розданы поровну
+  test("Черты розданы поровну: модель", () => {
+    fc.assert(
+      fc.property(seeds, (seed) => {
+        const models = appearancesOf(seed, "все").map(({ model }) => model);
+        expect(models).toHaveLength(18);
+        expect(mostCommon(models)).toBe(3);
+      }),
+      { numRuns: 100 },
+    );
+  });
+
+  // Scenario: scene/crew-variety / Черты розданы поровну
+  test.each([
+    { trait: "hairdo", whose: "все", most: 2 },
+    { trait: "goggles", whose: "все", most: 6 },
+    { trait: "glass", whose: "все", most: 3 },
+    { trait: "iris", whose: "все", most: 2 },
+    { trait: "gloves", whose: "все", most: 9 },
+    { trait: "boots", whose: "все", most: 4 },
+    { trait: "shirt", whose: "работники", most: 2 },
+    { trait: "apron", whose: "работники", most: 2 },
+  ] as const)("Черты розданы поровну: $trait, $whose", ({ trait, whose, most }) => {
+    fc.assert(
+      fc.property(seeds, (seed) => {
+        const worn = appearancesOf(seed, whose).map(({ values }) => values[trait]);
+        expect(worn).not.toContain(undefined);
+        expect(mostCommon(worn)).toBeLessThanOrEqual(most);
+      }),
+      { numRuns: 100 },
+    );
+  });
+
+  // Scenario: scene/crew-variety / У гномов с одним лицом разный цвет волос
+  test("У гномов с одним лицом разный цвет волос", () => {
+    fc.assert(
+      fc.property(seeds, (seed) => {
+        const worn = appearancesOf(seed, "все").map(
+          ({ model, values }) => `${model} ${values.hairColor}`,
+        );
+        expect(worn).toHaveLength(18);
+        expect(mostCommon(worn)).toBe(1);
+      }),
+      { numRuns: 100 },
     );
   });
 });

@@ -169,32 +169,40 @@ describe("Черты нового гнома", () => {
   });
 });
 
-describe("Причёска нового гнома", () => {
-  // Ботинки у всех разные, поэтому облики не совпадают и причёску решает только редкость.
-  const values = { hairdo: ["crop", "wave"], boots: ["brass", "fur", "leather"] };
+describe("Из одинаково редких значений гном берёт то, которого нет у его модели", () => {
+  // Scenario: scene/crew-variety / Гномы с одним лицом различаются
+  test.each([
+    { trait: "hairdo", worn: "crop", other: "wave" },
+    { trait: "hairColor", worn: "#d0321f", other: "#33303a" },
+    { trait: "goggles", worn: "head", other: "eyes" },
+    { trait: "shirt", worn: "linen", other: "knit" },
+    { trait: "gloves", worn: "on", other: "off" },
+  ] as const)("Черта $trait при любом случае", ({ trait, worn, other }) => {
+    // Третий гном занимает свой цвет волос модели, а ботинки у всех разные: облики не совпадают.
+    const choices = choicesOf({
+      values: { [trait]: [worn, other], boots: ["brass", "fur", "leather", "felt"] },
+    });
+    const inHall = [
+      wearing({ [trait]: worn, boots: "brass" }),
+      wearing({ [trait]: other, boots: "fur" }, "girl"),
+      wearing({ boots: "leather" }),
+    ];
+    const chosen = [0, 0.99].map((number) => newcomer(choices, inHall, () => number));
+    const expected = wearing({ [trait]: other, boots: "felt" });
+    expect(chosen).toEqual([expected, expected]);
+  });
 
-  // Scenario: scene/crew-variety / Восемнадцать гномов без повторов
-  test.each([0, 0.99])(
-    "Причёски заняты поровну, случай %d: та, которой у модели ещё нет",
-    (number) => {
-      const inHall = [
-        wearing({ hairdo: "crop", boots: "brass" }),
-        wearing({ hairdo: "wave", boots: "fur" }, "girl"),
-      ];
-      const expected = wearing({ hairdo: "wave", boots: "leather" });
-      expect(newcomer(choicesOf({ values }), inHall, () => number)).toEqual(expected);
-    },
-  );
-
-  // Scenario: scene/crew-variety / Новый гном получает свободные ботинки
-  test("Редкость важнее: у той же модели причёска уже есть, но в зале она реже", () => {
+  // Scenario: scene/crew-variety / Редкость в зале важнее различия с гномом той же модели
+  test("Редкость в зале важнее различия с гномом той же модели", () => {
+    const choices = choicesOf({
+      values: { hairdo: ["crop", "wave"], boots: ["brass", "fur", "leather"] },
+    });
     const inHall = [
       wearing({ hairdo: "crop", boots: "brass" }),
       wearing({ hairdo: "wave", boots: "fur" }, "girl"),
       wearing({ hairdo: "wave", boots: "fur" }, "girl"),
     ];
-    const expected = wearing({ hairdo: "crop", boots: "leather" });
-    expect(newcomer(choicesOf({ values }), inHall)).toEqual(expected);
+    expect(newcomer(choices, inHall)).toEqual(wearing({ hairdo: "crop", boots: "leather" }));
   });
 });
 

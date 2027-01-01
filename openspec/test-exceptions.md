@@ -251,7 +251,11 @@
 - scene/crew-variety / Совпавший облик заменён свободным => src/scene/movement/gnome-appearances.test.ts
 - scene/crew-variety / Облики кончились => src/scene/movement/gnome-appearances.test.ts
 - scene/crew-variety / Цвет стёкол без очков не считается => src/scene/movement/gnome-appearances.test.ts
-- scene/crew-variety / Восемнадцать гномов без повторов => src/scene/crew-appearance.test.ts
+- scene/crew-variety / Гномы с одним лицом различаются => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / Редкость в зале важнее различия с гномом той же модели => src/scene/movement/gnome-appearances.test.ts
+- scene/crew-variety / Черты розданы поровну => src/scene/crew-appearance.test.ts
+- scene/crew-variety / У гномов с одним лицом разный цвет волос => src/scene/crew-appearance.test.ts
+- scene/crew-variety / Восемнадцать гномов без одинаковых => src/scene/crew-appearance.test.ts
 - scene/crew-variety / Набор без черт => src/scene/crew-appearance.test.ts
 - scene/crew-variety / Зал перестроился, облики прежние => src/scene/movement/dressing.test.ts
 - scene/crew-variety / Облик ушедшего гнома свободен => src/scene/movement/dressing.test.ts
