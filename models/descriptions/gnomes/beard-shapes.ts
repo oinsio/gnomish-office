@@ -31,9 +31,10 @@ export const upperEdge = {
 };
 
 /** Борода без прядей: на ней растут пряди, и она не даёт увидеть сквозь них кожу. */
-type BeardBase = {
+export type BeardBase = {
   shape: Shape;
-  node: string;
+  /** Часть модели: бороду ведут те же кости, что и пряди, а голову только голова. */
+  node: "Beard" | "Head";
   /** Нижний край. */
   low: number;
   /** Её краски: в ямках и на гребнях. */
@@ -51,7 +52,7 @@ function wide(): BeardBase {
   return {
     shape: (x, y, z) =>
       smax(smin(body(x, y, z), sideburn(abs(x), y, z), 0.08), -mouth(x, y, z), 0.03),
-    node: "Head",
+    node: "Beard",
     low: NECK - 0.22,
     tones: ["#c9ccd8", "#8f97b0"],
   };

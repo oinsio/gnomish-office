@@ -2,6 +2,7 @@ import { mix, step } from "../../build/geometry/numbers.ts";
 import type { BoneShare, Vector } from "../../build/model-description.ts";
 import type { WeighPiece } from "../../build/part-list.ts";
 import { beardBones, hemShares, TOOL_LOOPS_HEIGHT } from "../motions/soft-bones.ts";
+import type { GnomeKind } from "./kinds.ts";
 import { beardRingName, faceName, measuringToolsName } from "./piece-names.ts";
 
 const { abs, max } = Math;
@@ -123,11 +124,8 @@ function bodyBones(piece: string, node: string, point: Vector, side: Side): Bone
  * но ведёт его своя нога.
  */
 export const weigh: WeighPiece = (piece, node, point, side) => {
-  const [x, y, z] = point;
+  const [x, y] = point;
   const sideName = (side ?? (x >= 0 ? 1 : -1)) > 0 ? ".l" : ".r";
-  if (node === "Gnome_Beard") {
-    return piece === beardRingName ? [["beard.m", 1]] : beardBones(x, y, z, "tied");
-  }
   if (/^(Gnome_(Head|Lashes|Lids|Mouth)|Goggles)/.test(node)) return headBones(piece, point);
   if (/^Boots/.test(node)) return bootBones(point, sideName);
   if (isOnSkirt(piece, node, y)) return skirtBones(piece, point);
@@ -135,15 +133,27 @@ export const weigh: WeighPiece = (piece, node, point, side) => {
 };
 
 /**
- * То же для гнома с длинной шеей: голова у него поднята, а грудь остаётся на месте, иначе она
- * выглянула бы сквозь рубашку.
+ * Лицо гнома с длинной шеей: голова у него поднята, а грудь остаётся на месте, иначе она выглянула бы
+ * сквозь рубашку.
  */
-export const weighLong: WeighPiece = (piece, node, point, side) => {
-  if (piece !== faceName) return weigh(piece, node, point, side);
-  const [[, share]] = headBones(piece, point) as [BoneShare, BoneShare];
+function longNeckBones(point: Vector): BoneShare[] {
+  const [[, share]] = headBones(faceName, point) as [BoneShare, BoneShare];
   const head = share * step(1.27, 1.325, point[1]);
   return [
     ["head", head],
     ["chest", 1 - head],
   ];
-};
+}
+
+/**
+ * То же для самого гнома: у него есть борода, а шея бывает длинной. Основу бороды ведут те же кости,
+ * что и пряди на ней, иначе при повороте головы она выедет из-под них.
+ */
+export const weighGnome =
+  ({ chin, neck }: GnomeKind): WeighPiece =>
+  (piece, node, point, side) => {
+    if (piece === beardRingName) return [["beard.m", 1]];
+    if (node === "Gnome_Beard") return beardBones(...point, chin);
+    if (neck && piece === faceName) return longNeckBones(point);
+    return weigh(piece, node, point, side);
+  };

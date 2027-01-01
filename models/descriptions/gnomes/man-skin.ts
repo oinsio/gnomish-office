@@ -2,6 +2,7 @@ import { layeredNoise } from "../../build/geometry/noise.ts";
 import { clamp, mix, step } from "../../build/geometry/numbers.ts";
 import type { Paint, Piece, Shape, Spot } from "../../build/model-description.ts";
 import { type Color, over, put, rgb } from "../paint.ts";
+import type { BeardBase } from "./beard-shapes.ts";
 import type { FaceState, HeadShape } from "./head-shape.ts";
 import { figureOf, type GnomeKind, type GnomeName, KINDS } from "./kinds.ts";
 import { NECK } from "./knots.ts";
@@ -87,9 +88,26 @@ function createStubble(gnome: GnomeKind, beard: Shape, mouth: (x: number, y: num
     mix(value, skin[at] as number, 0.3),
   ) as Color;
   return (paint: Paint, { x, y, z }: Spot, spots: number) => {
+    if (z <= 0) return;
     const nearBeard = step(0.04, 0.004, beard(x, y, z)) * (0.6 + 0.4 * clamp(spots));
     over(paint, color, nearBeard * step(0.004, 0.024, mouth(x, y)));
   };
+}
+
+/**
+ * Кожа под широкой бородой закрашена её цветом. Рука отводит пряди вместе с основой, и без краски
+ * открылся бы голый подбородок.
+ */
+function createUnderBeard({ shape, tones }: BeardBase) {
+  const color = rgb(tones[0]);
+  return (paint: Paint, { x, y, z }: Spot) => over(paint, color, step(0, -0.008, shape(x, y, z)));
+}
+
+/** Краска кожи у бороды. У седого гнома её нет. */
+function createBeardPaint(gnome: GnomeKind, { beard, laugh }: HeadShape) {
+  if (beard && laugh) return createStubble(gnome, beard.shape, laugh.mouth);
+  if (beard && gnome.chin === "wide") return createUnderBeard(beard);
+  return undefined;
 }
 
 /** Кожа гнома. `isShut` говорит, что глаза закрыты. */
@@ -110,9 +128,8 @@ export function manSkin(
     end: 0.34,
   };
   const paintLids = createLidPaint(head.eye, isShut);
-  const { laugh, beard } = head;
-  const openMouth = isCalm ? undefined : laugh;
-  const paintStubble = laugh && beard && createStubble(gnome, beard.shape, laugh.mouth);
+  const openMouth = isCalm ? undefined : head.laugh;
+  const paintAtBeard = createBeardPaint(gnome, head);
 
   function paintClosedMouth(paint: Paint, spot: Spot) {
     if (spot.z <= 0.12 || spot.y >= NECK + 0.2) return;
@@ -151,7 +168,7 @@ export function manSkin(
     if (z > 0.05) paintEyes(paint, spot);
     paintShadows(paint, spot);
     if (head.hasHairRoots(spot, 0.1)) over(paint, hairRoot, 0.9);
-    if (z > 0) paintStubble?.(paint, spot, spots);
+    paintAtBeard?.(paint, spot, spots);
     paint.rough = 0.56 - nearNose(spot, gnome.nose) * 0.16;
   };
 }

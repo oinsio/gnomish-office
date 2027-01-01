@@ -12,7 +12,7 @@ import { gnomePieces } from "../wardrobe/wardrobe.ts";
 import { type GnomeName, KINDS } from "./kinds.ts";
 import { balls } from "./round-meshes.ts";
 import { sculpt } from "./sculpt.ts";
-import { weigh, weighLong } from "./weigh.ts";
+import { weighGnome } from "./weigh.ts";
 
 const hairPart = "Gnome_Hair";
 
@@ -43,7 +43,7 @@ export function describeGnome(kind: GnomeName): ModelDescription {
     sheets: { Gnome: { size: 2048, draftSize: 1024, pieces: () => gnomePieces(kind) } },
     parts: ({ Gnome: shaped = [] }) => {
       const { head } = sculpt(kind);
-      const list = createPartList(gnome.neck ? weighLong : weigh);
+      const list = createPartList(weighGnome(gnome));
       for (const each of shaped) list.add(each, { node: `Gnome_${each.piece.node}` });
       const { "": face } = faceHair(kind, head) as { "": HairMesh };
       list.put({ ...face, name: hairPart, material: 1 }, (vertex) =>
