@@ -27,6 +27,8 @@ const floor=new Reflector(new THREE.CircleGeometry(24,96),{textureWidth:1024,tex
 floor.getReflectionCamera(cam).layers.enable(1);
 // А земля города, деревья и машины в отражении не нужны. Их видит только человек.
 cam.layers.enable(2);const round=shade.geometry,tile=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);
+/** Когда до стен цеха дальше FAR, отражение пола и тени внутри не пересчитываются: разницы не видно, а кадр рисуется вдвое быстрее. Затенение углов к этому расстоянию плавно пропадает. Городских домов оно не знает, поэтому иначе тени деревьев проступали бы сквозь дом, который стоит ближе. */
+const FAR=32,FADE=10;let distant=false;export const calm=(away=0)=>{distant=away>FAR;r.shadowMap.autoUpdate=!distant;ao.blendIntensity=Math.min(1,Math.max(0,(FAR-away)/FADE));ao.enabled=ao.blendIntensity>0};{const paint=floor.onBeforeRender;floor.onBeforeRender=(...a)=>{if(!distant)paint.apply(floor,a)}}
 /** Светящийся пунктир дорожки. Он тоже едет вместе с полом. */
 const track=new THREE.Group(),DASH=.62;for(let i=-9;i<14;i++)for(const x of [-2.75,2.75])track.add(box(.05,.004,.34,glow('#ffa63d',2.2),x,.003,-i*DASH));s.add(track);
 // ─── Цех позади ───
@@ -54,4 +56,4 @@ let gone=0;export const roll=z=>{gone+=z;floor.material.uniforms.go.value=gone%1
 const size=()=>{r.setSize(innerWidth,innerHeight);mix.setPixelRatio(r.getPixelRatio());mix.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};size();addEventListener('resize',size);
 /** Настраивает камеру под место: угол зрения, как далеко можно отойти и как далеко видно. */
 export const lens=({fov=28,max=19,near=.05,far=80}={})=>{ctl.maxDistance=max;Object.assign(cam,{fov,near,far}).updateProjectionMatrix()};
-export const draw=()=>{ctl.update();mix.render()};
+export const draw=()=>{if(ctl.enabled)ctl.update();mix.render()};

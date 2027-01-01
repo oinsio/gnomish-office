@@ -25,7 +25,7 @@ export const room=plan=>{const {W,D,walls,ware,zones}=plan,g=new THREE.Group(),s
  const door=gate&&gate.localToWorld(new THREE.Vector3());let open=0;if(door)porch[0].position.z=door.z;
  // Площадка перед воротами снаружи: робот выходит на неё и возвращается.
  if(gate){const o=new THREE.Group();o.add(mesh(box(4.8,.3,4.8,.03,[0,-.165,-THICK-2.3]),paint.shell),mesh(box(4.83,.02,4.83,.004,[0,-.09,-THICK-2.3]),paint.cold));const slope=ramp(4.8,-.015,2.2);slope.rotation.y=PI/2;slope.position.set(0,0,-THICK-4.7);o.add(slope);o.position.copy(door);o.rotation.y=gate.parent.rotation.y;g.add(o)}const lid=roof(plan,door);g.add(lid);
- g.userData={door,
+ g.userData={door,things:town.userData.things,
   /** Ставит тему и время суток. view приходит из robot-hours.js. */
   wear:(view,night=0)=>{for(const o of porch)o.intensity=o.userData.k*night;town.userData.set(view.now);pad.color.set(view.pad[0]);pad.opacity=view.pad[1];for(const o of names)o.material.color.set(view.ink);for(const o of hoods){o.intensity=view.hood[0];o.color.set(view.hood[1])}const {now}=view,light=now.sunAt.y>.02?now.sunAt:now.moonAt,[tone,k]=now.ray;for(const [o,turn] of rays){const d=light.clone().setY(max(light.y,.34)).applyAxisAngle(new THREE.Vector3(0,1,0),-turn);o.material.uniforms.to.value.copy(d);o.material.uniforms.tone.value.set(tone).multiplyScalar(k*view.ray)}},
   /** Один кадр: walkers — кто ходит по цеху, eye — откуда смотрит человек. У закрытого цеха (shut) видны все стены и крыша, а открытый показывает, что внутри. */
