@@ -1,6 +1,6 @@
-// То, с чем робот работает: выдача кубов, плата, пресс, паяльник, чертёж, список судьи, свод арбитра и стойка зарядки.
+// То, с чем робот работает: выдача кубов, плата, пресс, паяльник, чертёж, список судьи и свод арбитра. Капсула зарядки лежит в robot-pod.js.
 // Предмет стоит в мерках робота: X влево от него, Y вверх, Z вперёд. userData.live двигает предмет вслед за позой: p это поле gear движения, t это время.
-import * as THREE from 'three';import {turn,put,slab} from './robot-parts.js';import {bolt} from './robot-body.js';import {DESK} from './robot-pose.js';import {NICHE,PRESS,BOARD,PLAN,LIST,RULES,LIFT} from './robot-work.js';import {m,mesh as part,box,join,draw} from './robot-props.js';import {materials} from './robot-look.js';
+import * as THREE from 'three';import {turn,put,slab} from './robot-parts.js';import {bolt} from './robot-body.js';import {DESK} from './robot-pose.js';import {NICHE,PRESS,BOARD,PLAN,LIST,RULES} from './robot-work.js';import {pod} from './robot-pod.js';import {m,mesh as part,box,join,draw} from './robot-props.js';import {materials} from './robot-look.js';
 const {sin,cos,PI,max,min}=Math,ROOF=DESK.top+DESK.cube,V=(...a)=>new THREE.Vector3(...a);
 /** Светлая сталь вместо латуни, которая обрамляет куб. */
 const steel=materials('white','#2b4c9f').rail,mesh=(g,k)=>part(g,k==='rail'?steel:k);
@@ -63,13 +63,6 @@ const list=()=>{const {rows,step,at}=LIST,W=.36,H=rows*step+.15,px=1100,w=W*px|0
 const rules=()=>{const S=.15,face=draw(256,256,(x,w)=>{x.fillStyle='#0b4a5e66';x.fillRect(0,0,w,w);x.strokeStyle=LINE;x.lineWidth=9;x.strokeRect(8,8,w-16,w-16);x.lineWidth=5;gem(x,128,128,62);x.stroke();x.beginPath();for(const [a,b,c,d] of [[128,66,128,20],[128,190,128,236],[66,128,20,128],[190,128,236,128]]){x.moveTo(a,b);x.lineTo(c,d)}x.stroke();x.globalAlpha=.6;for(const [a,b] of [[30,30],[180,30],[30,206],[180,206]]){x.fillStyle=LINE;x.fillRect(a,b,46,7);x.fillRect(a,b+13,30,6)}}),g=new THREE.Group(),cube=new THREE.Group();
  const sides=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].map(n=>{const o=holo(S,S,face,{opacity:.9});o.userData.n=V(...n);o.lookAt(o.userData.n);cube.add(o);return o}),core=new THREE.Mesh(new THREE.OctahedronGeometry(.042),new THREE.MeshStandardMaterial({color:'#04202a',emissive:'#35e0ff',emissiveIntensity:1.3,roughness:.2,flatShading:true})),ring=new THREE.Mesh(new THREE.TorusGeometry(.15,.0016,6,72),shine('#35e0ff',1.4));cube.add(core);g.add(cube,ring);g.position.set(...RULES.at);
  g.userData.live=({open,spin},t)=>{g.visible=open>.01;g.scale.setScalar(max(.001,min(1,open*1.6)));cube.rotation.set(.42,spin*2*PI,0);for(const o of sides)o.position.copy(o.userData.n).multiplyScalar(S/2+.05*open*(.75+.25*sin(t*1.1)));core.rotation.y=t*.8;ring.rotation.set(PI/2+.18*sin(t*.7),.18*cos(t*.9),0);g.position.y=RULES.at[1]+.006*sin(t*1.6)};return g};
-// ─── Стойка зарядки ───
-/** Колонна с кареткой. Две штанги выезжают вперёд и держат робота за спину и за таз. */
-const mount=()=>{const Z=-.46,g=new THREE.Group(),glow=shine('#2fe0d6',1);g.add(mesh(join([box(.2,2.05,.1,.012,[0,1.025,Z-.08]),box(.5,.05,.36,.012,[0,.025,Z-.02])]),'hull'),mesh(join([-1,1].map(k=>box(.03,1.9,.05,.006,[k*.07,1.02,Z-.015]))),'rail'),mesh(join([-1,1].map(k=>box(.01,1.7,.01,.003,[k*.104,1.05,Z-.05]))),glow),mesh(join([box(.06,.018,.012,.003,[0,1.96,Z-.026]),box(.06,.018,.012,.003,[0,1.92,Z-.026])]),'lamp'));
- const ring=new THREE.Mesh(new THREE.TorusGeometry(.43,.008,8,80).rotateX(PI/2).translate(0,.01,0),glow);g.add(ring,mesh(turn([[0,0],[.47,0],[.47,.006],[.46,.01],[0,.01]],{seg:72}),'dark'));
- const car=new THREE.Group(),arms=new THREE.Group(),HIGH=1.38,LOW=1.07;car.add(mesh(join([HIGH,LOW].map(y=>box(.19,.15,.07,.012,[0,y,Z+.04]))),'metal'),mesh(box(.06,HIGH-LOW,.04,.006,[0,(HIGH+LOW)/2,Z+.03]),'gun'),mesh(join([HIGH,LOW].map(y=>box(.1,.012,.006,.002,[0,y+.045,Z+.077]))),'lamp'),mesh(join([hose([[.09,HIGH,Z+.05],[.2,HIGH+.03,Z+.05],[.25,(HIGH+LOW)/2,Z+.04],[.2,LOW-.02,Z+.05],[.09,LOW,Z+.05]],.019),hose([[-.09,LOW,Z+.05],[-.19,LOW-.01,Z+.05],[-.23,LOW-.18,Z+.03],[-.17,LOW-.34,Z],[-.07,LOW-.36,Z-.02]],.019)]),'rubber'));
- for(const [y,end] of [[HIGH,-.135],[LOW,-.085]])arms.add(mesh(rod(.026,[0,y,Z+.02],[0,y,end-.03]),'rail'),mesh(put(turn([[0,0],[.045,0],[.05,.008],[.05,.03],[.04,.036],[0,.036]],{seg:32}),[0,y,end-.036],[0,0,1]),'metal'),mesh(put(turn([[.05,.012],[.054,.012],[.054,.022],[.05,.022]],{seg:32}),[0,y,end-.036],[0,0,1]),glow));car.add(arms);g.add(car);
- g.userData.live=({grab,up},t)=>{car.position.y=LIFT*up;arms.position.z=-.16*(1-grab);arms.scale.z=1;glow.emissiveIntensity=.55+grab*(.9+.5*sin(t*1.7))};return g};
-const MAKE={niche,board,press,joints,plan,list,rules,mount};
-/** Предмет для движения: gear('press'). */
-export const gear=name=>MAKE[name]();
+const MAKE={niche,board,press,joints,plan,list,rules,pod};
+/** Предмет для движения: gear('press'). color нужен капсуле: она светится цветом роли. */
+export const gear=(name,color)=>MAKE[name](color);

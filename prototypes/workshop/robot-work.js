@@ -1,6 +1,6 @@
 // Работа робота: куб, новая задача, плата, пресс, паяльник, чертёж, список судьи, свод арбитра и зарядка.
 // Кроме позы движение говорит предмету перед роботом, что с ним сейчас происходит: это поле gear. Поле hold ставит куб.
-import {ANKLE,DESK,clamp,ease,key,mix,stance,still,tread,wave,hang} from './robot-pose.js';import {CYAN} from './robot-look.js';
+import {ANKLE,DESK,clamp,ease,flow,key,mix,stance,still,tread,wave,hang} from './robot-pose.js';import {CYAN} from './robot-look.js';
 const {sin,cos,PI,abs,max}=Math,D=PI/180,HALF=DESK.cube/2,MID=DESK.top+HALF,ROOF=DESK.top+DESK.cube,both=f=>({left:f(1),right:f(-1)});
 // ─── Руки с кубом ───
 /** Рука опущена, но описана через место кисти, чтобы из неё можно было плавно потянуться. */
@@ -19,11 +19,18 @@ export const PRESS={cube:[0,MID+.02,.82],hub:[-.24,1.46,.82],arm:.47,drop:.1};
 export const BOARD={w:.23,h:.2,z:DESK.reach};
 /** Чертёж в воздухе, список судьи и свод арбитра: где висит середина. */
 export const PLAN={at:[0,1.4,.6]},LIST={at:[.44,1.42,.45],rows:5,step:.066},RULES={at:[0,1.25,.4]};
-/** На сколько зарядка поднимает робота над полом. */
-export const LIFT=.15;
+/** Капсула зарядки: высота и радиус основания. */
+export const POD={floor:.2,r:.8};
+/** На сколько зарядка поднимает робота над основанием. */
+export const LIFT=.24;
 /** Стопы, которые висят в воздухе, носками вниз. */
 const loose=(y,s=0)=>({l:{at:[.17,ANKLE+y-.01,.02+s],turn:[24,9,0]},r:{at:[-.17,ANKLE+y+.02,-.07+s],turn:[32,-9,0]}});
-const asleep=u=>{const b=wave(u,2);return {hips:[0,1.045+LIFT+.003*b,0],turn:[2,0,0],chest:[5+.5*b,0,0],head:[20+1.2*b,-5,3],left:{swing:[2+b,15,10],bend:24,wrist:[0,10,0],curl:.5,thumb:.3},right:{swing:[4+b,15,-10],bend:28,wrist:[0,-10,0],curl:.5,thumb:.3},feet:loose(LIFT,.01*wave(u,1))}};
+/** Робот висит на штангах внутри капсулы. */
+const asleep=u=>{const b=wave(u,2),y=POD.floor+LIFT;return {hips:[0,1.045+y+.003*b,0],turn:[0,0,0],chest:[.5+.5*b,0,0],head:[22+1.2*b,-5,3],left:{swing:[2+b,15,10],bend:24,wrist:[0,10,0],curl:.5,thumb:.3},right:{swing:[4+b,15,-10],bend:28,wrist:[0,-10,0],curl:.5,thumb:.3},feet:loose(y,.01*wave(u,1))}};
+/** Шаги на ступеньку и с неё. hops: [начало, конец, откуда, куда]. Ближе EDGE стопа стоит на основании капсулы. Вверх она сначала поднимается, а потом едет вперёд, а вниз наоборот. */
+const EDGE=.75,stair=(u,hops)=>{const level=z=>z<EDGE?POD.floor:0;let z=hops[0][2],y=level(z),lift=0;for(const [a,b,from,to] of hops)if(u>=a){const t=clamp((u-a)/(b-a)),[l,h]=[level(from),level(to)],k=h>l?t*1.9:h<l?t*1.9-.9:t;z=from+(to-from)*ease(t);y=l+(h-l)*ease(k);lift=sin(PI*t)}return {z,y:y+.085*lift,lift}};
+/** Капсуле с открытыми створками нужно много места, поэтому роботы расходятся, а сама она отодвинута назад. */
+const ROOM={wide:1.72,back:.35};
 export const WORK={
  // Робот берёт куб за бока, поднимает к груди, ставит обратно и отступает на полшага.
  lift:{name:'Берёт и ставит куб',group:'go',long:8,cube:'hold',table:'desk',at:u=>{const C=[0,MID,DESK.reach],over=[0,MID+.07,DESK.reach-.03],cube=key(u,[.27,C],[.32,over],[.41,HELD],[.54,HELD],[.62,over],[.67,C]),reach=key(u,[.05,0],[.19,1],[.72,1],[.83,0]),open=key(u,[.18,.09],[.24,0],[.69,0],[.73,.09]),back=key(u,[.84,0],[.895,-.2],[.93,-.2],[.99,0]),body=key(u,[.05,TALL],[.19,STOOP],[.27,STOOP],[.41,PROUD],[.54,PROUD],[.66,STOOP],[.72,STOOP],[.83,TALL]);
@@ -49,7 +56,11 @@ export const WORK={
  // Между ладонями арбитра раскрывается куб из света: грани расходятся, и видно, из чего он состоит.
  rules:{name:'Сверяется со сводом',group:'judge',long:8,gear:'rules',face:-.35,at:u=>{const open=key(u,[.03,0],[.18,1],[.84,1],[.97,0]),[,y,z]=RULES.at,wide=.1+.15*open+.006*wave(u,3);
   return {hips:[0,1.03,0],turn:[1,0,0],chest:[3+2*open,0,0],head:[19+3*wave(u,2),key(u,[.2,0],[.34,-12],[.48,-12],[.6,12],[.74,12],[.86,0]),key(u,[.25,0],[.4,5],[.55,-5],[.8,0])],...both(k=>({to:[k*wide,y-.15,z-.13],pole:[k,-.9,-.5],fingers:[k*.12,.62,.8],palm:[-k,.18,.1],curl:.2,thumb:-.25})),feet:still(),gear:{open,spin:u}}}},
- // Робот спиной заходит к стойке, штанги берут его за корпус и приподнимают. Потом он просыпается и выходит.
- dock:{name:'Встаёт на зарядку и выходит',group:'rest',long:13,gear:'mount',at:u=>{const Z=.72,hips=key(u,[.02,Z],[.1,Z*.52],[.2,0],[.84,0],[.98,Z]),grab=key(u,[.22,0],[.28,1],[.77,1],[.81,0]),up=key(u,[.3,0],[.4,1],[.66,1],[.75,0]),sleep=key(u,[.31,0],[.43,1],[.58,1],[.66,0]),L=tread(u,[[.065,.125,Z,Z*.3],[.165,.205,Z*.3,0],[.83,.88,0,Z*.45],[.935,.985,Z*.45,Z]]),R=tread(u,[[.02,.07,Z,Z*.62],[.12,.17,Z*.62,0],[.88,.94,0,Z*.85],[.97,.998,Z*.85,Z]]),walk=max(0,sin(clamp((u-.02)/.18)*PI))+max(0,sin(clamp((u-.84)/.14)*PI)),f=stance(L,R),body={hips:[0,1.03+LIFT*up,hips],turn:[walk*2,0,0],chest:[walk*2,0,0],head:[3,key(u,[.02,0],[.06,-34],[.15,-34],[.21,0],[.999,0]),0],left:{...hang(1,u),wrist:[0,10,0]},right:{...hang(-1,u),wrist:[0,-10,0]},feet:f},air=asleep(u*2);for(const q of 'lr')f[q].at[1]+=LIFT*up;air.hips=[0,body.hips[1]+.012*sleep,0];for(const q of 'lr')air.feet[q].at[1]+=LIFT*(up-1);
+ // Робот спиной поднимается в капсулу, штанги берут его за корпус и приподнимают. Потом он просыпается и выходит.
+ dock:{name:'Встаёт на зарядку и выходит',group:'rest',long:14,gear:'pod',...ROOM,at:u=>{const Z=1.5,hips=flow(u,[[0,Z],[.03,Z],[.08,1.22],[.15,.78],[.22,.17],[.27,0],[.8,0],[.84,.22],[.905,.74],[.96,1.22],[.99,Z],[1,Z]]),grab=key(u,[.28,0],[.34,1],[.77,1],[.8,0]),up=key(u,[.36,0],[.45,1],[.67,1],[.75,0]),sleep=key(u,[.37,0],[.48,1],[.6,1],[.67,0]),climb=key(u,[.15,0],[.22,1],[.85,1],[.905,0]),walk=max(0,sin(clamp((u-.03)/.24)*PI))+max(0,sin(clamp((u-.8)/.19)*PI));
+  const L=stair(u,[[.09,.15,Z,.5],[.225,.27,.5,0],[.845,.905,0,1.02],[.965,.995,1.02,Z]]),R=stair(u,[[.03,.08,Z,1.02],[.16,.22,1.02,0],[.8,.84,0,.46],[.915,.96,.46,Z]]),foot=(k,s)=>({at:[k*.245,ANKLE+s.y,s.z-(k>0?.045:.09)],turn:[s.lift*12,k*16*(1-.5*clamp(walk)),0]}),y=1.03+POD.floor*climb-.035*clamp(walk*1.4)+LIFT*up;
+  const body={hips:[0,y,hips],turn:[walk*3,0,0],chest:[walk*4,0,0],head:[3+walk*3,key(u,[.02,0],[.06,-34],[.2,-34],[.26,0],[.999,0]),0],left:{...hang(1,u),wrist:[0,10,0]},right:{...hang(-1,u),wrist:[0,-10,0]},feet:{l:foot(1,L),r:foot(-1,R)}},air=asleep(u*2);for(const q of 'lr')body.feet[q].at[1]+=LIFT*up;air.hips=[0,y+.012*sleep,0];for(const q of 'lr')air.feet[q].at[1]+=LIFT*(up-1);
   return {...mix(body,air,sleep),charge:grab*up,gear:{grab,up}}}},
- charge:{name:'Висит и заряжается',group:'rest',long:9,gear:'mount',at:u=>({...asleep(u),charge:1,gear:{grab:1,up:1}})}};
+ charge:{name:'Висит и заряжается',group:'rest',long:9,gear:'pod',...ROOM,at:u=>({...asleep(u),charge:1,gear:{grab:1,up:1}})},
+ // Робот давно без работы, поэтому створки закрываются и загорается месяц. Потом капсула открывается снова.
+ nap:{name:'Спит в закрытой капсуле',group:'rest',long:14,gear:'pod',...ROOM,at:u=>({...asleep(u),charge:1,gear:{grab:1,up:1,door:key(u,[.08,0],[.26,1],[.8,1],[.97,0]),moon:key(u,[.26,0],[.31,1],[.76,1],[.8,0])}})}};
