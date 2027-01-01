@@ -5,8 +5,8 @@ const {PI,sin,cos,min,max,abs,hypot,asin,atan2}=Math,D=PI/180;
 export const SIDE=.142,HIGH=.58,FRONT=.225,REAR=-.255,NECK=[0,.722,.256],NOD=[0,.838,.334],GLASS=[0,.081,.15],BALL=.044,KNEE=.043,LEGS=[['f',FRONT],['b',REAR]];
 /** Куда собака подходит с проверкой: сколько от её середины до середины куба. */
 export const CHECK=1.06;
-/** Лента: высота, половина ширины и сколько от её середины до места, откуда собака прыгает. */
-export const BELT={top:DESK.top,half:.34,far:1.16};
+/** Сколько от середины ленты до места, откуда собака прыгает. */
+const FAR=1.16;
 /** Площадка зарядки: радиус, высота и докуда от неё отходит собака. */
 export const PAD={r:.58,top:.03,far:1.4};
 /** То, чего в большинстве движений нет. spot — место и поворот собаки на полу, floor — высота пола под ней, beam — луч из стекла, charge, good и bad — заряжается ли она, довольна ли и нашла ли ошибку. */
@@ -30,9 +30,9 @@ const lying=u=>({body:[0,.19,0],turn:[0,0,0],neck:[44+.6*wave(u),0,0],head:[16,0
 const raise=(pose,y)=>({...pose,body:[pose.body[0],pose.body[1]+y,pose.body[2]],feet:Object.fromEntries(Object.entries(pose.feet).map(([n,f])=>[n,[f[0],f[1]+y,f[2]]]))});
 // ─── Прыжок через ленту ───
 /** Времена прыжка по порядку: присела, оттолкнулась, пролетела, приземлилась, выпрямилась. rise — насколько тело взлетает после толчка. */
-const LEAP=(()=>{const down=.45,push=.14,fly=.78,land=.16,up=.42,off=down+push,on=off+fly;return {down,off,on,flat:on+land,done:on+land+up,rise:.74,low:.4,high:.66,pace:2*BELT.far/(fly+(push+land)/2),push,fly,land}})();
+const LEAP=(()=>{const down=.45,push=.14,fly=.78,land=.16,up=.42,off=down+push,on=off+fly;return {down,off,on,flat:on+land,done:on+land+up,rise:.74,low:.4,high:.66,pace:2*FAR/(fly+(push+land)/2),push,fly,land}})();
 /** Поза через t секунд после начала прыжка. Собака летит из точки z = −far в точку z = far. */
-const leap=t=>{const {down,off,on,flat,done,rise,low,high,pace,push,fly,land}=LEAP,lift=4*rise/fly,end=2*BELT.far,s=clamp((t-off)/fly);
+const leap=t=>{const {down,off,on,flat,done,rise,low,high,pace,push,fly,land}=LEAP,lift=4*rise/fly,end=2*FAR,s=clamp((t-off)/fly);
  const height=t=>t<down?mix(.528,low,ease(t/down)):t<off?flow(t,[[down,low],[off,high]],0,lift):t<on?high+4*rise*s*(1-s):t<flat?flow(t,[[on,high],[flat,low+.02]],-lift,0):mix(low+.02,.528,ease((t-flat)/(done-flat))),along=t<down?0:t<off?flow(t,[[down,0],[off,pace*push/2]],0,pace):t<on?pace*(push/2+t-off):t<flat?flow(t,[[on,end-pace*land/2],[flat,end]],pace,0):end;
  const pitch=flow(t,[[0,0],[down,3],[off,-34],[(off+on)/2,-6],[on,28],[flat,5],[done,0]]),body=[0,height(t),along],turn=[pitch,0,0],nose=flow(t,[[0,-2],[down,-14],[off,-16],[(off+on)/2,8],[on,10],[flat,2],[done,-2]]);
  const feet=four((p,q)=>{const front=p==='f',[x,y,z]=upright(p,q),go=front?off-.07:off,stop=on+(front?.045:.12),hip=V(0,0,front?FRONT:REAR).applyQuaternion(spin(turn)),h=clamp((t-go)/(stop-go)),tuck=front?flow(h,[[0,-.3],[.2,-.185],[.62,-.185],[1,-.44]]):flow(h,[[0,-.42],[.3,-.2],[.84,-.185],[1,-.36]]),out=front?flow(h,[[0,.1],[.2,.06],[.62,.06],[1,.16]]):flow(h,[[0,-.22],[.3,-.06],[.84,.09],[1,.07]]),air=[x,height(t)+hip.y+tuck,along+hip.z+out],a=[x,y,z],b=[x,y,z+end];
@@ -51,7 +51,7 @@ export const TRICKS={
  idle:{name:'Стоит',long:6.5,at:u=>{const look=key(u,[0,[-2,0,0]],[.14,[-2,0,0]],[.2,[-8,34,10]],[.4,[-8,34,10]],[.47,[4,-26,-13]],[.7,[4,-26,-13]],[.78,[-2,0,0]]);return {...STAND,body:[.006*wave(u),.528+.003*wave(u,3),0],turn:[0,look[1]*.05,0],neck:[4-look[0]*.2,look[1]*.35,0],head:look}}},
  trot:{name:'Бежит рысцой',long:TROT,moves:true,at:u=>({body:[0,.522+.012*cos((u*2-.3)*2*PI),0],turn:[1.2*wave(u,2),2*wave(u),1.5*wave(u)],neck:[6+2*wave(u,2,.1),0,0],head:[1.5*wave(u,2,.2),0,0],feet:trot(u)})},
  // Собака приседает, одним прыжком перелетает ленту, разворачивается и прыгает обратно.
- leap:{name:'Перепрыгивает ленту',long:2*AROUND.half,gear:'belt',face:-1,wide:1.5,front:[.5,.9],at:u=>{const t=u*2%1*AROUND.half,{from,to}=AROUND,far=BELT.far,path=t=>[0,far,180*ease((t-from)/(to-from))],pose=t<LEAP.done?{...leap(t),spot:[0,-far,0]}:walk(t,path),[x,z,a]=pose.spot;return u<.5?pose:{...pose,spot:[-x,-z,a+180]}}},
+ leap:{name:'Перепрыгивает ленту',long:2*AROUND.half,gear:'belt',face:-1,wide:1.5,front:[.5,.9],at:u=>{const t=u*2%1*AROUND.half,{from,to}=AROUND,far=FAR,path=t=>[0,far,180*ease((t-from)/(to-from))],pose=t<LEAP.done?{...leap(t),spot:[0,-far,0]}:walk(t,path),[x,z,a]=pose.spot;return u<.5?pose:{...pose,spot:[-x,-z,a+180]}}},
  haul:{name:'Везёт куб',long:TROT,moves:true,cube:'back',at:u=>({body:[0,.505+.007*cos((u*2-.3)*2*PI),0],turn:[.6*wave(u,2),1.2*wave(u),.8*wave(u)],neck:[20,0,0],head:[3+wave(u,2,.2),0,0],feet:trot(u,.055)})},
  // Сначала по кубу сверху вниз проходит лежачая полоса луча, потом слева направо стоячая. Собака ведёт луч головой и чуть-чуть всем телом.
  inspect:{name:'Проверяет куб',long:6.4,cube:'desk',face:-1,wide:1.35,alone:[.45,-.27],front:[.75,.35],at:u=>{const y=key(u,[0,MID+.17],[.1,MID+.17],[.42,MID-.17],[.5,MID],[.86,MID],[.97,MID+.17]),x=key(u,[.42,0],[.5,.17],[.82,-.17],[.92,0]),on=key(u,[.05,0],[.09,1],[.42,1],[.455,0],[.49,0],[.53,1],[.82,1],[.86,0]),s={...STAND,body:[x*.16,.522+(y-MID)*.08,.02],turn:[-5-(y-MID)*26,x*30,-x*14],neck:[-9-(y-MID)*40,x*40,0]},at=[x,y,FACE];return {...s,head:gaze(s,at),beam:{at,across:u<.47?[.17,0]:[0,.17],on,ring:0}}}},

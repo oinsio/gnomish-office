@@ -1,7 +1,7 @@
 // Рабочие места роботов. У всех одна манера: гнутая опора в белых панелях, столешница из тёмного стекла с живым рисунком и полоса света по краю.
 // Механизм у каждого свой: два манипулятора у стола для кода, проектор у стола для спецификаций, парящее кольцо сканера у стола для проверки, магнитная дорожка у стола для отгрузки.
 // Стол стоит в мерках робота: X влево от него, Y вверх, Z вперёд. Куб на любом столе стоит в одном и том же месте, поэтому движения робота подходят ко всем столам.
-import * as THREE from 'three';import {turn,slab,rounded} from './robot-parts.js';import {DESK} from './robot-pose.js';import {desk as pillar,box,draw,mesh,join} from './robot-props.js';import {skin,light,assemble,AMBER,TEAL,BLUE} from './robot-steel.js';import {silhouette,shell,inset,sheet} from './robot-form.js';import {manipulator} from './robot-helper.js';import {SETS} from './robot-tabletop.js';
+import * as THREE from 'three';import {turn,slab,rounded} from './robot-parts.js';import {DESK} from './robot-pose.js';import {desk as pillar,box,draw,mesh,join} from './robot-props.js';import {skin,light,assemble,halo,AMBER,TEAL,BLUE} from './robot-steel.js';import {pedestal,inset,sheet} from './robot-form.js';import {manipulator} from './robot-helper.js';import {SETS} from './robot-tabletop.js';
 const {PI,sin,cos,min,max,abs}=Math,BOTH=[1,-1],T=DESK.top,Z=DESK.reach,NEAR=.24,OK='#3dff7c';
 /** Как называются столы на кнопках. */
 export const DESKS={code:'Для кода',spec:'Для спецификаций',check:'Для проверки',ship:'Для отгрузки',pillar:'Тумба'};
@@ -11,14 +11,6 @@ const gather=list=>{const o={};for(const part of list)for(const [m,l] of Object.
 const wings=(H,far,{wing=.09,sweep=.2,flat=.46}={})=>[[-H,NEAR-wing],[-flat,NEAR,.3],[flat,NEAR,.3],[H,NEAR-wing],[H,far-sweep],[flat+.06,far,.3],[-flat-.06,far,.3],[-H,far-sweep]];
 /** Столешница: белая кромка, в ней тёмное стекло, под кромкой полоса света, ниже тёмный поддон. */
 const top=points=>({white:[sheet(points,.042,T,{r:.07,bevel:.01,hole:inset(points,.034)})],glass:[sheet(inset(points,.033),.012,T-.0006,{r:.05,bevel:.001})],led:[sheet(inset(points,.004),.01,T-.045,{r:.068,bevel:.002})],iron:[sheet(inset(points,.02),.03,T-.053,{r:.06,bevel:.006}),sheet(inset(points,.075),.03,T-.08,{r:.05,bevel:.01})]});
-/** Опора на пяте. open — половина просвета между белыми панелями в градусах, через него видно тёмное тело со светящейся жилой и рёбрами. */
-const pedestal=({base,waist,top,mid,n,open=32,ribs=9,seams=2})=>{const y1=T-.098,f=silhouette({base,waist,top,mid,n,y1}),turnBy=360/seams,o={iron:[shell(f,0,360,{out:-.022,thick:.01,rows:18,cols:64})],white:[],hull:[],blue:[],led:[],dark:[],edge:[]};
- for(let i=0;i<seams;i++){const a=90+i*turnBy,b=a+turnBy;o.white.push(shell(f,a+open,b-open,{v0:.2,v1:.985,rows:20,cols:20}));o.hull.push(shell(f,a+open-3,b-open+3,{v0:0,v1:.184,out:.003,rows:6,cols:20}));for(const [c,d] of [[a+open-3.4,a+open-.8],[b-open+.8,b-open+3.4]])o.blue.push(shell(f,c,d,{v0:.2,v1:.985,out:-.003,thick:.014,rows:20,cols:1}));o.led.push(shell(f,a-1.9,a+1.9,{v0:.06,v1:.95,out:-.012,thick:.012,rows:20,cols:1}));
-  for(let k=0;k<ribs;k++)for(const s of BOTH){const v=.24+k*.66/ribs,[c,d]=[a+s*6,a+s*(open-7)].sort((p,q)=>p-q);o.dark.push(shell(f,c,d,{v0:v,v1:v+.022,out:-.012,thick:.012,rows:1,cols:6}))}}
- const foot=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>[x*(base[0]+.03),z*(base[1]+.03)]),r=n<2.5?base[0]:.13;o.edge.push(sheet(foot,.026,.034,{r,bevel:.007}));o.led.push(sheet(inset(foot,.006),.008,.0085,{r,bevel:.001}));return o};
-/** Отсвет на полу под опорой. */
-const halo=(w,d,x,z,color)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,d).rotateX(-PI/2),new THREE.MeshBasicMaterial({color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.3,map:glow}));o.position.set(x,.004,z);o.renderOrder=1;return o};
-const glow=draw(128,128,(x,w)=>{x.fillStyle='#000';x.fillRect(0,0,w,w);const g=x.createRadialGradient(w/2,w/2,w*.12,w/2,w/2,w/2);g.addColorStop(0,'#ffffff');g.addColorStop(.4,'#4a4a4a');g.addColorStop(1,'#000000');x.fillStyle=g;x.fillRect(0,0,w,w)});
 /** Место куба: магнитная площадка. По ней ходят три дуги света. */
 const pad=()=>({steel:[turn([[.243,T],[.285,T],[.283,T+.0026],[.245,T+.0026]],{seg:96,round:.0006}).translate(0,0,Z)],dark:[turn([[.25,T+.002],[.276,T+.002],[.276,T+.0032],[.25,T+.0032]],{seg:96,round:.0003}).translate(0,0,Z)]});
 const arcs=led=>{const g=mesh(join([0,1,2].map(i=>new THREE.RingGeometry(.256,.27,40,1,i*PI*2/3,1.25).rotateX(-PI/2))),led);g.castShadow=false;g.position.set(0,T+.0042,Z);return g};

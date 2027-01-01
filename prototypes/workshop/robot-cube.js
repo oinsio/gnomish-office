@@ -4,7 +4,8 @@ import * as THREE from 'three';import {ConvexGeometry} from 'three/addons/geomet
 const LIGHTS=[['Голубой','#12dcff'],['Розовый','#ff3f9e'],['Зелёный','#35e85a'],['Синий','#3f74ff'],['Золотой','#ffb81f'],['Фиолетовый','#a04dff']];
 /** Названия цветов куба по цвету задачи. */
 export const CUBE_NAMES=Object.fromEntries(CUBE_COLORS.map((c,i)=>[c,LIGHTS[i][0]]));
-const LIGHT=Object.fromEntries(CUBE_COLORS.map((c,i)=>[c,LIGHTS[i][1]]));
+/** Цвет света куба. */
+export const CUBE_LIGHT=Object.fromEntries(CUBE_COLORS.map((c,i)=>[c,LIGHTS[i][1]]));
 /** Сторона куба, толщина рамы, длина стального уголка и насколько срезаны рёбра. */
 const A=DESK.cube,BAR=A*.115,ARM=A*.235,CUT=.007;/** Сила света. Если сделать больше, цвет выгорает в белый. */
 const SHINE=.95;
@@ -37,6 +38,6 @@ const boxed=face=>{const f=frame(),g=new THREE.Group();g.add(mesh(f.glass,face),
 /** Куб задачи. Начало отсчёта в середине. tint на время меняет цвет его света: так видно, что проверка пройдена. paint красит куб насовсем. */
 export const cube=(number='07',color=CUBE_COLORS[0])=>{const face=new THREE.MeshPhysicalMaterial({color:'#05090d',emissive:'#ffffff',emissiveIntensity:SHINE,roughness:.42,specularIntensity:.5}),g=boxed(face),tag=new THREE.MeshStandardMaterial({map:plateOf(number),roughness:.5,emissive:'#ffffff',emissiveMap:plateOf(number),emissiveIntensity:.35});
  for(const k of [0,1]){const p=mesh(new THREE.PlaneGeometry(BAR*3.4,BAR*.85),tag);p.position.set(0,-A/2+BAR/2,(k?-1:1)*(A/2+.0006));p.rotation.y=k*Math.PI;g.add(p)}
- let own=LIGHT[color];g.userData.paint=c=>{own=LIGHT[c];face.emissiveMap=facet(own)};g.userData.tint=(c,k)=>{face.emissiveMap=facet(k>.5?c:own);face.emissiveIntensity=SHINE*(.45+.55*Math.abs(2*k-1))};g.userData.paint(color);return g};
+ let own=CUBE_LIGHT[color];g.userData.paint=c=>{own=CUBE_LIGHT[c];face.emissiveMap=facet(own)};g.userData.tint=(c,k)=>{face.emissiveMap=facet(k>.5?c:own);face.emissiveIntensity=SHINE*(.45+.55*Math.abs(2*k-1))};g.userData.paint(color);return g};
 /** Погасший куб: задачи в нём ещё нет, поэтому он не светится и номера на нём нет. */
 export const blank=()=>boxed(new THREE.MeshPhysicalMaterial({map:dark(),roughness:.38,specularIntensity:.6}));
