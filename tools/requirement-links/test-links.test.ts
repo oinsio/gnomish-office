@@ -159,6 +159,20 @@ test("Требования из комментария нет: файл .js в �
   ]);
 });
 
+test("Требования из комментария нет: сборка моделей", () => {
+  const change = put(
+    "models/build/packing.ts",
+    comment("Requirement", "app/launch / Быстрый запуск"),
+  );
+  expect(problemsAfter(change)).toEqual([
+    {
+      file: "models/build/packing.ts",
+      line: 1,
+      message: "Требования «Быстрый запуск» нет в app/launch.",
+    },
+  ]);
+});
+
 const oldName = put("src/launch.ts", comment("Requirement", "app/launch / Запуск без браузера"));
 
 // Scenario: tooling/requirement-links / Требование переименовывают

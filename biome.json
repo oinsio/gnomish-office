@@ -108,7 +108,7 @@
       }
     },
     {
-      "includes": ["tools/**", "tests/**", "bin/**"],
+      "includes": ["tools/**", "tests/**", "bin/**", "models/**"],
       "linter": {
         "rules": {
           "style": {

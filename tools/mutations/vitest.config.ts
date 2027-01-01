@@ -8,6 +8,6 @@ export default defineConfig({
   test: {
     ...fastTests.test,
     include: [...fastTests.test.include, "tools/*/**/*.test.ts"],
-    exclude: ["src/**/*.server.test.ts"],
+    exclude: ["src/**/*.server.test.ts", "models/**/*.slow.test.ts"],
   },
 });

@@ -14,6 +14,7 @@ test("Читаются документы, код и тесты, а образц
   const root = createProject([
     "openspec/specs/app/launch/spec.md",
     "bin/launch.js",
+    "models/build/packing.ts",
     "src/ui/office.tsx",
     "tests/launch.test.ts",
     "tests/fixtures/broken.test.ts",
@@ -25,6 +26,7 @@ test("Читаются документы, код и тесты, а образц
   expect(unreadable).toEqual([]);
   expect([...files.keys()].sort()).toEqual([
     "bin/launch.js",
+    "models/build/packing.ts",
     "openspec/specs/app/launch/spec.md",
     "src/ui/office.tsx",
     "tests/launch.test.ts",

@@ -187,6 +187,20 @@ export default {
       to: { path: ["^src/scene/model-sets/", "\\.(glb|gltf)$"] },
     },
     {
+      name: "app-without-model-build",
+      comment: "Приложение не обращается к сборке моделей. Решение 0020.",
+      severity: "error",
+      from: { path: "^src/" },
+      to: { path: "^models/" },
+    },
+    {
+      name: "model-build-without-app",
+      comment: "Сборка моделей не обращается к коду приложения. Решение 0020.",
+      severity: "error",
+      from: { path: "^models/" },
+      to: { path: "^src/" },
+    },
+    {
       name: "only-listed-libraries",
       comment: "Библиотека записана в package.json и найдена.",
       severity: "error",

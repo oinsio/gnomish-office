@@ -40,7 +40,7 @@ export type Project = {
 
 const specsFolder = "openspec/specs/";
 /** Папки с кодом и тестами. */
-export const codeFolders = ["src", "tests", "tools", "bin"];
+export const codeFolders = ["src", "models", "tests", "tools", "bin"];
 const isCode = (path: string) => codeFolders.some((folder) => path.startsWith(`${folder}/`));
 /** Например: `openspec/changes/archive/2026/12/2026-12-24-launch-app/`. Год и месяц появляются позже. */
 const archivedChange = /^openspec\/changes\/archive\/(?:.+\/)?\d{4}-\d{2}-\d{2}-([^/]+)\//;
