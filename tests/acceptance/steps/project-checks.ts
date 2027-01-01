@@ -10,6 +10,7 @@ const otherChecks = [
   "npm run check:boundaries",
   "npm run check:browser",
   "npm run check:links",
+  "npm run check:models",
   "openspec validate --all --strict",
   "tsc ",
   "vitest run --project fast",

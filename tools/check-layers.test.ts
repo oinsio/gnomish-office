@@ -86,7 +86,8 @@ test("Упал сценарий, которого отбор не выбрал �
 function createProjectWithPlaywright() {
   const project = createProject();
   const { scripts } = JSON.parse(readFileSync("package.json", "utf8"));
-  const others = { build: "true", "check:boundaries": "true", "check:links": "true" };
+  const replaced = ["build", "check:boundaries", "check:links", "check:models"];
+  const others = Object.fromEntries(replaced.map((name) => [name, "true"]));
   const settings = { type: "module", scripts: { ...scripts, ...others } };
   project.files.put("package.json", JSON.stringify(settings));
   cpSync("tools", join(project.root, "tools"), { recursive: true });

@@ -1,8 +1,14 @@
+import { join } from "node:path";
 import { test as base, createBdd, defineParameterType } from "playwright-bdd";
+import type { ModelInventory } from "../../models/build/inventory/inventory.ts";
+import type { ModelData } from "../../models/build/inventory/model-document.ts";
+import type { OpenedModel } from "../fixtures/opened-model.ts";
 import "./task-document-values.ts";
 import { type CheckedProject, createCheckedProject } from "../fixtures/checked-project.ts";
 import { drawRarely } from "../fixtures/rare-frames.ts";
+import { createTrialModels, type TrialModels } from "../fixtures/trial-models.ts";
 import { type Application, createApplication } from "./application.ts";
+import { type BuiltBefore, createBuiltBefore } from "./built-before.ts";
 import { createDevice, type Device } from "./device.ts";
 import { createFactoryFacts, type FactoryFacts } from "./factory-facts.ts";
 import { createFactoryFiles, type FactoryFiles } from "./factory-files.ts";
@@ -77,6 +83,20 @@ type World = {
   /** Где на экране стоят кубы и лежат подписи открытого цеха. */
   hallPoints: HallPoints;
   localeChecks: LocaleChecks;
+  /** Проверки перед коммитом той копии проекта, о которой говорит сценарий. */
+  commitChecks: { run: () => LastCheck };
+  /** Пробная папка моделей. Лежит в проекте, который проверяет агент. */
+  trialModels: TrialModels;
+  builtBefore: BuiltBefore;
+  /** Модель до сжатия и после, её размеры и то, что увидела в ней библиотека цеха. */
+  packing: {
+    before?: ModelData;
+    after?: ModelData;
+    sizes?: { packed: number; raw: number };
+    opened?: OpenedModel;
+  };
+  /** Опись, которую агент прочитал по просьбе сценария. */
+  readInventory: { models?: ModelInventory };
   /** Фабрики, которые сценарий уже назвал найденными. */
   namedFactories: Set<string>;
   /** Окрас в очереди котят, на который человек сейчас смотрит. */
@@ -86,9 +106,11 @@ type World = {
   /** Проект, в котором агент запускает проверку перед коммитом и полную проверку. */
   checkedProject: CheckedProject;
   /** Чем кончилась последняя проверка, какой бы она ни была. */
-  lastCheck: { exitCode: number | null; output: string };
+  lastCheck: LastCheck;
   githubChecks: GithubChecks;
 };
+
+type LastCheck = { exitCode: number | null; output: string };
 
 type GithubChecks = {
   text: string;
@@ -105,6 +127,10 @@ export type WorkAtStage = { taskId: string; stage: string };
 
 /** Проверка, её задача и этап. Проверка названа так, как её знает фабрика, или номером. */
 export type CheckedWork = WorkAtStage & { check: string };
+
+export type ModelLicense = { license: string; origin: { name: string; license: string } };
+
+export type ModelContents = { parts: string[]; motion: string; material: string };
 
 export type NamedStage = { stage: string; project: string };
 
@@ -171,6 +197,14 @@ export const test = base.extend<World>({
   hallPoints: async ({ page, application, pipelineFacts }, use) =>
     use(createHallPoints(page, application, pipelineFacts)),
   localeChecks: async ({ application }, use) => use(createLocaleChecks(application.changes)),
+  commitChecks: async ({ localeChecks }, use) => use({ run: localeChecks.run }),
+  trialModels: async ({ checkedProject }, use) =>
+    use(createTrialModels(join(checkedProject.root, "models"))),
+  builtBefore: async ({ trialModels }, use) => use(createBuiltBefore(trialModels)),
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
+  packing: async ({}, use) => use({}),
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
+  readInventory: async ({}, use) => use({}),
   // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
   namedFactories: async ({}, use) => use(new Set()),
   // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
@@ -215,6 +249,9 @@ defineParameterType({
 
 /** Текст, который видит человек. */
 defineParameterType({ name: "text", regexp: /«([^»]*)»/, transformer: (text: string) => text });
+
+/** Сообщение программы. Внутри него могут стоять свои «ёлочки». */
+defineParameterType({ name: "message", regexp: /«(.*)»/, transformer: (text: string) => text });
 
 /** Тексты, которые человек видит по порядку: «Утро», «День» и «Вечер». */
 defineParameterType({
@@ -287,6 +324,27 @@ defineParameterType({
   name: "passport",
   regexp: /`([^`]*)` набора `([^`]*)`/,
   transformer: (role: string, set: string) => ({ role, set }),
+});
+
+/** Лицензии модели: `own`, источник движений «Woodland Kit» и его лицензию `CC0-1.0`. */
+defineParameterType({
+  name: "modelLicense",
+  regexp: /`([^`]*)`, источник движений «([^»]*)» и его лицензию `([^`]*)`/,
+  transformer: (license: string, name: string, originLicense: string) => ({
+    license,
+    origin: { name, license: originLicense },
+  }),
+});
+
+/** Что называет описание модели: части `Stone` и `Chip`, движение `Roll` и картинку `Stone:color`. */
+defineParameterType({
+  name: "modelContents",
+  regexp: /части ((?:`[^`]*`(?:, | и )?)+), движение `([^`]*)` и картинку `([^`:]*):color`/,
+  transformer: (parts: string, motion: string, material: string) => ({
+    parts: valuesIn(parts),
+    motion,
+    material,
+  }),
 });
 
 /** Этап в файлах проекта: `implement` проекта `bakery`. */

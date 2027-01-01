@@ -38,6 +38,8 @@ function createSource() {
   const tips = new Map<string, string | DocumentsTrouble>();
   const laws = new Map<string, { law: TaskLaw; isSettled: boolean }>();
   const calls: string[] = [];
+  /** Сколько секунд Git отвечает о датах этих коммитов. Об остальных он отвечает сразу. */
+  const orderDelays = new Map<string, number>();
 
   async function findTip({ taskId }: { taskId: string }): Promise<TaskTip | DocumentsTrouble> {
     const commit = tips.get(taskId) ?? { reason: "branchMissing" };
@@ -50,6 +52,8 @@ function createSource() {
   };
   const orderCommits: TaskLawSource["orderCommits"] = async (_clone, commits) => {
     calls.push(`order ${commits.map((commit) => commit[0]).join("")}`);
+    const delay = orderDelays.get(commits.join());
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay * 1000));
     return commits.toSorted().map((commit) => ({ commit, committedAt: "2026-01-14T10:00:00Z" }));
   };
   /** Ветка задачи стоит на этом коммите, и закон по нему такой. */
@@ -57,10 +61,13 @@ function createSource() {
     tips.set(taskId, tip);
     laws.set(taskId, { law, isSettled });
   }
+  const delayOrder = (commits: string[], seconds: number) =>
+    orderDelays.set(commits.join(), seconds);
   return {
     tips,
     calls,
     settle,
+    delayOrder,
     findTip,
     read,
     orderCommits,
@@ -238,6 +245,23 @@ test("Коммиты идут в том порядке, в каком их ра�
   expect(last()?.[0]?.commits.map(({ commit }) => commit)).toEqual([lawA, lawB]);
   followFactories([working(bakery, ["170"])]);
   expect(last()?.[0]?.commits.map(({ commit }) => commit)).toEqual([lawB]);
+});
+
+// Scenario: ui/stage-window / Три разных закона
+test("Ответ о датах для одной задачи пришёл позже ответа для двух: порядок и даты верны", async () => {
+  const { source, followFactories, followOpen, last } = createWatch();
+  source.settle("170", "t1", known(lawB));
+  source.settle("171", "t2", known(lawA));
+  source.delayOrder([lawB], 1);
+  followFactories([working(bakery, ["170"])]);
+  followOpen([fromStation(bakery)]);
+  await pass(0);
+  followFactories([working(bakery, ["170", "171"])]);
+  await pass(1);
+  expect(last()?.[0]?.commits).toEqual([
+    { commit: lawA, committedAt: "2026-01-14T10:00:00Z" },
+    { commit: lawB, committedAt: "2026-01-14T10:00:00Z" },
+  ]);
 });
 
 // Scenario: ui/stage-window / Окно открыто на законе ждущей задачи

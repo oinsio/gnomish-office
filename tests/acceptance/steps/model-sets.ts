@@ -215,38 +215,38 @@ const outputLines = (output: string, words: string[]) =>
 
 Then(
   "проверки называют набор {value} и роль {value}",
-  ({ localeChecks }, set: string, role: string) => {
-    expect(outputLines(localeChecks.lastRun().output, [set, role])).not.toEqual([]);
+  ({ lastCheck }, set: string, role: string) => {
+    expect(outputLines(lastCheck.output, [set, role])).not.toEqual([]);
   },
 );
 
 Then(
   "проверки называют набор {value} и окрас {value}",
-  ({ localeChecks }, set: string, coat: string) => {
-    expect(outputLines(localeChecks.lastRun().output, [set, coat])).not.toEqual([]);
+  ({ lastCheck }, set: string, coat: string) => {
+    expect(outputLines(lastCheck.output, [set, coat])).not.toEqual([]);
   },
 );
 
 Then(
   "проверки называют набор {value} и состояние {value}",
-  ({ localeChecks }, set: string, state: string) => {
-    expect(outputLines(localeChecks.lastRun().output, [set, state])).not.toEqual([]);
+  ({ lastCheck }, set: string, state: string) => {
+    expect(outputLines(lastCheck.output, [set, state])).not.toEqual([]);
   },
 );
 
 Then(
   "проверки называют набор {value}, язык {value} и состояние {value}",
-  ({ localeChecks }, set: string, language: string, state: string) => {
+  ({ lastCheck }, set: string, language: string, state: string) => {
     const words = [set, `${language}.json`, state];
-    expect(outputLines(localeChecks.lastRun().output, words)).not.toEqual([]);
+    expect(outputLines(lastCheck.output, words)).not.toEqual([]);
   },
 );
 
 for (const named of ["действие", "движение", "часть"]) {
   Then(
     `проверки называют набор {value}, роль {value} и ${named} {value}`,
-    ({ localeChecks }, set: string, role: string, name: string) => {
-      expect(outputLines(localeChecks.lastRun().output, [set, role, name])).not.toEqual([]);
+    ({ lastCheck }, set: string, role: string, name: string) => {
+      expect(outputLines(lastCheck.output, [set, role, name])).not.toEqual([]);
     },
   );
 }

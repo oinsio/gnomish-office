@@ -122,31 +122,18 @@ When("человек выбирает этот диалект", async ({ site })
   await site.chooseLanguage(dialectName);
 });
 
-When("агент запускает проверки перед коммитом", ({ localeChecks }) => {
-  localeChecks.run();
-});
-
-Then("проверки не проходят", ({ localeChecks }) => {
-  expect(localeChecks.lastRun().exitCode).toBe(1);
-});
-
-Then("проверки проходят", ({ localeChecks }) => {
-  const { exitCode, output } = localeChecks.lastRun();
-  expect(exitCode, output).toBe(0);
-});
-
 Then(
   "проверки называют файл {value} и текст {value}",
-  ({ localeChecks }, file: string, name: string) => {
-    const lines = localeChecks.lastRun().output.split("\n");
+  ({ lastCheck }, file: string, name: string) => {
+    const lines = lastCheck.output.split("\n");
     expect(lines.filter((line) => line.includes(file) && line.includes(name))).not.toEqual([]);
   },
 );
 
 Then(
   "проверки называют файл {value} и поле {value}",
-  ({ localeChecks }, file: string, field: string) => {
-    expect(localeChecks.lastRun().output).toContain(file);
-    expect(localeChecks.lastRun().output).toContain(field);
+  ({ lastCheck }, file: string, field: string) => {
+    expect(lastCheck.output).toContain(file);
+    expect(lastCheck.output).toContain(field);
   },
 );

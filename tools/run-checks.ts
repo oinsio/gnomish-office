@@ -61,6 +61,7 @@ export const commitChecks: Check[][] = [
     { name: "Неиспользуемый код", command: "knip --no-progress --treat-config-hints-as-errors" },
     { name: "Документы OpenSpec", command: "openspec validate --all --strict" },
     { name: "Связи требований", command: "npm run check:links" },
+    { name: "Опись моделей", command: "npm run check:models" },
   ],
   [
     { name: "Тщательные тесты", command: "vitest run --project thorough" },

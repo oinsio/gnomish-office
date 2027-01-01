@@ -30,6 +30,7 @@ const allowedCode: Record<string, string> = {
   "src/tracker/task-link.ts": `import { readAddress } from "./github/task-link.ts"; export const link = readAddress;`,
   "src/tracker/github/task-link.ts": "export const readAddress = 1;",
   "src/workshop/task-journey.ts": `import { clock } from "../shared/clock.ts"; export const journey = clock;`,
+  "models/build/build.ts": `import { readFileSync } from "node:fs"; export const build = readFileSync;`,
 };
 
 /** Проверяет границы в отдельной копии кода, где файлы `changed` заменены или добавлены. */
@@ -43,7 +44,7 @@ function checkBoundaries(changed: Record<string, string> = {}): string {
   writeFiles(folder, Object.entries({ ...allowedCode, ...changed }));
   const { stdout, stderr } = spawnSync(
     "node_modules/.bin/depcruise",
-    ["src", "--config", ".dependency-cruiser.js"],
+    ["src", "models", "--config", ".dependency-cruiser.js"],
     { cwd: folder, encoding: "utf8" },
   );
   return stdout + stderr;
@@ -261,6 +262,20 @@ test.each([
     "model-files-only-in-catalog",
     {
       "src/scene/drawing/draw.ts": `import bench from "../model-sets/gnomes/bench.glb"; export const draw = bench;`,
+    },
+  ],
+  [
+    "приложение обращается к сборке моделей",
+    "app-without-model-build",
+    {
+      "src/scene/catalog/model-catalog.ts": `import { build } from "../../../models/build/build.ts"; export const catalog = build;`,
+    },
+  ],
+  [
+    "сборка моделей обращается к приложению",
+    "model-build-without-app",
+    {
+      "models/build/build.ts": `import { plan } from "../../src/scene/plan/floor-plan.ts"; export const build = plan;`,
     },
   ],
   [
