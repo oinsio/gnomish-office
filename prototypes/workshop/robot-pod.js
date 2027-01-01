@@ -1,10 +1,10 @@
 // Капсула зарядки робота: высокое яйцо из тёмной стали на круглом основании, с двумя створками, лампой наверху и креплением, на котором висит робот.
 // Робот стоит в середине лицом вдоль Z. userData.live двигает капсулу: grab — взяли ли его штанги, up — приподнят ли он, door — закрыты ли створки, moon — горит ли месяц.
-import * as THREE from 'three';import {V,loft,plate,turn,put,slab,rounded,pill,seam} from './robot-parts.js';import {bolt} from './robot-body.js';import {mesh,box,join,draw} from './robot-props.js';import {POD,LIFT} from './robot-work.js';
-const {sin,cos,PI,max,min}=Math,D=PI/180,BOTH=[1,-1];
+import * as THREE from 'three';import {V,loft,plate,turn,put,slab,rounded,pill,seam} from './robot-parts.js';import {bolt} from './robot-body.js';import {mesh,box,join,draw} from './robot-props.js';import {POD,LIFT} from './robot-work.js';import {skin,light,AMBER,TEAL} from './robot-steel.js';
+const {sin,cos,PI,max}=Math,D=PI/180,BOTH=[1,-1];
 /** Свет капсулы по роли. У работника он бирюзовый, как на картинке, а у судьи и арбитра цвета роли. */
-export const POD_LIGHT={worker:'#00d9c6',judge:'#3dff7c',arbiter:'#9a5cff'};
-export const AMBER='#ff9a24';const MOON='#ffa52a';
+export const POD_LIGHT={worker:TEAL,judge:'#3dff7c',arbiter:'#9a5cff'};
+const MOON='#ffa52a';
 // ─── Форма ───
 /** Яйцо: [высота, радиус]. Низ стоит на основании, верх накрыт крышкой. */
 const EGG=[[POD.floor-.01,.6],[.4,.685],[.78,.785],[1.16,.84],[1.52,.855],[1.9,.82],[2.26,.725],[2.54,.605],[2.74,.48]],TOP=EGG.at(-1)[0],shell=thin=>loft(EGG.map(([y,r])=>[y,r-thin,r-thin,r-thin,0,2]));
@@ -17,8 +17,7 @@ const wall=(S,o,a,b,y0,y1,r=.02)=>plate(S.wrap(0,FAR),rounded([[at(a),y0],[at(b)
 const line=(S,path,r,lift=0,k=70)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path.map(([a,y])=>{const q=S.wrap(0,FAR)([at(a),y]);return q.p.addScaledVector(q.n,lift)}),false,'centripetal'),k,r,8);
 const meridian=(a,y0,y1,n=14)=>Array.from({length:n+1},(_,i)=>[a,y0+(y1-y0)*i/n]);
 // ─── Материалы ───
-const P=o=>new THREE.MeshPhysicalMaterial(o);/** Сталь капсулы: обшивка, светлые детали, кромки, тёмные прорези и резина. */
-export const skin={hull:P({color:'#70727a',metalness:.42,roughness:.47,clearcoat:.15,clearcoatRoughness:.4}),steel:P({color:'#85858a',metalness:.72,roughness:.38}),edge:P({color:'#5d5e64',metalness:.68,roughness:.38}),dark:P({color:'#15171b',metalness:.2,roughness:.7}),rubber:P({color:'#26282c',roughness:.7}),pole:P({color:'#96979b',metalness:.45,roughness:.42}),shaft:P({color:'#6c6d73',metalness:.45,roughness:.45})};export const light=(c,k)=>new THREE.MeshStandardMaterial({color:'#000000',emissive:c,emissiveIntensity:k,roughness:.4});
+const P=o=>new THREE.MeshPhysicalMaterial(o);
 /** Изнанка капсулы светится отражённым светом: у краёв и внизу цветом ободка, а сверху тёплым светом лампы. lines — швы панелей в долях листа. */
 const NICHE_LINES=[[[.12,.97],[.2,.9],[.2,.62],[.27,.52],[.27,.3],[.2,.2],[.2,.03]],[[.88,.97],[.8,.9],[.8,.62],[.73,.52],[.73,.3],[.8,.2],[.8,.03]],[[.36,.98],[.36,.02]],[[.64,.98],[.64,.02]]],DOOR_LINES=[[[.2,.06],[.2,.34],[.36,.44],[.36,.62],[.2,.72],[.2,.94]],[[.86,.06],[.86,.94]]];
 const lining=(color,lines,lamp)=>{const map=draw(512,512,(x,w,h)=>{const fade=(x0,y0,x1,y1,c,a)=>{const g=x.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,c+a);g.addColorStop(1,c+'00');x.fillStyle=g;x.fillRect(0,0,w,h)};x.fillStyle='#070d0f';x.fillRect(0,0,w,h);fade(0,0,w*.3,0,color,'70');fade(w,0,w*.7,0,color,'70');fade(0,h,0,h*.5,color,'88');

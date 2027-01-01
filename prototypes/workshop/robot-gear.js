@@ -1,6 +1,6 @@
 // То, с чем робот работает: выдача кубов, плата, пресс, паяльник, чертёж, список судьи и свод арбитра. Капсула зарядки лежит в robot-pod.js.
 // Предмет стоит в мерках робота: X влево от него, Y вверх, Z вперёд. userData.live двигает предмет вслед за позой: p это поле gear движения, t это время.
-import * as THREE from 'three';import {turn,put,slab} from './robot-parts.js';import {bolt} from './robot-body.js';import {DESK} from './robot-pose.js';import {NICHE,PRESS,BOARD,PLAN,LIST,RULES} from './robot-work.js';import {pod} from './robot-pod.js';import {m,mesh as part,box,join,draw} from './robot-props.js';import {materials} from './robot-look.js';
+import * as THREE from 'three';import {turn,put,slab} from './robot-parts.js';import {bolt} from './robot-body.js';import {DESK} from './robot-pose.js';import {NICHE,PRESS,BOARD,PLAN,LIST,RULES} from './robot-work.js';import {pod} from './robot-pod.js';import {mesh as part,box,join,draw} from './robot-props.js';import {materials} from './robot-look.js';
 const {sin,cos,PI,max,min}=Math,ROOF=DESK.top+DESK.cube,V=(...a)=>new THREE.Vector3(...a);
 /** Светлая сталь вместо латуни, которая обрамляет куб. */
 const steel=materials('white','#2b4c9f').rail,mesh=(g,k)=>part(g,k==='rail'?steel:k);
@@ -31,8 +31,8 @@ const board=()=>{const {w,h,z}=BOARD,face=new THREE.MeshStandardMaterial({map:ci
  const g=group(card,slot);g.userData.live=({at,size,flash})=>{card.position.set(...at);card.scale.setScalar(max(.001,size));card.visible=size>.01&&at[1]>ROOF-h/2;light.emissiveIntensity=.7+5*flash};return g};
 // ─── Пресс ───
 const press=()=>{const [,cy,cz]=PRESS.cube,[hx,hy,hz]=PRESS.hub,floor=DESK.top,g=new THREE.Group(),arch=[[cz+.24,floor+.02],[cz+.44,floor+.02],[cz+.46,1.5],[cz+.4,1.68],[cz+.26,1.77],[cz-.1,1.77],[cz-.14,1.73],[cz-.14,1.47],[cz-.1,1.43],[cz+.16,1.43],[cz+.24,1.35]];
- // Тумба, плита и упоры вокруг куба.
- g.add(mesh(join([box(.66,floor-.1,.92,.012,[0,floor/2-.02,cz+.03]),box(.7,.05,.96,.01,[0,.025,cz+.03])]),'hull'),mesh(box(.74,.05,1.02,.014,[0,floor-.025,cz+.03]),'metal'),mesh(join([-1,1].flatMap(k=>[box(.012,.014,.86,.004,[k*.372,floor-.025,cz+.03]),box(.01,.022,.3,.004,[k*.332,.6,cz+.06]),box(.01,.022,.3,.004,[k*.332,.36,cz+.06])]).concat(box(.6,.014,.012,.004,[0,floor-.025,cz-.482]))),'lamp'),mesh(join([-1,1].flatMap(k=>[.56,.32].map(h=>box(.012,.2,.66,.006,[k*.33,h,cz+.06])))),'dark'),mesh(box(.5,.02,.72,.006,[0,floor+.01,cz+.1]),'rail'),
+ // Плита и упоры вокруг куба. Пресс стоит на столе для кода.
+ g.add(mesh(box(.5,.02,.72,.006,[0,floor+.01,cz+.1]),'rail'),
   mesh(join([-1,1].flatMap(a=>[-1,1].map(b=>turn([[0,0],[.022,0],[.022,.055],[.017,.06],[0,.06]],{seg:20}).translate(a*.235,floor+.02,cz+b*.15)))),'metal'));
  // Станина: синие щёки по бокам и стальная кромка между ними.
  g.add(mesh(slab(arch,.16,{bevel:.006}),'rail'),mesh(join([-1,1].map(k=>slab(arch.map(([z,y])=>[z+(z>cz+.2?-.016:.016)*(y<1.4&&z<cz+.3?-1:1),y+(y>1.6?-.016:y<.9?0:y>1.42&&z<cz+.2?.016:0)]),.022,{bevel:.006}).translate(k*.084,0,0))),'paint'));

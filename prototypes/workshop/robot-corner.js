@@ -1,6 +1,6 @@
 // Угол зарядки: три капсулы у ребристой стены, трубы над ними, месяц, янтарная дорожка на полу, площадка робособаки и стеллаж с аккумуляторами.
 // Закрытая капсула с месяцем: робот спит. Открытая с роботом: робот свободен. Пустая: робот сейчас работает.
-import * as THREE from 'three';import {V,turn,put,slab,rounded,pill} from './robot-parts.js';import {bolt} from './robot-body.js';import {mesh,box,join,draw} from './robot-props.js';import {pod,skin,light,crescent,AMBER,POD_LIGHT} from './robot-pod.js';import {dogGear} from './robodog-gear.js';import {Robot} from './robot-live.js';import {Robodog} from './robodog.js';import {POD} from './robot-work.js';
+import * as THREE from 'three';import {V,turn,put,slab,rounded} from './robot-parts.js';import {bolt} from './robot-body.js';import {mesh,box,join,draw} from './robot-props.js';import {pod,crescent} from './robot-pod.js';import {skin,light,AMBER,TEAL} from './robot-steel.js';import {dogGear} from './robodog-gear.js';import {Robot} from './robot-live.js';import {Robodog} from './robodog.js';
 const {PI,sin,cos,atan2}=Math,BOTH=[1,-1],P=o=>new THREE.MeshPhysicalMaterial(o);
 // ─── Аккумулятор ───
 /** Длина и радиус аккумулятора. Он лежит вдоль X, начало отсчёта в середине. */
@@ -12,12 +12,12 @@ const cellForms=()=>{const {long,r}=CELL,h=long/2,lie=g=>g.rotateZ(-PI/2),cap=k=
  for(let i=-2;i<=2;i++)for(let j=0;j<4;j++)o.coil.push(new THREE.TorusGeometry(.066+.012*sin((j+.5)/4*PI),.0105,10,40).rotateY(PI/2).translate(i*.118+(j-1.5)*.021,0,0));
  // Три тонкие стяжки держат стекло.
  o.steel.push(...[.5,2.6,4.7].map(a=>box(long-.36,.008,.008,.002,[0,(r-.012)*cos(a),(r-.012)*sin(a)])));return Object.fromEntries(Object.entries(o).map(([m,l])=>[m,join(l)]))};
-let cells;const SEE=P({color:'#bff6ff',transparent:true,opacity:.14,roughness:.08,metalness:0,depthWrite:false,side:THREE.DoubleSide}),BLUE=P({color:'#274a9c',metalness:.35,roughness:.4});
+let cells;const SEE=P({color:'#bff6ff',transparent:true,opacity:.14,roughness:.08,metalness:0,depthWrite:false,side:THREE.DoubleSide});
 /** Аккумулятор: прозрачный цилиндр со стальными торцами и светящимися катушками. */
-export const battery=(led,amber)=>{const g=new THREE.Group(),kit={...skin,blue:BLUE,led,coil:led,amber};cells??=cellForms();for(const [m,q] of Object.entries(cells))g.add(mesh(q,kit[m]));const glass=new THREE.Mesh(turn([[CELL.r-.012,-CELL.long/2+.18],[CELL.r-.006,-CELL.long/2+.18],[CELL.r-.006,CELL.long/2-.18],[CELL.r-.012,CELL.long/2-.18]],{seg:56,round:.001}).rotateZ(-PI/2),SEE);g.add(glass);return g};
+export const battery=(led,amber)=>{const g=new THREE.Group(),kit={...skin,led,coil:led,amber};cells??=cellForms();for(const [m,q] of Object.entries(cells))g.add(mesh(q,kit[m]));const glass=new THREE.Mesh(turn([[CELL.r-.012,-CELL.long/2+.18],[CELL.r-.006,-CELL.long/2+.18],[CELL.r-.006,CELL.long/2-.18],[CELL.r-.012,CELL.long/2-.18]],{seg:56,round:.001}).rotateZ(-PI/2),SEE);g.add(glass);return g};
 /** Стеллаж: тёмная рама со срезанным углом и три ниши. В двух лежат аккумуляторы, третья пуста, и у неё светится край. */
 const RACK={w:1.72,h:2.2,d:.52,niche:[1.66,1.1,.54],nw:1.36,nh:.45};
-export const rack=()=>{const g=new THREE.Group(),{w,h,d,niche,nw,nh}=RACK,led=light(POD_LIGHT.worker,1),amber=light(AMBER,1.3),hole=(y,x=nw/2,k=nh/2,c=.09)=>[[-x+c,y-k],[x-c,y-k],[x,y-k+c],[x,y+k-c],[x-c,y+k],[-x+c,y+k],[-x,y+k-c],[-x,y-k+c]],face=(o,t,z,holes,e=.008)=>slab(o,t,{bevel:e,holes}).rotateY(-PI/2).translate(0,0,z);
+export const rack=()=>{const g=new THREE.Group(),{w,h,d,niche,nw,nh}=RACK,led=light(TEAL,1),amber=light(AMBER,1.3),hole=(y,x=nw/2,k=nh/2,c=.09)=>[[-x+c,y-k],[x-c,y-k],[x,y-k+c],[x,y+k-c],[x-c,y+k],[-x+c,y+k],[-x,y+k-c],[-x,y-k+c]],face=(o,t,z,holes,e=.008)=>slab(o,t,{bevel:e,holes}).rotateY(-PI/2).translate(0,0,z);
  const outline=rounded([[-w/2,.0],[w/2,0],[w/2,h],[-w/2+.2,h],[-w/2,h-.2]],.02),inner=rounded([[-w/2+.1,.3],[w/2-.1,.3],[w/2-.1,h-.1],[-w/2+.24,h-.1],[-w/2+.1,h-.24]],.02);
  // Рисунок плоской детали лежит в осях [z, y], поэтому после поворота он смотрит вперёд.
  const parts={hull:[face(outline,.07,-.035,[inner])],edge:[face(inner,.05,-.045,niche.map(y=>hole(y))),...niche.map(y=>face(hole(y,nw/2+.022,nh/2+.022,.1),.03,-.012,[hole(y)],.006)),box(w-.24,.17,.03,.008,[0,.16,.0])],dark:[box(w-.06,h-.24,.03,.004,[.01,h/2-.06,-d+.02]),...BOTH.map(k=>box(.03,h-(k<0?.22:.04),d-.06,.004,[k*(w/2-.03),(h-(k<0?.22:.04))/2,-d/2-.03])),box(w-.3,.03,d-.06,.004,[.08,h-.03,-d/2-.03]),...[...niche.map(y=>y-nh/2-.016),h-.27].map(y=>box(nw+.1,.03,d-.08,.004,[0,y,-d/2-.02])),...[0,1,2,3].map(i=>box(.26,.014,.012,.003,[.5,.115+i*.028,.018]))],
@@ -49,11 +49,10 @@ const path=()=>{const c=new THREE.CatmullRomCurve3([[-4.2,.5],[-3.4,1.05],[-1.6,
 const mist=color=>{const g=new THREE.Group(),map=draw(128,128,(x,w)=>{for(const [a,b,r,k] of [[.38,.58,.34,'50'],[.62,.52,.36,'48'],[.5,.42,.28,'38']]){const q=x.createRadialGradient(a*w,b*w,0,a*w,b*w,r*w);q.addColorStop(0,'#ffffff'+k);q.addColorStop(1,'#ffffff00');x.fillStyle=q;x.fillRect(0,0,w,w)}}),m=new THREE.SpriteMaterial({map,color,transparent:true,opacity:.2,depthWrite:false,blending:THREE.AdditiveBlending});for(let i=0;i<4;i++){const s=new THREE.Sprite(m);s.userData.at=[(i%2?1:-1)*(1.02+.12*i),.3,i<2?-.3:.25];s.renderOrder=2;g.add(s)}
  g.userData.live=t=>g.children.forEach((s,i)=>{const [x,y,z]=s.userData.at,a=t*.22+i*1.9;s.position.set(x+.1*sin(a),y+.05*sin(a*1.3),z);s.scale.set(1.15+.15*sin(a*.8),.62+.08*cos(a),1)});return g};
 // ─── Сборка ───
-/** Угол зарядки целиком. live двигает его, dress переодевает робота и собаку. Середина угла лежит в точке AIM. */
-export const AIM=[.3,1.72,0];
-export const corner=look=>{const g=new THREE.Group(),home=new THREE.Group(),robot=new Robot({...look,role:'worker'}),dog=new Robodog({...look,role:'dog'}),pad=dogGear('pad'),shelf=rack(),clouds=[];g.add(wall(),path());
- const pods=PODS.map(([x,state])=>{const p=pod(),fog=mist(POD_LIGHT.worker);p.position.x=fog.position.x=x;g.add(p,fog);clouds.push(fog);return [p,state]});
+/** Угол зарядки целиком. live двигает его, dress переодевает робота и собаку. dressed говорит, как одета роль. */
+export const corner=dressed=>{const g=new THREE.Group(),home=new THREE.Group(),robot=new Robot(dressed('worker')),dog=new Robodog(dressed('dog')),pad=dogGear('pad'),shelf=rack(),clouds=[];g.add(wall(),path());
+ const pods=PODS.map(([x,state])=>{const p=pod(),fog=mist(TEAL);p.position.x=fog.position.x=x;g.add(p,fog);clouds.push(fog);return [p,state]});
  robot.do('charge');home.add(robot.root);home.position.x=PODS[1][0];dog.do('rest');const nest=new THREE.Group();nest.add(pad,dog.root);nest.position.set(-2.5,0,2.35);nest.rotation.y=.45;shelf.position.set(5.05,0,.95);shelf.rotation.y=-.85;
  const a=column(1),b=column(-1);a.position.set(LEFT-.1,0,-.5);b.position.set(RIGHT+.75,0,-.5);g.add(home,nest,shelf,a,b);let t=0;
  g.userData.live=dt=>{t+=dt;robot.update(dt);dog.update(dt);pad.userData.live(dog.now,dog.t);shelf.userData.live(t);for(const c of clouds)c.userData.live(t);for(const [p,state] of pods)p.userData.live(state==='sleep'?{grab:1,up:1,door:1,moon:1}:state==='free'?robot.shown.gear:{},state==='free'?robot.t:t)};
- g.userData.dress=look=>{robot.dress({...look,role:'worker'});dog.dress({...look,role:'dog'})};return g};
+ g.userData.dress=dressed=>{robot.dress(dressed('worker'));dog.dress(dressed('dog'))};return g};

@@ -1,0 +1,14 @@
+// Гнутые оболочки для мебели роботов: тело с плавным силуэтом, панели на нём и листы столешниц с ломаным краем.
+import * as THREE from 'three';import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';import {slab,rounded} from './robot-parts.js';
+const {PI,sin,cos,sign,abs,hypot}=Math;
+/** Сетка из двух направлений. Наружу она смотрит по правилу «первое направление на второе». */
+const patch=(f,p,q)=>{const at=[],uv=[],id=[];for(let i=0;i<=p;i++)for(let j=0;j<=q;j++){at.push(...f(i/p,j/q));uv.push(j/q,i/p)}for(let i=0;i<p;i++)for(let j=0;j<q;j++){const a=i*(q+1)+j,b=a+q+1;id.push(a,b,a+1,b,b+1,a+1)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(at,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(at.length),3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(id);g.computeVertexNormals();return g};
+/** Силуэт опоры: широкая пята, узкая талия и расширение к столешнице. Каждое место задано половиной ширины и половиной глубины, mid — высота талии от 0 до 1. */
+export const silhouette=({base,waist,top,y0=.03,y1,mid=.42,n=3,low=2.4,high=2.6})=>v=>{const down=v<mid,k=down?((mid-v)/mid)**low:((v-mid)/(1-mid))**high,to=down?base:top;return {y:y0+(y1-y0)*v,x:waist[0]+(to[0]-waist[0])*k,z:waist[1]+(to[1]-waist[1])*k,n}};
+/** Панель на теле form: от угла a0 до a1 в градусах и от высоты v0 до v1 в долях. Угол 0 смотрит вдоль X, 90 вдоль Z. out поднимает панель над телом. Изнанки у панели нет, потому что её не видно. */
+export const shell=(form,a0,a1,{v0=0,v1=1,out=0,thick=.016,rows=24,cols=20}={})=>{const at=(v,w,off)=>{const f=form(v0+(v1-v0)*v),a=(a0+(a1-a0)*w)*PI/180,c=cos(a),s=sin(a),k=2/f.n,nx=sign(c)*abs(c)**(2-k)/f.x,nz=sign(s)*abs(s)**(2-k)/f.z,l=hypot(nx,nz);return [f.x*sign(c)*abs(c)**k+nx/l*off,f.y,f.z*sign(s)*abs(s)**k+nz/l*off]},far=out-thick,mix=q=>far+thick*q,list=[patch((p,q)=>at(p,q,out),rows,cols),patch((p,q)=>at(1,p,mix(q)),cols,1),patch((p,q)=>at(0,q,mix(p)),1,cols)];
+ if(a1-a0<360)list.push(patch((p,q)=>at(p,0,mix(q)),rows,1),patch((p,q)=>at(q,1,mix(p)),1,rows));return mergeGeometries(list)};
+/** Сдвигает все стороны многоугольника внутрь на d. */
+export const inset=(points,d)=>{const n=points.length,turn=sign(points.reduce((s,[x,y],i)=>{const [a,b]=points[(i+1)%n];return s+x*b-a*y},0)),inner=([x,y],[a,b])=>{const l=hypot(a-x,b-y);return [-(b-y)/l*turn,(a-x)/l*turn]};return points.map((p,i)=>{const [a,b]=inner(points[(i+n-1)%n],p),[c,e]=inner(p,points[(i+1)%n]),k=d/(1+a*c+b*e);return [p[0]+(a+c)*k,p[1]+(b+e)*k,p[2]]})};
+/** Горизонтальный лист по контуру из точек [x,z,скругление]. Верх листа лежит на высоте y, hole вырезает середину. */
+export const sheet=(points,thick,y,{r=.05,bevel=.004,hole}={})=>{const flat=o=>rounded(o,r,7).map(([x,z])=>[z,-x]);return slab(flat(points),thick,{bevel,holes:hole?[flat(hole)]:[]}).rotateZ(PI/2).translate(0,y-thick/2,0)};
