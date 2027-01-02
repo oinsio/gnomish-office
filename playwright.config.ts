@@ -8,6 +8,9 @@ import { resultsFile } from "./tools/change-selection/browser-results.ts";
  */
 const drawByGraphicsCard = process.platform === "darwin" ? ["--use-angle=metal"] : [];
 
+/** GitHub файлы со следами не сохраняет, а их запись замедляет тесты. На своём компьютере по следам разбирают падение. */
+const keepTrace = process.env.CI ? "off" : "retain-on-failure";
+
 /** Сценарии из спецификаций и то, что видно только в настоящем браузере. */
 export default defineConfig({
   fullyParallel: true,
@@ -17,7 +20,7 @@ export default defineConfig({
   use: {
     ...devices["Desktop Chrome"],
     locale: "ru-RU",
-    trace: "retain-on-failure",
+    trace: keepTrace,
     launchOptions: { args: drawByGraphicsCard },
   },
   projects: [
