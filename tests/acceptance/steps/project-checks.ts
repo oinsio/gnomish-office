@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import type { CheckedProject } from "../../fixtures/checked-project.ts";
 import { Then, When } from "../scenario-test.ts";
 
 /** Всё, что проверка перед коммитом запускает кроме сценариев. */
@@ -25,35 +24,11 @@ When("агент запускает полную проверку", ({ checkedPr
   Object.assign(lastCheck, checkedProject.checks.run("check-full"));
 });
 
-const scenariosOf = (project: CheckedProject, capability: string) =>
-  project.capabilities.allScenarios().filter((each) => each.capability === capability);
-
-/** Например: `Сценарии по правке: все 4, потому что изменён package.json` */
-const allBecauseOfFile = /^Сценарии по правке: все \d+, потому что (?:изменён|удалён) (.+)$/m;
-
-Then("выполнены сценарии возможности {value}", ({ checkedProject }, capability: string) => {
-  const expected = scenariosOf(checkedProject, capability);
-  expect(expected).not.toHaveLength(0);
-  expect(checkedProject.checks.executedScenarios()).toEqual(expect.arrayContaining(expected));
-});
-
-Then("сценарии возможности {value} не выполнены", ({ checkedProject }, capability: string) => {
-  expect(scenariosOf(checkedProject, capability)).not.toHaveLength(0);
-  const executed = checkedProject.checks.executedScenarios().map((each) => each.capability);
-  expect(executed).not.toContain(capability);
-});
-
-Then("выполнены все сценарии", ({ checkedProject }) => {
-  const byName = (a: { capability: string }, b: { capability: string }) =>
-    a.capability.localeCompare(b.capability);
-  expect(checkedProject.checks.executedScenarios().sort(byName)).toEqual(
-    checkedProject.capabilities.allScenarios().sort(byName),
-  );
-});
-
-Then("ни один сценарий не выполнен", ({ checkedProject }) => {
-  expect(checkedProject.checks.executedScenarios()).toEqual([]);
-});
+/**
+ * Например: `Сценарии по правке: 2 из 8. Из каждой возможности по одному, потому что изменён
+ * package.json. Все сценарии выполнит проверка перед отправкой`, только одной строкой.
+ */
+const oneByOneBecauseOfFile = /^Сценарии по правке: .+ потому что (?:изменён|удалён) (.+)\. Все /m;
 
 Then("остальные проверки выполнены", ({ checkedProject, lastCheck }) => {
   expect(checkedProject.checks.startedPrograms()).toEqual(otherChecks);
@@ -61,7 +36,7 @@ Then("остальные проверки выполнены", ({ checkedProject
 });
 
 Then("программа называет причиной {value}", ({ lastCheck }, path: string) => {
-  const [, reason] = lastCheck.output.match(allBecauseOfFile) ?? [];
+  const [, reason] = lastCheck.output.match(oneByOneBecauseOfFile) ?? [];
   expect(reason, lastCheck.output).toBe(path);
 });
 
@@ -74,6 +49,17 @@ Then("программа пишет, что отбор не удался, и н�
     /^Сценарии по правке: все 4, потому что отбор не удался: \S.+$/m,
   );
 });
+
+Then(
+  "программа пишет, что выбраны все {int} сценариев, потому что отбор не удался",
+  ({ lastCheck }, count: number) => {
+    const line = new RegExp(
+      `^Сценарии по правке: все ${count}, потому что отбор не удался: \\S.+$`,
+      "m",
+    );
+    expect(lastCheck.output).toMatch(line);
+  },
+);
 
 Then("программа не пишет о пропуске отбора", ({ lastCheck }) => {
   expect(lastCheck.output).toContain("✗ Тесты в браузере");

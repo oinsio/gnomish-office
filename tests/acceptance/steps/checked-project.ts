@@ -1,4 +1,10 @@
 import { expect } from "@playwright/test";
+import {
+  describeChange,
+  describeException,
+  exceptionsFile,
+  specPath,
+} from "../../fixtures/checked-capabilities.ts";
 import { Given } from "../scenario-test.ts";
 
 Given("в пробном проекте есть возможности {values}", ({ checkedProject }, names: string[]) => {
@@ -30,6 +36,48 @@ Given(
   },
 );
 
+Given(
+  "агент добавил изменение {value}, которое описывает возможность {value}",
+  ({ checkedProject }, change: string, capability: string) => {
+    for (const { path, text } of describeChange(change, capability)) {
+      checkedProject.agent.create(path, text);
+    }
+  },
+);
+
+Given(
+  "сценарий {text} возможности {value} записан в исключения",
+  ({ checkedProject }, scenario: string, capability: string) => {
+    checkedProject.capabilities.addException(capability, scenario);
+  },
+);
+
+Given(
+  "агент убрал сценарий {text} возможности {value} из исключений",
+  ({ checkedProject }, scenario: string, capability: string) => {
+    checkedProject.agent.replace(exceptionsFile, describeException(capability, scenario), "");
+  },
+);
+
+Given("код фразы {text} лежит в {value}", ({ checkedProject }, phrase: string, path: string) => {
+  checkedProject.addPhraseCode(phrase, path);
+});
+
+Given(
+  "в сценарии {text} возможности {value} есть фраза {text}",
+  ({ checkedProject }, scenario: string, capability: string, phrase: string) => {
+    checkedProject.capabilities.addScenario(capability, scenario, phrase);
+  },
+);
+
+Given(
+  "агент изменил текст сценария {text} возможности {value}",
+  ({ checkedProject }, scenario: string, capability: string) => {
+    const beginning = `#### Scenario: ${scenario}\n- **WHEN** проходит`;
+    checkedProject.agent.replace(specPath(capability), `${beginning} минута`, `${beginning} час`);
+  },
+);
+
 Given("агент изменил {value}", ({ checkedProject }, path: string) => {
   checkedProject.agent.edit(path);
 });
@@ -40,8 +88,7 @@ Given("агент удалил {value}", ({ checkedProject }, path: string) => {
 });
 
 Given("агент отметил задачу в {value}", ({ checkedProject }, path: string) => {
-  expect(checkedProject.files.textOf(path)).toContain("- [ ]");
-  checkedProject.agent.edit(path, (text) => text.replace("- [ ]", "- [x]"));
+  checkedProject.agent.replace(path, "- [ ]", "- [x]");
 });
 
 Given("ни один файл не отличается от последнего коммита", ({ checkedProject }) => {

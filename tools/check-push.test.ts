@@ -89,7 +89,7 @@ test("Все сценарии уже прошли: прошлая отправк
 test("С прошлой отправки изменился только документ: в спецификации изменился один сценарий", () => {
   const project = createProject("package.json");
   pushSuccessfully(project);
-  project.agent.edit(bellSpec, (text) => text.replace("проходит минута", "проходит час"));
+  project.agent.replace(bellSpec, "проходит минута", "проходит час");
   project.agent.commit(bellSpec);
   expect(pushSuccessfully(project)).toContain(
     "Сценарии перед отправкой: 1 из 4, потому что в сравнении с прошлой отправкой приложение и тесты не изменились\n",
@@ -122,6 +122,13 @@ test("Отправлена другая ветка: вместе с ней от�
 });
 
 // Scenario: tooling/check-layers / Отправлена другая ветка
+test("Отправлена другая ветка: отправлен предпоследний коммит ветки этой папки", () => {
+  const project = createProject("package.json", "docs/prd.md");
+  expect(pushSuccessfully(project, ["change~1:refs/heads/change"])).toContain(otherCommit);
+  expect(project.checks.startedPrograms()).toEqual([]);
+});
+
+// Scenario: tooling/check-layers / Отправлена другая ветка
 test("Отправлена другая ветка: незаписанные правки к ней не относятся", () => {
   const project = createProject("package.json");
   project.history.otherBranches.push("other");
@@ -132,7 +139,7 @@ test("Отправлена другая ветка: незаписанные п�
 test("Последний коммит отправлен сразу в две ветки, и сценарии второй не посчитаны дважды", () => {
   const project = createProject("docs/prd.md");
   pushSuccessfully(project, ["change", "change:copy"]);
-  project.agent.edit(bellSpec, (text) => text.replace("проходит минута", "проходит час"));
+  project.agent.replace(bellSpec, "проходит минута", "проходит час");
   project.agent.commit(bellSpec);
   expect(pushSuccessfully(project, ["change", "change:copy"])).toContain(
     "Сценарии перед отправкой: 1 из 4, ",
@@ -142,7 +149,7 @@ test("Последний коммит отправлен сразу в две в
 test("Последний коммит отправлен сразу в две ветки, и одной из них нужны все сценарии", () => {
   const project = createProject("package.json");
   pushSuccessfully(project);
-  project.agent.edit(bellSpec, (text) => text.replace("проходит минута", "проходит час"));
+  project.agent.replace(bellSpec, "проходит минута", "проходит час");
   project.agent.commit(bellSpec);
   expect(pushSuccessfully(project, ["change", "change:copy"])).toContain(
     "Сценарии перед отправкой: все 4, потому что в сравнении с main изменён package.json\n",

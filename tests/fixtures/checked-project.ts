@@ -1,5 +1,13 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { createCheckedCapabilities } from "./checked-capabilities.ts";
 import { type CheckedFiles, createCheckedFiles } from "./checked-files.ts";
 import { createProjectChecks } from "./project-checks.ts";
@@ -19,6 +27,14 @@ type History = {
   /** Ветки, в которых записана другая работа. */
   otherBranches: string[];
 };
+
+const describePhraseCode = (phrase: string) =>
+  [
+    'import { createBdd } from "playwright-bdd";',
+    "const { Given } = createBdd();",
+    `Given("${phrase}", () => undefined);`,
+    "",
+  ].join("\n");
 
 /** Правка, от которой меняется только размер файла. */
 const addLine = (text: string) => `${text}\n`;
@@ -78,6 +94,13 @@ function createAgentEdits(root: string, files: CheckedFiles) {
   function remove(path: string) {
     perform(() => rmSync(onDisk(path)));
   }
+  /** Меняет в файле один кусок текста. Если его там нет, правка не состоялась, и тест об этом узнает. */
+  function replace(path: string, from: string, to: string) {
+    edit(path, (text) => {
+      if (!text.includes(from)) throw new Error(`В ${path} нет текста «${from}»`);
+      return text.replace(from, to);
+    });
+  }
   /** Записывает коммитом только этот файл. */
   function commit(path: string) {
     runGit(root, "add", path);
@@ -92,7 +115,7 @@ function createAgentEdits(root: string, files: CheckedFiles) {
     isOnDisk = true;
   }
 
-  return { edit, create, rename, remove, commit, undoCommit, applyAll };
+  return { edit, replace, create, rename, remove, commit, undoCommit, applyAll };
 }
 
 /**
@@ -120,6 +143,16 @@ export function createCheckedProject() {
     history.changedInBranch.push(path);
   }
 
+  /**
+   * Кладёт код фразы в файл. Код берёт библиотеку, поэтому ссылка на неё лежит рядом с проектом. В
+   * самом проекте она показывала бы на библиотеки нашего, и сценарий мог бы их изменить.
+   */
+  function addPhraseCode(phrase: string, path: string) {
+    files.put(path, describePhraseCode(phrase));
+    const libraries = join(folder.path, "node_modules");
+    if (!existsSync(libraries)) symlinkSync(resolve("node_modules"), libraries);
+  }
+
   let isWritten = false;
 
   /** Создаёт проект перед первым запуском проверки. Следующие запуски видят то, что осталось на диске. */
@@ -138,6 +171,7 @@ export function createCheckedProject() {
     capabilities,
     history,
     editInBranch,
+    addPhraseCode,
     agent,
     checks,
     shared,

@@ -41,7 +41,7 @@ async function checkPush() {
   const choice = chooseForPush(own);
   if (!choice) return;
   await checkUnlessPassed(choice);
-  if (readUncommitted().length > 0) process.stdout.write(uncommittedText);
+  if (readUncommitted().files.length > 0) process.stdout.write(uncommittedText);
 }
 
 const [repository] = process.argv.slice(2);

@@ -6,6 +6,7 @@ import type { OpenedModel } from "../fixtures/opened-model.ts";
 import "./task-document-values.ts";
 import { type CheckedProject, createCheckedProject } from "../fixtures/checked-project.ts";
 import { offerEmptyScene } from "../fixtures/empty-scene.ts";
+import type { GithubChecks } from "../fixtures/github-checks.ts";
 import { drawRarely, leaveCanvasEmpty } from "../fixtures/rare-frames.ts";
 import { createTrialModels, type TrialModels } from "../fixtures/trial-models.ts";
 import { type Application, createApplication } from "./application.ts";
@@ -114,14 +115,6 @@ type World = {
 };
 
 type LastCheck = { exitCode: number | null; output: string };
-
-type GithubChecks = {
-  text: string;
-  settings?: {
-    on: unknown;
-    jobs: Record<string, { if?: string; steps: { run?: string; with?: unknown }[] }>;
-  };
-};
 
 export type NamedPassport = { role: string; set: string };
 

@@ -1,5 +1,13 @@
-import type { ChangedFile } from "./choose-capabilities.ts";
 import { askGit } from "./run-program.ts";
+
+export type ChangedFile = { path: string; isDeleted: boolean };
+
+/** Правка: с какого коммита она началась и какие файлы с тех пор другие. */
+export type Edit = { since: string; files: ChangedFile[] };
+
+/** Например: `изменён package.json`. */
+export const describeChange = ({ path, isDeleted }: ChangedFile): string =>
+  `${isDeleted ? "удалён" : "изменён"} ${path}`;
 
 export const mainBranch = "main";
 /**
@@ -20,16 +28,16 @@ const readRecords = (answer: string): ChangedFile[] =>
   }));
 
 /** Файлы на диске, которые отличаются от коммита. Прежний путь переименованного файла считается удалённым. */
-export function readChangesSince(commit: string): ChangedFile[] {
-  const changed = readRecords(askGit("diff", "--name-status", "--no-renames", "-z", commit, "--"));
+export function readEditSince(since: string): Edit {
+  const changed = readRecords(askGit("diff", "--name-status", "--no-renames", "-z", since, "--"));
   const added = askGit("ls-files", "--others", "--exclude-standard", "-z")
     .split("\0")
     .filter(Boolean);
-  return [...changed, ...added.map((path) => ({ path, isDeleted: false }))];
+  return { since, files: [...changed, ...added.map((path) => ({ path, isDeleted: false }))] };
 }
 
 /** Правка, которая войдёт в следующий коммит: и подготовленная, и нет. */
-export const readUncommitted = (): ChangedFile[] => readChangesSince("HEAD");
+export const readUncommitted = (): Edit => readEditSince("HEAD");
 
 const branchExists = (ref: string) => askGit("for-each-ref", ref) !== "";
 
@@ -44,4 +52,4 @@ export function findBranchStart(): string {
 }
 
 /** Правка всей ветки относительно `main`. */
-export const readBranchChanges = (): ChangedFile[] => readChangesSince(findBranchStart());
+export const readBranchEdit = (): Edit => readEditSince(findBranchStart());

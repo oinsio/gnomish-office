@@ -1,20 +1,18 @@
+import { isSpecFile } from "../scenarios/spec-files.ts";
+
 /** Что файл говорит об отборе. */
 export type FileRole =
-  | { kind: "document" }
-  /** Влияние файла не прослеживается, поэтому нужны все сценарии. */
-  | { kind: "touchesAll" }
-  | { kind: "spec"; capability: string }
-  | { kind: "tasks"; change: string }
-  /** Влияние видно по импортам. */
-  | { kind: "code" };
+  /** На сценарии не влияет. */
+  | "document"
+  /** От файла зависит, какие сценарии есть и какие пора выполнять. */
+  | "scenarioTexts"
+  /** Код фраз. Влияние видно по сценариям, в которых эти фразы есть. */
+  | "steps"
+  /** Код приложения. Влияние видно по импортам. */
+  | "code"
+  /** Влияние файла программа не прослеживает. */
+  | "unknown";
 
-const specs = [
-  /^openspec\/specs\/(?<capability>.+)\/spec\.md$/,
-  /^openspec\/changes\/(?!archive\/)[^/]+\/specs\/(?<capability>.+)\/spec\.md$/,
-];
-const tasks = /^openspec\/changes\/(?!archive\/)(?<change>[^/]+)\/tasks\.md$/;
-
-/** Правка такого файла ни одного сценария не касается. */
 const documents = [
   /^(?:docs|\.claude|prototypes)\//,
   /^[^/]+\.md$/,
@@ -23,15 +21,11 @@ const documents = [
   /^openspec\/changes\/[^/]+\/(?!specs\/)/,
 ];
 
-/** Правка такого файла может коснуться любого сценария. */
-const touchingAll = [
-  /^tests\/(?:acceptance|fixtures)\//,
-  /^src\/ui\/locales\//,
-  /^openspec\/test-exceptions\.md$/,
-  /^package(?:-lock)?\.json$/,
-  /^[^/]+\.config\.ts$/,
-  /^(?:tools|\.githooks)\//,
-];
+/** Например: `tests/acceptance/steps/camera.ts`. */
+const stepCode = /^tests\/acceptance\/steps\/.+\.ts$/;
+
+/** Тексты берёт весь интерфейс, поэтому импорты связали бы их со всеми возможностями сразу. */
+const interfaceTexts = /^src\/ui\/locales\//;
 
 /** Файлы, в которых playwright-bdd ищет код фраз. */
 export const stepFiles = "tests/acceptance/**/*.ts";
@@ -39,16 +33,12 @@ export const stepFiles = "tests/acceptance/**/*.ts";
 /** Папка, импорты которой прослеживает программа. */
 export const tracedFolder = "src";
 
-const matchesAny = (path: string, rules: RegExp[]) => rules.some((rule) => rule.test(path));
-
 // Requirement: tooling/check-layers / Правка документов
-/** Единственное место, где записано, как файл влияет на отбор. Незнакомый файл касается всего. */
+/** Единственное место, где записано, как файл влияет на отбор. */
 export function roleOf(path: string): FileRole {
-  const capability = specs.map((rule) => path.match(rule)?.groups?.capability).find(Boolean);
-  if (capability) return { kind: "spec", capability };
-  const change = path.match(tasks)?.groups?.change;
-  if (change) return { kind: "tasks", change };
-  if (matchesAny(path, documents)) return { kind: "document" };
-  if (matchesAny(path, touchingAll)) return { kind: "touchesAll" };
-  return { kind: path.startsWith(`${tracedFolder}/`) ? "code" : "touchesAll" };
+  if (isSpecFile(path)) return "scenarioTexts";
+  if (documents.some((rule) => rule.test(path))) return "document";
+  if (stepCode.test(path)) return "steps";
+  if (path.startsWith(`${tracedFolder}/`) && !interfaceTexts.test(path)) return "code";
+  return "unknown";
 }

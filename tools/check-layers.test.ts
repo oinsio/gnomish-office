@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
+import { describeChange } from "../tests/fixtures/checked-capabilities.ts";
 import { createCheckedProject } from "../tests/fixtures/checked-project.ts";
 import { resultsFile } from "./browser-results/browser-results.ts";
 
@@ -33,7 +34,39 @@ test("Правка кода одной возможности: добавлен 
 test("Правка кода одной возможности: файл переименован, причиной назван прежний путь", () => {
   const project = createProject();
   project.agent.rename(bell, "src/bell/ring.ts");
-  expect(project.checks.run("check-commit").output).toContain(`${allSixBecause} удалён ${bell}\n`);
+  expect(project.checks.run("check-commit").output).toContain(
+    `Сценарии по правке: 4 из 6. Возможности: app/bell. Из остальных по одному, потому что удалён ${bell}. `,
+  );
+});
+
+// Scenario: tooling/check-layers / Изменён код одной фразы
+test("Изменён код одной фразы: файл содержит ошибку и не загружается", () => {
+  const project = createProject();
+  const path = "tests/acceptance/steps/bell.ts";
+  project.addPhraseCode("колокольчик звенит", path);
+  project.agent.edit(path, () => 'import { ring from "./sound.ts";\n');
+  const { output } = project.checks.run("check-commit");
+  expect(output).toMatch(
+    /^Сценарии по правке: все 6, потому что отбор не удался: не загружается tests\/acceptance\/steps\/bell\.ts: \S.+$/m,
+  );
+  expect(project.checks.executedScenarios()).toHaveLength(6);
+});
+
+// Scenario: tooling/check-layers / Записан план будущего изменения
+test("Записан план будущего изменения: законченное изменение перенесено в архив", () => {
+  const project = createProject();
+  const archive = "openspec/changes/archive/2027/01/2027-01-02-add-bell";
+  for (const { path, text } of describeChange("add-bell", "app/bell")) {
+    project.files.put(path, text.replace("- [ ]", "- [x]"));
+    project.agent.create(path.replace("openspec/changes/add-bell", archive), text);
+    project.agent.remove(path);
+  }
+  const moved =
+    "\n#### Scenario: Новый пример\n- **WHEN** проходит минута\n- **THEN** ничего не меняется\n";
+  project.agent.edit("openspec/specs/app/bell/spec.md", (text) => text + moved);
+  const { output } = project.checks.run("check-commit");
+  expect(output).toContain("Сценарии по правке: 0 из 7\n");
+  expect(project.checks.executedScenarios()).toEqual([]);
 });
 
 // Scenario: tooling/check-layers / Выбрана часть сценариев
@@ -111,6 +144,10 @@ const executedIn = (project: Project, results = resultsFile) => {
   const { suites } = JSON.parse(readFileSync(join(project.root, results), "utf8"));
   return suites.map(({ title }: { title: string }) => title);
 };
+
+/** Строки таблиц примеров, которые выполнил настоящий Playwright. */
+const executedRows = (project: Project, results = resultsFile) =>
+  readFileSync(join(project.root, results), "utf8").match(/(?<="title": ")Example #\d/g);
 
 /** Запускает одну часть проверки в браузере и говорит, тесты из каких файлов она выполнила. */
 function executedInPart(project: Project, number: number, total: number) {
@@ -196,11 +233,20 @@ test("Сценарии разделены на части: все строки �
   const project = createProjectWithPlaywright();
   project.files.put("openspec/specs/app/bell/spec.md", scenarioWithTable);
   executedInPart(project, 1, 5);
-  const report = readFileSync(join(project.root, ".features-gen/parts/1-of-5.json"), "utf8");
-  expect(report.match(/"title": "Example #\d"/g)).toEqual([
-    '"title": "Example #1"',
-    '"title": "Example #2"',
+  expect(executedRows(project, ".features-gen/parts/1-of-5.json")).toEqual([
+    "Example #1",
+    "Example #2",
   ]);
+});
+
+// Scenario: tooling/check-layers / Влияние файла неизвестно
+test("Влияние файла неизвестно: у первого сценария выполнены все строки таблицы примеров", () => {
+  const project = createProjectWithPlaywright();
+  project.files.put("openspec/specs/app/bell/spec.md", scenarioWithTable);
+  project.agent.edit("package.json");
+  const { output } = project.checks.run("check-commit", realNpm);
+  expect(output).toContain("Сценарии по правке: 3 из 5. Из каждой возможности по одному, ");
+  expect(executedRows(project)).toEqual(["Example #1", "Example #2"]);
 });
 
 // Scenario: tooling/check-layers / В одной части упал сценарий

@@ -1,20 +1,22 @@
 import {
+  type ChangedFile,
+  describeChange,
   findBranchStart,
   mainBranch,
-  readChangesSince,
+  readEditSince,
 } from "../change-selection/changed-files.ts";
 import { findNewOrChanged } from "../change-selection/changed-scenarios.ts";
-import type { ChangedFile } from "../change-selection/choose-capabilities.ts";
 import { readSpecFilesAt } from "../change-selection/commit-files.ts";
-import { roleOf } from "../change-selection/selection-rules.ts";
-import { isSpecFile, readSpecFiles, readSpecifications } from "../scenarios/spec-files.ts";
+import { type FileRole, roleOf } from "../change-selection/selection-rules.ts";
+import { readSpecFiles, readSpecifications } from "../scenarios/spec-files.ts";
 import type { PushedRef } from "./pushed-refs.ts";
 
 /** Какие сценарии нужны для отправки и почему. Если нужны все, списка нет. */
 export type PushChoice = { scenarios?: string[]; because: string };
 
-/** Такая правка не меняет ни приложения, ни тестов. */
-const isText = ({ path }: ChangedFile) => roleOf(path).kind === "document" || isSpecFile(path);
+/** Правка таких файлов не меняет ни приложения, ни тестов. */
+const textRoles: FileRole[] = ["document", "scenarioTexts"];
+const isText = ({ path }: ChangedFile) => textRoles.includes(roleOf(path));
 
 // Requirement: tooling/check-layers / Отправка без правок приложения
 /** Выбирает сценарии по тому, что изменилось с прошлой отправки. Новую ветку сравнивает с `main`. */
@@ -22,11 +24,8 @@ function chooseSincePrevious({ previous }: PushedRef): PushChoice {
   const base = previous ? "прошлой отправкой" : mainBranch;
   try {
     const start = previous ?? findBranchStart();
-    const other = readChangesSince(start).find((file) => !isText(file));
-    if (other) {
-      const event = other.isDeleted ? "удалён" : "изменён";
-      return { because: `в сравнении с ${base} ${event} ${other.path}` };
-    }
+    const other = readEditSince(start).files.find((file) => !isText(file));
+    if (other) return { because: `в сравнении с ${base} ${describeChange(other)}` };
     const scenarios = findNewOrChanged(
       readSpecifications(readSpecFilesAt(start)),
       readSpecifications(readSpecFiles()),

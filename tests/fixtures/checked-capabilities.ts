@@ -2,33 +2,75 @@ import type { CheckedFiles } from "./checked-files.ts";
 
 export type ProjectScenario = { capability: string; scenario: string };
 
-const describeScenario = (name: string) =>
-  `#### Scenario: ${name}\n- **WHEN** проходит минута\n- **THEN** ничего не меняется\n`;
+/** Сценарий пробного проекта. Если названа фраза, он с неё начинается. */
+type DescribedScenario = { name: string; phrase?: string | undefined };
 
-const describeCapability = (scenarios: readonly string[]) =>
+function describeScenario({ name, phrase }: DescribedScenario) {
+  const beginning = phrase ? `- **GIVEN** ${phrase}\n` : "";
+  return `#### Scenario: ${name}\n${beginning}- **WHEN** проходит минута\n- **THEN** ничего не меняется\n`;
+}
+
+const describeCapability = (scenarios: readonly DescribedScenario[]) =>
   `# Возможность\n\n### Requirement: Требование\nТекст.\n\n${scenarios.map(describeScenario).join("\n")}`;
 
-/** Возможности пробного проекта и их сценарии. Спецификации сразу попадают в файлы проекта. */
-export function createCheckedCapabilities(files: CheckedFiles) {
-  const scenarios = new Map<string, readonly string[]>();
-  const failing: string[] = [];
+export const specPath = (capability: string) => `openspec/specs/${capability}/spec.md`;
+
+/** Изменение описывает возможность одним новым сценарием, который ждёт своей задачи. */
+export const describeChange = (change: string, capability: string) => [
+  {
+    path: `openspec/changes/${change}/specs/${capability}/spec.md`,
+    text: describeCapability([{ name: "Новый пример" }]),
+  },
+  {
+    path: `openspec/changes/${change}/tasks.md`,
+    text: "- [ ] 1.1 Сделать. Сценарии: «Новый пример»\n",
+  },
+];
+
+export const exceptionsFile = "openspec/test-exceptions.md";
+/** Строка списка исключений. */
+export const describeException = (capability: string, scenario: string) =>
+  `- ${capability} / ${scenario} => src/example.test.ts\n`;
+
+/** Сколько секунд работает каждый сценарий. Он назван так же, как в списке исключений. */
+function createScenarioTimes() {
   const longScenarios = new Map<string, number>();
   let otherSeconds = 0;
 
-  function describe(capability: string, names: readonly string[]) {
-    scenarios.set(capability, names);
-    files.put(`openspec/specs/${capability}/spec.md`, describeCapability(names));
+  const setSeconds = (scenario: string, duration: number) => longScenarios.set(scenario, duration);
+
+  /** Задаёт время каждому сценарию, о времени которого отдельно не сказано. */
+  function setOtherSeconds(duration: number) {
+    otherSeconds = duration;
+  }
+
+  const secondsOf = (scenario: string) => longScenarios.get(scenario) ?? otherSeconds;
+
+  return { setSeconds, setOtherSeconds, secondsOf };
+}
+
+/** Возможности пробного проекта и их сценарии. Спецификации сразу попадают в файлы проекта. */
+export function createCheckedCapabilities(files: CheckedFiles) {
+  const scenarios = new Map<string, readonly DescribedScenario[]>();
+  const failing: string[] = [];
+  const times = createScenarioTimes();
+
+  function describe(capability: string, described: readonly DescribedScenario[]) {
+    scenarios.set(capability, described);
+    files.put(specPath(capability), describeCapability(described));
   }
 
   function add(capability: string, count = 2) {
-    const names = Array.from({ length: count }, (_, index) => `Пример ${index + 1}`);
-    describe(capability, names);
+    describe(
+      capability,
+      Array.from({ length: count }, (_, index) => ({ name: `Пример ${index + 1}` })),
+    );
   }
 
-  function addScenario(capability: string, scenario: string) {
-    const names = scenarios.get(capability);
-    if (!names) throw new Error(`В пробном проекте нет возможности ${capability}`);
-    describe(capability, [...names, scenario]);
+  function addScenario(capability: string, name: string, phrase?: string) {
+    const described = scenarios.get(capability);
+    if (!described) throw new Error(`В пробном проекте нет возможности ${capability}`);
+    describe(capability, [...described, { name, phrase }]);
   }
 
   /** Добавляет возможности сценарий, который упадёт. */
@@ -39,52 +81,51 @@ export function createCheckedCapabilities(files: CheckedFiles) {
 
   /** Все сценарии возможности, которые в ней уже есть, упадут. */
   function failAll(capability: string) {
-    for (const scenario of scenarios.get(capability) ?? []) {
-      failing.push(`${capability} / ${scenario}`);
+    for (const { name } of scenarios.get(capability) ?? []) {
+      failing.push(`${capability} / ${name}`);
     }
   }
 
   /** Добавляет возможности сценарий, который работает столько секунд. */
   function addLongScenario(capability: string, scenario: string, duration: number) {
     addScenario(capability, scenario);
-    longScenarios.set(`${capability} / ${scenario}`, duration);
+    times.setSeconds(`${capability} / ${scenario}`, duration);
   }
 
-  /** Сколько секунд работает каждый сценарий, о времени которого отдельно не сказано. */
-  function setOtherSeconds(duration: number) {
-    otherSeconds = duration;
-  }
-
-  /** Изменение описывает возможность одним новым сценарием, который ждёт своей задачи. */
   function addChange(change: string, capability: string) {
-    const folder = `openspec/changes/${change}`;
-    files.put(`${folder}/specs/${capability}/spec.md`, describeCapability(["Новый пример"]));
-    files.put(`${folder}/tasks.md`, "- [ ] 1.1 Сделать. Сценарии: «Новый пример»\n");
+    for (const { path, text } of describeChange(change, capability)) files.put(path, text);
+  }
+
+  /** Записывает сценарий в исключения. Раньше этого списка в проекте могло не быть. */
+  function addException(capability: string, scenario: string) {
+    const exceptions = files.textOf(exceptionsFile) ?? "";
+    files.put(exceptionsFile, exceptions + describeException(capability, scenario));
   }
 
   /** Все сценарии возможностей из готовых спецификаций. */
   function allScenarios(): ProjectScenario[] {
-    return [...scenarios].flatMap(([capability, names]) =>
-      names.map((scenario) => ({ capability, scenario })),
+    return [...scenarios].flatMap(([capability, described]) =>
+      described.map(({ name }) => ({ capability, scenario: name })),
     );
   }
 
   const failingScenarios = () => failing;
 
-  /** Сколько секунд работает каждый сценарий. Он назван так же, как в списке исключений. */
   const scenarioSeconds = () =>
     allScenarios().map(({ capability, scenario }) => {
       const name = `${capability} / ${scenario}`;
-      return [name, longScenarios.get(name) ?? otherSeconds] as const;
+      return [name, times.secondsOf(name)] as const;
     });
 
   return {
     add,
+    addScenario,
     addFailingScenario,
     failAll,
     addLongScenario,
-    setOtherSeconds,
+    setOtherSeconds: times.setOtherSeconds,
     addChange,
+    addException,
     allScenarios,
     failingScenarios,
     scenarioSeconds,

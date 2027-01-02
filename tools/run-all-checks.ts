@@ -7,7 +7,7 @@ import {
 } from "./browser-results/browser-results.ts";
 import { describeStop } from "./browser-results/describe-stop.ts";
 import { describeTime } from "./browser-results/describe-time.ts";
-import { readBranchChanges } from "./change-selection/changed-files.ts";
+import { readBranchEdit } from "./change-selection/changed-files.ts";
 import { chooseByChange } from "./change-selection/choose-by-change.ts";
 import { describeMissed } from "./change-selection/describe-missed.ts";
 import { runAndRemember } from "./check-memory/check-memory.ts";
@@ -15,7 +15,7 @@ import { commitChecks } from "./run-checks.ts";
 
 /** Всё, что стоит сказать о тестах в браузере, которые выполнились целиком или по частям. */
 export const describeBrowserRun = (tests: BrowserTest[]): string =>
-  describeMissed(findFailed(tests), () => chooseByChange(readBranchChanges)) +
+  describeMissed(findFailed(tests), () => chooseByChange(readBranchEdit)) +
   describeStop(tests) +
   describeTime(tests);
 
