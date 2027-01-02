@@ -5,8 +5,8 @@ const W=7*BAY,D=5*BAY,{hypot,atan2,PI}=Math;
 const ZONES=[['Спецификация',-6.35],['Код',-1.55],['Проверка',3.25]].map(([name,x])=>({name,x,z:-2.55,w:4.3,d:4.1}));
 const LANE=3.3,mid=z=>z.x+z.w/2;
 /** План комнаты. Буквы стен читаются слева направо, если стоять внутри лицом к стене. */
-const PLAN={W,D,zones:ZONES,walls:{back:'dwwswwv',left:'Gswv',right:'vwwsd',front:'swwswws'},ware:[['back',-.52,'utc'],['back',.52,'here'],['back',3*BAY,'shield'],['right',BAY,'scheme'],['left',.0,'shield']],
- task:[[-W/2-1.2,LANE],[7.9,LANE],[7.9,-1.2]],back:[[[mid(ZONES[2])-.5,ZONES[2].z+4.2],[mid(ZONES[2])-.5,2.35],[mid(ZONES[1])+.5,2.35],[mid(ZONES[1])+.5,ZONES[1].z+4.2]]]};
+const PLAN={W,D,zones:ZONES,walls:{back:'wwwswww',left:'Gwww',right:'wwwww',front:'wwwwwww'},ware:[['back',-.52,'utc'],['back',.52,'here']],
+ guides:[[[-W/2-1.2,LANE],[7.9,LANE],[7.9,-1.2]]],back:[[[mid(ZONES[2])-.5,ZONES[2].z+4.2],[mid(ZONES[2])-.5,2.35],[mid(ZONES[1])+.5,2.35],[mid(ZONES[1])+.5,ZONES[1].z+4.2]]]};
 /** Кто за каким столом и чем занят. */
 const CREW=[['worker','read',0],['worker','solder',1],['judge','scan',2]];
 /** Круг, по которому ходит робот с кубом: в ворота, вдоль дорожки и обратно. */

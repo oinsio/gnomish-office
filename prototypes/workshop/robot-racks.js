@@ -1,6 +1,6 @@
 // Стеллажи технологичного цеха: витрина со сданными кубами, стеллаж с металлическими кассетами и стеллаж с серыми ящиками.
 // Начало отсчёта на полу под серединой, лицом стеллаж смотрит вдоль Z. Кассеты и ящики только украшают цех.
-import * as THREE from 'three';import {turn,put,slab,rounded} from './robot-parts.js';import {bolt} from './robot-body.js';import {mesh,box} from './robot-props.js';import {skin,light,assemble,repeat,AMBER,BLUE} from './robot-steel.js';import {pedestal,inset,front,sheet} from './robot-form.js';import {cube} from './robot-cube.js';
+import * as THREE from 'three';import {turn,put,slab,rounded} from './robot-parts.js';import {bolt} from './robot-body.js';import {box} from './robot-props.js';import {skin,light,assemble,repeat,AMBER,BLUE} from './robot-steel.js';import {pedestal,inset,front,sheet} from './robot-form.js';import {cube} from './robot-cube.js';
 const {PI}=Math,BOTH=[1,-1],rect=(x0,y0,x1,y1)=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],at=(x,y,z,turn=0)=>new THREE.Matrix4().makeRotationX(turn).setPosition(x,y,z);
 // ─── Сданные кубы ───
 /** Витрина: размеры корпуса, низ полок и сколько места занимает один куб. */
@@ -11,12 +11,9 @@ const showParts=()=>{const {w,h,d,low,cell:[cw,ch]}=SHOW,y0=low-.05,o=rect(-w/2,
   // Полки из тёмного стекла. Холодный свет идёт под верхом каждой полки и по её переднему краю.
   glass:rows.map(y=>sheet(shelf(),.016,y,{r:.03,bevel:.004})),cold:[...rows.map(y=>box(w-.2,.008,.01,.003,[0,y-.008,d/2-.145])),...rows.flatMap((y,i)=>[-1,0,1].map(k=>box(.3,.014,.03,.006,[k*cw,y+ch-.03,-.02]))) ],steel:rows.flatMap(y=>[-1,0,1].map(k=>sheet(rect(k*cw-.15,-.15,k*cw+.15,.15),.006,y+.006,{r:.04,bevel:.002})))};
  for(const [m,l] of Object.entries(more))(post[m]??=[]).push(...l);return post};
-const PANE=new THREE.MeshPhysicalMaterial({color:'#cfeaff',transparent:true,opacity:.05,roughness:.05,envMapIntensity:.35,depthWrite:false,side:THREE.DoubleSide});
-/** Стеклянная дверца с тонкой ручкой. Петля в начале координат, k говорит, в какую сторону идёт стекло. */
-const glassDoor=k=>{const {w,h,low}=SHOW,l=w/2-.085,y0=low+.03,y1=h-.08,g=new THREE.Group(),glass=new THREE.Mesh(front(rect(Math.min(0,k*l),y0,Math.max(0,k*l),y1),.008,0,{bevel:.002,r:.05}),PANE);glass.renderOrder=2;g.add(glass,mesh(box(.014,.13,.022,.005,[k*(l-.03),low+SHOW.cell[1]-.03,.018]),skin.steel));return g};
-/** Витрина на девять кубов. fill(colors) ставит по кубу на каждый цвет из списка, open(k) раскрывает дверцы. */
-export const showcase=()=>{const g=new THREE.Group(),cold=light('#9fd4ff',1.15),led=light(BLUE,1),leaves=BOTH.map(k=>{const o=glassDoor(k);o.position.set(-k*(SHOW.w/2-.082),0,SHOW.d/2-.045);g.add(o);return [o,k]}),boxes=cells.map(([x,y],i)=>{const o=cube(String(i+1).padStart(2,'0'));o.position.set(x,y+.209,.0);g.add(o);return o});
- g.add(assemble('showcase',showParts,{cold,led}));g.userData={fill:colors=>boxes.forEach((o,i)=>{o.visible=i<colors.length;if(o.visible)o.userData.paint(colors[i])}),open:k=>{for(const [o,s] of leaves)o.rotation.y=-s*1.7*k}};g.userData.fill([]);return g};
+/** Витрина на девять кубов. Дверец у неё нет, поэтому робот ставит куб сразу на полку. fill(colors) ставит по кубу на каждый цвет из списка. */
+export const showcase=()=>{const g=new THREE.Group(),cold=light('#9fd4ff',1.15),led=light(BLUE,1),boxes=cells.map(([x,y],i)=>{const o=cube(String(i+1).padStart(2,'0'));o.position.set(x,y+.209,.0);g.add(o);return o});
+ g.add(assemble('showcase',showParts,{cold,led}));g.userData={fill:colors=>boxes.forEach((o,i)=>{o.visible=i<colors.length;if(o.visible)o.userData.paint(colors[i])})};g.userData.fill([]);return g};
 // ─── Кассеты ───
 /** Стеллаж с кассетами: правый верхний угол срезан, как на картинке. */
 const CASE={w:1.92,h:1.98,d:.56,rows:[.62,1.03,1.44],lean:.72};

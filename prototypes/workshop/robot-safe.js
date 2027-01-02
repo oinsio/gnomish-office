@@ -18,14 +18,16 @@ const smallParts=()=>{const {w,h,d,y,r,wall}=S,o=rect(-w/2,y,w/2,y+h),q=rect(-DO
  return merge(foot,{white:[front(o,.1,d/2-.1,{bevel:.032,soft:5,r,holes:[open]})],led:[front(inset(o,.012),.014,d/2-.114,{bevel:.003,r:r-.01,holes:[open]})],iron:[front(inset(o,.02),d-.17,-d/2+.05,{bevel:.012,r,holes:[rounded(inset(q,.02),.06,7)]}),front(inset(o,.02),.05,-d/2,{bevel:.022,soft:4,r})],
   dark:[box(DOOR.w-.01,.016,d-.2,.004,[0,SY-.02,-.03]),...BOTH.map(k=>box(.014,DOOR.h-.02,d-.22,.004,[k*(DOOR.w/2-.01),SY,-.04]))],teal:[front(rounded(inset(q,.032),.06,7),.008,-d/2+.06,{bevel:.001,holes:[rounded(inset(q,.042),.05,7)]})],steel:BOTH.map(k=>put(turn([[0,-.05],[.022,-.05],[.022,.05],[0,.05]],{seg:30,round:.004}),[-DOOR.w/2-.02,SY+k*.2,d/2-.004]))})};
 /** Кнопки кодового замка: три в ряд, четыре ряда. */
-const PAD={x:.1,y:.06,gap:.083};
+const PAD={x:-.1,y:.06,gap:.083};
+/** Где на дверце стоит рычаг: со стороны засовов, напротив петель. */
+const LEVER=[.2,.02,0];
 const smallDoor=()=>{const {w,h}=DOOR,o=rect(-w/2+.006,-h/2+.006,w/2-.006,h/2-.006),pad=rect(PAD.x-.135,PAD.y-.185,PAD.x+.135,PAD.y+.21);return {hull:[front(o,.062,-.03,{bevel:.018,soft:4,r:.066})],glass:[front(pad,.012,.026,{bevel:.004,r:.035})],teal:[front(inset(pad,-.008),.008,.0265,{bevel:.001,r:.042,holes:[rounded(inset(pad,.001),.035,7)]})],dark:[front(inset(o,.05),.03,-.05,{bevel:.006,r:.03})],
-  steel:[spun([[0,.03],[.075,.03],[.075,.044],[.066,.052],[0,.052]],{round:.004}).translate(-.205,.02,0),...[.24,-.24].map(y=>put(turn([[0,0],[.016,0],[.016,.05],[0,.05]],{seg:24,round:.003}),[w/2-.014,y*1.05,-.012],[1,0,0]))],amber:[box(.05,.008,.008,.002,[PAD.x,PAD.y+.19,.039])]}};
+  steel:[spun([[0,.03],[.075,.03],[.075,.044],[.066,.052],[0,.052]],{round:.004}).translate(...LEVER),...[.24,-.24].map(y=>put(turn([[0,0],[.016,0],[.016,.05],[0,.05]],{seg:24,round:.003}),[w/2-.014,y*1.05,-.012],[1,0,0]))],amber:[box(.05,.008,.008,.002,[PAD.x,PAD.y+.19,.039])]}};
 /** Рычаг на дверце. Он поворачивается, когда код набран. */
 const lever=()=>({white:[box(.05,.2,.03,.014,[0,-.03,.075])],blue:[spun([[0,.05],[.036,.05],[.036,.095],[.03,.1],[0,.1]],{round:.003})]});
 /** Маленький сейф на гнутой опоре. */
 export const safe=()=>{const g=new THREE.Group(),led=light(BLUE,1),edge=light(TEAL,.9),dots=Array.from({length:12},()=>light(TEAL,.55)),door=new THREE.Group(),leaf=assemble('safe door',smallDoor,{teal:edge,amber:light(AMBER,1.2)}),arm=assemble('safe lever',lever),[hx,hz]=[-DOOR.w/2,S.d/2-.02],row=[-.22,-.11,0,.11,.22],inner=new THREE.PointLight(TEAL,0,1.2,1.6);
- arm.position.set(-.205,.02,0);leaf.add(arm,...dots.map((m,i)=>{const o=mesh(box(.05,.034,.008,.005,[0,0,0]),m);o.castShadow=false;o.position.set(PAD.x+(i%3-1)*PAD.gap,PAD.y+.115-(i/3|0)*.072,.04);return o}));leaf.position.x=-hx;door.add(leaf);door.position.set(hx,SY,hz);inner.position.set(0,SY+.1,.1);
+ arm.position.set(...LEVER);leaf.add(arm,...dots.map((m,i)=>{const o=mesh(box(.05,.034,.008,.005,[0,0,0]),m);o.castShadow=false;o.position.set(PAD.x+(i%3-1)*PAD.gap,PAD.y+.115-(i/3|0)*.072,.04);return o}));leaf.position.x=-hx;door.add(leaf);door.position.set(hx,SY,hz);inner.position.set(0,SY+.1,.1);
  const store=keys([...row.map(x=>[x,S.y+.1,-.06]),...row.map(x=>[x,SY-.01,-.06])],edge);g.add(assemble('safe',smallParts,{led,teal:edge}),door,store,inner);
  g.userData={fill:n=>store.userData.fill(n),live:k=>{const code=ease(k/.3)*4,turnBy=ease((k-.26)/.16),wide=ease((k-.38)/.62);dots.forEach((m,i)=>{const hit=[4,0,8,10].indexOf(i);m.emissive.set(hit>=0&&code>hit+.5?OK:TEAL);m.emissiveIntensity=hit>=0&&code>hit+.5?1.3:.5});arm.rotation.z=-turnBy*PI/2;door.rotation.y=-wide*2.05;inner.intensity=.9*wide}};g.userData.live(0);return g};
 // ─── Большой сейф ───

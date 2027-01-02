@@ -1,17 +1,19 @@
 // Цех роботов: комната, мебель, лента и всё, что в нём движется. План и роли предметов приходят из layout.js, как и у гномов.
-import * as THREE from 'three';import {View} from './view.js';import {picture} from './robot-view.js';import {look,shade} from './themes.js';import {ui} from './i18n.js';import {stopReason} from './sim.js';
+import * as THREE from 'three';import {View} from './view.js';import {picture} from './robot-view.js';import {look,shade} from './themes.js';import {ui} from './i18n.js';
 import {room} from './robot-room.js';import {plan} from './robot-plan.js';import {between,dress,outdoors} from './robot-hours.js';import {GATE,HIGH,THICK} from './robot-walls.js';
 import {Ground} from './ground.js';import {Street} from './city-walk.js';import {yard} from './drone-yard.js';import {PAD as DRONE_PAD} from './drone-pad.js';import {GROUND,air} from './city-light.js';import {Ride} from './drone-ride.js';import {Pace} from './robot-pace.js';
-import {DESK,BELT,clamp,ease as soft} from './robot-pose.js';import {ROBOTS} from './robot-crew.js';import {ROLES} from './robot-look.js';import {Worker,Helper} from './robot-actors.js';import {Copies,pieces} from './robot-copies.js';import {slim,fuse,blend,ease} from './robot-light.js';import {halo} from './robot-steel.js';
+import {DESK,BELT,clamp,ease as soft} from './robot-pose.js';import {ROLES} from './robot-look.js';import {Worker,Helper} from './robot-actors.js';import {Copies,pieces} from './robot-copies.js';import {slim,fuse,blend,ease} from './robot-light.js';import {halo} from './robot-steel.js';
 import {workplace} from './robot-desk.js';import {desk as pillar} from './robot-props.js';import {pod,POD_LIGHT} from './robot-pod.js';import {POD,NICHE} from './robot-work.js';import {dogGear} from './robodog-gear.js';import {PAD} from './robodog-moves.js';import {rack} from './robot-corner.js';
-import {showcase,cassettes,crates} from './robot-racks.js';import {chamber} from './robot-chamber.js';import {safe,vault} from './robot-safe.js';import {screen} from './robot-screen.js';import {dispenser} from './robot-dispenser.js';import {beacon,waiting} from './robot-signal.js';import {robotSign,SIGN_LIGHT} from './robot-signs.js';import {cube} from './robot-cube.js';import {beltway,gate,stand,OK} from './robot-belt.js';import {CUBE_LIGHT} from './robot-cube.js';
-const {PI,hypot,max,min,abs,exp,sin}=Math,UP=new THREE.Vector3(0,1,0),HALF=DESK.cube/2;
+import {showcase,cassettes,crates} from './robot-racks.js';import {chamber} from './robot-chamber.js';import {safe,vault} from './robot-safe.js';import {screen} from './robot-screen.js';import {dispenser} from './robot-dispenser.js';import {beacon,waiting,wave} from './robot-signal.js';import {hatch,HATCH_TIME} from './robot-hatch.js';import {robotSign,SIGN_LIGHT} from './robot-signs.js';import {cube} from './robot-cube.js';import {beltway,gate,stand,OK} from './robot-belt.js';import {CUBE_LIGHT} from './robot-cube.js';
+const {hypot,max,min,abs,exp}=Math,UP=new THREE.Vector3(0,1,0),HALF=DESK.cube/2;
 /** Сколько роботов рядом с человеком показаны подробно и с какого расстояния: в полной картинке и в простой. */
 const CLOSE={full:{count:3,far:5.5},simple:{count:1,far:2.5}};
 /** Знак висит над серединой верха куба: высота середины знака и насколько он крупнее, чем на странице роботов. */
 const SIGN={up:.36,far:20,most:1.9};
-/** Тумба для робота, которому не хватило стола, поднимается из пола. Насколько она утоплена и сколько их может понадобиться. */
-const HATCH={deep:.86,count:16};
+/** Сколько тумб может понадобиться роботам, которым не хватило стола. */
+const SPARE=16;
+/** Волна света на полу: сколько секунд она бежит, на сколько отстаёт следующая, цвет, докуда доходит и когда начинается первая. Роботу, который сдал задачу, она вторит в миг, когда он приземляется. */
+const WAVE={long:1.1,gap:.17,party:{color:'#5dff9a',far:2.1,after:1.25,count:3},ok:{color:'#5dff9a',far:1.5,after:0,count:1},bad:{color:'#ff4d3d',far:1.5,after:0,count:1}};
 /** Мерки цеха для посетителя, который по нему ходит. Что значит каждая, сказано в ground.js. */
 const UNDERFOOT={belt:{half:BELT.half,thick:.17},cube:DESK.cube,table:DESK.top,gate:{y:1.03,r:.5,head:1.53,deep:.25,side:.6,ahead:1.3},wall:{in:.2,out:THICK+.35},door:{half:GATE.half,high:GATE.high},lid:HIGH-.9,posts:{beacon:.35},spare:.31};
 /** Ближе этого дымки над городом нет. */
@@ -30,9 +32,9 @@ const MANY={spec:desk('spec'),code:desk('code'),check:desk('check'),ship:desk('s
 const FEW={showcase,screen,dispenser,vault,safe,beacon,chamber,waiting:()=>waiting(3)};
 let steel;/** Куб задачи: рама склеена в одну форму на всех, а стекло и номер у каждого свои. */
 const box=(number,color)=>{const o=cube(String(number).padStart(2,'0'),color),frame=o.children.filter(q=>q.material.isMeshPhysicalMaterial&&!q.material.emissiveMap);steel??=(({geometry,materials})=>({geometry,paint:blend(materials)}))(fuse(frame.map(q=>({geometry:slim(q.geometry,.0006),material:q.material}))));
- for(const q of frame)o.remove(q);const body=new THREE.Mesh(steel.geometry,steel.paint);body.castShadow=body.receiveShadow=true;o.add(body);for(const q of o.children)if(q!==body){q.userData.once=true;if(q.material.map){q.castShadow=false;q.material.emissiveMap.dispose();q.material.emissiveMap=q.material.map}}return o};
+ for(const q of frame)o.remove(q);const body=new THREE.Mesh(steel.geometry,steel.paint);body.castShadow=body.receiveShadow=true;o.add(body);for(const q of o.children)if(q!==body){q.userData.once=true;if(q.material.map)q.castShadow=false;if(q.material.emissiveMap&&q.material.map){q.material.emissiveMap.dispose();q.material.emissiveMap=q.material.map}}return o};
 export class RobotScene extends View{
- cube=DESK.cube;t=0;
+ cube=DESK.cube;t=0;waves=[];
  constructor(el){const r=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});r.setPixelRatio(min(devicePixelRatio,2));r.shadowMap.enabled=true;r.toneMapping=THREE.ACESFilmicToneMapping;super(el,r);this.view=picture(this);this.fun=new Ride(this.cam,r.domElement);this.pace=new Pace(simple=>{this.view.simple(simple);if(this.el.clientWidth)this.size();if(this.room)this.adapt()})}
  size(){const {clientWidth:w,clientHeight:h}=this.el;this.view?.size(w,h);if(this.mode==='all'&&this.L)this.overview(true)}
  /** Свет в цехе и город за окном в этот час. */
@@ -47,7 +49,7 @@ export class RobotScene extends View{
   for(const i of L.items){const at=i.x+' '+i.z,seat=seats.get(at),item={...i,seat,desk:desks.get(at)};if(FEW[i.role]){const o=ease(FEW[i.role]());o.applyMatrix4(place(i));g.add(o);few.push({...item,o})}else if(i.role!=='gate')(sets[i.role==='pod'?'pod '+owner.get(seat):i.role]??=[]).push(item)}
   this.many=Object.fromEntries(Object.entries(sets).map(([role,items])=>{const {make,play,samples}=MANY[role],copies=new Copies(make,items.map(place),play,samples??[{}]);g.add(copies.g);return [role,{items,copies}]}));
   // Запасные тумбы ждут под полом.
-  this.hatch={items:[],copies:new Copies(pillar,Array.from({length:HATCH.count},()=>place({x:0,y:-9,z:0})))};g.add(this.hatch.copies.g);
+  this.hatch={items:[],lids:Array.from({length:SPARE},hatch),copies:new Copies(pillar,Array.from({length:SPARE},()=>place({x:0,y:-9,z:0})))};g.add(this.hatch.copies.g,...this.hatch.lids);
   this.board=few.find(q=>q.role==='screen').o.children.at(-1);this.belt=null;this.gates=[];
   if(L.belt){this.belt=beltway(L.belt,L.belt.gates.map(q=>q.s));g.add(this.belt);this.gates=L.belt.gates.map(({i,s})=>{const o=stand(ease(gate()),L.belt,s);g.add(o);return {i,s,o,scan:0,ok:0}})}
   this.showSecrets(sim.factory);this.cam.far=600;this.cam.updateProjectionMatrix();this.open=0;this.empty();if(this.hour!=null)this.shine()}
@@ -78,17 +80,19 @@ export class RobotScene extends View{
    else if(items[0].desk){items.forEach((q,i)=>{const d=q.desk,a=d.t&&this.actors[d.t.who],mine=a&&a.p.task===d.t&&hypot(a.p.x-d.work.x,a.p.z-d.work.z)<.6,move=mine&&a.body.move,name=mine&&a.body.name;copies.set(i,{ready:{cube:d.t?.cube===d.cube,iron:move?.tool==='iron',scan:name==='scan'},t:mine?a.body.t:t,u:mine?a.body.t/move.long%1:0})});
     // Рисунок на стёклах у всех столов общий, поэтому он идёт по часам цеха.
     copies.play(copies.o,{ready:{},t,u:0})}}
-  this.hatches(sim,dt);
+  this.hatches(sim,dt);this.spread(dt);
   for(const q of this.few){const live=q.o.userData.live;if(q.role==='beacon'){q.k=near(q.k,+folk.some(p=>p.waiting),4,dt);live(t,q.k,sim.now-sim.rang)}
    else if(q.role==='waiting')live(t,[0,1,2].map(i=>L.wait.some(({taken,cube})=>taken&&abs(cube.z-q.z)<.5&&abs(cube.x-q.x-q.o.userData.at(i))<.5)));
    else if(q.role==='safe'||q.role==='vault'){const goal=this.opened===q.role?1:0;q.k=clamp((q.k??0)+Math.sign(goal-(q.k??0))*min(real/3.4,abs(goal-(q.k??0))));live(q.k)}
    else if(q.role==='dispenser'){const f=L.chest.fronts.find(f=>hypot(f.x-q.x,f.z-q.z)<.3),p=f?.taken&&sim.people[f.taken.who],open=p&&hypot(p.x-f.x,p.z-f.z)<1.6;q.k=clamp((q.k??0)+(open?1:-1)*dt*1.8);live({door:soft(q.k*2),lit:!!f?.taken},t,{hold:{at:[0,0,NICHE.in[2]+(NICHE.out[2]-NICHE.in[2])*soft(q.k*2-1)]},gear:{next:0}})}
-   else if(q.role==='showcase'){const open=folk.some(p=>p.carry&&hypot(p.x-q.x,p.z-q.z)<2.2);q.k=near(q.k,+open,5,dt);q.o.userData.open(q.k)}
    else live?.(t)}
   if(this.belt){this.belt.userData.live(sim.riding.filter(q=>q.cube===q.ride).map(q=>[q.ride.s,1,CUBE_LIGHT[q.color]]));for(const q of this.gates){q.scan=near(q.scan,+sim.scans(q.i),sim.scans(q.i)?8:4,dt);q.ok=near(q.ok,+(sim.now-sim.passed[q.i]<1.1),6,dt);q.o.userData.live(q.scan,q.ok,dt)}}}
- /** Тумба поднимается из пола, когда роботу не хватило стола, и уходит обратно, когда она больше не нужна. */
- hatches(sim,dt){const {items,copies}=this.hatch,all=this.L.zones.flatMap(z=>z.floor??[]);for(const d of all)if(d.t&&!items.some(q=>q?.d===d)){const free=Array.from({length:HATCH.count},(_,i)=>i).find(i=>!items[i]);if(free!=null)items[free]={d,k:0}}
-  items.forEach((q,i)=>{if(!q)return;q.k=clamp(q.k+(q.d.t?1:-1)*dt/.9);copies.move(i,place({x:q.d.cube.x,z:q.d.cube.z,y:-HATCH.deep*(1-soft(q.k))-(q.k?0:9)}));if(!q.k&&!q.d.t)items[i]=null})}
+ /** Тумба выезжает из люка в полу, когда роботу не хватило стола, и уходит обратно, когда она больше не нужна. Те, что стоят с самого начала, уже наверху. */
+ hatches(sim,dt){const {items,lids,copies,ready}=this.hatch,all=this.L.zones.flatMap(z=>z.floor);this.hatch.ready=true;for(const d of all)if(d.t&&!items.some(q=>q?.d===d)){const free=lids.findIndex((_,i)=>!items[i]);if(free>=0)items[free]={d,k:ready?0:1}}
+  items.forEach((q,i)=>{if(!q)return;const {x,z}=q.d.cube,lid=lids[i];q.k=clamp(q.k+(q.d.t?dt/HATCH_TIME.up:-dt/HATCH_TIME.down));lid.position.set(x,lid.position.y,z);const down=lid.userData.live(q.k);copies.move(i,place({x,z,y:q.k?-down:-9}));if(!q.k&&!q.d.t)items[i]=null})}
+ /** Вместо искр и конфетти по полу расходится волна света. */
+ burst({type,x,z}){const {color,far,after,count}=WAVE[type];for(let i=0;i<count;i++){const o=wave(color);o.position.set(x,o.position.y,z);o.visible=false;this.s.add(o);this.waves.push({o,far,t:-after-i*WAVE.gap})}}
+ spread(dt){this.waves=this.waves.filter(q=>{const k=clamp((q.t+=dt)/WAVE.long);q.o.visible=k>0;q.o.scale.setScalar(.25+(q.far-.25)*(1-(1-k)**2));q.o.material.opacity=.8*(1-k)**1.4;if(k<1)return true;this.s.remove(q.o);q.o.material.dispose();return false})}
  hue(kind){return SIGN_LIGHT[kind]}
  crown(p){return p.kind==='cat'?1.35:p.cmd==='rest'||p.cmd==='sleep'?3.3:p.cmd==='call'?2.75:2.45}
  /** Сколько от человека до стен цеха. */

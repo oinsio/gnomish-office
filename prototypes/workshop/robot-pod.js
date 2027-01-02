@@ -1,6 +1,6 @@
 // Капсула зарядки робота: высокое яйцо из тёмной стали на круглом основании, с двумя створками, лампой наверху и креплением, на котором висит робот.
 // Робот стоит в середине лицом вдоль Z. userData.live двигает капсулу: grab — взяли ли его штанги, up — приподнят ли он, door — закрыты ли створки, moon — горит ли месяц.
-import * as THREE from 'three';import {V,loft,plate,turn,put,slab,rounded,pill,seam} from './robot-parts.js';import {bolt} from './robot-body.js';import {mesh,box,join,draw} from './robot-props.js';import {POD,LIFT} from './robot-work.js';import {skin,light,AMBER,TEAL} from './robot-steel.js';
+import * as THREE from 'three';import {V,loft,plate,turn,put,slab,rounded,pill,seam} from './robot-parts.js';import {bolt} from './robot-body.js';import {mesh,box,join,draw} from './robot-props.js';import {POD,LIFT} from './robot-work.js';import {skin,light,AMBER,TEAL} from './robot-steel.js';import {smooth} from './soft.js';
 const {sin,cos,PI,max}=Math,D=PI/180,BOTH=[1,-1];
 /** Свет капсулы по роли. У работника он бирюзовый, как на картинке, а у судьи и арбитра цвета роли. */
 export const POD_LIGHT={worker:TEAL,judge:'#3dff7c',arbiter:'#9a5cff'};
@@ -10,8 +10,10 @@ const MOON='#ffa52a';
 const EGG=[[POD.floor-.01,.6],[.4,.685],[.78,.785],[1.16,.84],[1.52,.855],[1.9,.82],[2.26,.725],[2.54,.605],[2.74,.48]],TOP=EGG.at(-1)[0],shell=thin=>loft(EGG.map(([y,r])=>[y,r-thin,r-thin,r-thin,0,2]));
 const OUT=shell(0),IN=shell(.056),FAR=5.4;/** Длина обхвата, по которой градусы переводятся в место на обшивке. */
 const at=deg=>deg/360*FAR,radius=(S,y)=>S.row(S.height(y))[1];
-/** Створка закрывает четверть круга и ещё немного, остальное занимает стена. */
-const HINGE=78,OPEN=66;
+/** Створка закрывает четверть круга и ещё немного, остальное занимает стена. SIDE: угол, на котором кончается проём. */
+const SIDE=78;
+/** Как открывается створка: сначала она отходит от корпуса, а потом уезжает назад вдоль него. Поэтому соседние капсулы могут стоять вплотную. out: на какую долю радиуса она отходит, turn: на сколько градусов уезжает, high: на какой высоте идут рельсы. */
+const SLIDE={out:.115,turn:77,high:[.92,2.02]};
 const wall=(S,o,a,b,y0,y1,r=.02)=>plate(S.wrap(0,FAR),rounded([[at(a),y0],[at(b),y0],[at(b),y1],[at(a),y1]],r),o);
 /** Линия по обшивке вдоль меридиана или любого пути [градус, высота]. lift — насколько она выступает. */
 const line=(S,path,r,lift=0,k=70)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path.map(([a,y])=>{const q=S.wrap(0,FAR)([at(a),y]);return q.p.addScaledVector(q.n,lift)}),false,'centripetal'),k,r,8);
@@ -46,24 +48,21 @@ const base=()=>{const F=POD.floor,round=2*PI*FOOT,S=BASE.wrap(0,round),b=deg=>de
 const cap=()=>{const t=TOP-.03,S=loft([[t+.02,.535,.535,.535,0,2],[t+.13,.53,.53,.53,0,2]]),band=S.wrap(0,2*PI*.535);return {edge:[turn([[.3,t-.055],[.43,t-.055],[.45,t-.045],[.455,t-.005],[.52,t],[.535,t+.012],[.535,t+.135],[.52,t+.15],[.45,t+.16],[.43,t+.2],[.3,t+.235],[0,t+.245]],{seg:110,round:.008})],dark:[turn([[.29,t-.04],[.31,t-.06],[.33,t-.06],[.33,t-.03]],{seg:80}),...Array.from({length:44},(_,i)=>{const a=(i+.5)/44*2*PI;return i%11<8?box(.014,.005,.1,.001,[0,0,0]).rotateX(.25).translate(0,t+.216,.365).rotateY(a):null}).filter(Boolean)],
   hull:[...[0,1,2,3].map(i=>arc(.53,.014,t+.03,.082,-90+i*90-28,-90+i*90+28))],amber:[-1,0,1].map(i=>{const q=band([i*.045,t+.072]);return slab(rounded([[-.02,-.012],[.02,.012],[.02,.034],[-.02,.01]].map(([y,x])=>[x,y]),.002,2),.006,{bevel:.001}).rotateY(PI/2).translate(q.p.x,q.p.y,.546)}),lamp:[turn([[0,t-.052],[.285,t-.052],[.285,t-.04],[0,t-.04]],{seg:72,round:.003})]}};
 // ─── Стена с косяками ───
-const back=()=>{const y0=POD.floor+.005,y1=TOP-.015,jamb=k=>wall(OUT,{up:.03,bevel:.012,sink:.125,lining:true,rings:16},...(k>0?[HINGE-1,HINGE+13]:[-HINGE-13,-HINGE+1]),y0,y1,.015);
+const back=()=>{const y0=POD.floor+.005,y1=TOP-.015,jamb=k=>wall(OUT,{up:.012,bevel:.008,sink:.107,lining:true,rings:16},...(k>0?[SIDE-1,SIDE+13]:[-SIDE-13,-SIDE+1]),y0,y1,.015);
  return {hull:[plate(OUT.wrap(.5,FAR),rounded([[-at(103),y0],[at(103),y0],[at(103),y1],[-at(103),y1]],.02),{up:.004,bevel:.003,sink:.03,rings:26}),...BOTH.map(k=>plate(OUT.wrap(.5,FAR),rounded([[k*.25,.6],[k*1.05,.8],[k*1.12,1.5],[k*.8,2.2],[k*.25,2.3]],.05),{up:.016,bevel:.007,sink:.02,rings:18}))],edge:BOTH.map(jamb),
-  led:BOTH.map(k=>line(OUT,meridian(k*(HINGE-.6),y0+.06,y1-.1),.0115,-.018)),dark:[...BOTH.flatMap(k=>[.75,2.05].flatMap(y=>[0,1,2,3].map(i=>plate(IN.wrap(.5,FAR),pill(-k*.52,y-i*.06,.1,.03),{up:.004,bevel:.001,sink:.004,rings:3,lining:true})))),...slits(OUT,125,2.0,1),...slits(OUT,-125,2.0,-1)]}};
+  led:BOTH.map(k=>line(OUT,meridian(k*(SIDE-.6),y0+.06,y1-.1),.0115,-.018)),dark:[...BOTH.flatMap(k=>[.75,2.05].flatMap(y=>[0,1,2,3].map(i=>plate(IN.wrap(.5,FAR),pill(-k*.52,y-i*.06,.1,.03),{up:.004,bevel:.001,sink:.004,rings:3,lining:true})))),...slits(OUT,125,2.0,1),...slits(OUT,-125,2.0,-1)]}};
 /** Изнанка стены: её видно, когда створки открыты. */
 const niche=()=>plate(IN.wrap(.5,FAR),rounded([[-at(101),POD.floor],[at(101),POD.floor],[at(101),TOP-.05],[-at(101),TOP-.05]],.02),{up:.001,bevel:.0005,sink:.002,rings:26,uv:[-at(101),POD.floor,at(101),TOP-.05]});
 // ─── Створки ───
-/** Створка со стороны k. Начало отсчёта у неё общее с капсулой, поворот вокруг петель делает live. */
-const SPAN=[.7,HINGE-1.5],door=k=>{const y0=POD.floor+.035,y1=TOP-.045,x0=k>0?SPAN[0]:-SPAN[1],x1=k>0?SPAN[1]:-SPAN[0],S=OUT.wrap(0,FAR),p=(a,y)=>[at(k*a),y],trim=rounded([[...p(SPAN[0],y0),.03],[...p(SPAN[1],y0),.2],[...p(SPAN[1],y1),.3],[...p(SPAN[0],y1),.03]],.03);
+/** Створка со стороны k. Начало отсчёта у неё общее с капсулой, двигает её live. */
+const SPAN=[.7,SIDE-1.5],door=k=>{const y0=POD.floor+.035,y1=TOP-.045,x0=k>0?SPAN[0]:-SPAN[1],x1=k>0?SPAN[1]:-SPAN[0],S=OUT.wrap(0,FAR),p=(a,y)=>[at(k*a),y],trim=rounded([[...p(SPAN[0],y0),.03],[...p(SPAN[1],y0),.2],[...p(SPAN[1],y1),.3],[...p(SPAN[0],y1),.03]],.03);
  // Средний лист выступает и повторяет излом с картинки.
  const raised=rounded([p(9,.42),p(40,.5),p(40,.92),p(51,1.18),p(51,1.72),p(40,1.98),p(40,2.34),p(9,2.44)],.03);
  return {hull:[plate(S,trim,{up:.034,bevel:.016,sink:.04,rings:22}),plate(S,raised,{up:.05,bevel:.012,sink:.0,rings:20})],
   dark:[seam(S,rounded([p(58,.56),p(58,1.02),p(64,1.22),p(64,1.68),p(58,1.9),p(58,2.3)],.02).slice(0,-16),.006,.036),...slits(OUT,k*27,2.3,k,{up:.0535}),...slits(OUT,k*27,.72,k,{up:.0535})],amber:ticks(OUT,k*57.5,1.5,k,.037),rubber:k>0?[plate(S,rounded([[-at(2),y0+.02],[at(3),y0+.02],[at(3),y1-.02],[-at(2),y1-.02]],.01),{up:.012,bevel:.003,sink:.03,rings:5})]:[],
   led:[line(OUT,meridian(k*3.4,y0+.03,y1-.02),.0115,.034),line(OUT,meridian(k*(SPAN[1]-5),y0+.2,y1-.28),.0105,-.064)],inside:inner(x0,x1,y0+.02,y1-.02,.1),steel:[]}};
-/** Ось петель: она отвесная и проходит у самого широкого места яйца. */
-const AXIS=k=>[k*.905*sin(HINGE*D),.905*cos(HINGE*D)];
-const hinges=k=>{const [x,z]=AXIS(k);return [.92,2.02].map(y=>{const r=radius(OUT,y),q=[k*(r+.02)*sin((HINGE+7)*D),(r+.02)*cos((HINGE+7)*D)],mid=[(x+q[0])/2,(z+q[1])/2],yaw=Math.atan2(x-q[0],z-q[1]);return {steel:[turn([[0,-.075],[.03,-.075],[.03,.075],[0,.075]],{seg:28,round:.006}).translate(x,y,z),box(.075,.12,.055,.01,[0,0,0]).rotateY(k*HINGE*D).translate(q[0],y,q[1])],edge:[box(.03,.085,Math.hypot(x-q[0],z-q[1])+.03,.006,[0,0,0]).rotateY(yaw).translate(mid[0],y,mid[1])]}})};
-/** Накладка створки, которая держится за петлю и ездит вместе с ней. */
-const strap=k=>[.92,2.02].map(y=>{const a=HINGE-8,r=radius(OUT,y)+.045;return box(.13,.15,.05,.012,[0,0,0]).rotateY(k*a*D).translate(k*r*sin(a*D),y,r*cos(a*D))});
+/** Рельсы на стене позади: по ним уезжает створка. По концам стоят упоры. */
+const rails=k=>({steel:SLIDE.high.map(y=>line(OUT,Array.from({length:12},(_,i)=>[k*(SIDE+2+i*6.8),y]),.009,.02,60)),edge:SLIDE.high.flatMap(y=>[SIDE+2,SIDE+77].map(a=>plate(OUT.wrap(0,FAR),rounded([[k*at(a)-.022,y-.035],[k*at(a)+.022,y-.035],[k*at(a)+.022,y+.035],[k*at(a)-.022,y+.035]],.008),{up:.03,bevel:.005,sink:.01,rings:4})))});
 /** Бляха с месяцем на стыке створок. Она появляется, когда капсула закрыта. */
 export const crescent=()=>{const s=new THREE.Shape(),R=.072,r=.06,d=.034;const a=Math.acos((R*R+d*d-r*r)/(2*R*d)),b=PI-Math.acos((r*r+d*d-R*R)/(2*r*d));s.absarc(0,0,R,a,2*PI-a,false);s.absarc(d,0,r,-b,b,true);return new THREE.ExtrudeGeometry(s,{depth:.012,bevelThickness:.003,bevelSize:.003,bevelSegments:2,curveSegments:40}).rotateZ(-.45).translate(.014,0,.02)};
 const badge=(led,moon)=>{const g=new THREE.Group(),hex=r=>{const s=new THREE.Shape(Array.from({length:6},(_,i)=>new THREE.Vector2(r*sin(i*PI/3),r*cos(i*PI/3)*1.06)));return s},o={bevelThickness:.006,bevelSize:.006,bevelSegments:2};g.add(mesh(new THREE.ExtrudeGeometry(hex(.168),{depth:.022,...o}),skin.edge),mesh(new THREE.ExtrudeGeometry(hex(.15),{depth:.03,...o}).translate(0,0,.0),led),mesh(new THREE.ExtrudeGeometry(hex(.138),{depth:.034,...o}).translate(0,0,.001),skin.dark),mesh(crescent().translate(0,0,.022),moon));const y=2.06,q=OUT.wrap(0,FAR)([0,y]);g.position.copy(q.p).addScaledVector(q.n,.03);g.quaternion.setFromUnitVectors(V(0,0,1),q.n);return g};
@@ -81,10 +80,10 @@ const sledge=()=>{const [x,z]=POLE,[[hi],[lo]]=HOLD,f=z+.065,hook=(y,k=-1)=>put(
 const grips=()=>{const [x,z]=POLE,o={pole:[],edge:[],led:[]};for(const [y,end] of HOLD){const a=[x+.02,y,z+.09],b=[-.02,y,end-.075];o.pole.push(rod(.027,a,b));o.edge.push(new THREE.SphereGeometry(.036,20,14).translate(...b),put(turn([[0,0],[.045,0],[.052,.01],[.052,.03],[.042,.038],[0,.038]],{seg:36}),[0,y,end-.04],[0,0,1]),rod(.02,b,[0,y,end-.03]));o.led.push(put(ring(.051,.005,.012,.011,36),[0,y,end-.04],[0,0,1]))}return o};
 // ─── Сборка ───
 let shared,woven;const forms=()=>shared??=(()=>{const merge=list=>{const o={};for(const part of list)for(const [m,l] of Object.entries(part))if(l.length)(o[m]??=[]).push(...l);return Object.fromEntries(Object.entries(o).map(([m,l])=>[m,join(l)]))};
- const leaf=k=>{const {inside,...d}=door(k);return {...merge([d,{steel:strap(k)}]),inside}};return {still:merge([base(),cap(),back(),pole(),...BOTH.flatMap(hinges)]),niche:niche(),doors:BOTH.map(leaf),sledge:merge([sledge()]),grips:merge([grips()])}})();
+ const leaf=k=>{const {inside,...d}=door(k);return {...merge([d]),inside}};return {still:merge([base(),cap(),back(),pole(),...BOTH.map(rails)]),niche:niche(),doors:BOTH.map(leaf),sledge:merge([sledge()]),grips:merge([grips()])}})();
 /** Капсула со светом цвета color. */
 export const pod=(color=POD_LIGHT.worker)=>{const f=forms(),g=new THREE.Group(),led=light(color,1),amber=light(AMBER,1.3),lamp=light('#ffe3b8',1.6),moon=light(MOON,1.2),lin=lining(color,NICHE_LINES,true),leaf=lining(color,DOOR_LINES),kit={...skin,led,amber,lamp,inside:leaf,hose:woven??=P({map:braid(),metalness:.5,roughness:.5})},build=parts=>{const o=new THREE.Group();for(const [m,q] of Object.entries(parts))o.add(mesh(q,kit[m]));return o};
- const still=build(f.still),doors=f.doors.map((d,i)=>{const [x,z]=AXIS(BOTH[i]),o=build(d),hung=new THREE.Group();o.position.set(-x,0,-z);hung.position.set(x,0,z);hung.add(o);return hung}),car=build(f.sledge),arms=build(f.grips),mark=badge(led,moon);car.add(arms);g.add(still,mesh(f.niche,lin),...doors,car,mark);
+ const still=build(f.still),doors=f.doors.map(build),car=build(f.sledge),arms=build(f.grips),mark=badge(led,moon);car.add(arms);g.add(still,mesh(f.niche,lin),...doors,car,mark);
  // Свет на полу вокруг основания.
  const halo=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4).rotateX(-PI/2).translate(0,.004,0),new THREE.MeshBasicMaterial({color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,map:draw(256,256,(x,w)=>{const q=x.createRadialGradient(w/2,w/2,w*.2,w/2,w/2,w/2);q.addColorStop(0,'#ffffff');q.addColorStop(.25,'#6a6a6a');q.addColorStop(1,'#000000');x.fillStyle=q;x.fillRect(0,0,w,w)})}));halo.renderOrder=1;g.add(halo);
- const away=V(-.12,0,-.11);g.userData.live=({grab=0,up=0,door=0,moon:sleep=0},t)=>{BOTH.forEach((k,i)=>{doors[i].rotation.y=k*OPEN*D*(1-door)});car.position.y=LIFT*up;arms.position.copy(away).multiplyScalar(1-grab);const breath=.5+.5*sin(t*1.5);led.emissiveIntensity=.85+.35*breath*max(grab,sleep)-.3*sleep;lin.emissiveIntensity=leaf.emissiveIntensity=.5+.15*breath*grab;halo.material.opacity=.2+.1*breath*max(grab,sleep);mark.visible=sleep>.01;mark.scale.setScalar(max(.001,sleep));moon.emissiveIntensity=.95+.55*breath};g.userData.live({},0);return g};
+ const away=V(-.12,0,-.11);g.userData.live=({grab=0,up=0,door=0,moon:sleep=0},t)=>{const open=1-door,out=1+SLIDE.out*smooth(0,.25,open),slid=SLIDE.turn*D*smooth(.16,1,open);BOTH.forEach((k,i)=>{doors[i].scale.set(out,1,out);doors[i].rotation.y=k*slid});car.position.y=LIFT*up;arms.position.copy(away).multiplyScalar(1-grab);const breath=.5+.5*sin(t*1.5);led.emissiveIntensity=.85+.35*breath*max(grab,sleep)-.3*sleep;lin.emissiveIntensity=leaf.emissiveIntensity=.5+.15*breath*grab;halo.material.opacity=.2+.1*breath*max(grab,sleep);mark.visible=sleep>.01;mark.scale.setScalar(max(.001,sleep));moon.emissiveIntensity=.95+.55*breath};g.userData.live({},0);return g};

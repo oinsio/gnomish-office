@@ -1,11 +1,15 @@
 // Движения робота. Каждое описывает позу в долях круга: где таз, куда смотрят корпус и голова, где стоят стопы и что делают руки. Колени и локти находятся сами.
 // Работа за столом, работа судьи и арбитра и зарядка лежат в robot-work.js.
-import {ANKLE,CARDS,CYCLE,DASH,DESK,STEP,clamp,dash,hang,key,mix,still,stroll,wave} from './robot-pose.js';import {V} from './robot-parts.js';import {WORK} from './robot-work.js';
+import {ANKLE,CARDS,CYCLE,DASH,DESK,STEP,clamp,dash,ease,hang,key,mix,still,stroll,wave} from './robot-pose.js';import {V} from './robot-parts.js';import {WORK} from './robot-work.js';
 const {PI,sin,cos,max}=Math,D=PI/180,TAU=2*PI,HALF=DESK.cube/2;
 /** Группы движений, по которым разложены кнопки на странице роботов. */
 export const GROUPS={go:'Ходит и носит',work:'Работает',judge:'Проверяет и решает',mood:'Показывает',rest:'Отдыхает'};
 /** Рука на кнопке стола для проверки. Кнопка стоит на ножке, потому что до самого стекла робот без наклона не достаёт. */
 const PRESSING={to:[.42,DESK.top+.215,.27],pole:[1,-.1,-.8],fingers:[.02,-.42,1],palm:[0,-1,-.3],curl:.14,thumb:-.5};
+/** Поворачивает всю позу вокруг отвесной оси на angle градусов. */
+const whirl=(s,angle)=>{const a=angle*D,c=cos(a),n=sin(a),at=([x,y,z])=>[x*c+z*n,y,z*c-x*n],yaw=([p,y,r])=>[p,y+angle,r],arm=q=>({...q,to:at(q.to),pole:at(q.pole),fingers:at(q.fingers),palm:at(q.palm)}),foot=f=>({...f,at:at(f.at),turn:yaw(f.turn)});return {...s,hips:at(s.hips),turn:yaw(s.turn),chest:yaw(s.chest),head:yaw(s.head),left:arm(s.left),right:arm(s.right),feet:{l:foot(s.feet.l),r:foot(s.feet.r)}}};
+/** Рука вместе с телом поднимается над полом на h. */
+const lifted=(arm,h)=>({...arm,to:[arm.to[0],arm.to[1]+h,arm.to[2]]});
 const BASE={
  idle:{name:'Стоит',group:'go',long:7,at:u=>{const look=key(u,[0,[2,0,0]],[.18,[2,0,0]],[.24,[4,26,5]],[.42,[4,26,5]],[.48,[-3,-20,-4]],[.68,[-3,-20,-4]],[.75,[2,0,0]]),b=wave(u,2);return {hips:[.012*wave(u,1),1.012+.0025*b,.0],turn:[1,2*wave(u,1,.1),.8*wave(u,1)],chest:[1+.6*b,look[1]*.16,0],head:look,left:hang(1,u),right:hang(-1,u),feet:still()}}},
  walk:{name:'Идёт',group:'go',long:CYCLE,moves:true,at:u=>stroll(u)},
@@ -24,9 +28,10 @@ const BASE={
  approve:{name:'Одобряет',group:'mood',long:1.8,ring:'#5dff9a',at:u=>{const n=max(0,wave(u,2,.05)),p=key(u,[0,0],[.15,1],[.32,.2],[.5,.5],[.65,1],[.82,.2]);return {hips:[0,1.032-.006*n,0],turn:[1,6,0],chest:[2+2*n,8,0],head:[2+13*n,4,-5],right:{to:[-.27,1.27+.035*p,.36+.02*p],pole:[-.7,-1,-.3],fingers:[.75,.12,.7],palm:[.7,0,-.75],curl:1,thumb:-1},left:hang(1,u),feet:still()}}},
  // Робот скрещивает руки перед грудью и качает головой.
  refuse:{name:'Отказывает',group:'mood',long:3.2,ring:'#ff5a45',at:u=>{const k=key(u,[0,0],[.14,1],[.84,1],[.97,0]),x=key(u,[.09,0],[.24,1],[.73,1],[.88,0]),no=sin(clamp((u-.22)/.5)*TAU*2.5)*x,arm=s=>{const rest={to:[s*.34,1.0,.12],pole:[s*.6,-.3,-1],fingers:[s*.05,-1,.25],palm:[-s,0,.3],curl:.34,thumb:.12},open={to:[s*.3,1.4,.31],pole:[s,-.9,-.1],fingers:[s*.12,1,.15],palm:[-s*.3,-.1,1],curl:.12,thumb:.2},cross={to:[-s*.05,1.475,.3+s*.046],pole:[s*.7,-1,.25],fingers:[-s*.6,1,.1],palm:[0,-.1,1],curl:.04,thumb:.3};return mix(mix(rest,open,k),cross,x)};return {hips:[0,1.03,-.015*k],turn:[0,0,0],chest:[-3*k,2*no,0],head:[5+2*k,19*no,0],left:arm(1),right:arm(-1),feet:still()}}},
- // Робот приседает, подпрыгивает с поднятыми руками, а потом два раза взмахивает кулаками.
- cheer:{name:'Радуется',group:'mood',long:2.8,ring:'#5dff9a',at:u=>{const fly=clamp((u-.17)/.2),h=.27*4*fly*(1-fly),dip=key(u,[0,0],[.1,1],[.17,-.1],[.37,-.1],[.43,.75],[.54,0]),up=key(u,[0,.55],[.1,0],[.2,1],[.42,1],[.5,.55],[.999,.55]),pump=u>.52?max(0,sin((u-.52)/.48*TAU*2-.6)):0,tuck=sin(PI*fly),foot=(s,o)=>({at:[s*(.2+.03*tuck),ANKLE+h*.95+.05*tuck,o-.07*tuck],turn:[34*tuck,s*12,0]});
-  const fist=(s,lag)=>({to:[s*(.36+.05*up),1.2+.62*up+.11*pump*lag+h-.05*dip,.27-.17*up],pole:[s,-.9+.2*up,-.5],fingers:[s*.1,1,.2-.1*up],palm:[-s*.8,0,.5],curl:1.25,thumb:1.5});return {hips:[0,1.03+h-.15*dip-.015*pump,-.05*dip],turn:[10*dip,0,0],chest:[16*dip-7*up*(u<.5?1:.4),7*pump*(u>.76?1:-1),0],head:[6*dip-9*up,0,6*pump*(u>.76?1:-1)],left:fist(1,u>.76?1:.25),right:fist(-1,u>.76?.25:1),feet:{l:foot(1,-.045),r:foot(-1,-.07)}}}}};
+ // Робот приседает и закручивается, в прыжке делает полный оборот, мягко приземляется и вскидывает кулак.
+ cheer:{name:'Радуется',group:'mood',long:3,ring:'#5dff9a',at:u=>{const wind=key(u,[0,0],[.11,1],[.17,0]),fly=clamp((u-.16)/.24),h=.3*4*fly*(1-fly),land=key(u,[.38,0],[.445,1],[.55,0]),up=key(u,[.45,0],[.56,1],[.86,1],[.97,0]),beat=up*max(0,sin((u-.56)/.3*TAU*2)),wide=key(u,[.15,0],[.22,1],[.33,1],[.42,0]),dip=.8*wind+land,angle=-32*wind+360*ease(clamp((u-.13)/.29)),lag=-10*wind+14*sin(PI*fly);
+  const foot=(s,o)=>({at:[s*(.2-.05*wide),ANKLE+h*.96+.05*sin(PI*fly),o-.05*sin(PI*fly)],turn:[30*sin(PI*fly),s*12,0]}),hand=(s,raised)=>{const rest={to:[s*.3,1.02,.16],pole:[s*.7,-.2,-1],fingers:[s*.05,-1,.35],palm:[-s,0,.2],curl:.9,thumb:.9},out={to:[s*.62,1.5,.06],pole:[s*.2,-1,-.4],fingers:[s,.35,.1],palm:[0,-1,.25],curl:.15,thumb:-.3};return mix(mix(rest,out,wide),raised,up)};
+  return whirl({hips:[.02*up,1.03+h-.13*dip+.012*beat,-.04*dip],turn:[9*dip,0,0],chest:[14*dip-5*up,lag+8*up,-3*up],head:[5*dip-13*up+4*beat,lag*1.4+4*up,-4*up],right:lifted(hand(-1,{to:[-.27,2.0+.06*beat,.1],pole:[-1,-.35,-.1],fingers:[.05,1,.02],palm:[.3,0,1],curl:1.25,thumb:1.5}),h),left:lifted(hand(1,{to:[.27,1.13-.04*beat,.2],pole:[.9,-.1,-1],fingers:[-.15,.45,1],palm:[-1,.1,.1],curl:1.25,thumb:1.5}),h),feet:{l:foot(1,-.045),r:foot(-1,-.07)}},angle)}}};
 const ALL={...BASE,...WORK};
 /** Все движения по группам. */
 export const MOVES=Object.fromEntries(Object.keys(GROUPS).flatMap(g=>Object.entries(ALL).filter(([,m])=>m.group===g)));

@@ -1,7 +1,7 @@
 // Лента роботов: тёмное стекло в белых бортах, над которым кубы парят. Её держат гнутые опоры, как у столов, а над проходом она поднимается горкой.
 // Путь ленты считает track.js. Сама лента неподвижна и не мерцает: вместе с кубом по краям едет только свет.
-import * as THREE from 'three';import {slab,rounded,put} from './robot-parts.js';import {BELT,DESK} from './robot-pose.js';import {box} from './robot-props.js';import {light,assemble,repeat,TEAL} from './robot-steel.js';import {pedestal,sheet,inset,sweep} from './robot-form.js';
-const {PI,sin,cos,max,abs,round}=Math,BOTH=[1,-1],{half,low:T,hover}=BELT,V=(...a)=>new THREE.Vector3(...a),BLUE='#35e0ff';
+import * as THREE from 'three';import {slab,rounded,put} from './robot-parts.js';import {BELT,DESK} from './robot-pose.js';import {box} from './robot-props.js';import {light,assemble,repeat,TEAL} from './robot-steel.js';import {pedestal,sheet,inset,sweep,front} from './robot-form.js';
+const {PI,sin,cos,max,min,abs,round}=Math,BOTH=[1,-1],{half,low:T,hover}=BELT,V=(...a)=>new THREE.Vector3(...a),BLUE='#35e0ff';
 /** Зелёный свет кольца сканера. Им же светится куб, который прошёл проверку. */
 export const OK='#3dff7c';
 /** Насколько днище ниже стекла. */
@@ -24,7 +24,10 @@ const basis=({p,t,r,u},y=p.y)=>new THREE.Matrix4().makeBasis(t,u,r).setPosition(
 // ─── Опоры ───
 const PYLON=()=>({...pedestal({base:[.15,.21],waist:[.045,.075],top:[.13,.25],mid:.46,open:36,ribs:0,y1:T-KEEL+.012})});
 /** Под горкой опоры высокие и узкие, как лопасти. Между ними проходят роботы. */
-const MAST=y1=>()=>pedestal({base:[.19,.3],waist:[.065,.11],top:[.13,.26],mid:.34,open:34,ribs:0,y1});
+const SADDLE=.24,mast=(under,at,led)=>{const low=min(...under.map(q=>q.p.y))-KEEL,foot=low-.05,g=new THREE.Group(),post=assemble(null,()=>pedestal({base:[.19,.3],waist:[.065,.11],top:[.13,.26],mid:.34,open:34,ribs:0,y1:foot}),{led});
+ // Лента здесь уже наклонена, а верх опоры ровный. Между ними лежит седло, верх которого повторяет наклон, и хомут вокруг днища.
+ const seat=[[-.16,foot-.02],[.16,foot-.02],...under.map(q=>[q.p.z-at.z,q.p.y-KEEL+.03]).reverse()];post.add(...assemble(null,()=>({hull:[front(seat,.3,-.15,{bevel:.01})]})).children);post.applyMatrix4(upright({p:at,r:V(-1,0,0)}));
+ g.add(post,...assemble(null,()=>({iron:[sweep(under,HULL.map(([x,y])=>[x*1.05,y<-.07?y*1.09:y-.014]))]})).children);return g};
 /** Кольцо на днище: по ним видно, что лента собрана из секций. */
 const COLLAR=()=>({hull:[sweep([{p:V(-.03,0,0),r:V(0,0,1),u:V(0,1,0),s:0},{p:V(.03,0,0),r:V(0,0,1),u:V(0,1,0),s:0}],HULL.map(([x,y])=>[x*1.03,y<-.07?y*1.06:y-.012]))]});
 /** Округлый нос на конце ленты. */
@@ -34,8 +37,7 @@ export const beltway=(way,gates=[])=>{const g=new THREE.Group(),all=places(way),
  const body=assemble(null,()=>({glass:run(rect(-.278,-.03,.278,-.006)),white:run(...BOTH.map(k=>flip(k,RAIL))),iron:run(HULL),edge:run(...BOTH.map(k=>flip(k,rect(.276,-.02,.3,.0)))),under:run(...BOTH.map(k=>flip(k,rect(.318,-.083,.33,-.074))),rect(-.014,-KEEL-.002,.014,-KEEL+.004))}),{edge,under});for(const o of body.children)if(o.material===edge||o.material===under)o.castShadow=false;g.add(body);
  const level=({p,t})=>abs(p.y-T)<.004&&(abs(t.x)>.9999||abs(t.z)>.9999),each=(gap,from,ok)=>{const l=[];for(let s=from;s<=last.s-from+.01;s+=gap)if(ok(spot(s)))l.push(spot(s));return l},clear=q=>level(q)&&!gates.some(s=>abs(s-q.s)<.8),led=light(BLUE,1);
  g.add(repeat('pylon',PYLON,each(way.gap??2.2,way.first??.55,clear).map(upright),{led}),repeat('collar',COLLAR,each(.55,.275,q=>!gates.some(s=>abs(s-q.s)<.3)).map(q=>basis(q))),repeat('nose',NOSE,[upright({p:all[0].p,r:all[0].r.clone().negate()}),upright(last)],{led}));
- // Верх высокой опоры подходит под ленту там, где она уже начала опускаться.
- for(const b of way.bridges??[]){const z=(b.from+b.to)/2,far=b.free+.16,edge=all.find(q=>abs(q.p.x-b.x)<.01&&q.p.z>z+far+.1);g.add(repeat('mast '+edge.p.y.toFixed(2),MAST(edge.p.y-KEEL+.02),BOTH.map(k=>upright({p:V(b.x,0,z+k*far),r:V(-1,0,0)})),{led}))}
+ for(const b of way.bridges??[])for(const k of BOTH){const z=(b.from+b.to)/2+k*(b.free+.16),under=all.filter(q=>abs(q.p.x-b.x)<.01&&abs(q.p.z-z)<SADDLE);g.add(mast(under,V(b.x,0,z),led))}
  g.userData.live=set;return g};
 // ─── Кольцо сканера ───
 /** Середина куба, который парит над лентой. Вокруг неё построено кольцо. Лента проходит сквозь него и его не касается. */

@@ -8,7 +8,8 @@ export const CUBE_NAMES=Object.fromEntries(CUBE_COLORS.map((c,i)=>[c,LIGHTS[i][0
 export const CUBE_LIGHT=Object.fromEntries(CUBE_COLORS.map((c,i)=>[c,LIGHTS[i][1]]));
 /** Сторона куба, толщина рамы, длина стального уголка и насколько срезаны рёбра. */
 const A=DESK.cube,BAR=A*.115,ARM=A*.235,CUT=.007;/** Сила света. Если сделать больше, цвет выгорает в белый. */
-const SHINE=.95;
+const SHINE=.95;/** Сторона картинки с номером на верхней грани. */
+const TOP_LABEL=A*.6;
 // ─── Рама ───
 /** Брусок со срезанными рёбрами. Отсчёт идёт от середины. */
 const beam=(w,h,d,e=CUT)=>{const P=[],S=[1,-1];for(const x of S)for(const y of S)for(const z of S)P.push([x*w/2,y*(h/2-e),z*(d/2-e)],[x*(w/2-e),y*h/2,z*(d/2-e)],[x*(w/2-e),y*(h/2-e),z*d/2]);const g=new ConvexGeometry(P.map(p=>new THREE.Vector3(...p)));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count*2),2));return g};
@@ -32,12 +33,15 @@ const facets={},facet=color=>facets[color]??=draw(SIZE,SIZE,(x,w)=>{const dim=ne
  x.shadowColor=color;x.shadowBlur=60;x.fillStyle='#'+new THREE.Color(color).multiplyScalar(.74).getHexString();GEM(x,GEMS);x.fill();x.fill();x.shadowBlur=0;x.strokeStyle='#ffffffd8';x.lineWidth=6;x.stroke();x.lineWidth=5;rays(x,GEMS)});
 /** Погасшая грань: тёмное стекло, на котором ромб только прорезан. */
 let off;const dark=()=>off??=draw(SIZE,SIZE,(x,w)=>{x.fillStyle='#0d1218';x.fillRect(0,0,w,w);x.strokeStyle='#4c5a68';x.lineWidth=4;OCTAGON(x,EDGE,46);x.stroke();x.fillStyle='#151d26';GEM(x,GEMS);x.fill();x.strokeStyle='#5d6c7b';x.lineWidth=5;x.stroke();x.lineWidth=3;rays(x,GEMS)});
-const plateOf=number=>draw(256,64,(x,w,h)=>{x.fillStyle='#14171c';x.fillRect(0,0,w,h);x.fillStyle='#eef4f8';x.font='800 54px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(number,w/2,h/2+3)});
+const write=(x,text,px,w,h)=>{x.font=`800 ${px}px system-ui,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(text,w/2,h/2+px*.055,w*.86)},plateOf=number=>draw(256,64,(x,w,h)=>{x.fillStyle='#14171c';x.fillRect(0,0,w,h);x.fillStyle='#eef4f8';write(x,number,54,w,h)});
+/** Номер на верхней грани, как у кубов в цехе гномов. Он светится цветом куба в тёмном круге, поэтому его видно и сверху, и в прогулке. */
+const topOf=(number,color)=>draw(320,320,(x,w)=>{x.beginPath();x.arc(w/2,w/2,w/2-6,0,7);x.fillStyle='#070b10ee';x.fill();x.strokeStyle=color;x.lineWidth=8;x.stroke();x.fillStyle='#ffffff';x.shadowColor=color;x.shadowBlur=26;write(x,number,148,w,w);write(x,number,148,w,w)});
 const steel={metal:new THREE.MeshPhysicalMaterial({color:'#8a8a8b',metalness:.55,roughness:.48}),rail:new THREE.MeshPhysicalMaterial({color:'#a2a2a3',metalness:.55,roughness:.46}),plate:new THREE.MeshPhysicalMaterial({color:'#1b1f26',metalness:.4,roughness:.5}),bolt:new THREE.MeshPhysicalMaterial({color:'#a9a8a4',metalness:.7,roughness:.36})};
 const boxed=face=>{const f=frame(),g=new THREE.Group();g.add(mesh(f.glass,face),mesh(f.bars,steel.metal),mesh(f.plates,steel.plate),mesh(f.corners,steel.rail),mesh(f.bolts,steel.bolt));return g};
 /** Куб задачи. Начало отсчёта в середине. tint на время меняет цвет его света: так видно, что проверка пройдена. paint красит куб насовсем. */
 export const cube=(number='07',color=CUBE_COLORS[0])=>{const face=new THREE.MeshPhysicalMaterial({color:'#05090d',emissive:'#ffffff',emissiveIntensity:SHINE,roughness:.42,specularIntensity:.5}),g=boxed(face),tag=new THREE.MeshStandardMaterial({map:plateOf(number),roughness:.5,emissive:'#ffffff',emissiveMap:plateOf(number),emissiveIntensity:.35});
  for(const k of [0,1]){const p=mesh(new THREE.PlaneGeometry(BAR*3.4,BAR*.85),tag);p.position.set(0,-A/2+BAR/2,(k?-1:1)*(A/2+.0006));p.rotation.y=k*Math.PI;g.add(p)}
- let own=CUBE_LIGHT[color];g.userData.paint=c=>{own=CUBE_LIGHT[c];face.emissiveMap=facet(own)};g.userData.tint=(c,k)=>{face.emissiveMap=facet(k>.5?c:own);face.emissiveIntensity=SHINE*(.45+.55*Math.abs(2*k-1))};g.userData.paint(color);return g};
+ const top=new THREE.MeshBasicMaterial({transparent:true}),lid=new THREE.Mesh(new THREE.PlaneGeometry(TOP_LABEL,TOP_LABEL).rotateX(-Math.PI/2),top);lid.position.y=A/2-BAR*.45+.0012;g.add(lid);
+ let own;g.userData.paint=c=>{own=CUBE_LIGHT[c];face.emissiveMap=facet(own);top.map?.dispose();top.map=topOf(number,own)};g.userData.tint=(c,k)=>{face.emissiveMap=facet(k>.5?c:own);face.emissiveIntensity=SHINE*(.45+.55*Math.abs(2*k-1))};g.userData.paint(color);return g};
 /** Погасший куб: задачи в нём ещё нет, поэтому он не светится и номера на нём нет. */
 export const blank=()=>boxed(new THREE.MeshPhysicalMaterial({map:dark(),roughness:.38,specularIntensity:.6}));

@@ -11,7 +11,7 @@ export const paint={wall:P({metalness:.35,roughness:.5}),panel:P({metalness:.35,
  amber:light(AMBER,1.9),cold:light('#a9d6ff',1.6),teal:light(TEAL,1.1),frame:light('#35b8ff',1.2),back:light('#d8e6ff',.9)};
 // В теме room красит комнату, skin красит столы, стойки и стеллажи, lamps говорит, во сколько раз ярче горят лампы, а sun, air и env усиливают солнце, рассеянный свет и блики на металле.
 const LOOKS={
- dark:{room:{wall:'#3b4352',panel:'#4a5263',rib:'#5a6274',trim:'#252b36',mull:'#39404e',pipe:'#7b7f89',deck:'#1c212a',shell:'#2a303b'},skin:{},floor:'#0d1119',shine:1,seam:1,env:.6,sun:.72,air:.42,cold:1.1,warm:.5,lamps:1,glow:{back:'#d8e6ff',cold:'#a9d6ff'},pad:['#05090f',.42],ink:'#cfeaff',ray:.2,hood:[26,'#8cc4ff'],bloom:.22},
+ dark:{room:{wall:'#3b4352',panel:'#4a5263',rib:'#5a6274',trim:'#252b36',mull:'#39404e',pipe:'#7b7f89',deck:'#1c212a',shell:'#2a303b'},skin:{},floor:'#1a212d',shine:1,seam:1,env:.6,sun:.72,air:.42,cold:1.1,warm:.5,lamps:1,glow:{back:'#d8e6ff',cold:'#a9d6ff'},pad:['#05090f',.42],ink:'#cfeaff',ray:.2,hood:[26,'#8cc4ff'],bloom:.22},
  light:{room:{wall:'#b3bbc5',panel:'#ccd2d9',rib:'#d6dbe0',trim:'#7f8996',mull:'#98a2ae',pipe:'#9aa2ac',deck:'#c6ccd3',shell:'#b4bcc6'},skin:{hull:'#b4bac2',iron:'#8d949f',edge:'#8f969f',steel:'#a9adb3',dark:'#3d444e',rubber:'#4c525b'},grit:.22,floor:'#8f98a3',shine:.42,seam:.55,env:.95,sun:1.05,air:.72,cold:.45,warm:.25,lamps:.8,glow:{back:'#1d5c9e',cold:'#e6f1ff'},pad:['#eef3f8',.34],ink:'#16395c',ray:.8,hood:[4,'#ffffff'],bloom:.12}};
 const STEEL=Object.fromEntries(Object.entries(skin).filter(([,m])=>m.color).map(([k,m])=>[k,m.color.clone()])),POWER=Object.fromEntries(['amber','cold','teal','frame','back'].map(k=>[k,paint[k].emissiveIntensity]));
 /** Возвращает столам и стойкам их обычные краски, когда человек уходит из комнаты. */
@@ -21,7 +21,7 @@ export const dress=(theme,time)=>{const v=LOOKS[theme],now=outlook(HOURS[time]??
  for(const k in v.room)paint[k].color.set(v.room[k]);for(const k in v.skin)skin[k].color.set(v.skin[k]);for(const k in v.glow)paint[k].emissive.set(v.glow[k]);for(const k in POWER)paint[k].emissiveIntensity=POWER[k]*v.lamps*mix(k==='cold'?.55:.8,1,q);
  const [tone,power,from]=now.sun,[up,down,all]=now.air,dim=theme==='light'?mix(1,.5,night):1,C=c=>new THREE.Color(c);
  return {theme,now,ink:v.ink,pad:v.pad,ray:v.ray,hood:[v.hood[0]*mix(.5,1,q),v.hood[1]],back:C(now.haze),base:C(v.floor).multiplyScalar(theme==='light'?mix(1,.42,night):mix(1.25,.9,night)),shine:v.shine,seam:v.seam,grit:v.grit,env:v.env*mix(.9,1,q)*dim,cold:v.cold,warm:v.warm,bloom:v.bloom,fog:[150,260],far:C(now.haze),
-  sun:{color:C(tone).lerp(C('#ffffff'),.35),k:power*v.sun*dim,at:from},air:{up:C(up).lerp(C('#cfe2ff'),.5),down:C(down).lerp(C('#3a4252'),.6),k:all*v.air*dim}}};
+  sun:{color:C(tone).lerp(C('#dfeaff'),mix(.85,.35,q)),k:power*v.sun*dim,at:from},air:{up:C(up).lerp(C('#cfe2ff'),.5),down:C(down).lerp(C('#3a4252'),.6),k:all*v.air*dim}}};
 /** Свет между двумя видами a и b: k=0 это a, k=1 это b. Когда человек выходит на улицу, глаза привыкают к ней не сразу. */
 export const between=(a,b,k)=>{const join=(p,q)=>typeof q==='number'?mix(p,q,k):q?.isColor?p.clone().lerp(q,k):q?.isVector3?p.clone().lerp(q,k):Array.isArray(q)?q.map((v,i)=>join(p[i],v)):q?.constructor===Object?Object.fromEntries(Object.entries(q).map(([n,v])=>[n,join(p[n],v)])):q;return k<=0?a:k>=1?b:{...a,...Object.fromEntries(['cold','warm','env','sun','air'].map(n=>[n,join(a[n],b[n])]))}};
 /** Тот же час для взгляда с улицы: цех освещают небо и солнце, а не лампы внутри. */

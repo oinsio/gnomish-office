@@ -6,14 +6,14 @@ export const SIGNS={escalation:'Эскалация',infra:'Сбой',checkpoint:
 export const seatOf=m=>m.table??(m.cube==='desk'||m.cube==='side'?m.cube:null);
 /** За каким столом идёт работа. У каждой работы свой стол, но человек может выбрать другой. Пресс помещается только на столе для кода. */
 export const deskOf=(m,chosen='auto')=>!m.desk?null:chosen==='auto'||m.gear==='press'?m.desk:chosen;
-const local=new THREE.Matrix4(),one=new THREE.Vector3(),SIDE=[.66,.42],up=DESK.top+DESK.cube/2;
+const local=new THREE.Matrix4(),one=new THREE.Vector3(),up=DESK.top+DESK.cube/2;
 export class Post{
- constructor(look,number){this.look=look;this.place=new THREE.Group();this.a=new Robot(look);this.box=cube(number);this.box.userData.off=blank();this.box.add(this.box.userData.off);this.table=pillar();this.table.position.set(SIDE[0],0,SIDE[1]);this.ask=new THREE.Group();for(const kind in SIGNS){const sign=robotSign(kind);sign.name=kind;this.ask.add(sign)}this.options=cards();this.gear={};this.desks={};this.a.give('driver',driver());this.a.give('scanner',scanner());this.a.give('iron',iron());this.place.add(this.a.root,this.table,this.box,this.ask,this.options)}
+ constructor(look,number){this.look=look;this.place=new THREE.Group();this.a=new Robot(look);this.box=cube(number);this.box.userData.off=blank();this.box.add(this.box.userData.off);this.table=pillar();this.table.position.set(DESK.side[0],0,DESK.side[1]);this.ask=new THREE.Group();for(const kind in SIGNS){const sign=robotSign(kind);sign.name=kind;this.ask.add(sign)}this.options=cards();this.gear={};this.desks={};this.a.give('driver',driver());this.a.give('scanner',scanner());this.a.give('iron',iron());this.place.add(this.a.root,this.table,this.box,this.ask,this.options)}
  dress(look){this.look=look;this.a.dress(look)}
  /** Красит куб. Погасший куб без номера лежит внутри обычного и заменяет его. */
  paint(color){const off=color==='off';for(const o of this.box.children)o.visible=(o===this.box.userData.off)===off;if(!off)this.box.userData.paint(color)}
  /** Ставит робота за работу name. desk — за какой стол, things — какие на нём вещи, sign — какой знак висит над кубом. */
- do(name,{desk,things,sign}={}){const m=MOVES[name],{gear:kit,box}=this,at=seatOf(m),[x,z]=at==='side'?SIDE:[0,DESK.reach],kind=deskOf(m,desk),key=kind&&`${kind} ${things}`;this.a.desk=kind;this.a.do(name);
+ do(name,{desk,things,sign}={}){const m=MOVES[name],{gear:kit,box}=this,at=seatOf(m),[x,z]=at==='side'?DESK.side:[0,DESK.reach],kind=deskOf(m,desk),key=kind&&`${kind} ${things}`;this.a.desk=kind;this.a.do(name);
   if(m.gear&&!kit[m.gear])this.place.add(kit[m.gear]=gear(m.gear,POD_LIGHT[this.look.role]));for(const n in kit)kit[n].visible=n===m.gear;
   if(key&&!this.desks[key])this.place.add(this.desks[key]=workplace(kind,things));for(const n in this.desks)this.desks[n].visible=n===key;this.desk=this.desks[key];this.desk?.userData.ready({cube:!!m.cube,press:m.gear==='press',iron:m.tool==='iron',scan:name==='scan'});
   this.table.visible=this.ask.visible=at==='side';this.options.visible=!!m.cards;box.visible=!!m.cube;box.scale.setScalar(1);for(const o of this.ask.children)o.visible=o.name===sign;if(at){box.position.set(x,up,z);box.quaternion.identity()}this.ask.position.set(x,DESK.top+DESK.cube,z);box.userData.tint('#ffffff',0)}
