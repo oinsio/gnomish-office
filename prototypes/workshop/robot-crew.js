@@ -45,7 +45,7 @@ const DESK_OF={benchSpec:'spec',benchCode:'code',benchCheck:'check',benchShip:'s
 /** Всё, чем цех роботов отличается от цеха гномов. Времена SET взяты из движения «Берёт и ставит куб», а LEAP.over из прыжка робособаки. */
 export const ROBOTS={EYES:1.82,PLACE:{top:DESK.top,reach:DESK.reach},BELT:{...BELT,back:3.32,stand:DESK.reach,flat:1,free:.85,speed:1.5,gap:.62},
  SET:{grab:[1.76/HASTE,1.12/HASTE],set:[1.04/HASTE,1.28/HASTE]},SCAN:{before:1,after:.35},SPEED:{walk:1.9,carry:1.7,hoist:1.7,run:3.4,back:.8,cat:2.4},
- LEAP:{over:{ready:.59,fly:.78,rise:0,after:.6},lazy:3,cube:.55,gate:1,stop:.8},NAP:{after:45,spread:40,lie:.6,wake:1.2},FAR:7,COATS:1,GAP:.45,DX:3.2,DZ,
+ LEAP:{over:{ready:.59,fly:.78,rise:0,after:.6},lazy:3,cube:.55,gate:1,stop:.8},NAP:{after:45,spread:40,lie:.6,wake:1.2},COATS:1,GAP:.45,DX:3.2,DZ,
  load:{w:4},store:{w:3.4},rows:(cap,belted)=>belted?BY_BELT:byHand(cap),least:14*BAY,step:2*BAY,
  need:cap=>{const n=counts(cap);return max(PODS.left+PODS.step*(n.judges+n.arbiters)+3*BAY,PODS.right+PODS.step*n.pods+QUEUE.deep*n.queues+2.4)},
  workplace,spill:(z,k)=>workplace(z.x+.9+k*1.5%max(1.5,z.w-1),z.z+z.d+1,true),

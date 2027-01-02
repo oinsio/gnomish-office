@@ -112,7 +112,7 @@ export class Sim{
   const ok=t.attempt>1||t.fail[t.stage]!==t.checks.length-1;q.state=ok?'ok':'bad';this.say(j,ok?['say.accepted']:['say.failed',{name:short(q.name)}],ok?'ok':'bad');j.cmd=ok?'approve':'refuse';this.events.push({type:ok?'ok':'bad',x:d.x,z:d.z});this.touch(t);await this.wait(ok?1.6:2.6);this.leave(j);return ok}
  // Развилка: арбитр выбирает один из вариантов гнома до продолжения работы. Не смог выбрать, значит решает человек.
  async consult(t,p,d,st){const f=t.fork;p.cmd='call';t.phase=['phase.fork'];this.say(p,['say.fork'],'fork');this.touch(t);
-  const a=this.call('arbiter',d);await this.walk(a,d.guest,'run');a.task=t;a.yaw=-.3;a.cmd='consult';p.cmd='think';t.phase=['phase.arbiter'];this.say(a,['say.compare'],'fork');this.touch(t);await this.wait(6);
+  const a=this.call('arbiter',d);await this.walk(a,d.guest);a.task=t;a.yaw=-.3;a.cmd='consult';p.cmd='think';t.phase=['phase.arbiter'];this.say(a,['say.compare'],'fork');this.touch(t);await this.wait(6);
   f.done=true;a.cmd=f.choice?'approve':'refuse';this.say(a,f.choice?['say.choice',{choice:f.choice}]:['say.noChoice'],f.choice?'fork':'bad');this.touch(t);await this.wait(3);this.leave(a);
   t.comments.push({who:['who.arbiter'],text:f.choice?['say.chose',{choice:f.choice,why:f.why}]:['say.didNotChoose',{why:f.why}]});if(!f.choice)t.ask={at:t.stage,q:f.q,options:f.options,why:f.why};else{this.work(t,p,st);await this.wait(st.sec*.6)}}
  work(t,p,st){this.put(t,p,t.desk.cube);p.yaw=0;p.low=t.desk.floor;p.cmd=st.cmd;t.phase=['action.'+st.cmd];this.say(p,t.phase);this.touch(t)}
@@ -156,8 +156,8 @@ export class Sim{
   if(!this.L.belt){await this.carryTo(p,d.gnome);t.moving=false;return p}
   // С лентой гном отдаёт задачу хозяину этапа, а сам идёт обратно к своему верстаку.
   const next=this.meet(t,i,d.guest,d.cube);await this.carryTo(p,d.gnome);await this.unload(t,p);this.stay(p,from.work);t.who=next.id;await next.there;await this.walk(next,d.work);t.moving=false;return next}
- /** Зовёт гнома этапа i в место at. Издалека он бежит, чтобы куб его не ждал. Дойдя, он останавливается лицом к месту look, где будет куб. there исполнится, когда он дойдёт. */
- meet(t,i,at,look){const p=this.call('worker',at,i);p.task=t;p.there=this.walk(p,at,Math.hypot(p.x-at.x,p.z-at.z)>this.crew.FAR?'run':'walk').then(()=>{p.yaw=toward(p,look);p.cmd='idle'});return p}
+ /** Зовёт гнома этапа i в место at. Он идёт не спеша, а куб, если приедет раньше, его подождёт. Дойдя, он останавливается лицом к месту look, где будет куб. there исполнится, когда он дойдёт. */
+ meet(t,i,at,look){const p=this.call('worker',at,i);p.task=t;p.there=this.walk(p,at).then(()=>{p.yaw=toward(p,look);p.cmd='idle'});return p}
  /** Гном ставит куб на ленту, она везёт его к следующему этапу, а там куб снимает другой гном. */
  async ride(t,p,i){const {belt,zones}=this.L,{BELT}=this.crew,from=t.desk,was=zones[i-1],start=from??(was?was.stop(was.x+was.w/2):belt.load),d=this.claim(i,t);
   while(this.riding.some(q=>Math.abs(q.ride.s-start.s)<BELT.gap))await this.wait(.2);
