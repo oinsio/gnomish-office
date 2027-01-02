@@ -1,5 +1,5 @@
 import { describeParts, readParts } from "./browser-results/part-results.ts";
-import { describeBrowserRun } from "./describe-browser-run.ts";
+import { describeBrowserRun } from "./run-all-checks.ts";
 
 const results = readParts();
 const { passed, text } = describeParts(results);

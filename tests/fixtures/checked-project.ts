@@ -3,7 +3,8 @@ import { dirname, join } from "node:path";
 import { createCheckedCapabilities } from "./checked-capabilities.ts";
 import { type CheckedFiles, createCheckedFiles } from "./checked-files.ts";
 import { createProjectChecks } from "./project-checks.ts";
-import { runInProject } from "./run-in-project.ts";
+import { runGit } from "./run-in-project.ts";
+import { addCommit, branchName, createSharedRepository } from "./shared-repository.ts";
 import { createTemporaryFolder } from "./temporary-folder.ts";
 
 /** Что было в хранилище Git до правки и куда она попала. */
@@ -11,18 +12,18 @@ type History = {
   hasRepository: boolean;
   hasCommit: boolean;
   mainBranch: string;
-  /** Правка записана коммитом в отдельной ветке. */
-  isInBranch: boolean;
+  /** Файлы, изменённые в отдельной ветке. Каждая правка записана своим коммитом. */
+  changedInBranch: string[];
   /** Своей ветки `main` нет, а есть её копия из общего хранилища. Так проект скачивает GitHub. */
   isDownloaded: boolean;
+  /** Ветки, в которых записана другая работа. */
+  otherBranches: string[];
 };
 
-function runGit(root: string, ...words: string[]) {
-  const { status, stderr } = runInProject(root, "git", words);
-  if (status !== 0) throw new Error(`git ${words.join(" ")}\n${stderr}`);
-}
+/** Правка, от которой меняется только размер файла. */
+const addLine = (text: string) => `${text}\n`;
 
-/** Создаёт хранилище с такой историей и вносит правку. */
+/** Создаёт хранилище с такой историей и вносит незаписанную правку. */
 function applyEdit(root: string, history: History, edit: () => void) {
   const git = (...words: string[]) => runGit(root, ...words);
   function commit() {
@@ -33,14 +34,18 @@ function applyEdit(root: string, history: History, edit: () => void) {
   if (!history.hasRepository) return edit();
   git("init", "--quiet", `--initial-branch=${history.mainBranch}`);
   if (history.hasCommit) commit();
-  if (history.isInBranch) git("checkout", "--quiet", "-b", "change");
-  edit();
-  if (history.isInBranch) commit();
+  if (history.changedInBranch.length > 0) git("checkout", "--quiet", "-b", branchName);
+  for (const path of history.changedInBranch) {
+    writeFileSync(join(root, path), addLine(readFileSync(join(root, path), "utf8")));
+    commit();
+  }
+  for (const branch of history.otherBranches) git("branch", branch, addCommit(root, "main"));
   if (history.isDownloaded) {
     git("update-ref", "refs/remotes/origin/main", "main");
     git("checkout", "--quiet", "--detach");
     git("branch", "--quiet", "-D", "main");
   }
+  edit();
 }
 
 /**
@@ -57,7 +62,7 @@ function createAgentEdits(root: string, files: CheckedFiles) {
     else waiting.push(change);
   }
 
-  function edit(path: string, change = (text: string) => `${text}\n`) {
+  function edit(path: string, change = addLine) {
     files.add(path);
     perform(() => writeFileSync(onDisk(path), change(readFileSync(onDisk(path), "utf8"))));
   }
@@ -104,9 +109,16 @@ export function createCheckedProject() {
     hasRepository: true,
     hasCommit: true,
     mainBranch: "main",
-    isInBranch: false,
+    changedInBranch: [],
     isDownloaded: false,
+    otherBranches: [],
   };
+
+  /** Меняет файл в отдельной ветке и записывает правку коммитом. */
+  function editInBranch(path: string) {
+    files.add(path);
+    history.changedInBranch.push(path);
+  }
 
   let isWritten = false;
 
@@ -118,8 +130,19 @@ export function createCheckedProject() {
     applyEdit(root, history, agent.applyAll);
   }
   const checks = createProjectChecks(folder.path, { root, capabilities, writeToDisk });
+  const shared = createSharedRepository(folder.path, { root, checks, writeToDisk });
 
-  return { root, files, capabilities, history, agent, checks, destroy: folder.remove };
+  return {
+    root,
+    files,
+    capabilities,
+    history,
+    editInBranch,
+    agent,
+    checks,
+    shared,
+    destroy: folder.remove,
+  };
 }
 
 export type CheckedProject = ReturnType<typeof createCheckedProject>;

@@ -74,8 +74,8 @@ test("Сравнить с main нельзя: текущая ветка и ест
 // Scenario: tooling/check-layers / Упал сценарий, которого отбор не выбрал бы
 test("Упал сценарий, которого отбор не выбрал бы: на GitHub есть только копия ветки main", () => {
   const project = createProject();
-  Object.assign(project.history, { isInBranch: true, isDownloaded: true });
-  project.agent.edit(bell);
+  project.history.isDownloaded = true;
+  project.editInBranch(bell);
   project.capabilities.addFailingScenario("app/launch", "Обычный запуск");
   expect(project.checks.run("check-full").output).toContain(
     "Отбор по правке пропустил бы: app/launch / Обычный запуск\n",
@@ -135,8 +135,7 @@ test("Правка кода одной возможности: настояще�
 // Scenario: tooling/check-layers / Упал сценарий, которого отбор не выбрал бы
 test("Упал сценарий, которого отбор не выбрал бы: о падении сообщил настоящий Playwright", () => {
   const project = createProjectWithPlaywright();
-  project.history.isInBranch = true;
-  project.agent.edit(bell);
+  project.editInBranch(bell);
   project.capabilities.addFailingScenario("app/bell", "Звонок");
   project.capabilities.addFailingScenario("app/launch", "Обычный запуск");
   const { exitCode, output } = project.checks.run("check-full", realNpm);
@@ -207,8 +206,7 @@ test("Сценарии разделены на части: все строки �
 // Scenario: tooling/check-layers / В одной части упал сценарий
 test("В одной части упал сценарий: отбор по правке ветки не выбрал бы его", () => {
   const project = createProject();
-  project.history.isInBranch = true;
-  project.agent.edit(bell);
+  project.editInBranch(bell);
   project.capabilities.addFailingScenario("app/launch", "Обычный запуск");
   project.checks.runParts(2);
   const { exitCode, output } = project.checks.run("check-parts");

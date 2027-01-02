@@ -9,7 +9,7 @@ type DescribedProject = {
   writeToDisk: () => void;
 };
 
-type Command = "check-commit" | "check-full" | "check-parts";
+type Command = "check-commit" | "check-full" | "check-parts" | "check-push";
 
 /** Замены программ стоят раньше настоящих, поэтому проверки находят их первыми. */
 const programFolders = [resolve("tests/fixtures/check-programs"), resolve("node_modules/.bin")];
@@ -43,6 +43,9 @@ export function createProjectChecks(reportsFolder: string, project: DescribedPro
   const run = (command: Command, extra: NodeJS.ProcessEnv = {}) =>
     start(process.execPath, [resolve(`tools/${command}.ts`)], extra);
 
+  /** Вызывает Git так, что проверка, которую он запустит сам, оставит такие же следы. */
+  const callGit = (words: string[], extra: NodeJS.ProcessEnv = {}) => start("git", words, extra);
+
   /** Запускает только проверку в браузере. */
   const runBrowser = (extra: NodeJS.ProcessEnv) => start("npm", ["run", "check:browser"], extra);
 
@@ -68,5 +71,15 @@ export function createProjectChecks(reportsFolder: string, project: DescribedPro
     return readFileSync(runsFile, "utf8").trim().split("\n").sort();
   }
 
-  return { run, runBrowser, runParts, executedScenarios, executedInParts, startedPrograms };
+  return {
+    run,
+    callGit,
+    runBrowser,
+    runParts,
+    executedScenarios,
+    executedInParts,
+    startedPrograms,
+  };
 }
+
+export type ProjectChecks = ReturnType<typeof createProjectChecks>;

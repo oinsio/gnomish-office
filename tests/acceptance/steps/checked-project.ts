@@ -64,8 +64,7 @@ Given(
 );
 
 Given("в ветке относительно `main` изменён только {value}", ({ checkedProject }, path: string) => {
-  checkedProject.history.isInBranch = true;
-  checkedProject.agent.edit(path);
+  checkedProject.editInBranch(path);
 });
 
 Given("в хранилище нет ветки `main`", ({ checkedProject }) => {

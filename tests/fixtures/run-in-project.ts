@@ -23,3 +23,10 @@ export function runInProject(
   const env = { ...environment, ...extra };
   return spawnSync(program, words, { cwd: root, env, encoding: "utf8" });
 }
+
+/** Выполняет команду Git и возвращает её ответ. Отказ Git останавливает тест. */
+export function runGit(root: string, ...words: string[]): string {
+  const { status, stdout, stderr } = runInProject(root, "git", words);
+  if (status !== 0) throw new Error(`git ${words.join(" ")}\n${stderr}`);
+  return stdout.trim();
+}
