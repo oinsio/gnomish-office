@@ -15,8 +15,9 @@ const bakery = factory("bakery");
 const weather = factory("weather");
 const changed = async () => ({ outcome: "changed" as const });
 
+/** Имена фабрик по порядку. У группы фабрики есть заголовок, а у очереди окрасов его нет. */
 const names = () =>
-  screen.getAllByRole("group").map((group) => group.querySelector("h3")?.textContent);
+  screen.getAllByRole("group").flatMap((group) => group.querySelector("h3")?.textContent ?? []);
 const settingsOf = (name: string) => within(screen.getByRole("group", { name }));
 const pathField = (name = "bakery") =>
   settingsOf(name).getByLabelText<HTMLInputElement>("Путь к исполняемому файлу");

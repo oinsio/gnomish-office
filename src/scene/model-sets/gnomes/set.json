@@ -24,11 +24,13 @@
     },
     "sofa": {
       "file": "sofa.glb",
-      "license": "CC0-1.0"
+      "license": "CC0-1.0",
+      "seatHeight": 0.42
     },
     "armchair": {
       "file": "armchair.glb",
-      "license": "CC0-1.0"
+      "license": "CC0-1.0",
+      "seatHeight": 0.42
     },
     "catBed": {
       "file": "cat-bed.glb",
@@ -36,7 +38,8 @@
     },
     "arbiterSeat": {
       "file": "arbiter-seat.glb",
-      "license": "own"
+      "license": "own",
+      "seatHeight": 1.84
     },
     "waitingRug": {
       "file": "waiting-rug.glb",
@@ -75,52 +78,877 @@
   },
   "actors": {
     "worker": {
-      "file": "worker.glb",
-      "license": "CC0-1.0",
+      "scale": 0.8,
+      "outfit": {
+        "shirt": ["linen", "wrap", "plaid", "work", "knit", "rib"],
+        "apron": ["medal", "gear", "pocket", "denim", "valve", "trim"],
+        "back": ["off"]
+      },
+      "switches": {
+        "leftHand": [
+          "Gnome_Hand-fist-l",
+          "Gnome_Hand-open-l",
+          "Gnome_Hand-thumb-l",
+          "Gnome_Hand-write-l",
+          "Gnome_Hand-turn-l"
+        ],
+        "rightHand": [
+          "Gnome_Hand-fist-r",
+          "Gnome_Hand-open-r",
+          "Gnome_Hand-thumb-r",
+          "Gnome_Hand-write-r",
+          "Gnome_Hand-turn-r"
+        ],
+        "eyes": ["Gnome_Eyes", "Gnome_Lids"]
+      },
       "motions": {
-        "stand": [{ "motion": "Idle" }],
-        "walk": [{ "motion": "Walking_A" }],
-        "carryCube": [{ "motion": "Walking_A" }],
-        "workAtBench": [{ "motion": "Interact" }, { "motion": "Use_Item" }],
-        "workOnFloor": [{ "motion": "Sit_Floor_Idle" }],
-        "restSitting": [{ "motion": "Sit_Chair_Idle" }],
-        "waitAtCube": [{ "motion": "Idle" }]
+        "stand": [
+          {
+            "motion": "Idle"
+          }
+        ],
+        "walk": [
+          {
+            "motion": "Walking_A",
+            "rate": 1.65
+          }
+        ],
+        "carryCube": [
+          {
+            "motion": "Carry",
+            "parts": {
+              "leftHand": "Gnome_Hand-open-l",
+              "rightHand": "Gnome_Hand-open-r"
+            },
+            "rate": 1.65
+          }
+        ],
+        "workAtBench": [
+          {
+            "motion": "Hammer",
+            "parts": {
+              "leftHand": "Gnome_Hand-open-l"
+            }
+          },
+          {
+            "motion": "Screw",
+            "parts": {
+              "leftHand": "Gnome_Hand-open-l",
+              "rightHand": "Gnome_Hand-turn-r"
+            }
+          },
+          {
+            "motion": "Solder",
+            "parts": {
+              "leftHand": "Gnome_Hand-open-l",
+              "rightHand": "Gnome_Hand-write-r"
+            }
+          }
+        ],
+        "workOnFloor": [
+          {
+            "motion": "Hammer_Floor",
+            "parts": {
+              "leftHand": "Gnome_Hand-open-l"
+            }
+          },
+          {
+            "motion": "Screw_Floor",
+            "parts": {
+              "leftHand": "Gnome_Hand-open-l",
+              "rightHand": "Gnome_Hand-turn-r"
+            }
+          },
+          {
+            "motion": "Solder_Floor",
+            "parts": {
+              "leftHand": "Gnome_Hand-open-l",
+              "rightHand": "Gnome_Hand-write-r"
+            }
+          }
+        ],
+        "restSitting": [
+          {
+            "motion": "Rest",
+            "parts": {
+              "leftHand": "Gnome_Hand-open-l",
+              "rightHand": "Gnome_Hand-open-r"
+            },
+            "without": ["back"]
+          }
+        ],
+        "waitAtCube": [
+          {
+            "motion": "Idle"
+          }
+        ]
       }
     },
     "judge": {
-      "file": "judge.glb",
-      "license": "CC0-1.0",
+      "scale": 0.8,
+      "outfit": {
+        "shirt": ["vest"],
+        "apron": ["measure"],
+        "back": ["off"]
+      },
+      "switches": {
+        "leftHand": [
+          "Gnome_Hand-fist-l",
+          "Gnome_Hand-open-l",
+          "Gnome_Hand-thumb-l",
+          "Gnome_Hand-write-l",
+          "Gnome_Hand-turn-l"
+        ],
+        "rightHand": [
+          "Gnome_Hand-fist-r",
+          "Gnome_Hand-open-r",
+          "Gnome_Hand-thumb-r",
+          "Gnome_Hand-write-r",
+          "Gnome_Hand-turn-r"
+        ],
+        "eyes": ["Gnome_Eyes", "Gnome_Lids"]
+      },
       "motions": {
-        "stand": [{ "motion": "Idle" }],
-        "walk": [{ "motion": "Walking_A" }],
-        "restSitting": [{ "motion": "Sit_Chair_Idle" }],
-        "check": [{ "motion": "Interact" }, { "motion": "Use_Item" }],
-        "approve": [{ "motion": "Cheer" }],
-        "refuse": [{ "motion": "Hit_A" }]
+        "stand": [
+          {
+            "motion": "Idle"
+          }
+        ],
+        "walk": [
+          {
+            "motion": "Walking_A",
+            "rate": 1.65
+          }
+        ],
+        "restSitting": [
+          {
+            "motion": "Rest",
+            "parts": {
+              "leftHand": "Gnome_Hand-open-l",
+              "rightHand": "Gnome_Hand-open-r"
+            },
+            "without": ["back"]
+          }
+        ],
+        "check": [
+          {
+            "motion": "Judge",
+            "parts": {
+              "rightHand": "Gnome_Hand-write-r"
+            }
+          }
+        ],
+        "approve": [
+          {
+            "motion": "Approve",
+            "parts": {
+              "rightHand": "Gnome_Hand-thumb-r"
+            }
+          }
+        ],
+        "refuse": [
+          {
+            "motion": "Refuse",
+            "parts": {
+              "leftHand": "Gnome_Hand-open-l",
+              "rightHand": "Gnome_Hand-open-r"
+            }
+          }
+        ]
       }
     },
     "arbiter": {
-      "file": "arbiter.glb",
-      "license": "CC0-1.0",
+      "scale": 0.8,
+      "outfit": {
+        "shirt": ["navy"],
+        "apron": ["off"],
+        "back": ["tube"]
+      },
+      "switches": {
+        "leftHand": [
+          "Gnome_Hand-fist-l",
+          "Gnome_Hand-open-l",
+          "Gnome_Hand-thumb-l",
+          "Gnome_Hand-write-l",
+          "Gnome_Hand-turn-l"
+        ],
+        "rightHand": [
+          "Gnome_Hand-fist-r",
+          "Gnome_Hand-open-r",
+          "Gnome_Hand-thumb-r",
+          "Gnome_Hand-write-r",
+          "Gnome_Hand-turn-r"
+        ],
+        "eyes": ["Gnome_Eyes", "Gnome_Lids"]
+      },
       "motions": {
-        "stand": [{ "motion": "Idle" }],
-        "walk": [{ "motion": "Walking_A" }],
-        "restSitting": [{ "motion": "Sit_Chair_Idle" }],
-        "choose": [{ "motion": "Spellcasting" }],
-        "approve": [{ "motion": "Cheer" }],
-        "refuse": [{ "motion": "Hit_A" }]
+        "stand": [
+          {
+            "motion": "Idle"
+          }
+        ],
+        "walk": [
+          {
+            "motion": "Walking_A",
+            "rate": 1.65
+          }
+        ],
+        "restSitting": [
+          {
+            "motion": "Rest",
+            "parts": {
+              "leftHand": "Gnome_Hand-open-l",
+              "rightHand": "Gnome_Hand-open-r"
+            },
+            "without": ["back"]
+          }
+        ],
+        "choose": [
+          {
+            "motion": "Consult"
+          }
+        ],
+        "approve": [
+          {
+            "motion": "Approve",
+            "parts": {
+              "rightHand": "Gnome_Hand-thumb-r"
+            }
+          }
+        ],
+        "refuse": [
+          {
+            "motion": "Refuse",
+            "parts": {
+              "leftHand": "Gnome_Hand-open-l",
+              "rightHand": "Gnome_Hand-open-r"
+            }
+          }
+        ]
       }
     },
     "kitten": {
-      "coats": [{ "code": "usual", "file": "kitten.glb", "license": "CC0-1.0" }],
+      "built": "kitten",
+      "scale": 0.8,
+      "painting": {
+        "materials": {
+          "pelt": "Pelt",
+          "strands": "Fur",
+          "eyes": "Eye"
+        },
+        "eyeSheet": [["green", "amber", "blue"], ["copper", "lime", "grey"], ["yellow", "olive"]],
+        "curlTail": "Kitten_Curl",
+        "plainTail": "Kitten_Tufts",
+        "tailBones": ["Tail_2", "Tail_5"],
+        "ear": {
+          "at": [0.158, 0.79, 0.135],
+          "face": [0.42, 0.12, 1],
+          "up": [0.36, 1, -0.02],
+          "length": 0.25,
+          "width": 0.108
+        }
+      },
+      "coats": [
+        {
+          "code": "pied",
+          "paint": {
+            "fur": "#f7f1e6",
+            "pied": "#2a2425",
+            "eyes": "yellow"
+          }
+        },
+        {
+          "code": "pale-calico",
+          "paint": {
+            "fur": "#f7f1e6",
+            "paleCalico": ["#736e70", "#dba271"],
+            "skin": "#d08a7e",
+            "eyes": "green"
+          }
+        },
+        {
+          "code": "curl",
+          "paint": {
+            "fur": "#6c6966",
+            "curl": ["#231d1c", "#e6e0d7", "#ab8d69"],
+            "skin": "#e6c6c4",
+            "nose": "#a8655a",
+            "eyes": "olive"
+          }
+        },
+        {
+          "code": "ginger",
+          "paint": {
+            "fur": "#ee9a48",
+            "stripes": "#c2591a",
+            "white": 0.38,
+            "eyes": "green"
+          }
+        },
+        {
+          "code": "grey-tabby",
+          "paint": {
+            "fur": "#a9a6a4",
+            "stripes": "#4b484b",
+            "white": 0.28,
+            "eyes": "lime"
+          }
+        },
+        {
+          "code": "black-spotted",
+          "paint": {
+            "fur": "#f7f1e6",
+            "patches": ["#322f34"],
+            "eyes": "amber"
+          }
+        },
+        {
+          "code": "black",
+          "paint": {
+            "fur": "#322f37",
+            "skin": "#8a5a5c",
+            "eyes": "amber"
+          }
+        },
+        {
+          "code": "brown-tabby",
+          "paint": {
+            "fur": "#9c6f48",
+            "stripes": "#3f2718",
+            "skin": "#c0705c",
+            "eyes": "lime"
+          }
+        },
+        {
+          "code": "white",
+          "paint": {
+            "fur": "#f7f1e6",
+            "eyes": "blue"
+          }
+        },
+        {
+          "code": "calico",
+          "paint": {
+            "fur": "#f7f1e6",
+            "patches": ["#ec8f3a", "#332f30"],
+            "eyes": "copper"
+          }
+        },
+        {
+          "code": "smoky",
+          "paint": {
+            "fur": "#7f8590",
+            "skin": "#a86f74",
+            "eyes": "copper"
+          }
+        },
+        {
+          "code": "siamese",
+          "paint": {
+            "fur": "#f1dfc4",
+            "points": "#4a3028",
+            "skin": "#a8605c",
+            "eyes": "blue"
+          }
+        },
+        {
+          "code": "tortoiseshell",
+          "paint": {
+            "fur": "#3a2c2a",
+            "patches": ["#c96a2c", "#eba65c"],
+            "white": 0.26,
+            "eyes": "green"
+          }
+        },
+        {
+          "code": "grey-spotted",
+          "paint": {
+            "fur": "#f7f1e6",
+            "patches": ["#8d9099", "#8d9099"],
+            "eyes": "grey"
+          }
+        },
+        {
+          "code": "tuxedo",
+          "paint": {
+            "fur": "#34313b",
+            "white": 0.52,
+            "eyes": "lime"
+          }
+        }
+      ],
       "motions": {
-        "stand": [{ "motion": "idle" }],
-        "walk": [{ "motion": "walk" }],
-        "check": [{ "motion": "eat" }],
-        "approve": [{ "motion": "call" }],
-        "refuse": [{ "motion": "hit" }],
-        "sleep": [{ "motion": "sleep" }],
-        "jump": [{ "motion": "jump" }]
+        "stand": [
+          {
+            "motion": "idle"
+          }
+        ],
+        "walk": [
+          {
+            "motion": "walk"
+          }
+        ],
+        "check": [
+          {
+            "motion": "idle_alt"
+          }
+        ],
+        "approve": [
+          {
+            "motion": "jump"
+          }
+        ],
+        "refuse": [
+          {
+            "motion": "hit"
+          }
+        ],
+        "sleep": [
+          {
+            "motion": "sleep"
+          }
+        ],
+        "jump": [
+          {
+            "motion": "jump"
+          }
+        ]
+      }
+    }
+  },
+  "gnomes": {
+    "shelves": ["wardrobe", "hairdos"],
+    "models": {
+      "boy": {
+        "figure": "boy",
+        "hairdos": ["flame", "tousled", "swept", "wave", "crop", "topknot"]
+      },
+      "girl": {
+        "figure": "girl",
+        "hairdos": ["high", "loose", "low", "braids", "bun", "bob"]
+      },
+      "blonde": {
+        "figure": "girl",
+        "hairdos": ["high", "loose", "low", "braids", "bun", "bob"]
+      },
+      "brunette": {
+        "figure": "girl",
+        "hairdos": ["high", "loose", "low", "braids", "bun", "bob"]
+      },
+      "elder": {
+        "figure": "elder",
+        "hairdos": ["flame", "tousled", "swept", "wave", "crop", "topknot"]
+      },
+      "sage": {
+        "figure": "elder",
+        "hairdos": ["flame", "tousled", "swept", "wave", "crop", "topknot"]
+      },
+      "jolly": {
+        "figure": "boy",
+        "hairdos": ["flame", "tousled", "swept", "wave", "crop", "topknot"]
+      }
+    },
+    "traits": {
+      "hairdo": {
+        "values": [
+          "high",
+          "loose",
+          "low",
+          "braids",
+          "bun",
+          "bob",
+          "flame",
+          "tousled",
+          "swept",
+          "wave",
+          "crop",
+          "topknot"
+        ],
+        "part": "Hair-{value}",
+        "extras": [
+          {
+            "part": "Hair-{value}*-{goggles}*"
+          },
+          {
+            "part": "Tie-{value}"
+          }
+        ]
+      },
+      "hairColor": {
+        "values": [
+          "#2c9c74",
+          "#d0321f",
+          "#e06a1c",
+          "#a8602c",
+          "#c9601c",
+          "#33303a",
+          "#c9ced8",
+          "#0fa38a",
+          "#6b3d22",
+          "#12a0c4",
+          "#c4c7d0"
+        ]
+      },
+      "goggles": {
+        "values": ["eyes", "head", "off"],
+        "none": "off",
+        "part": "Goggles-{value}-{model}",
+        "extras": [
+          {
+            "part": "Goggles-{value}-{model}-eye"
+          },
+          {
+            "part": "Goggles-{value}-{model}-glass"
+          },
+          {
+            "part": "Goggles-{value}-{model}-loose",
+            "with": {
+              "hairdo": ["loose", "bob"]
+            }
+          },
+          {
+            "part": "Goggles-{value}-{model}-tied",
+            "with": {
+              "hairdo": ["high", "low", "braids", "bun"]
+            }
+          }
+        ],
+        "covers": {
+          "eyes": ["Gnome_Eyes", "Gnome_Lashes", "Gnome_Lids"]
+        }
+      },
+      "glass": {
+        "values": ["clear", "blue", "green", "violet", "yellow", "red"],
+        "unseenWith": {
+          "goggles": ["off"]
+        },
+        "sheet": [
+          ["eyes clear", "eyes blue", "eyes green", "eyes violet", "eyes yellow", "eyes red"],
+          ["head clear", "head blue", "head green", "head violet", "head yellow", "head red"]
+        ],
+        "cell": "{goggles} {value}",
+        "tints": {
+          "clear": "#a9d3e2",
+          "blue": "#2fa9cc",
+          "green": "#58c050",
+          "violet": "#8f68e6",
+          "yellow": "#f4b636",
+          "red": "#ea5c44"
+        }
+      },
+      "iris": {
+        "values": ["teal", "blue", "violet", "green", "hazel", "amber", "brown", "grey", "mist"],
+        "sheet": [
+          ["teal", "blue", "violet", "green", "hazel"],
+          ["amber", "brown", "grey", "mist", "shut"]
+        ]
+      },
+      "shirt": {
+        "values": ["linen", "wrap", "plaid", "work", "knit", "rib", "vest", "navy"],
+        "part": "Shirt-{value}-{figure}"
+      },
+      "apron": {
+        "values": ["medal", "gear", "pocket", "denim", "short", "measure", "valve", "trim", "off"],
+        "none": "off",
+        "part": "Apron-{value}-{figure}"
+      },
+      "back": {
+        "values": ["tube", "off"],
+        "none": "off",
+        "part": "Back-{value}-{figure}"
+      },
+      "gloves": {
+        "values": ["strap", "bands"],
+        "part": "Gloves-{value}-{figure}"
+      },
+      "boots": {
+        "values": ["brass", "leather", "fur", "rubber", "plated"],
+        "part": "Boots-{value}"
+      }
+    },
+    "body": {
+      "materials": {
+        "hair": "Hair",
+        "eyes": "Eye",
+        "glass": "Glass"
+      },
+      "hair": "Gnome_Hair",
+      "eyes": "Gnome_Eyes",
+      "head": "Gnome_Head",
+      "skin": "#dc8a60"
+    },
+    "strands": {
+      "head": "head",
+      "chest": "chest",
+      "body": [
+        {
+          "from": {
+            "bone": "hips",
+            "at": [0.045, 0.9, 0]
+          },
+          "to": {
+            "bone": "chest",
+            "at": [0.045, 1.14, 0]
+          },
+          "radius": 0.185
+        },
+        {
+          "from": {
+            "bone": "hips",
+            "at": [-0.045, 0.9, 0]
+          },
+          "to": {
+            "bone": "chest",
+            "at": [-0.045, 1.14, 0]
+          },
+          "radius": 0.185
+        },
+        {
+          "from": {
+            "bone": "chest",
+            "at": [0.1, 1.155, 0.08]
+          },
+          "to": {
+            "bone": "chest",
+            "at": [0.1, 1.155, 0.08]
+          },
+          "radius": 0.135
+        },
+        {
+          "from": {
+            "bone": "chest",
+            "at": [-0.1, 1.155, 0.08]
+          },
+          "to": {
+            "bone": "chest",
+            "at": [-0.1, 1.155, 0.08]
+          },
+          "radius": 0.135
+        },
+        {
+          "from": {
+            "bone": "chest",
+            "at": [-0.14, 1.235, -0.015]
+          },
+          "to": {
+            "bone": "chest",
+            "at": [0.14, 1.235, -0.015]
+          },
+          "radius": 0.105
+        },
+        {
+          "from": {
+            "bone": "chest",
+            "at": [0, 1.25, -0.02]
+          },
+          "to": {
+            "bone": "head",
+            "at": [0, 1.42, -0.02]
+          },
+          "radius": 0.09
+        },
+        {
+          "from": {
+            "bone": "head",
+            "at": [0, 1.76, -0.03]
+          },
+          "to": {
+            "bone": "head",
+            "at": [0, 1.76, -0.03]
+          },
+          "radius": 0.35
+        },
+        {
+          "from": {
+            "bone": "upperarm.l",
+            "at": [0.24, 1.287, 0]
+          },
+          "to": {
+            "bone": "lowerarm.l",
+            "at": [0.454, 1.286, -0.014]
+          },
+          "radius": 0.1,
+          "arm": {
+            "segment": "upper",
+            "side": 1
+          }
+        },
+        {
+          "from": {
+            "bone": "upperarm.r",
+            "at": [-0.24, 1.287, 0]
+          },
+          "to": {
+            "bone": "lowerarm.r",
+            "at": [-0.454, 1.286, -0.014]
+          },
+          "radius": 0.1,
+          "arm": {
+            "segment": "upper",
+            "side": -1
+          }
+        },
+        {
+          "from": {
+            "bone": "lowerarm.l",
+            "at": [0.454, 1.286, -0.014]
+          },
+          "to": {
+            "bone": "wrist.l",
+            "at": [0.76, 1.286, 0]
+          },
+          "radius": 0.088,
+          "arm": {
+            "segment": "lower",
+            "side": 1
+          }
+        },
+        {
+          "from": {
+            "bone": "lowerarm.r",
+            "at": [-0.454, 1.286, -0.014]
+          },
+          "to": {
+            "bone": "wrist.r",
+            "at": [-0.76, 1.286, 0]
+          },
+          "radius": 0.088,
+          "arm": {
+            "segment": "lower",
+            "side": -1
+          }
+        },
+        {
+          "from": {
+            "bone": "hand.l",
+            "at": [0.8, 1.28, 0]
+          },
+          "to": {
+            "bone": "hand.l",
+            "at": [0.93, 1.26, 0]
+          },
+          "radius": 0.085,
+          "arm": {
+            "segment": "hand",
+            "side": 1
+          }
+        },
+        {
+          "from": {
+            "bone": "hand.r",
+            "at": [-0.8, 1.28, 0]
+          },
+          "to": {
+            "bone": "hand.r",
+            "at": [-0.93, 1.26, 0]
+          },
+          "radius": 0.085,
+          "arm": {
+            "segment": "hand",
+            "side": -1
+          }
+        }
+      ],
+      "hairdos": {
+        "high": [
+          {
+            "root": "tail.0",
+            "hold": [120, 32],
+            "calm": 0.9,
+            "lies": [9, 10],
+            "thickness": 0.08,
+            "onBack": true
+          }
+        ],
+        "low": [
+          {
+            "root": "low.0",
+            "hold": [80, 34],
+            "calm": 1,
+            "lies": [0.2, 0.6],
+            "thickness": 0.06
+          }
+        ],
+        "braids": [
+          {
+            "root": "plait.l.0",
+            "hold": [80, 34],
+            "calm": 1,
+            "lies": [0.2, 0.6],
+            "thickness": 0.05
+          },
+          {
+            "root": "plait.r.0",
+            "hold": [80, 34],
+            "calm": 1,
+            "lies": [0.2, 0.6],
+            "thickness": 0.05
+          }
+        ],
+        "loose": [
+          {
+            "root": "lock.fl.0",
+            "hold": [340, 40],
+            "calm": 1,
+            "lies": [0.55, 1.6],
+            "thickness": 0.055
+          },
+          {
+            "root": "lock.fr.0",
+            "hold": [340, 40],
+            "calm": 1,
+            "lies": [0.55, 1.6],
+            "thickness": 0.055
+          },
+          {
+            "root": "lock.bl.0",
+            "hold": [340, 40],
+            "calm": 1,
+            "lies": [0.55, 1.6],
+            "thickness": 0.055,
+            "onBack": true
+          },
+          {
+            "root": "lock.br.0",
+            "hold": [340, 40],
+            "calm": 1,
+            "lies": [0.55, 1.6],
+            "thickness": 0.055,
+            "onBack": true
+          }
+        ],
+        "bob": [
+          {
+            "root": "lock.fl.0",
+            "hold": [190, 120],
+            "calm": 0.8,
+            "lies": [9, 10],
+            "thickness": 0.03
+          },
+          {
+            "root": "lock.fr.0",
+            "hold": [190, 120],
+            "calm": 0.8,
+            "lies": [9, 10],
+            "thickness": 0.03
+          },
+          {
+            "root": "lock.bl.0",
+            "hold": [190, 120],
+            "calm": 0.8,
+            "lies": [9, 10],
+            "thickness": 0.03,
+            "onBack": true
+          },
+          {
+            "root": "lock.br.0",
+            "hold": [190, 120],
+            "calm": 0.8,
+            "lies": [9, 10],
+            "thickness": 0.03,
+            "onBack": true
+          }
+        ]
       }
     }
   }

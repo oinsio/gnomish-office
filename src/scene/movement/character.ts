@@ -1,6 +1,6 @@
 import { Role } from "../../workshop/staff.ts";
 import type { FloorPlan, Point, Spot } from "../plan/floor-plan.ts";
-import type { ActorRole } from "../roles.ts";
+import type { ActorRole, Appearance } from "../roles.ts";
 import type { Visit } from "./check-show/visit.ts";
 import { type CubeSpot, isAtStation, PlaceKind } from "./staging.ts";
 import type { Walker } from "./walking.ts";
@@ -65,6 +65,8 @@ export type Character = Walker & {
   role: ActorRole;
   /** Код окраса. Он есть только у котёнка. */
   coat: string | undefined;
+  /** Облик. Он есть только у гнома, и только если в наборе есть из чего выбирать. */
+  appearance: Appearance | undefined;
   /** Персонаж, который ещё не вошёл в дверь, никому не мешает и не виден. */
   isInside: boolean;
   /** Персонаж, который уходит, поста не имеет. */
@@ -111,6 +113,7 @@ export const createNewcomer = (id: number, role: ActorRole, { door }: FloorPlan)
   id,
   role,
   coat: undefined,
+  appearance: undefined,
   position: pointOf(door.entry),
   turn: door.entry.turn,
   cube: undefined,

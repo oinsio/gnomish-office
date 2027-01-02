@@ -1,9 +1,9 @@
 import type { FloorPlan, RestSeat, Spot } from "../plan/floor-plan.ts";
-import { type ActorRole, actorRoles, type SignRole } from "../roles.ts";
+import { type ActorRole, type AppearanceChoices, actorRoles, type SignRole } from "../roles.ts";
 import { type Character, createNewcomer, keysOfCube, PostKind, standAt } from "./character.ts";
 import type { Floor } from "./floor/floor-path.ts";
 import { spotBeside } from "./hall-spots.ts";
-import type { Wardrobe } from "./kitten-coats.ts";
+import type { CoatChoice } from "./kitten-coats.ts";
 import { type CubeSpot, isSamePlace, type StagedCube, type Staging } from "./staging.ts";
 
 /** Куб в зале. Пока его несут, места у него нет. */
@@ -11,6 +11,12 @@ export type ShownCube = {
   taskNumber: string;
   place: CubeSpot | undefined;
   sign: SignRole | undefined;
+};
+
+/** Из чего выбирать вид персонажам, которые появляются в зале. */
+export type CrewLooks = CoatChoice & {
+  /** Облики гномов. Их не выбирают, если у каждой роли одна модель. */
+  appearances?: AppearanceChoices | undefined;
 };
 
 /** Зал с персонажами и кубами. Расстановка говорит, где всё должно оказаться. */
@@ -22,7 +28,7 @@ export type CrewHall = {
   cubes: Map<string, ShownCube>;
   /** Номер для следующего персонажа. */
   createId: () => number;
-  wardrobe: Wardrobe;
+  looks: CrewLooks;
   /** Сколько перемен уже случилось в зале. */
   changeCount: number;
 };

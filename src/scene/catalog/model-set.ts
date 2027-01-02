@@ -2,21 +2,24 @@ import { z } from "zod";
 import {
   type ActorRole,
   actorRoles,
+  type GnomeRole,
+  gnomeRoles,
   type PropRole,
   propRoles,
-  type SingleModelRole,
-  singleModelRoles,
 } from "../roles.ts";
 import { type StationLabelStyle, signStatuses, stationLabelStyles } from "../scene-order.ts";
+import { crewSchema, findOutfitGaps, type GnomeCrew, readCrew } from "./gnome-crew.ts";
 import {
   type ActorPassport,
   type KittenPassport,
   type ModelPassport,
   type ReadPassport,
   readActorPassport,
+  readCrewPassport,
   readKittenPassport,
   readPropPassport,
 } from "./model-passport.ts";
+import type { KnownModels } from "./model-source.ts";
 
 /** Русские имена ролей для сообщений проверок. */
 export const roleNames: Record<PropRole | ActorRole, string> = {
@@ -47,6 +50,7 @@ const descriptionSchema = z.strictObject({
   stationLabel: z.enum(stationLabelStyles),
   props: z.partialRecord(z.enum(propRoles), z.unknown()),
   actors: z.partialRecord(z.enum(actorRoles), z.unknown()),
+  gnomes: crewSchema.optional(),
 });
 
 const setTextsSchema = z.strictObject({
@@ -65,20 +69,20 @@ export type SetFolder = {
   name: string;
   /** Содержимое `set.json`. */
   description: unknown;
-  /** Адреса файлов моделей по именам файлов. */
-  models: Record<string, string>;
   /** Содержимое файлов с текстами по кодам языков. */
   texts: Record<string, unknown>;
-};
+} & KnownModels;
 
 /** Паспорта всех ролей набора. */
 export type Passports = Record<PropRole, ModelPassport> &
-  Record<SingleModelRole, ActorPassport> & { kitten: KittenPassport };
+  Record<GnomeRole, ActorPassport> & { kitten: KittenPassport };
 
 /** Полный набор: модель есть для каждой роли, а английская фраза для каждой вывески. */
 export type ModelSet = {
   code: string;
   passports: Passports;
+  /** Модели гномов и черты облика. Их нет, если у каждой роли одна модель. */
+  gnomes: GnomeCrew | undefined;
   /** Как выглядят подписи участков на полу. */
   stationLabelStyle: StationLabelStyle;
   texts: Record<string, SetTexts> & { en: SetTexts };
@@ -122,13 +126,13 @@ function findTextGaps(
 // Requirement: scene/model-sets / Лицензия модели
 /** Собирает набор из его папки. Неполный набор не собирается, и ошибка называет всё, чего в нём нет. */
 export function buildModelSet(folder: SetFolder): ModelSet {
-  const { code, stationLabel, props, actors } = readDescription(folder);
+  const { code, stationLabel, props, actors, gnomes } = readDescription(folder);
   const gaps: string[] = [];
 
   function readAll<Role extends PropRole | ActorRole, Passport>(
     roles: readonly Role[],
     written: Partial<Record<Role, unknown>>,
-    read: (written: unknown, models: SetFolder["models"]) => ReadPassport<Passport>,
+    read: (written: unknown, known: KnownModels) => ReadPassport<Passport>,
   ): Partial<Record<Role, Passport>> {
     const passports: Partial<Record<Role, Passport>> = {};
     for (const role of roles) {
@@ -136,20 +140,28 @@ export function buildModelSet(folder: SetFolder): ModelSet {
         gaps.push(`нет паспорта роли «${roleNames[role]}»`);
         continue;
       }
-      const result = read(written[role], folder.models);
+      const result = read(written[role], folder);
       if ("gap" in result) gaps.push(`паспорт роли «${roleNames[role]}» ${result.gap}`);
       else passports[role] = result.passport;
     }
     return passports;
   }
 
+  const hasCrew = Object.keys(gnomes?.models ?? {}).length > 0;
   const passports = {
     ...readAll(propRoles, props, readPropPassport),
-    ...readAll(singleModelRoles, actors, readActorPassport),
+    ...readAll(gnomeRoles, actors, hasCrew ? readCrewPassport : readActorPassport),
     ...readAll(["kitten"], actors, readKittenPassport),
   };
+  const read = readCrew(crewSchema.parse(gnomes ?? {}), folder.built);
+  gaps.push(...read.gaps);
+  for (const role of gnomeRoles) {
+    const outfitGaps = findOutfitGaps(passports[role]?.outfit ?? {}, read.crew);
+    gaps.push(...outfitGaps.map((gap) => `роль «${roleNames[role]}» ${gap}`));
+  }
   const texts = readTexts(folder);
   gaps.push(...findTextGaps(texts.en ?? {}, passports.kitten));
   if (gaps.length > 0) throw new Error(gaps.map((gap) => `Набор ${code}: ${gap}`).join("\n"));
-  return { code, passports, stationLabelStyle: stationLabel, texts } as ModelSet;
+  const crew = hasCrew ? read.crew : undefined;
+  return { code, passports, gnomes: crew, stationLabelStyle: stationLabel, texts } as ModelSet;
 }

@@ -2,13 +2,14 @@ import { expect } from "@playwright/test";
 import { defineParameterType } from "playwright-bdd";
 import type { PipelineFacts } from "../pipeline-facts.ts";
 import { Given, type NamedStage, Then } from "../scenario-test.ts";
+import { usualWaitMs } from "../usual-wait.ts";
 import { commandOfLength } from "./written-checks.ts";
 
 async function expectStages(
   facts: PipelineFacts,
   project: string,
   names: string[],
-  timeout = 5000,
+  timeout = usualWaitMs,
 ) {
   const read = await facts.readKnowledge(project);
   const readNames = () => {

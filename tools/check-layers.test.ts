@@ -95,6 +95,9 @@ function createProjectWithPlaywright() {
   symlinkSync(resolve("node_modules"), join(project.root, "node_modules"));
   mkdirSync(join(project.root, "tests/acceptance"), { recursive: true });
   cpSync("tests/fixtures/checked-steps.ts", join(project.root, "tests/acceptance/steps.ts"));
+  // Отсюда настройки Playwright берут предел ожидания.
+  const usualWait = "tests/acceptance/usual-wait.ts";
+  cpSync(usualWait, join(project.root, usualWait));
   return project;
 }
 

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 import type { CheckedCapabilities, ProjectScenario } from "./checked-capabilities.ts";
 import { runInProject } from "./run-in-project.ts";
@@ -20,9 +20,10 @@ export function createProjectChecks(reportsFolder: string, project: DescribedPro
   const runsFile = join(reportsFolder, "runs.txt");
   const executedFile = join(reportsFolder, "executed.json");
 
-  /** Записывает проект на диск и запускает в нём проверку. */
+  /** Записывает проект на диск и запускает в нём проверку. Следы прошлого запуска убирает. */
   function run(command: "check-commit" | "check-full", extra: NodeJS.ProcessEnv = {}) {
     project.writeToDisk();
+    for (const file of [runsFile, executedFile]) rmSync(file, { force: true });
     const script = resolve(`tools/${command}.ts`);
     const { status, stdout, stderr } = runInProject(project.root, process.execPath, [script], {
       PATH: [...programFolders, process.env.PATH].join(delimiter),
@@ -42,6 +43,7 @@ export function createProjectChecks(reportsFolder: string, project: DescribedPro
 
   /** Программы, которые запустили проверки. */
   function startedPrograms(): string[] {
+    if (!existsSync(runsFile)) return [];
     return readFileSync(runsFile, "utf8").trim().split("\n").sort();
   }
 

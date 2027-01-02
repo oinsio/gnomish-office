@@ -11,7 +11,9 @@ export type CheckedPlace = CubePlace & { kitten: Spot; guest: Spot };
 /** У верстака котёнок с пола запрыгивает на стол рядом с кубом. */
 export type BenchPlace = CheckedPlace & { benchTop: Spot };
 /** Место отдыха. Персонаж занимает его с места подхода. */
-export type RestSeat = { seat: Spot; approach: Spot };
+export type RestSeat = { seat: Spot; approach: Spot; on: RestFurniture };
+/** Мебель, на которой отдыхают. */
+export type RestFurniture = Extract<PropRole, "sofa" | "armchair" | "arbiterSeat" | "catBed">;
 /** Места отдыха каждой роли. */
 export type RestSeats = Record<ActorRole, RestSeat[]>;
 /** Гномы входят по одной стороне дверного проёма, а выходят по другой. */
@@ -70,20 +72,25 @@ const seatAhead = 0.15;
 const approachAhead = 1.25;
 const sofaSide = 0.75;
 /** Насколько каждое место сдвинуто от середины предмета. На остальной мебели гномы не сидят. */
-const seatsOn: Partial<Record<PropRole, number[]>> = { sofa: [-sofaSide, sofaSide], armchair: [0] };
+const seatsOn = { sofa: [-sofaSide, sofaSide], armchair: [0] } as const;
+const workerFurniture = Object.keys(seatsOn) as (keyof typeof seatsOn)[];
 
-const seatOn = (item: Placement, right: number): RestSeat => ({
+const seatOn = (on: RestFurniture, item: Placement, right = 0): RestSeat => ({
+  on,
   seat: { ...beside(item, right, seatAhead), turn: item.turn },
   approach: { ...beside(item, right, approachAhead), turn: item.turn },
 });
 
 /** Места отдыха на мебели зоны отдыха: два на диване и одно в кресле. */
 const placeWorkerSeats = (furniture: readonly Placement[]): RestSeat[] =>
-  furniture.flatMap((item) => (seatsOn[item.role] ?? []).map((right) => seatOn(item, right)));
+  furniture.flatMap((item) => {
+    const on = workerFurniture.find((role) => role === item.role);
+    return on ? seatsOn[on].map((right) => seatOn(on, item, right)) : [];
+  });
 
 /** Котёнок лежит посередине лежанки. */
 const bedOn = (item: Placement): RestSeat => ({
-  ...seatOn(item, 0),
+  ...seatOn("catBed", item),
   seat: { x: item.x, z: item.z, turn: item.turn },
 });
 
@@ -95,8 +102,8 @@ export function placeRestSeats(
   const itemsOf = (role: PropRole) => checkersFurniture.filter((item) => item.role === role);
   return {
     worker: placeWorkerSeats(restFurniture),
-    judge: itemsOf("armchair").map((item) => seatOn(item, 0)),
-    arbiter: itemsOf("arbiterSeat").map((item) => seatOn(item, 0)),
+    judge: itemsOf("armchair").map((item) => seatOn("armchair", item)),
+    arbiter: itemsOf("arbiterSeat").map((item) => seatOn("arbiterSeat", item)),
     kitten: itemsOf("catBed").map(bedOn),
   };
 }

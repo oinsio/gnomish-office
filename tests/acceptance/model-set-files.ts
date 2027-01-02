@@ -3,12 +3,16 @@ import { join } from "node:path";
 
 const setsFolder = "src/scene/model-sets";
 
+/** Описание набора в копии исходного кода. */
+export const setFileOf = (root: string, set: string) => join(root, setsFolder, set, "set.json");
+
 /** Движение из файла модели и часть, которую видно только во время него. */
 type Motion = { motion: string; part?: string };
-type Coat = { code: string; file: string; license: string };
+type Coat = { code: string; file?: string; license?: string; paint?: Record<string, unknown> };
 type Passport = {
   coats?: Coat[];
-  file: string;
+  file?: string;
+  built?: string;
   license?: string;
   motions?: Record<string, Motion[]>;
 };
@@ -25,7 +29,7 @@ export type SourceEdit = (root: string) => void;
 
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 
-function changeJson<Content>(path: string, change: (content: Content) => void) {
+export function changeJson<Content>(path: string, change: (content: Content) => void) {
   const content = readJson(path);
   change(content);
   writeFileSync(path, JSON.stringify(content));
@@ -39,6 +43,7 @@ const roles: Record<string, [group: keyof SetFile, role: string]> = {
   верстак: ["props", "workbench"],
   котёнок: ["actors", "kitten"],
   арбитр: ["actors", "arbiter"],
+  судья: ["actors", "judge"],
   работник: ["actors", "worker"],
   куб: ["props", "taskCube"],
   "знак вопроса": ["props", "escalationSign"],
@@ -46,7 +51,7 @@ const roles: Record<string, [group: keyof SetFile, role: string]> = {
   "знак контрольной точки": ["props", "checkpointSign"],
 };
 
-function changePassports(
+export function changePassports(
   set: string,
   roleName: string,
   change: (group: Passports, role: string) => void,
@@ -54,7 +59,7 @@ function changePassports(
   const [group, role] = roles[roleName] ?? [];
   if (!group || !role) throw new Error(`Сценарий назвал незнакомую роль «${roleName}»`);
   return (root) =>
-    changeJson<SetFile>(join(root, setsFolder, set, "set.json"), (content) => {
+    changeJson<SetFile>(setFileOf(root, set), (content) => {
       if (!content[group][role]) throw new Error(`В наборе ${set} и так нет роли ${role}`);
       change(content[group], role);
     });
@@ -68,7 +73,7 @@ export const removePassport = (set: string, role: string) =>
 export const changePassport = (
   set: string,
   role: string,
-  changed: { file?: string; license?: string | undefined },
+  changed: { file?: string; built?: string; license?: string | undefined },
 ) =>
   changePassports(set, role, (group, name) => {
     Object.assign(group[name] ?? {}, changed);
@@ -102,7 +107,10 @@ export function motionInFile({ set, role: roleName }: { set: string; role: strin
   const folder = join(setsFolder, set);
   const passport = group && role && (readJson(join(folder, "set.json")) as SetFile)[group][role];
   if (!passport) throw new Error(`В наборе ${set} нет роли «${roleName}»`);
-  const model = readFileSync(join(folder, "models", passport.coats?.[0]?.file ?? passport.file));
+  const file = passport.coats?.[0]?.file ?? passport.file;
+  const model = readFileSync(
+    file ? join(folder, "models", file) : join("models/built", `${passport.built}.glb`),
+  );
   // Описание модели записано в JSON после заголовка в 20 байт.
   const { animations } = JSON.parse(model.toString("utf8", 20, 20 + model.readUInt32LE(12)));
   return animations[0].name;

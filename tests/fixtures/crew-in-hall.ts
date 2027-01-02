@@ -1,12 +1,12 @@
 import { type Crew, createCrew } from "../../src/scene/movement/crew.ts";
-import type { Wardrobe } from "../../src/scene/movement/kitten-coats.ts";
+import type { CrewLooks } from "../../src/scene/movement/crew-hall.ts";
 import { type Staging, stageWorkshop } from "../../src/scene/movement/staging.ts";
 import type { ActorRole } from "../../src/scene/roles.ts";
 import type { WorkshopSituation } from "../../src/workshop/workshop-situation.ts";
 import { planWith, situationWith } from "./situations.ts";
 
 const frame = 1 / 60;
-const oneCoat: Wardrobe = { coats: ["ginger"], coatOrder: [], chance: () => 0 };
+const oneCoat: CrewLooks = { coats: ["ginger"], coatOrder: [], chance: () => 0 };
 
 /** Между двумя делами персонаж может постоять кадр или два. Глаз этого не видит. */
 const blink = 2.5 / 60;
@@ -44,11 +44,11 @@ export function openCrew(
   stageCount: number,
   first: Partial<WorkshopSituation>,
   workLimit = 10,
-  wardrobe: Wardrobe = oneCoat,
+  looks: CrewLooks = oneCoat,
 ) {
   let plan = planWith(stageCount, workLimit);
   let staging: Staging | undefined;
-  const crew: Crew = createCrew(wardrobe);
+  const crew: Crew = createCrew(looks);
 
   function learn(situation: Partial<WorkshopSituation>) {
     staging = stageWorkshop(situationWith(situation), plan, staging);

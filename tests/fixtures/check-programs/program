@@ -2,9 +2,11 @@
 # Заменяет в пробном проекте все программы, которые запускают проверки. Записывает, под каким именем
 # и с какими словами её позвали. Проверка в браузере не открывает браузер, а только смотрит, какие
 # сценарии ему передали. Если назван настоящий npm, браузер запускает он. Опись моделей сверяет
-# настоящая программа, но только в проекте, где модели есть.
+# настоящая программа, но только в проекте, где модели есть. Файл из EDITED_DURING_CHECK меняется, будто
+# агент правит его, пока идёт проверка.
 name=$(basename "$0")
 echo "$name $*" >> "$CHECK_RUNS_FILE"
+if [ -n "$EDITED_DURING_CHECK" ]; then echo >> "$EDITED_DURING_CHECK"; fi
 if [ "$name" = npm ] && [ -n "$REAL_NPM" ]; then exec "$REAL_NPM" "$@"; fi
 if [ "$name $*" = "npm run check:browser" ]; then exec node "$(dirname "$0")/browser-check.js"; fi
 if [ "$name $*" = "npm run check:models" ] && [ -d models ]; then

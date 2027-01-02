@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, type Request } from "@playwright/test"
 import type { Application } from "./application.ts";
 import { findInFactoriesSection } from "./factories-section.ts";
 import { annaHome } from "./human-computer.ts";
+import { usualWaitMs } from "./usual-wait.ts";
 
 /** На странице столько остановок не бывает. */
 const longestTabPath = 40;
@@ -210,7 +211,7 @@ export function createSite(page: Page, application: Application) {
   /** Места поиска, которые человек задал до проверяемого действия. */
   const places = [annaHome];
   /** Сколько человек готов ждать, пока страница покажет нужное. */
-  const patience = { ms: 5000 };
+  const patience = { ms: usualWaitMs };
   /** Что человек хотел сделать последним. Без связи это недоступно, и страница объясняет почему. */
   const attempt: { buttons: Locator[]; reason: string } = {
     buttons: [visible.addButton, visible.pickButton],

@@ -1,13 +1,14 @@
 import { type Camera, Group } from "three";
 import type { Chance } from "../../shared/chance.ts";
-import { Role } from "../../workshop/staff.ts";
+import { listChoices } from "../catalog/gnome-costume.ts";
 import { createCrew, type ShownCharacter } from "../movement/crew.ts";
 import type { Staging } from "../movement/staging.ts";
 import type { FloorPlan } from "../plan/floor-plan.ts";
 import type { SceneOrder } from "../scene-order.ts";
 import { createActor } from "./actor-drawing.ts";
+import { createPreparation } from "./character-models.ts";
 import type { Hands } from "./drawn-cubes.ts";
-import type { ActorModel, SceneModels } from "./model-files.ts";
+import type { SceneModels } from "./model-files.ts";
 import { createSupportHeights } from "./support-height.ts";
 import { createTaskDrawing } from "./task-drawing.ts";
 
@@ -21,33 +22,33 @@ const handsOf = ({ position: { x, z }, turn }: ShownCharacter): Hands => ({
   turn,
 });
 
-type CrewLook = Pick<SceneOrder, "passports" | "coatOrder">;
+/** После долгого перерыва гномы не должны пробежать всё пропущенное за один кадр. */
+const longestFrameSeconds = 0.25;
+
+type CrewLook = Pick<SceneOrder, "passports" | "coatOrder" | "gnomes">;
 
 /** Рисует персонажей всех ролей, каждого своей моделью. */
-function createActorsDrawing(models: SceneModels, { passports }: CrewLook, chance: Chance) {
+function createActorsDrawing(models: SceneModels, look: CrewLook, chance: Chance) {
+  const { passports } = look;
+  const prepare = createPreparation(models, look);
   const heightOf = createSupportHeights(models.props, passports);
   const actors = new Map<number, ReturnType<typeof createActor>>();
   const group = new Group();
-
-  function modelOf({ role, coat = "" }: ShownCharacter): ActorModel {
-    const model = role === Role.kitten ? models.kittens[coat] : models.actors[role];
-    if (!model) throw new Error(`В наборе нет котёнка окраса «${coat}»`);
-    return model;
-  }
 
   function findActor(character: ShownCharacter) {
     const { id, role } = character;
     const known = actors.get(id);
     if (known) return known;
-    const actor = createActor(modelOf(character), passports[role], chance);
+    const { model, trim } = prepare(character);
+    const actor = createActor(model, passports[role], chance, trim);
     actors.set(id, actor);
     group.add(actor.body);
     return actor;
   }
 
-  function show(characters: readonly ShownCharacter[], seconds: number) {
+  function show(characters: readonly ShownCharacter[], seconds: number, passed: number) {
     for (const character of characters) {
-      findActor(character).show(character, heightOf(character), seconds);
+      findActor(character).show(character, heightOf(character), seconds, passed);
     }
     for (const [id, actor] of actors) {
       if (characters.some((character) => character.id === id)) continue;
@@ -56,27 +57,38 @@ function createActorsDrawing(models: SceneModels, { passports }: CrewLook, chanc
     }
   }
 
+  /** Говорит, что всех переставили. Волосы гномов после этого висят спокойно. */
+  function rest() {
+    for (const actor of actors.values()) actor.rest();
+  }
+
   function remove() {
     for (const actor of actors.values()) actor.remove();
   }
-  return { group, show, remove };
+  return { group, show, rest, remove };
 }
 
 /** Рисует персонажей и кубы там, где они сейчас. */
 export function createCrewDrawing(models: SceneModels, look: CrewLook, chance: Chance) {
-  const { passports, coatOrder } = look;
+  const { passports, coatOrder, gnomes } = look;
   const coats = passports.kitten.coats.map(({ code }) => code);
-  const crew = createCrew({ coats, coatOrder, chance });
+  const crew = createCrew({
+    coats,
+    coatOrder,
+    appearances: gnomes && listChoices(gnomes, passports),
+    chance,
+  });
   const tasks = createTaskDrawing(models.props, passports);
   const actors = createActorsDrawing(models, look, chance);
   const group = new Group();
   group.add(tasks.group, actors.group);
   let shownPlan: FloorPlan | undefined;
 
-  function draw(seconds: number) {
+  /** Показывает всех через столько секунд. Прошло могло больше: об этом говорит `passed`. */
+  function draw(seconds: number, passed = seconds) {
     if (!shownPlan) return;
     const characters = crew.characters();
-    actors.show(characters, seconds);
+    actors.show(characters, seconds, passed);
     tasks.show({ cubes: crew.cubes(), plan: shownPlan }, (taskNumber) => {
       const carrier = characters.find(({ cube }) => cube === taskNumber);
       return carrier && handsOf(carrier);
@@ -90,13 +102,15 @@ export function createCrewDrawing(models: SceneModels, look: CrewLook, chance: C
   }
 
   /** Ведёт гномов это время и рисует их там, куда они пришли. */
-  function advance(seconds: number) {
+  function advance(passed: number) {
+    const seconds = Math.min(passed, longestFrameSeconds);
     crew.advance(seconds);
-    draw(seconds);
+    draw(seconds, passed);
   }
 
   function placeAtOnce() {
     crew.placeAtOnce();
+    actors.rest();
     draw(0);
   }
 
