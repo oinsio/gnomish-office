@@ -5,6 +5,7 @@ import type { ModelData } from "../../models/build/inventory/model-document.ts";
 import type { OpenedModel } from "../fixtures/opened-model.ts";
 import "./task-document-values.ts";
 import { type CheckedProject, createCheckedProject } from "../fixtures/checked-project.ts";
+import { offerEmptyScene } from "../fixtures/empty-scene.ts";
 import { drawRarely, leaveCanvasEmpty } from "../fixtures/rare-frames.ts";
 import { createTrialModels, type TrialModels } from "../fixtures/trial-models.ts";
 import { type Application, createApplication } from "./application.ts";
@@ -40,6 +41,8 @@ import { createTaskLawFacts, type TaskLawFacts } from "./task-law-facts.ts";
 import { createWorkshopPage, type WorkshopPage } from "./workshop-page.ts";
 
 type World = {
+  /** Какую сцену получит страница при входе в цех: настоящую или пустую. */
+  scene: { isReal: boolean };
   computer: HumanComputer;
   snapshots: Snapshots;
   /** Журналы, в которые фабрики дописывают, что произошло с задачами. */
@@ -134,10 +137,16 @@ export type ModelContents = { parts: string[]; motion: string; material: string 
 
 export type NamedStage = { stage: string; project: string };
 
+/** Возможности сцены проверяются на настоящей сцене. Второй в пути к тесту стоит его возможность. */
+const describesScene = ([, capability = ""]: string[]) => capability.startsWith("scene/");
+
 export const test = base.extend<World>({
-  context: async ({ context }, use) => {
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
+  scene: async ({}, use, { titlePath }) => use({ isReal: describesScene(titlePath) }),
+  context: async ({ context, scene }, use) => {
     await drawRarely(context);
     await leaveCanvasEmpty(context);
+    await offerEmptyScene(context, () => scene.isReal);
     await use(context);
   },
   // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
@@ -195,8 +204,11 @@ export const test = base.extend<World>({
   taskCard: async ({ page }, use) => use(createTaskCard(page)),
   stageWindow: async ({ page }, use) => use(createStageWindow(page)),
   sharedFacts: async ({ page }, use) => use(createSharedInstructionsFacts(page)),
-  hallPoints: async ({ page, application, pipelineFacts }, use) =>
-    use(createHallPoints(page, application, pipelineFacts)),
+  // Сценарий, который щёлкает по залу, ждёт ответа от сцены, поэтому пустая ему не годится.
+  hallPoints: async ({ page, application, pipelineFacts, scene }, use) => {
+    scene.isReal = true;
+    await use(createHallPoints(page, application, pipelineFacts));
+  },
   localeChecks: async ({ application }, use) => use(createLocaleChecks(application.changes)),
   commitChecks: async ({ localeChecks }, use) => use({ run: localeChecks.run }),
   trialModels: async ({ checkedProject }, use) =>

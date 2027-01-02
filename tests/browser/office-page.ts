@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from "@playwright/test";
+import { offerEmptyScene } from "../fixtures/empty-scene.ts";
 import {
   type Computer,
   createComputer,
@@ -26,6 +27,7 @@ export const test = base.extend<{ paths: string[]; office: RunningOffice }>({
   context: async ({ context }, use) => {
     await drawRarely(context);
     await leaveCanvasEmpty(context);
+    await offerEmptyScene(context, () => false);
     await use(context);
   },
   office: async ({ paths }, use) => {
