@@ -1,25 +1,33 @@
-import type { ChoiceByChange } from "./choose-by-change.ts";
+import { fullName, type Scenario } from "../scenarios/scenario-selection.ts";
+import { describeChange } from "./changed-files.ts";
+import { type ChoiceByChange, withSamples } from "./choose-by-change.ts";
+import type { ChosenByEdit } from "./choose-scenarios.ts";
 
-/** Сколько сценариев в каждой возможности. */
-type Counts = ReadonlyMap<string, number>;
+function describeSome(choice: ChosenByEdit, runnable: Scenario[]): string {
+  const { linked, unknown } = choice;
+  const capabilities = runnable
+    .filter(({ capability, name }) => linked.includes(fullName(capability, name)))
+    .map(({ capability }) => capability);
+  const names = [...new Set(capabilities)].sort();
 
-const sum = (counts: Iterable<number>) => [...counts].reduce((total, count) => total + count, 0);
-
-function describeCapabilities(capabilities: string[], counts: Counts): string {
-  const chosen = sum(capabilities.map((capability) => counts.get(capability) ?? 0));
-  const names = capabilities.length > 0 ? `. Возможности: ${capabilities.join(", ")}` : "";
-  return `${chosen} из ${sum(counts.values())}${names}`;
+  const parts = [`${withSamples(choice, runnable).length} из ${runnable.length}`];
+  if (names.length > 0) parts.push(`Возможности: ${names.join(", ")}`);
+  if (unknown) {
+    const where = names.length > 0 ? "Из остальных" : "Из каждой возможности";
+    parts.push(
+      `${where} по одному, потому что ${describeChange(unknown)}`,
+      "Все сценарии выполнит проверка перед отправкой",
+    );
+  }
+  return parts.join(". ");
 }
 
-function describe(choice: ChoiceByChange, counts: Counts): string {
-  const all = `все ${sum(counts.values())}, потому что`;
+function describe(choice: ChoiceByChange, runnable: Scenario[]): string {
   switch (choice.kind) {
     case "some":
-      return describeCapabilities(choice.capabilities, counts);
-    case "all":
-      return `${all} ${choice.because.isDeleted ? "удалён" : "изменён"} ${choice.because.path}`;
+      return describeSome(choice, runnable);
     case "failed":
-      return `${all} отбор не удался: ${choice.reason}`;
+      return `все ${runnable.length}, потому что отбор не удался: ${choice.reason}`;
     case "documentsOnly":
       return "не нужны, изменены только документы";
     case "noChanges":
@@ -29,5 +37,5 @@ function describe(choice: ChoiceByChange, counts: Counts): string {
 
 // Requirement: tooling/check-layers / Сообщение об отборе
 /** Говорит, какие сценарии выбраны и почему. */
-export const describeChoice = (choice: ChoiceByChange, counts: Counts): string =>
-  `Сценарии по правке: ${describe(choice, counts)}\n`;
+export const describeChoice = (choice: ChoiceByChange, runnable: Scenario[]): string =>
+  `Сценарии по правке: ${describe(choice, runnable)}\n`;

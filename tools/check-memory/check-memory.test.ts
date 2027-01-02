@@ -76,6 +76,13 @@ test("Два коммита подряд: проверка со сценария
   expect(isCheckedAgain(project)).toBe(true);
 });
 
+// Scenario: tooling/check-memory / Два коммита подряд
+test("Два коммита подряд: первый проверил только одну часть сценариев", () => {
+  const project = createProject();
+  passCheck(project, { PART: "1/2" });
+  expect(isCheckedAgain(project)).toBe(true);
+});
+
 // Scenario: tooling/check-memory / После проверки что-то изменилось
 test("После проверки что-то изменилось: файл изменили и вернули как было", () => {
   const project = createProject();

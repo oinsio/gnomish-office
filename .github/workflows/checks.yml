@@ -19,18 +19,63 @@ jobs:
         with: { node-version: 26 }
       - run: npm audit
 
-  code:
-    name: Код
+  without-scenarios:
+    name: Проверки без сценариев
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with: { fetch-depth: 0 } # полная проверка сравнивает ветку с main, поэтому нужна вся история
       - uses: actions/setup-node@v7
         with: { node-version: 26, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run check:full
+      - run: npx playwright install chromium # браузером сжимает картинки сборка моделей
+      - run: npm run check:code
+
+  scenarios:
+    name: Сценарии, часть ${{ matrix.part }}
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # упавшая часть не останавливает остальные, иначе не видно всего, что сломано
+      matrix: { part: [1, 2, 3, 4] } # число частей записано только здесь
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      # Без ключа --with-deps, потому что библиотеки для браузера на сервере уже есть. С ним ставились
+      # бы ещё шрифты других языков, а их хранилище иногда отдаёт файлы по несколько минут.
+      - run: npx playwright install chromium
+      - run: npm run build
+      - run: npm run check:browser
+        env: { PART: "${{ matrix.part }}/${{ strategy.job-total }}" }
+      - uses: actions/upload-artifact@v7
+        if: always() # результаты упавшей части нужны итогу больше всего
+        with:
+          name: part-${{ matrix.part }}
+          path: .features-gen/parts
+          include-hidden-files: true # название папки начинается с точки
+          overwrite: true # при повторном запуске результаты прошлого уже лежат под этим именем
+
+  code: # настройки репозитория могут ждать проверку с названием «Код», поэтому она подводит итог
+    name: Код
+    needs: [without-scenarios, scenarios]
+    if: always() && github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 } # итог сравнивает ветку с main, поэтому нужна вся история
+      - uses: actions/setup-node@v7
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with: { pattern: part-*, path: .features-gen/parts, merge-multiple: true }
+      - run: npm run check:parts
+      - name: Прошли ли проверки без сценариев и все части
+        if: always()
+        run: |
+          test "${{ needs.without-scenarios.result }}" = success
+          test "${{ needs.scenarios.result }}" = success
 
   package:
     name: Запуск готового пакета

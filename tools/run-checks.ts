@@ -55,20 +55,21 @@ export const quickChecks: Check[] = [
   { name: "Быстрые тесты", command: "vitest run --project fast" },
 ];
 
-// Requirement: tooling/requirement-links / Коммит с ошибкой не проходит
-/** Тщательным тестам и браузеру нужна готовая сборка, поэтому они идут второй группой. */
-export const commitChecks: Check[][] = [
-  [
-    ...quickChecks,
-    { name: "Сборка", command: "npm run build" },
-    { name: "Границы контекстов", command: "npm run check:boundaries" },
-    { name: "Неиспользуемый код", command: "knip --no-progress --treat-config-hints-as-errors" },
-    { name: "Документы OpenSpec", command: "openspec validate --all --strict" },
-    { name: "Связи требований", command: "npm run check:links" },
-    { name: "Опись моделей", command: "npm run check:models" },
-  ],
-  [
-    { name: "Тщательные тесты", command: "vitest run --project thorough" },
-    { name: "Тесты в браузере", command: "npm run check:browser" },
-  ],
+const firstChecks: Check[] = [
+  ...quickChecks,
+  { name: "Сборка", command: "npm run build" },
+  { name: "Границы контекстов", command: "npm run check:boundaries" },
+  { name: "Неиспользуемый код", command: "knip --no-progress --treat-config-hints-as-errors" },
+  { name: "Документы OpenSpec", command: "openspec validate --all --strict" },
+  { name: "Связи требований", command: "npm run check:links" },
+  { name: "Опись моделей", command: "npm run check:models" },
 ];
+// Тщательным тестам и браузеру нужна готовая сборка, поэтому они идут второй группой.
+const thoroughTests: Check = { name: "Тщательные тесты", command: "vitest run --project thorough" };
+const browserTests: Check = { name: "Тесты в браузере", command: "npm run check:browser" };
+
+/** Всё, кроме браузера. На GitHub его тесты идут отдельно и по частям. */
+export const codeChecks: Check[][] = [firstChecks, [thoroughTests]];
+
+// Requirement: tooling/requirement-links / Коммит с ошибкой не проходит
+export const commitChecks: Check[][] = [firstChecks, [thoroughTests, browserTests]];

@@ -1,9 +1,18 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { createCheckedCapabilities } from "./checked-capabilities.ts";
 import { type CheckedFiles, createCheckedFiles } from "./checked-files.ts";
 import { createProjectChecks } from "./project-checks.ts";
-import { runInProject } from "./run-in-project.ts";
+import { runGit } from "./run-in-project.ts";
+import { addCommit, branchName, createSharedRepository } from "./shared-repository.ts";
 import { createTemporaryFolder } from "./temporary-folder.ts";
 
 /** Что было в хранилище Git до правки и куда она попала. */
@@ -11,31 +20,41 @@ type History = {
   hasRepository: boolean;
   hasCommit: boolean;
   mainBranch: string;
-  /** Правка записана коммитом в отдельной ветке. */
-  isInBranch: boolean;
+  /** Файлы, изменённые в отдельной ветке. Каждая правка записана своим коммитом. */
+  changedInBranch: string[];
   /** Своей ветки `main` нет, а есть её копия из общего хранилища. Так проект скачивает GitHub. */
   isDownloaded: boolean;
+  /** Ветки, в которых записана другая работа. */
+  otherBranches: string[];
 };
 
-function runGit(root: string, ...words: string[]) {
-  const { status, stderr } = runInProject(root, "git", words);
-  if (status !== 0) throw new Error(`git ${words.join(" ")}\n${stderr}`);
-}
+const describePhraseCode = (phrase: string) =>
+  [
+    'import { createBdd } from "playwright-bdd";',
+    "const { Given } = createBdd();",
+    `Given("${phrase}", () => undefined);`,
+    "",
+  ].join("\n");
 
-/** Создаёт хранилище с такой историей и вносит правку. */
-function applyEdit(root: string, history: History, edit: () => void) {
+/** Правка, от которой меняется только размер файла. */
+const addLine = (text: string) => `${text}\n`;
+
+/** Создаёт в папке проекта хранилище с такой историей. */
+function createRepository(root: string, history: History) {
   const git = (...words: string[]) => runGit(root, ...words);
   function commit() {
     git("add", "--all");
     git("commit", "--quiet", "--allow-empty", "--message", "Правка");
   }
 
-  if (!history.hasRepository) return edit();
   git("init", "--quiet", `--initial-branch=${history.mainBranch}`);
   if (history.hasCommit) commit();
-  if (history.isInBranch) git("checkout", "--quiet", "-b", "change");
-  edit();
-  if (history.isInBranch) commit();
+  if (history.changedInBranch.length > 0) git("checkout", "--quiet", "-b", branchName);
+  for (const path of history.changedInBranch) {
+    writeFileSync(join(root, path), addLine(readFileSync(join(root, path), "utf8")));
+    commit();
+  }
+  for (const branch of history.otherBranches) git("branch", branch, addCommit(root, "main"));
   if (history.isDownloaded) {
     git("update-ref", "refs/remotes/origin/main", "main");
     git("checkout", "--quiet", "--detach");
@@ -57,7 +76,7 @@ function createAgentEdits(root: string, files: CheckedFiles) {
     else waiting.push(change);
   }
 
-  function edit(path: string, change = (text: string) => `${text}\n`) {
+  function edit(path: string, change = addLine) {
     files.add(path);
     perform(() => writeFileSync(onDisk(path), change(readFileSync(onDisk(path), "utf8"))));
   }
@@ -73,6 +92,13 @@ function createAgentEdits(root: string, files: CheckedFiles) {
   function remove(path: string) {
     perform(() => rmSync(onDisk(path)));
   }
+  /** Меняет в файле один кусок текста. Если его там нет, правка не состоялась, и тест об этом узнает. */
+  function replace(path: string, from: string, to: string) {
+    edit(path, (text) => {
+      if (!text.includes(from)) throw new Error(`В ${path} нет текста «${from}»`);
+      return text.replace(from, to);
+    });
+  }
   /** Записывает коммитом только этот файл. */
   function commit(path: string) {
     runGit(root, "add", path);
@@ -87,7 +113,7 @@ function createAgentEdits(root: string, files: CheckedFiles) {
     isOnDisk = true;
   }
 
-  return { edit, create, rename, remove, commit, undoCommit, applyAll };
+  return { edit, replace, create, rename, remove, commit, undoCommit, applyAll };
 }
 
 /**
@@ -104,9 +130,26 @@ export function createCheckedProject() {
     hasRepository: true,
     hasCommit: true,
     mainBranch: "main",
-    isInBranch: false,
+    changedInBranch: [],
     isDownloaded: false,
+    otherBranches: [],
   };
+
+  /** Меняет файл в отдельной ветке и записывает правку коммитом. */
+  function editInBranch(path: string) {
+    files.add(path);
+    history.changedInBranch.push(path);
+  }
+
+  /**
+   * Кладёт код фразы в файл. Код берёт библиотеку, поэтому ссылка на неё лежит рядом с проектом. В
+   * самом проекте она показывала бы на библиотеки нашего, и сценарий мог бы их изменить.
+   */
+  function addPhraseCode(phrase: string, path: string) {
+    files.put(path, describePhraseCode(phrase));
+    const libraries = join(folder.path, "node_modules");
+    if (!existsSync(libraries)) symlinkSync(resolve("node_modules"), libraries);
+  }
 
   let isWritten = false;
 
@@ -115,11 +158,24 @@ export function createCheckedProject() {
     if (isWritten) return;
     isWritten = true;
     files.writeTo(root);
-    applyEdit(root, history, agent.applyAll);
+    if (history.hasRepository) createRepository(root, history);
+    agent.applyAll();
   }
   const checks = createProjectChecks(folder.path, { root, capabilities, writeToDisk });
+  const shared = createSharedRepository(folder.path, { root, checks, writeToDisk });
 
-  return { root, files, capabilities, history, agent, checks, destroy: folder.remove };
+  return {
+    root,
+    files,
+    capabilities,
+    history,
+    editInBranch,
+    addPhraseCode,
+    agent,
+    checks,
+    shared,
+    destroy: folder.remove,
+  };
 }
 
 export type CheckedProject = ReturnType<typeof createCheckedProject>;

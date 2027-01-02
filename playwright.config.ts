@@ -1,7 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
 import { defineBddProject } from "playwright-bdd";
 import { usualWaitMs } from "./tests/acceptance/usual-wait.ts";
-import { resultsFile } from "./tools/change-selection/browser-results.ts";
+import {
+  mostFailures,
+  resultsFile,
+  scenariosProject,
+} from "./tools/browser-results/browser-results.ts";
+import { partFile } from "./tools/browser-results/part-results.ts";
+import { stepFiles } from "./tools/change-selection/selection-rules.ts";
+import { readPart } from "./tools/scenarios/part.ts";
 
 /**
  * На Mac браузер рисует цех видеокартой. Без неё первый кадр занимает процессор на несколько секунд,
@@ -14,8 +21,11 @@ const keepTrace = process.env.CI ? "off" : "retain-on-failure";
 
 /** В одном тесте бывает несколько долгих ожиданий подряд. */
 const longestTestMs = 120_000;
-/** Когда сломано общее, падают сотни тестов. Причину видно по первым, и ждать остальных незачем. */
-const mostFailures = 20;
+
+const part = readPart(process.env.PART);
+/** Эти тесты занимают меньше полуминуты, поэтому их не делят, а целиком отдают первой части. */
+const otherTests = { name: "browser", testDir: "tests/browser" };
+const isFirstOrWhole = !part || part.number === 1;
 
 /** Сценарии из спецификаций и то, что видно только в настоящем браузере. */
 export default defineConfig({
@@ -25,7 +35,7 @@ export default defineConfig({
   maxFailures: mostFailures,
   expect: { timeout: usualWaitMs },
   // Второй отчёт читает полная проверка, чтобы назвать сценарии, которые пропустил бы отбор.
-  reporter: [["line"], ["json", { outputFile: resultsFile }]],
+  reporter: [["line"], ["json", { outputFile: part ? partFile(part) : resultsFile }]],
   use: {
     ...devices["Desktop Chrome"],
     locale: "ru-RU",
@@ -34,15 +44,15 @@ export default defineConfig({
     launchOptions: { args: drawByGraphicsCard },
   },
   projects: [
-    { name: "browser", testDir: "tests/browser" },
+    ...(isFirstOrWhole ? [otherTests] : []),
     // Сценарии из спецификаций. Файлы для них готовит `npm run check:browser`.
     defineBddProject({
-      name: "scenarios",
+      name: scenariosProject,
       featuresRoot: ".features-gen/features",
       features: ".features-gen/features/**/*.feature",
       // Метку получают исключения и сценарии, до которых работа ещё не дошла.
       tags: "not @skipped",
-      steps: "tests/acceptance/**/*.ts",
+      steps: stepFiles,
       // Одна фраза в GIVEN создаёт положение дел, а в THEN проверяет его. Код у них разный.
       matchKeywords: true,
       outputDir: ".features-gen/tests",

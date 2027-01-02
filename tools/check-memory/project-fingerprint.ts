@@ -1,6 +1,6 @@
 import { createHash, type Hash } from "node:crypto";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
-import { askGit } from "../change-selection/run-program.ts";
+import { listGitPaths } from "../change-selection/run-program.ts";
 
 /** Опись установленных библиотек. Её ведёт сам npm. */
 const installedLibraries = "node_modules/.package-lock.json";
@@ -10,10 +10,7 @@ const installedLibraries = "node_modules/.package-lock.json";
  * те же файлы в другом порядке, поэтому порядок здесь всегда свой.
  */
 const listProjectFiles = () =>
-  askGit("ls-files", "--cached", "--others", "--exclude-standard", "-z")
-    .split("\0")
-    .filter(Boolean)
-    .sort();
+  listGitPaths("ls-files", "--cached", "--others", "--exclude-standard").sort();
 
 /** Размер отделяет содержимое одного файла от пути следующего. Удалённого файла на диске нет, и его не учитываем. */
 function addFile(hash: Hash, path: string) {

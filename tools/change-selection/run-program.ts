@@ -11,9 +11,17 @@ function describeFailure(program: string, error: NodeJS.ErrnoException, limitMs:
   return `программа ${program} не запустилась: ${error.message}`;
 }
 
-/** Запускает программу и возвращает её ответ. Если ответа нет, ошибка называет причину одной строкой. */
-export function askProgram(program: string, words: string[], limitMs = answerLimitMs): string {
+/**
+ * Запускает программу и возвращает её ответ. Если ответа нет, ошибка называет причину одной строкой.
+ * Текст из `input` программа читает со своего входа.
+ */
+export function askProgram(
+  program: string,
+  words: string[],
+  { limitMs = answerLimitMs, input = "" }: { limitMs?: number; input?: string } = {},
+): string {
   const run = spawnSync(program, words, {
+    input,
     encoding: "utf8",
     timeout: limitMs,
     maxBuffer: longestAnswer,
@@ -27,3 +35,9 @@ export function askProgram(program: string, words: string[], limitMs = answerLim
 }
 
 export const askGit = (...words: string[]) => askProgram("git", words);
+
+/** Пути, которые перечислил Git. Он разделяет их нулевым знаком, которого в самом пути не бывает. */
+export const listGitPaths = (command: string, ...words: string[]): string[] =>
+  askGit(command, "-z", ...words)
+    .split("\0")
+    .filter(Boolean);

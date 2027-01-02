@@ -3,7 +3,11 @@ import { describeMissed } from "./describe-missed.ts";
 
 const launch = { capability: "app/launch", name: "Обычный запуск" };
 const bell = { capability: "app/bell", name: "Звонок" };
-const onlyBell = () => ({ kind: "some" as const, capabilities: ["app/bell"] });
+const onlyBell = () => ({
+  kind: "some" as const,
+  linked: ["app/bell / Звонок"],
+  unknown: undefined,
+});
 const missedLaunch = "Отбор по правке пропустил бы: app/launch / Обычный запуск\n";
 
 // Scenario: tooling/check-layers / Упал сценарий, которого отбор не выбрал бы
@@ -19,10 +23,18 @@ test("Все сценарии прошли: о пропусках ничего �
   expect(describeMissed([], choose)).toBe("");
 });
 
+// Scenario: tooling/check-layers / Упал сценарий, который отложен намеренно
+test("Упал сценарий, который отложен намеренно: в ветке есть и понятная правка", () => {
+  const unknown = { path: "package.json", isDeleted: false };
+  expect(describeMissed([launch], () => ({ ...onlyBell(), unknown }))).toBe("");
+});
+
 // Scenario: tooling/check-layers / Упал сценарий, которого отбор не выбрал бы
-test("Отбор для ветки дал все сценарии: о пропусках ничего не написано", () => {
-  const because = { path: "package.json", isDeleted: false };
-  expect(describeMissed([launch], () => ({ kind: "all", because }))).toBe("");
+test("Упал другой сценарий той же возможности: он тоже назван пропуском", () => {
+  const silence = { capability: "app/bell", name: "Тишина" };
+  expect(describeMissed([bell, silence], onlyBell)).toBe(
+    "Отбор по правке пропустил бы: app/bell / Тишина\n",
+  );
 });
 
 // Scenario: tooling/check-layers / Упал сценарий, которого отбор не выбрал бы
