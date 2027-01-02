@@ -30,6 +30,7 @@ export function createProjectChecks(reportsFolder: string, project: DescribedPro
       CHECK_RUNS_FILE: runsFile,
       EXECUTED_FILE: executedFile,
       FAILING_SCENARIOS: project.capabilities.failingScenarios().join("\n"),
+      SCENARIO_SECONDS: JSON.stringify(project.capabilities.scenarioSeconds()),
       ...extra,
     });
     return { exitCode: status, output: stdout + stderr };

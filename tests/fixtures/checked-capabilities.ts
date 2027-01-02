@@ -12,6 +12,8 @@ const describeCapability = (scenarios: readonly string[]) =>
 export function createCheckedCapabilities(files: CheckedFiles) {
   const scenarios = new Map<string, readonly string[]>();
   const failing: string[] = [];
+  const longScenarios = new Map<string, number>();
+  let otherSeconds = 0;
 
   function describe(capability: string, names: readonly string[]) {
     scenarios.set(capability, names);
@@ -23,12 +25,34 @@ export function createCheckedCapabilities(files: CheckedFiles) {
     describe(capability, names);
   }
 
-  /** Добавляет возможности сценарий, который упадёт. */
-  function addFailingScenario(capability: string, scenario: string) {
+  function addScenario(capability: string, scenario: string) {
     const names = scenarios.get(capability);
     if (!names) throw new Error(`В пробном проекте нет возможности ${capability}`);
     describe(capability, [...names, scenario]);
+  }
+
+  /** Добавляет возможности сценарий, который упадёт. */
+  function addFailingScenario(capability: string, scenario: string) {
+    addScenario(capability, scenario);
     failing.push(`${capability} / ${scenario}`);
+  }
+
+  /** Все сценарии возможности, которые в ней уже есть, упадут. */
+  function failAll(capability: string) {
+    for (const scenario of scenarios.get(capability) ?? []) {
+      failing.push(`${capability} / ${scenario}`);
+    }
+  }
+
+  /** Добавляет возможности сценарий, который работает столько секунд. */
+  function addLongScenario(capability: string, scenario: string, duration: number) {
+    addScenario(capability, scenario);
+    longScenarios.set(`${capability} / ${scenario}`, duration);
+  }
+
+  /** Сколько секунд работает каждый сценарий, о времени которого отдельно не сказано. */
+  function setOtherSeconds(duration: number) {
+    otherSeconds = duration;
   }
 
   /** Изменение описывает возможность одним новым сценарием, который ждёт своей задачи. */
@@ -47,7 +71,24 @@ export function createCheckedCapabilities(files: CheckedFiles) {
 
   const failingScenarios = () => failing;
 
-  return { add, addFailingScenario, addChange, allScenarios, failingScenarios };
+  /** Сколько секунд работает каждый сценарий. Он назван так же, как в списке исключений. */
+  const scenarioSeconds = () =>
+    allScenarios().map(({ capability, scenario }) => {
+      const name = `${capability} / ${scenario}`;
+      return [name, longScenarios.get(name) ?? otherSeconds] as const;
+    });
+
+  return {
+    add,
+    addFailingScenario,
+    failAll,
+    addLongScenario,
+    setOtherSeconds,
+    addChange,
+    allScenarios,
+    failingScenarios,
+    scenarioSeconds,
+  };
 }
 
 export type CheckedCapabilities = ReturnType<typeof createCheckedCapabilities>;

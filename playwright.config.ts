@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { defineBddProject } from "playwright-bdd";
 import { usualWaitMs } from "./tests/acceptance/usual-wait.ts";
-import { resultsFile } from "./tools/change-selection/browser-results.ts";
+import { mostFailures, resultsFile } from "./tools/browser-results/browser-results.ts";
 
 /**
  * На Mac браузер рисует цех видеокартой. Без неё первый кадр занимает процессор на несколько секунд,
@@ -14,8 +14,6 @@ const keepTrace = process.env.CI ? "off" : "retain-on-failure";
 
 /** В одном тесте бывает несколько долгих ожиданий подряд. */
 const longestTestMs = 120_000;
-/** Когда сломано общее, падают сотни тестов. Причину видно по первым, и ждать остальных незачем. */
-const mostFailures = 20;
 
 /** Сценарии из спецификаций и то, что видно только в настоящем браузере. */
 export default defineConfig({

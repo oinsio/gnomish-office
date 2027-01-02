@@ -1,5 +1,7 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
-import { findFailed, resultsFile } from "./change-selection/browser-results.ts";
+import { rmSync } from "node:fs";
+import { findFailed, readLastRun, resultsFile } from "./browser-results/browser-results.ts";
+import { describeStop } from "./browser-results/describe-stop.ts";
+import { describeTime } from "./browser-results/describe-time.ts";
 import { readBranchChanges } from "./change-selection/changed-files.ts";
 import { chooseByChange } from "./change-selection/choose-by-change.ts";
 import { describeMissed } from "./change-selection/describe-missed.ts";
@@ -12,7 +14,6 @@ import { commitChecks } from "./run-checks.ts";
 rmSync(resultsFile, { force: true });
 await runAndRemember(commitChecks);
 
-const failed = existsSync(resultsFile)
-  ? findFailed(JSON.parse(readFileSync(resultsFile, "utf8")))
-  : [];
-process.stdout.write(describeMissed(failed, () => chooseByChange(readBranchChanges)));
+const tests = readLastRun();
+process.stdout.write(describeMissed(findFailed(tests), () => chooseByChange(readBranchChanges)));
+process.stdout.write(describeStop(tests) + describeTime(tests));

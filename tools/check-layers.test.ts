@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { createCheckedProject } from "../tests/fixtures/checked-project.ts";
-import { resultsFile } from "./change-selection/browser-results.ts";
+import { resultsFile } from "./browser-results/browser-results.ts";
 
 const bell = "src/bell/bell.ts";
 const allSixBecause = "Сценарии по правке: все 6, потому что";
@@ -130,4 +130,16 @@ test("Упал сценарий, которого отбор не выбрал �
   expect(exitCode).toBe(1);
   const missed = output.split("\n").filter((line) => line.startsWith("Отбор по правке"));
   expect(missed, output).toEqual(["Отбор по правке пропустил бы: app/launch / Обычный запуск"]);
+});
+
+// Scenario: tooling/check-layers / Сломано общее
+test("Сломано общее", () => {
+  const project = createProjectWithPlaywright();
+  project.capabilities.add("app/bell", 60);
+  project.capabilities.failAll("app/bell");
+  const { exitCode, output } = project.checks.run("check-full", realNpm);
+  expect(exitCode).toBe(1);
+  expect(output.split("\n")).toContain(
+    "Проверка остановлена после 20 падений, поэтому часть сценариев не выполнена",
+  );
 });

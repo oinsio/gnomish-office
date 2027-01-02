@@ -7,6 +7,7 @@ const environment: NodeJS.ProcessEnv = {
   CHANGE: undefined,
   TASK: undefined,
   CAPABILITIES: undefined,
+  GITHUB_ACTIONS: undefined,
   ...withoutComputerSettings,
   ...agentAsAuthor,
 };

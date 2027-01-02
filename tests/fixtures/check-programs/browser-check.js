@@ -18,6 +18,10 @@ const failing = (process.env.FAILING_SCENARIOS ?? "").split("\n");
 const isFailing = ({ capability = "", scenario = "" }) =>
   failing.includes(`${capability} / ${scenario}`);
 
+const seconds = new Map(JSON.parse(process.env.SCENARIO_SECONDS ?? "[]"));
+const durationOf = ({ capability = "", scenario = "" }) =>
+  (seconds.get(`${capability} / ${scenario}`) ?? 0) * 1000;
+
 /** Отчёт в том виде, в каком его пишет Playwright. */
 const suites = executed.map((each) => ({
   title: `${each.capability}.feature.spec.js`,
@@ -33,7 +37,7 @@ const suites = executed.map((each) => ({
             {
               title: each.scenario,
               ok: !isFailing(each),
-              tests: [{ projectName: "scenarios" }],
+              tests: [{ projectName: "scenarios", results: [{ duration: durationOf(each) }] }],
             },
           ],
         },
