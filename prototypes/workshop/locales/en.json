@@ -55,6 +55,7 @@
     "meet": "Approach: {{name}}",
     "sitCouch": "Sit on the couch",
     "sitSeat": "Sit in the armchair",
+    "sitBench": "Sit on the bench",
     "board": "View the board",
     "safe": "See where secrets are kept"
   },
@@ -305,6 +306,9 @@
     "payment": "Test payments"
   },
   "robots": {
+    "fishing": {
+      "gear": "A gear from the bottom of the river. The robots can use it"
+    },
     "app": {
       "title": "Robot workshop",
       "opening": "The robots are starting their shift",
@@ -315,7 +319,7 @@
       "board": "Task screen"
     },
     "walk": {
-      "hint": "Forward and back: W and S. Turn: A and D. Sidestep: Q and E. Jump: Space. Faster: Shift\nLook around: drag with the right mouse button. Walk forward: hold both buttons. Keep walking: press the wheel\nGo out through the gate to visit the city. A drone stands on the pad by the workshop, and you can fly it",
+      "hint": "Forward and back: W and S. Turn: A and D. Sidestep: Q and E. Jump: Space. Faster: Shift\nLook around: drag with the right mouse button. Walk forward: hold both buttons. Keep walking: press the wheel\nGo out through the gate to visit the city. A drone stands on the pad by the workshop, and you can fly it. You can also fish in the river",
       "board": "View the task screen"
     },
     "drone": {
@@ -329,7 +333,7 @@
       "leave": "Finish the flight",
       "up": "Up",
       "down": "Down",
-      "keys": "Take off and land: F. Forward and back: W and S. Turn: A and D or the mouse. Sidestep: Q and E. Up: Space. Down: X. Faster: Shift. View: V.",
+      "keys": "Take off and land: F. Forward and back: W and S. Turn: A and D or the mouse. Sidestep: Q and E. Up: Space. Down: X. While flying forward, hold the right mouse button and the drone climbs or descends where you look. Faster: Shift. View: V.",
       "meter": "Altitude {{high}} m, speed {{speed}} km/h, charge {{charge}}%",
       "goingHome": "The drone is flying back to the pad by itself.",
       "landing": "The drone is landing.",

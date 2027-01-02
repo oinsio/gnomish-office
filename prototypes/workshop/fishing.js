@@ -32,23 +32,27 @@ const CLEAR=9;
 /** Насколько мимо поплавка и рыбы можно щёлкнуть, в точках экрана: мышкой и пальцем. Поплавок под водой видно хуже, поэтому во время поклёвки место шире. */
 const MISS={mouse:14,touch:28},WIDER=2.2;
 /** Удочка в руке: где рукоять и куда смотрит кончик, если считать от глаз, и из скольких колен она сложена. */
-const GRIP=new THREE.Vector3(.36,-.4,-.62),AIM=new THREE.Vector3(-.16,.62,-2.1).normalize(),JOINTS=12,REACH=2.35;
+const GRIP=new THREE.Vector3(.36,-.4,-.62),AIM=new THREE.Vector3(-.16,.62,-2.1).normalize(),REACH=2.35;
+export const JOINTS=12;
+/** Длина одного колена и толщина удочки на границе колена номер k. */
+export const LINK=REACH/JOINTS,thick=k=>mix(.017,.0045,k/JOINTS);
+/** Удочка гномов: пробковая рукоять, бамбуковые колена с тёмными узлами, катушка из латунной шестерёнки и красный поплавок. paint превращает форму в деталь. */
+export const bamboo=paint=>{const joints=Array.from({length:JOINTS},(_,i)=>{const o=new THREE.Group();o.add(paint(tinted(tube(thick(i+1),thick(i),LINK*1.04,7),i%2?'#c9924c':'#d5a05a')),paint(tinted(tube(thick(i)*1.35,thick(i)*1.35,.014,7),i%4?'#8a5a2c':'#d9a441')));if(!i)o.add(paint(tinted(tube(.026,.022,.34,8,-.26),'#d8a878')));return o}),bob=new THREE.Group();
+ bob.add(paint(tinted(ball(.085,2),(c,x,y)=>c.set(y>.012?'#e2472f':y>-.012?'#5a3a2a':'#fbf4e4'))),paint(tinted(tube(.009,.013,.17,6,.07),'#f2b33c')));return {joints,reel:paint(cog(.075,10,.03)),bob}};
 /** Где висит пойманная рыба, если считать от кончика удочки: на леске и чуть ближе к посетителю. */
 const HANG=new THREE.Vector3(-.05,-.68,.62);
 const UP=new THREE.Vector3(0,1,0),SIDE=new THREE.Vector3(1,0,0);
 const lerp=(a,b,k,high)=>{const p=a.clone().lerp(b,k);p.y+=high*4*k*(1-k);return p};
 
 export class Fishing{
- /** paint: краска пейзажа, light: свет неба и солнца, чтобы леска и круги темнели вместе с ним. */
- constructor(paint,light){
+ /** kit: снасти, paint: краска пейзажа, light: свет неба и солнца, чтобы леска и круги темнели вместе с ним. */
+ constructor(kit,paint,light){
   this.g=new THREE.Group();this.paint=paint;this.kinds=[];this.models={};this.rings=[];this.phase='idle';this.t=0;this.count=0;this.note=null;this.pool=null;this.calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
   const film=(color,alpha,o)=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,...o,uniforms:{...light,tone:{value:new THREE.Color(color)},alpha:{value:alpha}},vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform vec3 tone,above,sunCol;uniform float alpha;void main(){gl_FragColor=vec4(tone*min(vec3(1.),above+sunCol*.6),alpha);
  #include <colorspace_fragment>
 }`}),solid=g=>new THREE.Mesh(g,paint);
-  // Удочка: пробковая рукоять, бамбуковые колена с тёмными узлами и катушка из латунной шестерёнки.
-  this.rod=new THREE.Group();const l=REACH/JOINTS;this.joints=Array.from({length:JOINTS},(_,i)=>{const thick=k=>mix(.017,.0045,k/JOINTS),o=new THREE.Group();o.add(solid(tinted(tube(thick(i+1),thick(i),l*1.04,7),i%2?'#c9924c':'#d5a05a')),solid(tinted(tube(thick(i)*1.35,thick(i)*1.35,.014,7),i%4?'#8a5a2c':'#d9a441')));if(!i)o.add(solid(tinted(tube(.026,.022,.34,8,-.26),'#d8a878')));this.rod.add(o);return o});
-  this.reel=solid(cog(.075,10,.03));this.joints[0].add(this.reel);this.reel.position.set(-.05,.04,.03);this.reel.rotation.y=.5;
-  this.bob=new THREE.Group();this.bob.add(solid(tinted(ball(.085,2),(c,x,y)=>c.set(y>.012?'#e2472f':y>-.012?'#5a3a2a':'#fbf4e4'))),solid(tinted(tube(.009,.013,.17,6,.07),'#f2b33c')));
+  // Из чего сделана удочка, решает мастерская, а гнётся и летает она у всех одинаково.
+  const {joints,reel,bob}=kit(solid);this.rod=new THREE.Group();this.rod.add(...joints);Object.assign(this,{joints,reel,bob});joints[0].add(reel);reel.position.set(-.05,.04,.03);reel.rotation.y=.5;
   this.line=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(25*3),3)),film('#f4f1e6',.85));
   this.shade=new THREE.Mesh(silhouette(),film('#0c2a38',0));
   this.waves=Array.from({length:6},()=>new THREE.Mesh(new THREE.RingGeometry(.9,1,44).rotateX(-PI/2),film('#ffffff',0)));this.next=0;
@@ -105,7 +109,7 @@ export class Fishing{
   const swing=phase==='cast'?(t<FLY?1.25*smooth(0,.36,t)*(1-.75*smooth(.36,FLY,t)):.31*(1-smooth(FLY,FLY+.14,t))-.3*sin(PI*min(1,(t-FLY)/.5))):phase==='slip'?this.torn.lift*(1-smooth(.1,.75,t)):.8*shown+.55*pulling,heavy=this.gear?.25:this.heavy;
   const bend=phase==='cast'?.25*sin(min(1,t/FLY)*PI):phase==='bite'?.45+.12*shake*sin(t*31):phase==='pull'?mix(1.5,.5+.5*heavy,shown):phase==='show'?.45+.5*heavy+.03*shake*sin(t*2.3):phase==='release'?.45*shown:phase==='slip'?this.torn.bent*Math.exp(-6*t)*(this.calm?1:cos(24*t)):.06;
   if(phase==='pull'){this.lift=swing;this.bent=bend}
-  const aim=AIM.clone().applyAxisAngle(SIDE,swing),at=GRIP.clone(),l=REACH/JOINTS;this.joints.forEach((o,i)=>{const d=aim.clone().applyAxisAngle(SIDE,-bend*((i+.5)/JOINTS)**1.6);o.position.copy(world(at));o.quaternion.setFromUnitVectors(UP,d).premultiply(turn);at.addScaledVector(d,l)});
+  const aim=AIM.clone().applyAxisAngle(SIDE,swing),at=GRIP.clone();this.joints.forEach((o,i)=>{const d=aim.clone().applyAxisAngle(SIDE,-bend*((i+.5)/JOINTS)**1.6);o.position.copy(world(at));o.quaternion.setFromUnitVectors(UP,d).premultiply(turn);at.addScaledVector(d,LINK)});
   const tip=world(at);if(phase==='pull')this.reel.rotation.z=-t*14;
   // Рыба вылетает из воды и повисает перед глазами боком, а отпущенная летит обратно. Сорвавшаяся падает с того места, где была.
   const level=atan2(-new THREE.Vector3(0,0,-1).applyQuaternion(turn).x,-new THREE.Vector3(0,0,-1).applyQuaternion(turn).z),held=HANG.clone().applyAxisAngle(UP,level).add(tip),water=new THREE.Vector3(spot.x,spot.y,spot.z);let mouth=held;

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {dice,mix,smooth} from './soft.js';import {LAKE,MILL,VILLAGE,bearing,calm,hash,inLake,noise} from './land.js';import {valley} from './valley.js';import {mynzhilki} from './mynzhilki.js';import {almaty} from './almaty.js';
-import {ball,cone,cube,placed,posy,shade,tinted,tube,tuft} from './facets.js';import {Marmots} from './marmots.js';import {Fishing} from './fishing.js';
+import {ball,cone,cube,placed,posy,shade,tinted,tube,tuft} from './facets.js';import {Marmots} from './marmots.js';import {Fishing,bamboo} from './fishing.js';
 
 const {PI,sin,cos,max,min,abs,hypot,floor}=Math,TURN=2*PI;
 /** Пол цеха выше земли, поэтому у двери есть ступени. */
@@ -175,7 +175,7 @@ export class Outside{
   const lake=mesh(new THREE.CircleGeometry(1,48).rotateX(-PI/2),waterPaint);lake.scale.set(LAKE.w*1.4,1,LAKE.d*1.45);lake.position.set(LAKE.x,-.5,LAKE.z);
   this.sails=mesh(sails());const arm=this.arm=new THREE.Group();arm.rotation.y=PI-.75;arm.add(this.sails);this.ship=mesh(airship());this.puffs=mesh(clouds(),cloudPaint);far.add(lake,arm,this.ship,this.puffs);
   // Доска задач висит на дальней стене, и она смотрит на юг, на главные вершины. Поэтому пейзаж, записанный от севера, повёрнут на пол-оборота.
-  far.rotation.y=PI;far.position.y=GROUND;this.lawn=new THREE.Group();this.marmots=new Marmots(land);this.fishing=new Fishing(tackle,SHARED);this.lawn.position.y=this.marmots.g.position.y=GROUND;g.add(this.sky,far,this.lawn,this.marmots.g,this.fishing.g);g.traverse(o=>o.frustumCulled=false);this.time=40;this.built={};this.lane=128;this.live(0);
+  far.rotation.y=PI;far.position.y=GROUND;this.lawn=new THREE.Group();this.marmots=new Marmots(land);this.fishing=new Fishing(bamboo,tackle,SHARED);this.lawn.position.y=this.marmots.g.position.y=GROUND;g.add(this.sky,far,this.lawn,this.marmots.g,this.fishing.g);g.traverse(o=>o.frustumCulled=false);this.time=40;this.built={};this.lane=128;this.live(0);
  }
  /** Показывает выбранные горы. Каждые горы строятся один раз, когда их выбрали впервые, поэтому переключать их можно сразу. */
  show(name){const m=MOUNTAINS[name]??MOUNTAINS.valley;if(!this.built[name]){const earth=overgrow(ground(m),m.patch??0),at=surface(earth),hill=at(MILL.x,MILL.z).y,grown=[...forest(m,at),...spruces(m,at),...litter(m,at),...(m.tower?placed(tower(),m.tower.x,at(m.tower.x,m.tower.z).y-.3,m.tower.z):[]),...village(m,at),...placed(mill(),MILL.x,hill-.3,MILL.z,{turn:PI-.75})],thick=m.marmots?crowded(grown):null,solids=pillars(grown,at),g=this.built[name]=new THREE.Mesh(mergeGeometries([earth,...grown,...(m.crags?[m.crags()]:[])]),land);Object.assign(g.userData,{hill,at,thick,solids});g.frustumCulled=false;this.far.add(g)}

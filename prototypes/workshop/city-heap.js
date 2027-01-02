@@ -19,8 +19,10 @@ export const heap=()=>{const at=[],n=[],uv=[],tint=[],look=[],c=new THREE.Color(
    if(roof)lid(foot.map(p=>put(p,1)),y1,{...o,color:roof,style:0})},
   /** Лист дерева: ромб, который освещён так, будто он часть круглой кроны. */
   leaf:(a,b,d,e,m,o)=>{for(const p of [a,b,d,a,d,e])point(p,m,[p[0]*.6+p[1],p[2]*.6],o)},
-  /** Кладёт готовую деталь three.js целиком одним цветом. */
-  add:(g,o={},move)=>{const q=g.index?g.toNonIndexed():g;if(move)q.applyMatrix4(move);const p=q.attributes.position,m=q.attributes.normal,t=q.attributes.uv;for(let i=0;i<p.count;i++)point([p.getX(i),p.getY(i),p.getZ(i)],[m.getX(i),m.getY(i),m.getZ(i)],[.5,.5],o)},
+  /** Кладёт готовую деталь three.js целиком одним цветом. mapped: окна на ней считаются по её собственным координатам, а не по одной точке. */
+  add:(g,o={},move)=>{const q=g.index?g.toNonIndexed():g;if(move)q.applyMatrix4(move);const p=q.attributes.position,m=q.attributes.normal,t=q.attributes.uv;for(let i=0;i<p.count;i++)point([p.getX(i),p.getY(i),p.getZ(i)],[m.getX(i),m.getY(i),m.getZ(i)],o.mapped?[t.getX(i),t.getY(i)]:[.5,.5],o)},
   done:()=>{const g=new THREE.BufferGeometry();for(const [k,l,s] of [['position',at,3],['normal',n,3],['uv',uv,2],['tint',tint,3],['look',look,4]])g.setAttribute(k,new THREE.Float32BufferAttribute(l,s));return g}}};
+/** Гладкая оболочка из p на q частей. at(u, v) отдаёт её точку, а если смотреть снаружи, u идёт слева направо, v снизу вверх. cells: сколько окон ложится вдоль u и v. */
+export const skin=(at,p,q,cells=[1,1])=>{const a=[],uv=[],id=[];for(let i=0;i<=p;i++)for(let j=0;j<=q;j++){a.push(...at(i/p,j/q));uv.push(i/p*cells[0],j/q*cells[1])}for(let i=0;i<p;i++)for(let j=0;j<q;j++){const b=i*(q+1)+j,c=b+q+1;id.push(b,c,c+1,b,c+1,b+1)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(id);g.computeVertexNormals();return g};
 /** Один и тот же ряд случайных чисел при каждом открытии страницы. */
 export const dice=seed=>()=>(seed=seed*16807%2147483647)/2147483647;

@@ -6,7 +6,7 @@ const SPRING=5.4,FALL=12,REACH=SPRING**2/2/FALL+STEP;
 /** Высота глаз сидя и там, где просвет самый низкий. Стоя она у каждого цеха своя, под рост его жителей. */
 const EYE={sit:1.25,low:.25};
 /** На что посетитель может сесть и как ему это предложить. В капсулу для зарядки он не садится. */
-const SEATS={couch:'walk.sitCouch',seat:'walk.sitSeat'};
+const SEATS={couch:'walk.sitCouch',seat:'walk.sitSeat',bench:'walk.sitBench'};
 /** Левая и правая кнопки мыши вместе. */
 const BOTH=3;
 const {hypot,min,max,sin,cos,exp}=Math;
@@ -20,8 +20,9 @@ export class Walk{
  constructor(tall){this.tall=this.eye=tall}
  enter(L){this.L=L;this.stand();[this.x,this.z]=[L.door.x+1,L.door.z];this.yaw=Math.PI*.68;this.pitch=-.1;this.land();this.halt()}
  stand(){if(!this.seat)return;const s=this.seat;this.seat=null;s.taken=null;[this.x,this.z]=[s.front.x,s.front.z]}
- sit(s){this.seat=s;s.taken='you';this.x=s.x;this.z=s.z;this.yaw=s.yaw;this.pitch=-.05;this.land();this.halt()}
- land(){this.y=this.rise=0;this.firm=true;this.mount=null}
+ sit(s){this.seat=s;s.taken='you';this.x=s.x;this.z=s.z;this.yaw=s.yaw;this.pitch=-.05;this.land(s.y);this.halt()}
+ /** Ставит ногами на пол, а на улице на землю, до которой от пола y. */
+ land(y=0){this.y=y;this.rise=0;this.firm=true;this.mount=null}
  /** Останавливает всё, что ведёт посетителя вперёд. */
  halt(){this.keys.clear();this.pushed=this.cruise=false}
  /** «Вперёд» и «назад» выключают движение от колёсика, а поворачивать и шагать боком можно на ходу. Повтор от клавиши, которую держат давно, не считается. */
@@ -54,12 +55,12 @@ export class Walk{
  place(cam){if(cam.fov!==64){cam.fov=64;cam.near=.1;cam.updateProjectionMatrix()}const c=cos(this.pitch),y=min(this.y+this.eye,this.lid-.05);cam.position.set(this.x,y,this.z);cam.lookAt(this.x+sin(this.yaw)*c,y+sin(this.pitch),this.z+cos(this.yaw)*c)}
  /** Есть ли между посетителем и этой точкой стена цеха: один из них на улице, а другой внутри. */
  apart(x,z){const out=(x,z)=>Math.abs(x)>this.L.W/2||Math.abs(z)>this.L.D/2;return out(x,z)!==out(this.x,this.z)}
- /** Что перед посетителем: задача, персонаж, доска или свободное место для отдыха. */
- near(sim){if(this.seat)return {text:ui('walk.stand'),act:'stand'};let best=null,bs=1e9;const s=Math.sin(this.yaw),c=Math.cos(this.yaw),look=(x,z,r,o)=>{const dx=x-this.x,dz=z-this.z,d=Math.hypot(dx,dz);if(d>r||this.apart(x,z))return;const a=(dx*s+dz*c)/(d||1);if(a<.75)return;const k=d*(2.2-a);if(k<bs){bs=k;best=o}};
+ /** Что перед посетителем: задача, персонаж, доска или свободное место для отдыха. benches: скамейки на улице. */
+ near(sim,benches){if(this.seat)return {text:ui('walk.stand'),act:'stand'};let best=null,bs=1e9;const s=Math.sin(this.yaw),c=Math.cos(this.yaw),look=(x,z,r,o)=>{const dx=x-this.x,dz=z-this.z,d=Math.hypot(dx,dz);if(d>r||this.apart(x,z))return;const a=(dx*s+dz*c)/(d||1);if(a<.75)return;const k=d*(2.2-a);if(k<bs){bs=k;best=o}};
   for(const t of sim.tasks)if(t.desk&&!t.moving&&t.status==='work')look(t.desk.x,t.desk.z,3,{text:ui('walk.task',{n:t.n}),task:t});
   for(const t of sim.shown)if(t.cube)look(t.cube.x,t.cube.z,2.2,{text:ui('walk.task',{n:t.n}),task:t});
   for(const p of Object.values(sim.people))if(p.waiting)look(p.x,p.z,3.2,{text:ui('walk.answer',{name:p.name}),task:p.task});else if(!p.task)look(p.x,p.z,2.4,{text:ui('walk.meet',{name:p.name}),person:p.id});
-  for(const h of sim.L.rest)if(!h.taken&&SEATS[h.role])look(h.x,h.z,2.6,{text:ui(SEATS[h.role]),seat:h});
+  for(const h of [...sim.L.rest,...benches])if(!h.taken&&SEATS[h.role])look(h.x,h.z,2.6,{text:ui(SEATS[h.role]),seat:h});
   for(const q of sim.L.safes)look(q.x,q.z,3.4,{text:ui('walk.safe'),safe:q.role});
   if(Math.abs(this.x)<5.5&&this.z<sim.L.board.z+6&&c<-.6)look(this.x+s,this.z+c,9,{text:ui('walk.board'),board:true});return best}
 }

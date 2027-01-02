@@ -1,7 +1,7 @@
 // Цех роботов: комната, мебель, лента и всё, что в нём движется. План и роли предметов приходят из layout.js, как и у гномов.
 import * as THREE from 'three';import {View} from './view.js';import {picture} from './robot-view.js';import {look,shade} from './themes.js';import {ui} from './i18n.js';
 import {room} from './robot-room.js';import {plan} from './robot-plan.js';import {between,dress,outdoors} from './robot-hours.js';import {GATE,HIGH,THICK} from './robot-walls.js';
-import {Ground} from './ground.js';import {Street} from './city-walk.js';import {yard} from './drone-yard.js';import {PAD as DRONE_PAD} from './drone-pad.js';import {GROUND,air} from './city-light.js';import {Ride} from './drone-ride.js';import {Pace} from './robot-pace.js';
+import {Ground} from './ground.js';import {Street} from './city-walk.js';import {yard} from './drone-yard.js';import {PAD as DRONE_PAD} from './drone-pad.js';import {GROUND,air} from './city-light.js';import {Pastime} from './robot-pastime.js';import {Pace} from './robot-pace.js';
 import {DESK,BELT,clamp,ease as soft} from './robot-pose.js';import {ROLES} from './robot-look.js';import {Worker,Helper} from './robot-actors.js';import {Copies,pieces} from './robot-copies.js';import {slim,fuse,blend,ease} from './robot-light.js';import {halo} from './robot-steel.js';
 import {workplace} from './robot-desk.js';import {desk as pillar} from './robot-props.js';import {pod,POD_LIGHT} from './robot-pod.js';import {POD,NICHE} from './robot-work.js';import {dogGear} from './robodog-gear.js';import {PAD} from './robodog-moves.js';import {rack} from './robot-corner.js';
 import {showcase,cassettes,crates} from './robot-racks.js';import {chamber} from './robot-chamber.js';import {safe,vault} from './robot-safe.js';import {screen} from './robot-screen.js';import {dispenser} from './robot-dispenser.js';import {beacon,waiting,wave} from './robot-signal.js';import {hatch,HATCH_TIME} from './robot-hatch.js';import {robotSign,SIGN_LIGHT} from './robot-signs.js';import {cube} from './robot-cube.js';import {beltway,gate,stand,OK} from './robot-belt.js';import {CUBE_LIGHT} from './robot-cube.js';
@@ -35,7 +35,7 @@ const box=(number,color)=>{const o=cube(String(number).padStart(2,'0'),color),fr
  for(const q of frame)o.remove(q);const body=new THREE.Mesh(steel.geometry,steel.paint);body.castShadow=body.receiveShadow=true;o.add(body);for(const q of o.children)if(q!==body){q.userData.once=true;if(q.material.map)q.castShadow=false;if(q.material.emissiveMap&&q.material.map){q.material.emissiveMap.dispose();q.material.emissiveMap=q.material.map}}return o};
 export class RobotScene extends View{
  cube=DESK.cube;t=0;waves=[];
- constructor(el){const r=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});r.setPixelRatio(min(devicePixelRatio,2));r.shadowMap.enabled=true;r.toneMapping=THREE.ACESFilmicToneMapping;super(el,r);this.view=picture(this);this.fun=new Ride(this.cam,r.domElement);this.pace=new Pace(simple=>{this.view.simple(simple);if(this.el.clientWidth)this.size();if(this.room)this.adapt()})}
+ constructor(el){const r=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});r.setPixelRatio(min(devicePixelRatio,2));r.shadowMap.enabled=true;r.toneMapping=THREE.ACESFilmicToneMapping;super(el,r);this.view=picture(this);this.fun=new Pastime(this.cam,r.domElement);this.s.add(this.fun.fishing.g);this.pace=new Pace(simple=>{this.view.simple(simple);if(this.el.clientWidth)this.size();if(this.room)this.adapt()})}
  size(){const {clientWidth:w,clientHeight:h}=this.el;this.view?.size(w,h);if(this.mode==='all'&&this.L)this.overview(true)}
  /** Свет в цехе и город за окном в этот час. */
  shine(){if(!this.room)return;const v=this.indoors=dress(shade(),this.hour);this.street=outdoors(v);this.adapt();for(const q of Object.values(this.many))q.copies.repaint()}
@@ -56,7 +56,7 @@ export class RobotScene extends View{
  showSecrets({secrets}){for(const q of this.few)if(q.role==='safe'||q.role==='vault')q.o.userData.fill(secrets.keys.length)}
   /** На что посетитель может встать и что ему мешает, в цехе и на улице. Высоту вещей даёт образец, который стоит свободным. */
  underfoot(){const kit=role=>{const q=this.many[role]??Object.entries(this.many).find(([n])=>n.startsWith(role+' '))?.[1],o=q?q.copies.sample():this.few.find(q=>q.role===role).o;o.updateMatrixWorld(true);const back=o.matrixWorld.clone().invert();return pieces(o).map(({geometry,matrix})=>({geometry,matrixWorld:matrix.premultiply(back)}))},
-  {solids,things}=this.room.userData,{x,z,r,y}=DRONE_PAD;return new Ground(this.sim,kit,new Street(this.L,[...solids,{x,z,r,top:y},{x:x+1.86,z,r:.15,top:GROUND+1.5}],things),UNDERFOOT)}
+  {solids,cars,seats}=this.room.userData,{x,z,r,y}=DRONE_PAD;return new Ground(this.sim,kit,new Street(this.L,[...solids,{x,z,r,top:y},{x:x+1.86,z,r:.15,top:GROUND+1.5},...cars],seats),UNDERFOOT)}
  /** Насколько приподнят пол в этом месте: основание капсулы и площадка робособаки выше пола. */
  step(x,z){const {rest,judges,arbiters,cats}=this.L,rise=(list,r,h)=>list.reduce((a,s)=>max(a,h*soft((r-hypot(s.x-x,s.z-z))/.16)),0);return max(rise(rest,POD.r+.06,POD.floor),rise(judges,POD.r+.06,POD.floor),rise(arbiters,POD.r+.06,POD.floor),rise(cats,PAD.r,PAD.top))}
  actor(p){const step=(x,z)=>this.step(x,z);return p.kind==='cat'?new Helper(p,step):new Worker(p,p.kind,step)}
@@ -97,7 +97,7 @@ export class RobotScene extends View{
  crown(p){return p.kind==='cat'?1.35:p.cmd==='rest'||p.cmd==='sleep'?3.3:p.cmd==='call'?2.75:2.45}
  /** Сколько от человека до стен цеха. */
  away(){const {x,y,z}=this.cam.position,{W,D}=this.L;return hypot(max(0,abs(x)-W/2),max(0,abs(z)-D/2),max(0,y-HIGH))}
- stroll(walk,dt){if(this.fun.away)this.fun.follow(dt);else super.stroll(walk)}
+ stroll(walk,dt){if(this.fun.away)return this.fun.follow(dt);super.stroll(walk);this.fun.pose(this.cam)}
  /** Дымка начинается дальше того места, на которое человек смотрит сверху. Иначе на узком экране, где камера отходит дальше, в ней тонет весь цех. */
  haze(far){const [from,to]=this.indoors.fog,more=max(0,far*1.5-from);this.s.fog.near=from+more;this.s.fog.far=to+more;air.clear.value=max(CLEAR,far)}
  show(dt){const walk=this.mode==='walk',was=this.open;this.open=clamp(was+(walk&&this.away()>THICK/2?1:walk?-1:-9)*dt/USED_TO);if(this.open!==was)this.adapt();const far=walk?0:this.cam.position.distanceTo(this.ctl.target);this.haze(far);if(walk)this.view.calm(this.away());else this.view.calm(0,far);this.view.draw();this.pace.frame()}
