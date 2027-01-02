@@ -1,5 +1,4 @@
-import type { Scenario } from "../browser-results/browser-results.ts";
-import { fullName } from "../scenarios/scenario-selection.ts";
+import { fullName, type Scenario } from "../scenarios/scenario-selection.ts";
 import { type ChoiceByChange, chosenCapabilities } from "./choose-by-change.ts";
 
 // Requirement: tooling/check-layers / Пропуск отбора

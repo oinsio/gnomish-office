@@ -104,10 +104,23 @@ function createProjectWithPlaywright() {
 /** Проверка в браузере идёт через настоящий npm, поэтому команда берётся из `package.json`. */
 const realNpm = { REAL_NPM: execFileSync("which", ["npm"], { encoding: "utf8" }).trim() };
 
-const executedIn = (project: ReturnType<typeof createProject>) => {
-  const { suites } = JSON.parse(readFileSync(join(project.root, resultsFile), "utf8"));
+type Project = ReturnType<typeof createProject>;
+
+/** Файлы, тесты из которых выполнил настоящий Playwright. */
+const executedIn = (project: Project, results = resultsFile) => {
+  const { suites } = JSON.parse(readFileSync(join(project.root, results), "utf8"));
   return suites.map(({ title }: { title: string }) => title);
 };
+
+/** Запускает одну часть проверки в браузере и говорит, тесты из каких файлов она выполнила. */
+function executedInPart(project: Project, number: number, total: number) {
+  const { exitCode, output } = project.checks.runBrowser({
+    ...realNpm,
+    PART: `${number}/${total}`,
+  });
+  expect(exitCode, output).toBe(0);
+  return executedIn(project, `.features-gen/parts/${number}-of-${total}.json`);
+}
 
 // Scenario: tooling/check-layers / Правка кода одной возможности
 test("Правка кода одной возможности: настоящему браузеру переданы только её сценарии", () => {
@@ -142,4 +155,63 @@ test("Сломано общее", () => {
   expect(output.split("\n")).toContain(
     "Проверка остановлена после 20 падений, поэтому часть сценариев не выполнена",
   );
+});
+
+// Scenario: tooling/check-layers / Сценарии разделены на части
+test("Сценарии разделены на части: остальные тесты в браузере выполняет только первая", () => {
+  const project = createProjectWithPlaywright();
+  const door = 'import { test } from "@playwright/test";\ntest("Дверь открыта", () => {});\n';
+  project.files.put("tests/browser/door.spec.ts", door);
+  expect(executedInPart(project, 1, 6)).toEqual([
+    "tests/browser/door.spec.ts",
+    ".features-gen/tests/specs/app/bell.feature.spec.js",
+  ]);
+  expect(executedInPart(project, 6, 6)).toEqual([
+    ".features-gen/tests/specs/app/volume.feature.spec.js",
+  ]);
+});
+
+// Scenario: tooling/check-layers / Сценарии разделены на части
+test("Сценарии разделены на части: лишняя часть пуста и проходит", () => {
+  expect(executedInPart(createProjectWithPlaywright(), 7, 7)).toEqual([]);
+});
+
+/** Единственный сценарий возможности, у которого есть таблица примеров из двух строк. */
+const scenarioWithTable = `# Колокольчик
+
+### Requirement: Требование
+Текст.
+
+#### Scenario: Громкость
+- **WHEN** проходит минута
+- **THEN** ничего не меняется
+
+| громкость |
+|---|
+| тихо |
+| громко |
+`;
+
+// Scenario: tooling/check-layers / Сценарии разделены на части
+test("Сценарии разделены на части: все строки таблицы примеров выполняет одна", () => {
+  const project = createProjectWithPlaywright();
+  project.files.put("openspec/specs/app/bell/spec.md", scenarioWithTable);
+  executedInPart(project, 1, 5);
+  const report = readFileSync(join(project.root, ".features-gen/parts/1-of-5.json"), "utf8");
+  expect(report.match(/"title": "Example #\d"/g)).toEqual([
+    '"title": "Example #1"',
+    '"title": "Example #2"',
+  ]);
+});
+
+// Scenario: tooling/check-layers / В одной части упал сценарий
+test("В одной части упал сценарий: отбор по правке ветки не выбрал бы его", () => {
+  const project = createProject();
+  project.history.isInBranch = true;
+  project.agent.edit(bell);
+  project.capabilities.addFailingScenario("app/launch", "Обычный запуск");
+  project.checks.runParts(2);
+  const { exitCode, output } = project.checks.run("check-parts");
+  expect(exitCode).toBe(1);
+  expect(output).toContain("Отбор по правке пропустил бы: app/launch / Обычный запуск\n");
 });

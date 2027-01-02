@@ -9,6 +9,8 @@ type DescribedProject = {
   writeToDisk: () => void;
 };
 
+type Command = "check-commit" | "check-full" | "check-parts";
+
 /** Замены программ стоят раньше настоящих, поэтому проверки находят их первыми. */
 const programFolders = [resolve("tests/fixtures/check-programs"), resolve("node_modules/.bin")];
 
@@ -20,12 +22,14 @@ export function createProjectChecks(reportsFolder: string, project: DescribedPro
   const runsFile = join(reportsFolder, "runs.txt");
   const executedFile = join(reportsFolder, "executed.json");
 
-  /** Записывает проект на диск и запускает в нём проверку. Следы прошлого запуска убирает. */
-  function run(command: "check-commit" | "check-full", extra: NodeJS.ProcessEnv = {}) {
+  /** Сценарии, которые выполнила каждая часть. */
+  const parts: ProjectScenario[][] = [];
+
+  /** Записывает проект на диск и запускает в нём программу. Следы прошлого запуска убирает. */
+  function start(program: string, words: string[], extra: NodeJS.ProcessEnv) {
     project.writeToDisk();
     for (const file of [runsFile, executedFile]) rmSync(file, { force: true });
-    const script = resolve(`tools/${command}.ts`);
-    const { status, stdout, stderr } = runInProject(project.root, process.execPath, [script], {
+    const { status, stdout, stderr } = runInProject(project.root, program, words, {
       PATH: [...programFolders, process.env.PATH].join(delimiter),
       CHECK_RUNS_FILE: runsFile,
       EXECUTED_FILE: executedFile,
@@ -35,6 +39,22 @@ export function createProjectChecks(reportsFolder: string, project: DescribedPro
     });
     return { exitCode: status, output: stdout + stderr };
   }
+
+  const run = (command: Command, extra: NodeJS.ProcessEnv = {}) =>
+    start(process.execPath, [resolve(`tools/${command}.ts`)], extra);
+
+  /** Запускает только проверку в браузере. */
+  const runBrowser = (extra: NodeJS.ProcessEnv) => start("npm", ["run", "check:browser"], extra);
+
+  /** Запускает по очереди все части проверки в браузере. */
+  function runParts(total: number) {
+    for (let number = 1; number <= total; number++) {
+      runBrowser({ PART: `${number}/${total}` });
+      parts.push(executedScenarios());
+    }
+  }
+
+  const executedInParts = () => parts;
 
   /** Сценарии, которые передали браузеру. */
   function executedScenarios(): ProjectScenario[] {
@@ -48,5 +68,5 @@ export function createProjectChecks(reportsFolder: string, project: DescribedPro
     return readFileSync(runsFile, "utf8").trim().split("\n").sort();
   }
 
-  return { run, executedScenarios, startedPrograms };
+  return { run, runBrowser, runParts, executedScenarios, executedInParts, startedPrograms };
 }

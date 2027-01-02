@@ -4,12 +4,12 @@ import { askGit } from "../change-selection/run-program.ts";
 import { type Check, runInOrder } from "../run-checks.ts";
 import { readFingerprint } from "./project-fingerprint.ts";
 
-/** Возможности, сценарии которых нужны. Если нужны все, списка нет. */
-type Capabilities = string[] | undefined;
+/** Полные названия нужных сценариев. Если нужны все, списка нет. */
+type Scenarios = string[] | undefined;
 
 const passedCheck = z.object({
   fingerprint: z.string(),
-  capabilities: z.array(z.string()).optional(),
+  scenarios: z.array(z.string()).optional(),
 });
 type PassedCheck = z.infer<typeof passedCheck>;
 
@@ -30,10 +30,10 @@ const forget = () => rmSync(findMemoryFile(), { force: true });
 
 /**
  * Отпечаток файлов, по которому можно узнать проверку. Его нет вне хранилища Git и тогда, когда
- * `CHANGE` просит другой набор сценариев.
+ * `CHANGE` или `PART` просит другой набор сценариев.
  */
 function identifyCheck(): string | undefined {
-  if (process.env.CHANGE) return undefined;
+  if (process.env.CHANGE || process.env.PART) return undefined;
   try {
     return readFingerprint();
   } catch {
@@ -41,27 +41,27 @@ function identifyCheck(): string | undefined {
   }
 }
 
-const coversAll = (checked: Capabilities, needed: Capabilities) =>
-  !checked || (needed?.every((capability) => checked.includes(capability)) ?? false);
+const coversAll = (checked: Scenarios, needed: Scenarios) =>
+  !checked || (needed !== undefined && new Set(needed).isSubsetOf(new Set(checked)));
 
 // Requirement: tooling/check-memory / Проверенное не проверяется снова
 /** Прошли ли эти же файлы проверку, в которой были все нужные сценарии. */
-export function hasPassed(needed: Capabilities): boolean {
+export function hasPassed(needed: Scenarios): boolean {
   const passed = recall();
   return (
     passed !== undefined &&
     passed.fingerprint === identifyCheck() &&
-    coversAll(passed.capabilities, needed)
+    coversAll(passed.scenarios, needed)
   );
 }
 
 // Requirement: tooling/check-memory / Запоминается только успех
 /** Выполняет проверки и запоминает успех, если файлы за это время не изменились. */
-export async function runAndRemember(groups: Check[][], capabilities?: string[]): Promise<void> {
+export async function runAndRemember(groups: Check[][], scenarios?: string[]): Promise<void> {
   const fingerprint = identifyCheck();
   if (fingerprint) forget();
   const passed = await runInOrder(groups);
   if (passed && fingerprint && fingerprint === identifyCheck()) {
-    remember({ fingerprint, capabilities });
+    remember({ fingerprint, scenarios });
   }
 }

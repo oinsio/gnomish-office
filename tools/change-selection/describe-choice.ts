@@ -1,21 +1,17 @@
+import type { Scenario } from "../scenarios/scenario-selection.ts";
 import type { ChoiceByChange } from "./choose-by-change.ts";
 
-/** Сколько сценариев в каждой возможности. */
-type Counts = ReadonlyMap<string, number>;
-
-const sum = (counts: Iterable<number>) => [...counts].reduce((total, count) => total + count, 0);
-
-function describeCapabilities(capabilities: string[], counts: Counts): string {
-  const chosen = sum(capabilities.map((capability) => counts.get(capability) ?? 0));
+function describeCapabilities(capabilities: string[], runnable: Scenario[]): string {
+  const chosen = runnable.filter(({ capability }) => capabilities.includes(capability)).length;
   const names = capabilities.length > 0 ? `. Возможности: ${capabilities.join(", ")}` : "";
-  return `${chosen} из ${sum(counts.values())}${names}`;
+  return `${chosen} из ${runnable.length}${names}`;
 }
 
-function describe(choice: ChoiceByChange, counts: Counts): string {
-  const all = `все ${sum(counts.values())}, потому что`;
+function describe(choice: ChoiceByChange, runnable: Scenario[]): string {
+  const all = `все ${runnable.length}, потому что`;
   switch (choice.kind) {
     case "some":
-      return describeCapabilities(choice.capabilities, counts);
+      return describeCapabilities(choice.capabilities, runnable);
     case "all":
       return `${all} ${choice.because.isDeleted ? "удалён" : "изменён"} ${choice.because.path}`;
     case "failed":
@@ -29,5 +25,5 @@ function describe(choice: ChoiceByChange, counts: Counts): string {
 
 // Requirement: tooling/check-layers / Сообщение об отборе
 /** Говорит, какие сценарии выбраны и почему. */
-export const describeChoice = (choice: ChoiceByChange, counts: Counts): string =>
-  `Сценарии по правке: ${describe(choice, counts)}\n`;
+export const describeChoice = (choice: ChoiceByChange, runnable: Scenario[]): string =>
+  `Сценарии по правке: ${describe(choice, runnable)}\n`;

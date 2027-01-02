@@ -1,8 +1,6 @@
 import { isListItem, visibleText } from "./visible-text.ts";
 
 export const exceptionsFile = "openspec/test-exceptions.md";
-/** В этой переменной проверка перед коммитом называет через пробел возможности, выбранные по правке. */
-export const capabilitiesVariable = "CAPABILITIES";
 
 /** Например: `- [x] 1.1 Показать причину (FR1). Сценарии: «Гном просит помощи».` */
 const taskLine = /^- \[([ x])\] (.*)$/;
@@ -14,6 +12,8 @@ const scenariosWord = "Сценарии:";
 const quotedName = /«([^»]+)»/g;
 /** Например: `- app/launch / Обычный запуск => src/app/launch/launch.server.test.ts` */
 const exceptionLine = /^- (\S+ \/ .+) => (\S+\.\w+)$/;
+
+export type Scenario = { capability: string; name: string };
 
 export type Task = {
   line: number;

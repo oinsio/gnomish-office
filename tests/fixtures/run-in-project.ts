@@ -6,8 +6,9 @@ const environment: NodeJS.ProcessEnv = {
   // Эти переменные относятся к проверке, внутри которой идёт тест.
   CHANGE: undefined,
   TASK: undefined,
-  CAPABILITIES: undefined,
+  SCENARIOS_FILE: undefined,
   GITHUB_ACTIONS: undefined,
+  PART: undefined,
   ...withoutComputerSettings,
   ...agentAsAuthor,
 };

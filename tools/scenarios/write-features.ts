@@ -1,7 +1,10 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { forgetOldResults } from "../browser-results/part-results.ts";
+import { readPassed } from "./chosen-scenarios.ts";
 import { scenarioNames, toFeatureText } from "./feature-text.ts";
-import { capabilitiesVariable, scenariosOfTask } from "./scenario-selection.ts";
+import { readPart, takePart } from "./part.ts";
+import { fullName, scenariosOfTask } from "./scenario-selection.ts";
 import {
   changesFolder,
   findPossible,
@@ -18,13 +21,27 @@ const featuresFolder = ".features-gen/features";
 const chosenChange = process.env.CHANGE;
 /** Номер задачи этого изменения. Тогда выполняются только её сценарии. */
 const chosenTask = process.env.TASK;
-/** Возможности, которые связаны с правкой. Без этой переменной выполняются все. */
-const chosenCapabilities = process.env[capabilitiesVariable]?.split(" ");
+/** Сценарии, которые выбрала проверка. Без выбора выполняются все. */
+const chosenByCheck = readPassed();
 
 const excepted = readExcepted();
 
+/** Сценарий и спецификация, в которой он описан. */
+type Described = { spec: Spec; scenario: string };
+
 const isChosen = ({ name }: Source) => name === chosenChange;
-const isLinkedWithEdit = (capability: string) => chosenCapabilities?.includes(capability) ?? true;
+const isNeededByCheck = ({ spec, scenario }: Described) =>
+  chosenByCheck?.has(fullName(spec.capability, scenario)) ?? true;
+
+/** Часть, которую назвал агент. Если её не понять, он видит одну строку без пути по коду. */
+function readChosenPart() {
+  try {
+    return readPart(process.env.PART);
+  } catch (error) {
+    process.stderr.write(`${(error as Error).message}\n`);
+    process.exit(1);
+  }
+}
 
 /** Сценарии, которые называет задача. Все они должны быть в спецификациях её изменения. */
 function readScenariosOfTask(specs: Spec[], number: string): string[] {
@@ -51,23 +68,33 @@ const findOfTask = (spec: Spec, ofTask: string[]): string[] =>
     ? findPossible(spec, excepted).filter((scenario) => ofTask.includes(scenario))
     : [];
 
-function writeFeature({ source, capability, text }: Spec, wanted: string[]) {
-  const isSkipped = (scenario: string) =>
-    !isLinkedWithEdit(capability) || !wanted.includes(scenario);
+function writeFeature({ source, capability, text }: Spec, needed: string[]) {
   const target = join(featuresFolder, source.name, `${capability}.feature`);
   mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, toFeatureText(capability, text, isSkipped));
+  writeFileSync(
+    target,
+    toFeatureText(capability, text, (scenario) => !needed.includes(scenario)),
+  );
 }
 
+const part = readChosenPart();
+if (part) forgetOldResults(part);
 rmSync(featuresFolder, { recursive: true, force: true });
 const sources = findSources();
 if (chosenChange && !sources.some(isChosen)) {
   throw new Error(`Изменения «${chosenChange}» нет в папке ${changesFolder}`);
 }
 const specs = sources.flatMap(readSpecs);
-if (chosenTask) {
-  const ofTask = readScenariosOfTask(specs, chosenTask);
-  for (const spec of specs) writeFeature(spec, findOfTask(spec, ofTask));
-} else {
-  for (const spec of specs) writeFeature(spec, findWanted(spec));
+const ofTask = chosenTask ? readScenariosOfTask(specs, chosenTask) : undefined;
+const needed = specs
+  .flatMap((spec) =>
+    (ofTask ? findOfTask(spec, ofTask) : findWanted(spec)).map((scenario) => ({ spec, scenario })),
+  )
+  .filter(isNeededByCheck);
+const taken = Map.groupBy(part ? takePart(needed, part) : needed, ({ spec }) => spec);
+for (const spec of specs) {
+  writeFeature(
+    spec,
+    (taken.get(spec) ?? []).map(({ scenario }) => scenario),
+  );
 }

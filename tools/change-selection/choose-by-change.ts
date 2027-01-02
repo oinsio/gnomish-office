@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { markedCapabilities, readLinkComments } from "../requirement-links/link-comments.ts";
+import { fullName, type Scenario } from "../scenarios/scenario-selection.ts";
 import { changesFolder, readSpecs } from "../scenarios/spec-files.ts";
 import { type ChangedFile, type Choice, chooseCapabilities } from "./choose-capabilities.ts";
 import { readImportGraph } from "./import-graph.ts";
@@ -42,4 +43,15 @@ export function chosenCapabilities(choice: ChoiceByChange): string[] | undefined
     case "failed":
       return undefined;
   }
+}
+
+/** Полные названия сценариев, которые нужно выполнить. Если нужны все, списка нет. */
+export function chosenScenarios(choice: ChoiceByChange, runnable: Scenario[]) {
+  const capabilities = chosenCapabilities(choice);
+  return (
+    capabilities &&
+    runnable
+      .filter(({ capability }) => capabilities.includes(capability))
+      .map(({ capability, name }) => fullName(capability, name))
+  );
 }

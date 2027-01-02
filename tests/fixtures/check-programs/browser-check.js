@@ -1,5 +1,13 @@
-import { globSync, readFileSync, writeFileSync } from "node:fs";
-import "../../../tools/scenarios/write-features.ts";
+import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { resultsFile } from "../../../tools/browser-results/browser-results.ts";
+import { partFile } from "../../../tools/browser-results/part-results.ts";
+import { readPart } from "../../../tools/scenarios/part.ts";
+
+const executedFile = process.env.EXECUTED_FILE ?? "";
+// Пока сценарии не готовы, ни один из них не выполнен.
+writeFileSync(executedFile, "[]");
+await import("../../../tools/scenarios/write-features.ts");
 
 /** Например: `Scenario: Обычный запуск`, а строкой выше может стоять метка `@skipped`. */
 const scenarioLine = /^(@skipped)?\n(?:Scenario|Scenario Outline): (.+)$/gm;
@@ -12,7 +20,7 @@ const executed = globSync(".features-gen/features/**/*.feature").flatMap((file) 
     .filter(([, skipped]) => !skipped)
     .map(([, , scenario = ""]) => ({ capability, scenario }));
 });
-writeFileSync(process.env.EXECUTED_FILE ?? "", JSON.stringify(executed));
+writeFileSync(executedFile, JSON.stringify(executed));
 
 const failing = (process.env.FAILING_SCENARIOS ?? "").split("\n");
 const isFailing = ({ capability = "", scenario = "" }) =>
@@ -45,5 +53,8 @@ const suites = executed.map((each) => ({
     },
   ],
 }));
-writeFileSync(".features-gen/results.json", JSON.stringify({ suites }));
+const part = readPart(process.env.PART);
+const report = part ? partFile(part) : resultsFile;
+mkdirSync(dirname(report), { recursive: true });
+writeFileSync(report, JSON.stringify({ suites }));
 if (executed.some(isFailing)) process.exitCode = 1;

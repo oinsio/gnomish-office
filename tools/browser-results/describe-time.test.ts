@@ -11,6 +11,7 @@ const minute = 60 * second;
 
 /** Выполненный сценарий возможности `app/bell`. */
 const bell = (name: string, durationMs: number): BrowserTest => ({
+  name: `app/bell / ${name}`,
   scenario: { capability: "app/bell", name },
   isFailed: false,
   isExecuted: true,
@@ -19,6 +20,7 @@ const bell = (name: string, durationMs: number): BrowserTest => ({
 
 /** Выполненный тест из `tests/browser`. */
 const withoutScenario = (durationMs: number): BrowserTest => ({
+  name: "door.spec.ts / Дверь открыта",
   isFailed: false,
   isExecuted: true,
   durationMs,

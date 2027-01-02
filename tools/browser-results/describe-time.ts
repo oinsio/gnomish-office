@@ -1,4 +1,3 @@
-import { fullName } from "../scenarios/scenario-selection.ts";
 import type { BrowserTest } from "./browser-results.ts";
 
 const secondMs = 1000;
@@ -10,10 +9,8 @@ const limitMinutes = 45;
 /** Сколько работал каждый сценарий. Время строк его таблицы примеров сложено. */
 function addUpScenarios(tests: BrowserTest[]): Map<string, number> {
   const durations = new Map<string, number>();
-  for (const { scenario, durationMs } of tests) {
-    if (!scenario) continue;
-    const name = fullName(scenario.capability, scenario.name);
-    durations.set(name, (durations.get(name) ?? 0) + durationMs);
+  for (const { name, scenario, durationMs } of tests) {
+    if (scenario) durations.set(name, (durations.get(name) ?? 0) + durationMs);
   }
   return durations;
 }

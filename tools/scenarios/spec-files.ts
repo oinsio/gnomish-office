@@ -2,7 +2,13 @@ import { existsSync, globSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { scenarioNames } from "./feature-text.ts";
 import { findReplaced } from "./replaced-requirements.ts";
-import { chooseWaiting, exceptionsFile, fullName, readExceptions } from "./scenario-selection.ts";
+import {
+  chooseWaiting,
+  exceptionsFile,
+  fullName,
+  readExceptions,
+  type Scenario,
+} from "./scenario-selection.ts";
 
 export const changesFolder = "openspec/changes";
 
@@ -14,8 +20,14 @@ const readySpecs: Source = { name: "specs", folder: "openspec/specs" };
 
 const readIfExists = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : undefined);
 
+/**
+ * Готовые спецификации и изменения по алфавиту. Части сценариев считают на разных серверах, поэтому
+ * порядок не должен зависеть от того, как файлы перечислил диск.
+ */
 export function findSources(): Source[] {
-  const changes = globSync(`${changesFolder}/*/specs`, { exclude: [`${changesFolder}/archive`] });
+  const changes = globSync(`${changesFolder}/*/specs`, {
+    exclude: [`${changesFolder}/archive`],
+  }).sort();
   return [
     readySpecs,
     ...changes.map((folder) => {
@@ -25,12 +37,15 @@ export function findSources(): Source[] {
   ];
 }
 
+/** Спецификации по алфавиту. Почему порядок важен, сказано у `findSources`. */
 export const readSpecs = (source: Source): Spec[] =>
-  globSync("**/spec.md", { cwd: source.folder }).map((file) => ({
-    source,
-    capability: dirname(file),
-    text: readFileSync(join(source.folder, file), "utf8"),
-  }));
+  globSync("**/spec.md", { cwd: source.folder })
+    .sort()
+    .map((file) => ({
+      source,
+      capability: dirname(file),
+      text: readFileSync(join(source.folder, file), "utf8"),
+    }));
 
 /** Сценарии изменения, которые ждут своей задачи. */
 const findWaiting = ({ source, text }: Spec): string[] =>
@@ -65,13 +80,12 @@ export function findRunnable(spec: Spec, excepted: ReadonlySet<string | undefine
   return findPossible(spec, excepted).filter((name) => !idle.includes(name));
 }
 
-/** Сколько сценариев каждой возможности выполнил бы Cucumber без отбора. */
-export function countRunnable(): Map<string, number> {
+/** Сценарии, которые выполнил бы Cucumber без отбора. */
+export function listRunnable(): Scenario[] {
   const excepted = readExcepted();
-  const counts = new Map<string, number>();
-  for (const spec of findSources().flatMap(readSpecs)) {
-    const counted = counts.get(spec.capability) ?? 0;
-    counts.set(spec.capability, counted + findRunnable(spec, excepted).length);
-  }
-  return counts;
+  return findSources()
+    .flatMap(readSpecs)
+    .flatMap((spec) =>
+      findRunnable(spec, excepted).map((name) => ({ capability: spec.capability, name })),
+    );
 }

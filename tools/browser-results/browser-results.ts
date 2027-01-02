@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { JSONReport, JSONReportSpec, JSONReportSuite } from "@playwright/test/reporter";
+import { fullName, type Scenario } from "../scenarios/scenario-selection.ts";
 
 /** Сюда Playwright записывает, чем кончились тесты в браузере. */
 export const resultsFile = ".features-gen/results.json";
@@ -10,10 +11,10 @@ export const mostFailures = 20;
 /** Так в `playwright.config.ts` называется проект со сценариями из спецификаций. */
 const scenariosProject = "scenarios";
 
-export type Scenario = { capability: string; name: string };
-
 /** Один тест в браузере. У сценария с таблицей примеров такой тест есть на каждую её строку. */
 export type BrowserTest = {
+  /** Полное название сценария или весь путь к другому тесту. */
+  name: string;
   /** Сценарий спецификации. У остальных тестов его нет. */
   scenario?: Scenario | undefined;
   isFailed: boolean;
@@ -34,9 +35,11 @@ function readScenario([, capability = "", , name = ""]: string[]): Scenario {
 
 function readTest({ ok, tests }: JSONReportSpec, path: string[]): BrowserTest {
   const isScenario = tests.some(({ projectName }) => projectName === scenariosProject);
+  const scenario = isScenario ? readScenario(path) : undefined;
   const results = tests.flatMap((each) => each.results);
   return {
-    scenario: isScenario ? readScenario(path) : undefined,
+    name: scenario ? fullName(scenario.capability, scenario.name) : path.join(" / "),
+    scenario,
     isFailed: !ok,
     isExecuted: results.length > 0,
     durationMs: sum(results.map(({ duration }) => duration)),
