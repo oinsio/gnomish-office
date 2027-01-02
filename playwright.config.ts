@@ -3,6 +3,7 @@ import { defineBddProject } from "playwright-bdd";
 import { usualWaitMs } from "./tests/acceptance/usual-wait.ts";
 import { mostFailures, resultsFile } from "./tools/browser-results/browser-results.ts";
 import { partFile } from "./tools/browser-results/part-results.ts";
+import { stepFiles } from "./tools/change-selection/selection-rules.ts";
 import { readPart } from "./tools/scenarios/part.ts";
 
 /**
@@ -46,7 +47,7 @@ export default defineConfig({
       features: ".features-gen/features/**/*.feature",
       // Метку получают исключения и сценарии, до которых работа ещё не дошла.
       tags: "not @skipped",
-      steps: "tests/acceptance/**/*.ts",
+      steps: stepFiles,
       // Одна фраза в GIVEN создаёт положение дел, а в THEN проверяет его. Код у них разный.
       matchKeywords: true,
       outputDir: ".features-gen/tests",

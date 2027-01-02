@@ -16,11 +16,14 @@ export const scenarioNameIn = (line = "") => line.match(scenarioHeading)?.[1];
 /** Название требования, если строка является его заголовком. */
 export const requirementNameIn = (line = "") => line.match(requirementHeading)?.[1];
 
-/** Есть ли в сценарии таблица примеров. Он кончается там, где начинается следующий заголовок. */
-function hasExamples(linesAfter: string[]): boolean {
-  const end = linesAfter.findIndex((line) => heading.test(line));
-  return linesAfter.slice(0, end === -1 ? undefined : end).some(isTableRow);
+function linesToNextHeading(lines: string[]): string[] {
+  const end = lines.findIndex((line) => heading.test(line));
+  return end === -1 ? lines : lines.slice(0, end);
 }
+
+/** Есть ли в сценарии таблица примеров. */
+const hasExamples = (linesAfter: string[]): boolean =>
+  linesToNextHeading(linesAfter).some(isTableRow);
 
 function translateTableRow(line: string, previous: string | undefined): string {
   if (isStep(previous)) throw new Error("перед таблицей нужна пустая строка");
@@ -32,9 +35,24 @@ function translateStep(line: string): string {
   return line.replace(step, (_line, keyword, text) => `${keywords[keyword]} ${text}`);
 }
 
+/** Сценарии спецификации по порядку. Текст кончается там, где начинается следующий заголовок. */
+export function readScenarios(spec: string): { name: string; text: string }[] {
+  const lines = spec.split("\n");
+  return lines.flatMap((line, index) => {
+    const name = scenarioNameIn(line);
+    if (name === undefined) return [];
+    return {
+      name,
+      text: linesToNextHeading(lines.slice(index + 1))
+        .join("\n")
+        .trim(),
+    };
+  });
+}
+
 /** Названия сценариев спецификации по порядку. */
 export const scenarioNames = (spec: string): string[] =>
-  spec.split("\n").flatMap((line) => scenarioNameIn(line) ?? []);
+  readScenarios(spec).map(({ name }) => name);
 
 /**
  * Переводит спецификацию OpenSpec на язык Cucumber строка в строку. Номера строк совпадают,

@@ -4,11 +4,11 @@ import { describeChoice } from "./change-selection/describe-choice.ts";
 import { hasPassed, runAndRemember } from "./check-memory/check-memory.ts";
 import { commitChecks } from "./run-checks.ts";
 import { passToBrowser } from "./scenarios/chosen-scenarios.ts";
-import { listRunnable } from "./scenarios/spec-files.ts";
+import { listRunnable, readSpecFiles, readSpecifications } from "./scenarios/spec-files.ts";
 
 // Requirement: tooling/check-layers / Сценарии по правке
 const choice = chooseByChange(readUncommitted);
-const runnable = listRunnable();
+const runnable = listRunnable(readSpecifications(readSpecFiles()));
 const chosen = chosenScenarios(choice, runnable);
 
 if (hasPassed(chosen)) {

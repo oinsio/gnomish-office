@@ -11,9 +11,20 @@ function describeFailure(program: string, error: NodeJS.ErrnoException, limitMs:
   return `программа ${program} не запустилась: ${error.message}`;
 }
 
+type Question = {
+  limitMs?: number;
+  /** Что программа прочитает со своего входа. */
+  input?: string;
+};
+
 /** Запускает программу и возвращает её ответ. Если ответа нет, ошибка называет причину одной строкой. */
-export function askProgram(program: string, words: string[], limitMs = answerLimitMs): string {
+export function askProgram(
+  program: string,
+  words: string[],
+  { limitMs = answerLimitMs, input = "" }: Question = {},
+): string {
   const run = spawnSync(program, words, {
+    input,
     encoding: "utf8",
     timeout: limitMs,
     maxBuffer: longestAnswer,

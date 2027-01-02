@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { markedCapabilities, readLinkComments } from "../requirement-links/link-comments.ts";
 import { fullName, type Scenario } from "../scenarios/scenario-selection.ts";
-import { changesFolder, readSpecs } from "../scenarios/spec-files.ts";
+import { readSpecFiles, readSpecifications } from "../scenarios/spec-files.ts";
 import { type ChangedFile, type Choice, chooseCapabilities } from "./choose-capabilities.ts";
 import { readImportGraph } from "./import-graph.ts";
 
@@ -16,9 +16,9 @@ const project = {
   capabilitiesMarkedIn: (path: string) =>
     markedCapabilities(readLinkComments(path, readFileSync(path, "utf8"), ignore)),
   capabilitiesOfChange: (change: string) =>
-    readSpecs({ name: change, folder: `${changesFolder}/${change}/specs` }).map(
-      ({ capability }) => capability,
-    ),
+    readSpecifications(readSpecFiles())
+      .specs.filter(({ source }) => source.name === change)
+      .map(({ capability }) => capability),
 };
 
 // Requirement: tooling/check-layers / Отбор не удался

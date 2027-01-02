@@ -9,9 +9,8 @@ import {
   changesFolder,
   findPossible,
   findRunnable,
-  findSources,
-  readExcepted,
-  readSpecs,
+  readSpecFiles,
+  readSpecifications,
   type Source,
   type Spec,
 } from "./spec-files.ts";
@@ -24,7 +23,7 @@ const chosenTask = process.env.TASK;
 /** Сценарии, которые выбрала проверка. Без выбора выполняются все. */
 const chosenByCheck = readPassed();
 
-const excepted = readExcepted();
+const all = readSpecifications(readSpecFiles());
 
 /** Сценарий и спецификация, в которой он описан. */
 type Described = { spec: Spec; scenario: string };
@@ -44,11 +43,11 @@ function readChosenPart() {
 }
 
 /** Сценарии, которые называет задача. Все они должны быть в спецификациях её изменения. */
-function readScenariosOfTask(specs: Spec[], number: string): string[] {
+function readScenariosOfTask(number: string): string[] {
   if (!chosenChange) throw new Error("Вместе с TASK назови изменение: CHANGE=<имя> TASK=<номер>");
   const tasks = readFileSync(join(changesFolder, chosenChange, "tasks.md"), "utf8");
   const named = [...new Set(scenariosOfTask(tasks, number))];
-  const known = specs
+  const known = all.specs
     .filter(({ source }) => isChosen(source))
     .flatMap(({ text }) => scenarioNames(text));
   const missing = named.filter((scenario) => !known.includes(scenario));
@@ -60,12 +59,12 @@ function readScenariosOfTask(specs: Spec[], number: string): string[] {
 
 /** Сценарии, которые нужно выполнить. У выбранного изменения они не ждут своей задачи. */
 const findWanted = (spec: Spec): string[] =>
-  isChosen(spec.source) ? findPossible(spec, excepted) : findRunnable(spec, excepted);
+  isChosen(spec.source) ? findPossible(spec, all) : findRunnable(spec, all);
 
 /** Сценарии выбранной задачи. В других спецификациях их нет, даже если названия совпали. */
 const findOfTask = (spec: Spec, ofTask: string[]): string[] =>
   isChosen(spec.source)
-    ? findPossible(spec, excepted).filter((scenario) => ofTask.includes(scenario))
+    ? findPossible(spec, all).filter((scenario) => ofTask.includes(scenario))
     : [];
 
 function writeFeature({ source, capability, text }: Spec, needed: string[]) {
@@ -80,19 +79,17 @@ function writeFeature({ source, capability, text }: Spec, needed: string[]) {
 const part = readChosenPart();
 if (part) forgetOldResults(part);
 rmSync(featuresFolder, { recursive: true, force: true });
-const sources = findSources();
-if (chosenChange && !sources.some(isChosen)) {
+if (chosenChange && !all.specs.some(({ source }) => isChosen(source))) {
   throw new Error(`Изменения «${chosenChange}» нет в папке ${changesFolder}`);
 }
-const specs = sources.flatMap(readSpecs);
-const ofTask = chosenTask ? readScenariosOfTask(specs, chosenTask) : undefined;
-const needed = specs
+const ofTask = chosenTask ? readScenariosOfTask(chosenTask) : undefined;
+const needed = all.specs
   .flatMap((spec) =>
     (ofTask ? findOfTask(spec, ofTask) : findWanted(spec)).map((scenario) => ({ spec, scenario })),
   )
   .filter(isNeededByCheck);
 const taken = Map.groupBy(part ? takePart(needed, part) : needed, ({ spec }) => spec);
-for (const spec of specs) {
+for (const spec of all.specs) {
   writeFeature(
     spec,
     (taken.get(spec) ?? []).map(({ scenario }) => scenario),

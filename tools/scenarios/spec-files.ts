@@ -1,6 +1,5 @@
-import { existsSync, globSync, readFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
-import { scenarioNames } from "./feature-text.ts";
+import { globSync, readFileSync } from "node:fs";
+import { readScenarios, scenarioNames } from "./feature-text.ts";
 import { findReplaced } from "./replaced-requirements.ts";
 import {
   chooseWaiting,
@@ -12,80 +11,98 @@ import {
 
 export const changesFolder = "openspec/changes";
 
+/** Файлы, по которым видно, какие сценарии есть и какие пора выполнять: путь и текст. */
+export type SpecFiles = ReadonlyMap<string, string>;
+
 /** Готовые спецификации или одно изменение. */
-export type Source = { name: string; folder: string; tasks?: string | undefined };
+export type Source = { name: string; tasks?: string | undefined };
 export type Spec = { source: Source; capability: string; text: string };
 
-const readySpecs: Source = { name: "specs", folder: "openspec/specs" };
+/** Все спецификации проекта. Архивные сюда не входят. */
+export type Specifications = {
+  specs: Spec[];
+  /** Полные названия сценариев, которые Cucumber не выполняет. */
+  excepted: ReadonlySet<string | undefined>;
+};
 
-const readIfExists = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : undefined);
+const readySpecs: Source = { name: "specs" };
+
+/** Например: `openspec/specs/app/bell/spec.md`. */
+const readySpec = /^openspec\/specs\/(?<capability>.+)\/spec\.md$/;
+/** Например: `openspec/changes/add-bell/specs/app/bell/spec.md`. Папка архива изменением не считается. */
+const changedSpec =
+  /^openspec\/changes\/(?!archive\/)(?<change>[^/]+)\/specs\/(?<capability>.+)\/spec\.md$/;
+/** Например: `openspec/changes/add-bell/tasks.md`. */
+const changeTasks = /^openspec\/changes\/(?!archive\/)[^/]+\/tasks\.md$/;
+
+/** Зависит ли от файла, какие сценарии есть и какие из них пора выполнять. */
+export const isSpecFile = (path: string) =>
+  path === exceptionsFile || [readySpec, changedSpec, changeTasks].some((form) => form.test(path));
+
+/** Эти файлы в том виде, в каком они лежат на диске. */
+export const readSpecFiles = (): SpecFiles =>
+  new Map(
+    globSync("openspec/**/*.md", { exclude: [`${changesFolder}/archive`] })
+      .filter(isSpecFile)
+      .map((path) => [path, readFileSync(path, "utf8")]),
+  );
 
 /**
- * Готовые спецификации и изменения по алфавиту. Части сценариев считают на разных серверах, поэтому
- * порядок не должен зависеть от того, как файлы перечислил диск.
+ * Разбирает файлы по алфавиту. Части сценариев считают на разных серверах, поэтому порядок не должен
+ * зависеть от того, как файлы перечислил диск.
  */
-export function findSources(): Source[] {
-  const changes = globSync(`${changesFolder}/*/specs`, {
-    exclude: [`${changesFolder}/archive`],
-  }).sort();
-  return [
-    readySpecs,
-    ...changes.map((folder) => {
-      const change = dirname(folder);
-      return { name: basename(change), folder, tasks: readIfExists(join(change, "tasks.md")) };
-    }),
-  ];
-}
+export function readSpecifications(files: SpecFiles): Specifications {
+  const paths = [...files.keys()].sort();
+  const textOf = (path: string) => files.get(path) ?? "";
 
-/** Спецификации по алфавиту. Почему порядок важен, сказано у `findSources`. */
-export const readSpecs = (source: Source): Spec[] =>
-  globSync("**/spec.md", { cwd: source.folder })
-    .sort()
-    .map((file) => ({
-      source,
-      capability: dirname(file),
-      text: readFileSync(join(source.folder, file), "utf8"),
-    }));
+  const ready = paths.flatMap((path) => {
+    const { capability } = path.match(readySpec)?.groups ?? {};
+    return capability ? { source: readySpecs, capability, text: textOf(path) } : [];
+  });
+  const changed = paths.flatMap((path) => {
+    const { change, capability } = path.match(changedSpec)?.groups ?? {};
+    if (!change || !capability) return [];
+    const source = { name: change, tasks: files.get(`${changesFolder}/${change}/tasks.md`) };
+    return { source, capability, text: textOf(path) };
+  });
+  const exceptions = readExceptions(textOf(exceptionsFile));
+  return {
+    specs: [...ready, ...changed],
+    excepted: new Set(exceptions.map(({ scenario }) => scenario)),
+  };
+}
 
 /** Сценарии изменения, которые ждут своей задачи. */
 const findWaiting = ({ source, text }: Spec): string[] =>
   source === readySpecs ? [] : chooseWaiting(scenarioNames(text), source.tasks);
 
-/** Та же возможность во всех изменениях, которые её затрагивают. */
-const readChanged = (capability: string) =>
-  findSources()
-    .filter((source) => source !== readySpecs)
-    .flatMap(({ folder, tasks }) => {
-      const text = readIfExists(join(folder, capability, "spec.md"));
-      return text === undefined ? [] : { text, tasks };
-    });
-
 /** Сценарии готовой спецификации, которые заменило законченное изменение. */
-const findOutdated = ({ source, capability, text }: Spec): string[] =>
-  source === readySpecs ? findReplaced(text, readChanged(capability)) : [];
-
-/** Полные названия сценариев, которые Cucumber не выполняет. */
-export const readExcepted = (): Set<string | undefined> =>
-  new Set(readExceptions(readIfExists(exceptionsFile) ?? "").map(({ scenario }) => scenario));
+function findOutdated({ source, capability, text }: Spec, { specs }: Specifications): string[] {
+  if (source !== readySpecs) return [];
+  const changes = specs
+    .filter((each) => each.source !== readySpecs && each.capability === capability)
+    .map((each) => ({ text: each.text, tasks: each.source.tasks }));
+  return findReplaced(text, changes);
+}
 
 /** Сценарии, которые Cucumber может выполнить, то есть все, кроме записанных в исключениях. */
-export const findPossible = (
-  { capability, text }: Spec,
-  excepted: ReadonlySet<string | undefined>,
-): string[] => scenarioNames(text).filter((name) => !excepted.has(fullName(capability, name)));
+export const findPossible = ({ capability, text }: Spec, { excepted }: Specifications): string[] =>
+  scenarioNames(text).filter((name) => !excepted.has(fullName(capability, name)));
 
 /** Сценарии, которые пора выполнять: Cucumber это может, задачи они не ждут, и их не заменили. */
-export function findRunnable(spec: Spec, excepted: ReadonlySet<string | undefined>): string[] {
-  const idle = [...findWaiting(spec), ...findOutdated(spec)];
-  return findPossible(spec, excepted).filter((name) => !idle.includes(name));
+export function findRunnable(spec: Spec, all: Specifications): string[] {
+  const idle = [...findWaiting(spec), ...findOutdated(spec, all)];
+  return findPossible(spec, all).filter((name) => !idle.includes(name));
 }
 
+/** Сценарий, который пора выполнять. В текст входит и таблица примеров. */
+export type RunnableScenario = Scenario & { text: string };
+
 /** Сценарии, которые выполнил бы Cucumber без отбора. */
-export function listRunnable(): Scenario[] {
-  const excepted = readExcepted();
-  return findSources()
-    .flatMap(readSpecs)
-    .flatMap((spec) =>
-      findRunnable(spec, excepted).map((name) => ({ capability: spec.capability, name })),
-    );
-}
+export const listRunnable = (all: Specifications): RunnableScenario[] =>
+  all.specs.flatMap((spec) => {
+    const runnable = findRunnable(spec, all);
+    return readScenarios(spec.text)
+      .filter(({ name }) => runnable.includes(name))
+      .map(({ name, text }) => ({ capability: spec.capability, name, text }));
+  });

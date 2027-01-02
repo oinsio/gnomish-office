@@ -33,6 +33,9 @@ const touchingAll = [
   /^(?:tools|\.githooks)\//,
 ];
 
+/** Файлы, в которых playwright-bdd ищет код фраз. */
+export const stepFiles = "tests/acceptance/**/*.ts";
+
 /** Папка, импорты которой прослеживает программа. */
 export const tracedFolder = "src";
 
