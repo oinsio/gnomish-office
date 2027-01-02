@@ -1,6 +1,6 @@
 // Квадрокоптер человека. Он похож на ската: низкий корпус с чёрной маской, как лицо у роботов, переходит в крыло, которое обтекает четыре винта в кольцах. Сзади два киля и полоса света, снизу полозья и камера на подвесе. Нос смотрит вдоль Z.
 // Ноль стоит в середине корпуса. userData.live двигает винты, камеру и огни.
-import * as THREE from 'three';import {V,loft,solid,plate,turn,put,slab,rounded,pill} from './robot-parts.js';import {mesh,box,join} from './robot-props.js';import {front} from './robot-form.js';import {assemble} from './robot-steel.js';import {materials} from './robot-look.js';import {shadow} from './city-light.js';
+import * as THREE from 'three';import {V,loft,solid,plate,turn,put,slab,rounded,pill} from './robot-parts.js';import {mesh,box,join} from './robot-props.js';import {front} from './robot-form.js';import {assemble} from './robot-steel.js';import {materials} from './robot-look.js';import {shadow} from './city-light.js';import {blade,spinners} from './drone-rotor.js';
 const {PI,sin,cos,min,max,sqrt,abs,atan2}=Math,BOTH=[1,-1],UPWARD=.5,DOWNWARD=0;
 /** Середина винта, радиус кольца и высота полозьев. */
 const ROTOR={x:.43,y:.05,z:.41,r:.285},LEG=.215;
@@ -62,8 +62,6 @@ const belly=()=>{const o={gun:[],rubber:[],metal:[],shell:[]},low=-LEG+.012;for(
 const STEPS=14;
 /** Часть кольца: профиль [радиус, высота], который обошёл ось на угол long вокруг направления mid. */
 const arc=(profile,mid,long)=>new THREE.LatheGeometry(profile.map(q=>new THREE.Vector2(...q)),max(2,Math.ceil(long*STEPS)),mid-long/2,long);
-/** Лопатка или лопасть: полоса от r0 до r1 вдоль X. wide(t): ширина, twist(t): наклон, sweep(t): поворот вокруг оси. */
-const blade=(r0,r1,thick,wide,twist,sweep)=>{const g=new THREE.BoxGeometry(1,thick,1,14,1,1),p=g.attributes.position;for(let i=0;i<p.count;i++){const t=p.getX(i)+.5,r=r0+(r1-r0)*t,w=p.getZ(i)*wide(t),a=twist(t),y=p.getY(i)*cos(a)+w*sin(a),z=w*cos(a)-p.getY(i)*sin(a),q=sweep(t);p.setXYZ(i,r*cos(q)+z*sin(q),y,z*cos(q)-r*sin(q))}g.computeVertexNormals();return g};
 const ducts=()=>{const o={shell:[],metal:[],disc:[],gun:[],glow:[],dark:[],paint:[],rail:[],line:[],carbon:[]},R=ROTOR.r;for(const a of BOTH)for(const b of BOTH){const x=a*ROTOR.x,y=ROTOR.y,z=b*ROTOR.z,out=atan2(a,b),to=g=>g.translate(x,y,z),ring=(p,seg=80)=>to(turn(p,{seg})),part=(p,mid,long)=>to(arc(p,mid,long));
   // Кольцо: белая губа сверху, тёмная юбка снизу и светящийся шов между ними.
   const lip=d=>[[R-.02,.004],[R+.012+d,.004],[R+.0135+d,.021],[R+.006+d,.037+d],[R-.006,.043+d],[R-.016-d,.037+d],[R-.021-d,.021],[R-.02-d,.004]];o.shell.push(ring(lip(0)));o.line.push(ring([[R-.006,-.0025],[R+.0098,-.0025],[R+.0098,.0035],[R-.006,.0035]]));
@@ -79,10 +77,8 @@ const ducts=()=>{const o={shell:[],metal:[],disc:[],gun:[],glow:[],dark:[],paint
   o.metal.push(ring([[.0,-.004],[.03,-.004],[.031,.006],[.025,.018],[0,.018]],36));o.disc.push(ring([[0,.018],[.019,.018],[.016,.0245],[0,.026]],32))}return o};
 /** Пять лопастей, загнутых назад, как у тихого вентилятора. */
 const blades=way=>join(Array.from({length:5},(_,k)=>blade(.024,ROTOR.r-.024,.0042,t=>.03+.062*t-.058*t*t,t=>(.62-.42*t)*way,t=>.62*t*t*way).rotateY(k*2*PI/5)));
-/** Быстрый винт глаз не различает, поэтому вместо мелькающих лопастей виден прозрачный круг. У края он чуть голубее. По кругу медленно бегут пять размытых следов от лопастей: по ним видно, что винт вращается. */
-const blur=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{on:{value:0},tone:{value:new THREE.Color('#8fa0b4')}},vertexShader:'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform float on;uniform vec3 tone;varying vec2 p;void main(){float r=length(p),a=fract(atan(p.y,p.x)*.795775-.5*r*r),trail=smoothstep(0.,.75,a)*(1.-smoothstep(.9,1.,a));gl_FragColor=vec4(mix(mix(tone,vec3(.13,.17,.23),trail),vec3(.35,.8,1.),.5*smoothstep(.8,.97,r)),on*(.12+.14*smoothstep(.55,.95,r)+.5*trail)*smoothstep(1.,.985,r)*smoothstep(.1,.16,r));}'});
-/** С какой скоростью бегут следы по кругу, радиан в секунду. Настоящая скорость винта на экране только мелькала бы. */
-const TRAIL=5;
+/** Краски прозрачного круга на месте быстрого винта. У края он чуть голубее. */
+const BLUR={tone:'#8fa0b4',trail:new THREE.Color(.13,.17,.23),rim:new THREE.Color(.35,.8,1),count:5};
 // ─── Камера ───
 /** Камера висит под носом в вилке. Ноль в оси, вокруг которой она наклоняется. */
 const EYE=[0,-.105,.3],lens=()=>({shell:[turn([[0,-.05],[.03,-.046],[.048,-.022],[.05,.012],[.04,.04],[0,.046]],{seg:40,round:.008}).rotateX(PI/2)],dark:[turn([[0,.04],[.036,.04],[.037,.062],[.032,.066],[.027,.06],[0,.06]],{seg:40}).rotateX(PI/2)],glass:[new THREE.SphereGeometry(.03,28,14,0,2*PI,0,1).rotateX(PI/2).translate(0,0,.044)],line:[turn([[.037,.05],[.0395,.05],[.0395,.055],[.037,.055]],{seg:40,round:.001}).rotateX(PI/2)]});
@@ -92,12 +88,11 @@ const outside=look=>{const m=materials(look.finish,look.color);m.shell=m.shell.c
 /** Крупные детали. Тень складывается только из них, мелочь в ней не видна. */
 const BULK=['dark','shell','gun'];
 /** Готовый дрон. look: отделка и цвет, как у роботов. */
-export const drone=look=>{const g=new THREE.Group(),skins=outside(look),parts=()=>{const o={};for(const list of [wing(),hullParts(),tail(),fins(),belly(),ducts(),yoke()])for(const [k,l] of Object.entries(list))(o[k]??=[]).push(...l);return o},body=assemble('drone body',parts,skins),eye=assemble('drone eye',lens,skins),rotors=[];eye.position.set(...EYE);
- const fans=new Map(BOTH.map(way=>[way,blades(way)])),disc=new THREE.CircleGeometry(ROTOR.r-.018,48).rotateX(-PI/2),haze=blur.clone();for(const a of BOTH)for(const b of BOTH){const o=mesh(fans.get(a*b),skins.dark),q=new THREE.Mesh(disc,haze);o.position.set(a*ROTOR.x,ROTOR.y+.006,b*ROTOR.z);q.position.copy(o.position);q.renderOrder=4;q.scale.z=a*b;rotors.push([o,a*b,q]);g.add(o,q)}g.add(body,eye);
+export const drone=look=>{const g=new THREE.Group(),skins=outside(look),parts=()=>{const o={};for(const list of [wing(),hullParts(),tail(),fins(),belly(),ducts(),yoke()])for(const [k,l] of Object.entries(list))(o[k]??=[]).push(...l);return o},body=assemble('drone body',parts,skins),eye=assemble('drone eye',lens,skins),rotors=spinners(g,ROTOR,way=>mesh(blades(way),skins.dark),BLUR);eye.position.set(...EYE);g.add(body,eye);
  // Тень падает на землю, как от домов и деревьев.
  const dark=new THREE.Mesh(join(body.children.filter(o=>BULK.some(k=>o.material===skins[k])).map(o=>{const q=o.geometry.clone();for(const k of Object.keys(q.attributes))if(k!=='position')q.deleteAttribute(k);return q})),shadow);dark.renderOrder=-1;dark.frustumCulled=false;g.add(dark);
- const own=[['line',1.5],['glow',2.4]].map(([k,v])=>[skins[k],v]);let angle=0,drift=0;
+ const own=[['line',1.5],['glow',2.4]].map(([k,v])=>[skins[k],v]);
  g.userData={eye,shade:dark,
   /** spin: скорость винтов от 0 до 1, tilt: наклон камеры, glow: яркость огней. */
-  live:(dt,{spin,tilt=0,glow=1})=>{angle+=dt*(2+26*spin)*min(1,spin*6);drift+=dt*TRAIL*spin;for(const [o,way,q] of rotors){o.rotation.y=angle*way;q.rotation.y=drift*way;o.visible=spin<.72}haze.uniforms.on.value=min(1,Math.max(0,(spin-.35)/.4));eye.rotation.x=tilt;for(const [m,v] of own)m.emissiveIntensity=v*glow},
-  dress:next=>{const fresh=outside(next);for(const part of [body,eye])for(const o of part.children)for(const k in skins)if(o.material===skins[k]){if(k!=='line'&&k!=='glow')o.material=fresh[k];break}for(const k in fresh)if(k!=='line'&&k!=='glow')skins[k]=fresh[k];for(const [o] of rotors)o.material=skins.dark}};return g};
+  live:(dt,{spin,tilt=0,glow=1})=>{rotors.live(dt,spin);eye.rotation.x=tilt;for(const [m,v] of own)m.emissiveIntensity=v*glow},
+  dress:next=>{const fresh=outside(next);for(const part of [body,eye])for(const o of part.children)for(const k in skins)if(o.material===skins[k]){if(k!=='line'&&k!=='glow')o.material=fresh[k];break}for(const k in fresh)if(k!=='line'&&k!=='glow')skins[k]=fresh[k];for(const o of rotors.fans)o.material=skins.dark}};return g};

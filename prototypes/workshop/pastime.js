@@ -1,9 +1,7 @@
-// Чем посетитель занимается на улице у роботов: летает на дроне у цеха и рыбачит в реке. Площадка дрона далеко от воды, поэтому предлагается всегда что-то одно.
-import {Ride} from './drone-ride.js';import {Fishing} from './fishing.js';import {carbon} from './robot-tackle.js';import {air,foliage} from './city-light.js';
-/** Кто водится в реке. */
-const FISH=['trout','perch','crucian','carp'];
+// Чем посетитель занимается на улице: летает на дроне у цеха и рыбачит. Площадка дрона далеко от воды, поэтому предлагается всегда что-то одно.
+import {Ride} from './drone-ride.js';
 export class Pastime{
- constructor(cam,canvas){this.ride=new Ride(cam,canvas);this.fishing=new Fishing(carbon,foliage,{above:air.above,sunCol:air.beam});this.fishing.kinds=FISH;this.fishing.g.traverse(o=>o.frustumCulled=false)}
+ constructor(cam,canvas,fishing){this.ride=new Ride(cam,canvas);this.fishing=fishing}
  /** Человек смотрит глазами дрона, а не своими. */
  get away(){return this.ride.away}
  /** Где летит дрон. На площадке ответа нет. */

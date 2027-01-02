@@ -20,5 +20,5 @@ export const shade=()=>look.theme==='auto'?(system.matches?'dark':'light'):look.
 /** Пока человек не выбрал цвет черепицы, она повторяет акцент. */
 export const theme=()=>{const base=THEMES[shade()];return {...base,room:{...base.room,tiles:blend(look.roof||look.accent,...base.glaze)},accent:look.accent}};
 /** Переносит тему на окна и кнопки. */
-export const dress=()=>{const d=document.documentElement;d.dataset.theme=shade();d.style.setProperty('--hot',look.accent)};
+export const dress=()=>{const d=document.documentElement;d.dataset.theme=shade();d.dataset.crew=look.crew;d.style.setProperty('--hot',look.accent)};
 export const onSystem=f=>system.addEventListener('change',()=>look.theme==='auto'&&f());

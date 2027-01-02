@@ -1,5 +1,5 @@
 // Улица города роботов для посетителя: какой высоты земля у него под ногами, что мешает пройти, от ворот цеха до дальних кварталов, и где можно порыбачить.
-import {Shore} from './shore.js';import {GROUND} from './city-light.js';import {BODY} from './ground.js';import {river,bridges} from './city-site.js';import {beyond} from './drone-space.js';import {THICK,PORCH} from './robot-crew.js';
+import {Shore} from './shore.js';import {GROUND} from './city-light.js';import {BODY} from './ground.js';import {river,bridges} from './city-site.js';import {beyond} from './drone-city.js';import {THICK,PORCH} from './robot-crew.js';
 const {abs,hypot,max}=Math;
 /** Сколько человек не доходит до края набережной. */
 const BANK=.7;

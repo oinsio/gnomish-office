@@ -84,6 +84,26 @@
     "perch": "Perch",
     "goldfish": "Goldfish"
   },
+  "drone": {
+    "normal": "normal",
+    "fast": "fast",
+    "start": "Fly the drone",
+    "title": "Drone flight",
+    "takeOff": "Take off",
+    "sendBack": "Send it back to the pad",
+    "takeOver": "Take the controls",
+    "fromBehind": "View from behind",
+    "fromNose": "View from the camera",
+    "leave": "Finish the flight",
+    "up": "Up",
+    "down": "Down",
+    "keys": "Take off and land: F. Forward and back: W and S. Turn: A and D or the mouse. Sidestep: Q and E. Up: Space. Down: X. While flying forward, hold the right mouse button and the drone climbs or descends where you look. Faster: hold Shift. Change speed: Z, now it is {{pace}}. View: V.",
+    "marks": "The circle shows where the nose will turn.",
+    "meter": "Altitude {{high}} m, speed {{speed}} km/h, spring wound to {{charge}}%",
+    "goingHome": "The drone is flying back to the pad by itself.",
+    "landing": "The drone is landing.",
+    "edge": "The mountains start here, so the drone turns back."
+  },
   "group": {
     "waiting": "Waiting for you",
     "worker": "Gnomes at work",
@@ -325,23 +345,7 @@
       "board": "View the task screen"
     },
     "drone": {
-      "normal": "normal",
-      "fast": "fast",
-      "start": "Fly the drone",
-      "title": "Drone flight",
-      "takeOff": "Take off",
-      "sendBack": "Send it back to the pad",
-      "takeOver": "Take the controls",
-      "fromBehind": "View from behind",
-      "fromNose": "View from the camera",
-      "leave": "Finish the flight",
-      "up": "Up",
-      "down": "Down",
-      "keys": "Take off and land: F. Forward and back: W and S. Turn: A and D or the mouse. Sidestep: Q and E. Up: Space. Down: X. While flying forward, hold the right mouse button and the drone climbs or descends where you look. Faster: hold Shift. Change speed: Z, now it is {{pace}}. View: V.",
-      "marks": "The circle shows where the nose will turn.",
       "meter": "Altitude {{high}} m, speed {{speed}} km/h, charge {{charge}}%",
-      "goingHome": "The drone is flying back to the pad by itself.",
-      "landing": "The drone is landing.",
       "edge": "The city ends here, so the drone turns back."
     },
     "group": {

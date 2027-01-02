@@ -1,5 +1,5 @@
-// Полёт на дроне: человек подходит к площадке и садится за управление. Рядом с рыбалкой его ставит robot-pastime.js.
-import {pilot} from './drone-pilot.js';import {PAD} from './drone-pad.js';import {ui} from './i18n.js';
+// Полёт на дроне: человек подходит к площадке и садится за управление. Рядом с рыбалкой его ставит pastime.js.
+import {pilot} from './drone-pilot.js';import {ui} from './i18n.js';
 /** С какого расстояния от площадки можно взяться за дрон. */
 const NEAR=3.4;
 export class Ride{
@@ -8,7 +8,7 @@ export class Ride{
  constructor(cam,canvas){this.pilot=pilot({cam,canvas,ctl:{},leave:()=>this.stop(),say:(key,params)=>ui('drone.'+key,params)})}
  /** Новый цех: дрон теперь стоит у него. */
  at(court){this.stop();this.court=court}
- update(dt,walk){this.offer=!this.away&&Math.hypot(walk.x-PAD.x,walk.z-PAD.z)<NEAR?'drone.start':null;this.walk=walk}
+ update(dt,walk){const {berth}=this.court.userData;this.offer=!this.away&&Math.hypot(walk.x-berth.x,walk.z-berth.z)<NEAR?'drone.start':null;this.walk=walk}
  /** Сажает человека за управление, и дрон сразу взлетает. */
  act(){if(!this.offer)return;const {craft,flight}=this.court.userData,f=flight();this.away=true;this.offer=null;this.walk.halt();this.pilot.on(f,craft);if(!f.flying)f.toggle()}
  /** Человек снова идёт сам, а дрон возвращается на площадку. */
