@@ -1,0 +1,9 @@
+// Стекло цеха роботов: прозрачное у стен, отражающее небо снаружи крыши и матовое с её внутренней стороны.
+import * as THREE from 'three';import {SKY,air} from './city-light.js';
+/** Стекло снаружи отражает небо, но сквозь него видно цех. milk говорит, насколько оно матовое. */
+const mirror=milk=>new THREE.ShaderMaterial({uniforms:air,transparent:true,depthWrite:false,vertexShader:'varying vec3 w,n;void main(){mat4 m=modelMatrix;\n#ifdef USE_INSTANCING\nm=m*instanceMatrix;\n#endif\nvec4 p=m*vec4(position,1.);w=p.xyz;n=normalize(mat3(m)*normal);gl_Position=projectionMatrix*viewMatrix*p;}',fragmentShader:`${SKY}varying vec3 w,n;void main(){vec3 E=normalize(w-cameraPosition),N=normalize(n);N.y+=.012*(soft(w.xz*.8+w.y)-.5);vec3 R=reflect(E,N);float F=.1+.85*pow(1.-max(dot(-E,N),0.),3.);vec3 c=skyAt(vec3(R.x,abs(R.y),R.z));c=mix(mix(below,haze,.5)*.5,c,smoothstep(.02,.16,R.y));gl_FragColor=vec4(c,max(F,${milk.toFixed(2)})*(1.-.45*lights));}`});
+export const WALL=mirror(.1),LID=mirror(.34);
+/** Крыша изнутри: она чуть матовая, поэтому днём светлеет вместе с небом, а ночью сквозь неё видно звёзды. */
+export const MILK=new THREE.ShaderMaterial({uniforms:air,transparent:true,depthWrite:false,vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform vec3 above;void main(){gl_FragColor=vec4(above*1.5,.3);}'});
+/** Лежачее стекло w на d с квадратными вырезами [x, z, половина стороны]. up: лицом вверх, иначе вниз. */
+export const flatGlass=(w,d,y,up,holes=[])=>{const box=(x,z,a,b)=>[[x-a,z-b],[x+a,z-b],[x+a,z+b],[x-a,z+b]].map(p=>new THREE.Vector2(...p)),s=new THREE.Shape(box(0,0,w/2,d/2));s.holes=holes.map(([x,z,half])=>new THREE.Path(box(x,up?-z:z,half,half)));const o=new THREE.Mesh(new THREE.ShapeGeometry(s).rotateX(up?-Math.PI/2:Math.PI/2).translate(0,y,0),up?LID:MILK);o.renderOrder=up?3:2;return o};

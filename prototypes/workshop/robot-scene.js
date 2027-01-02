@@ -15,7 +15,7 @@ const SPARE=16;
 /** Волна света на полу: сколько секунд она бежит, на сколько отстаёт следующая, цвет, докуда доходит и когда начинается первая. Роботу, который сдал задачу, она вторит в миг, когда он приземляется. */
 const WAVE={long:1.1,gap:.17,party:{color:'#5dff9a',far:2.1,after:1.25,count:3},ok:{color:'#5dff9a',far:1.5,after:0,count:1},bad:{color:'#ff4d3d',far:1.5,after:0,count:1}};
 /** Мерки цеха для посетителя, который по нему ходит. Что значит каждая, сказано в ground.js. */
-const UNDERFOOT={belt:{half:BELT.half,thick:.17},cube:DESK.cube,table:DESK.top,gate:{y:1.03,r:.5,head:1.53,deep:.25,side:.6,ahead:1.3},wall:{in:.2,out:THICK+.35},door:{half:GATE.half,high:GATE.high},lid:HIGH-.9,posts:{beacon:.35},spare:.31};
+const UNDERFOOT={belt:{half:BELT.half,thick:.17},cube:DESK.cube,table:DESK.top,gate:{y:1.03,r:.5,head:1.53,deep:.25,side:.6,ahead:1.3},wall:{in:.2,out:THICK+.35},door:{half:GATE.half,high:GATE.high,leaf:-.3},lid:HIGH-.9,posts:{beacon:.35},spare:.31};
 /** Ближе этого дымки над городом нет. */
 const CLEAR=50;
 /** За сколько секунд глаза привыкают к свету, когда человек выходит на улицу. */
@@ -56,7 +56,7 @@ export class RobotScene extends View{
  showSecrets({secrets}){for(const q of this.few)if(q.role==='safe'||q.role==='vault')q.o.userData.fill(secrets.keys.length)}
   /** На что посетитель может встать и что ему мешает, в цехе и на улице. Высоту вещей даёт образец, который стоит свободным. */
  underfoot(){const kit=role=>{const q=this.many[role]??Object.entries(this.many).find(([n])=>n.startsWith(role+' '))?.[1],o=q?q.copies.sample():this.few.find(q=>q.role===role).o;o.updateMatrixWorld(true);const back=o.matrixWorld.clone().invert();return pieces(o).map(({geometry,matrix})=>({geometry,matrixWorld:matrix.premultiply(back)}))},
-  {solids,cars,seats}=this.room.userData,{x,z,r,y}=DRONE_PAD;return new Ground(this.sim,kit,new Street(this.L,[...solids,{x,z,r,top:y},{x:x+1.86,z,r:.15,top:GROUND+1.5},...cars],seats),UNDERFOOT)}
+  {solids,cars,seats}=this.room.userData,{x,z,r,y}=DRONE_PAD;return new Ground(this.sim,kit,new Street(this.L,[...solids,{x,z,r,top:y},{x:x+1.86,z,r:.15,top:GROUND+1.5},...cars],seats),UNDERFOOT,()=>this.room.userData.entry.open)}
  /** Насколько приподнят пол в этом месте: основание капсулы и площадка робособаки выше пола. */
  step(x,z){const {rest,judges,arbiters,cats}=this.L,rise=(list,r,h)=>list.reduce((a,s)=>max(a,h*soft((r-hypot(s.x-x,s.z-z))/.16)),0);return max(rise(rest,POD.r+.06,POD.floor),rise(judges,POD.r+.06,POD.floor),rise(arbiters,POD.r+.06,POD.floor),rise(cats,PAD.r,PAD.top))}
  actor(p){const step=(x,z)=>this.step(x,z);return p.kind==='cat'?new Helper(p,step):new Worker(p,p.kind,step)}
@@ -74,7 +74,7 @@ export class RobotScene extends View{
  /** Знак стоит над кубом, а луч под ним светит из куба вверх. Сам знак повёрнут к человеку, откуда бы тот ни смотрел. */
  face(){const {position:eye,quaternion}=this.cam;for(const n in this.signs){const o=this.signs[n],s=o.userData;o.position.copy(this.parcels[n].position);o.position.y+=this.cube;const size=min(max(1,eye.distanceTo(o.position)/SIGN.far),SIGN.most);o.scale.setScalar(max(.001,s.k)*size);o.children[0].quaternion.copy(quaternion);s.tip=o.position.clone().setY(o.position.y+(SIGN.up+.3)*size)}}
  enliven(sim,dt,real){const t=this.t+=dt,{L}=this,folk=Object.values(sim.people),eye=this.cam.position,at=(q,far)=>folk.some(p=>hypot(p.x-q.x,p.z-q.z)<far);
-  this.room.userData.live(t,dt,eye,this.mode==='walk'&&!this.fun.away?[...folk,eye]:folk,this.open>0,this.fun.flyer);this.fun.live(real);
+  const walkers=this.mode==='walk'&&!this.fun.away?[...folk,eye]:folk;this.room.userData.live(t,dt,eye,walkers,this.open>0);this.room.userData.doors(real,walkers,this.fun.flyer);this.fun.live(real);
   // Капсула держит робота, пока он заряжается, и закрывается, когда он спит.
   for(const [role,{items,copies}] of Object.entries(this.many)){if(/^pod|^pad/.test(role))items.forEach((q,i)=>{const p=sim.people[q.seat.taken],home=p?.seat===q.seat,hangs=home&&(p.cmd==='rest'||p.cmd==='sleep'),asleep=home&&p.cmd==='sleep',s=q.state??={};s.grab=near(s.grab,+hangs,5,dt);s.up=near(s.up,+hangs,5,dt);s.door=near(s.door,+asleep,asleep?1.6:4,dt);s.moon=near(s.moon,+(asleep&&s.door>.8),6,dt);s.charge=s.grab;copies.set(i,{...s,t})});
    else if(items[0].desk){items.forEach((q,i)=>{const d=q.desk,a=d.t&&this.actors[d.t.who],mine=a&&a.p.task===d.t&&hypot(a.p.x-d.work.x,a.p.z-d.work.z)<.6,move=mine&&a.body.move,name=mine&&a.body.name;copies.set(i,{ready:{cube:d.t?.cube===d.cube,iron:move?.tool==='iron',scan:name==='scan'},t:mine?a.body.t:t,u:mine?a.body.t/move.long%1:0})});

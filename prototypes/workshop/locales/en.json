@@ -321,7 +321,7 @@
       "board": "Task screen"
     },
     "walk": {
-      "hint": "Forward and back: W and S. Turn: A and D. Sidestep: Q and E. Jump: Space. Faster: hold Shift. Change speed: Z, now it is {{pace}}\nLook around: drag with the right mouse button. Walk forward: hold both buttons. Keep walking: press the wheel\nGo out through the gate to visit the city. A drone stands on the pad by the workshop, and you can fly it. You can also fish in the river",
+      "hint": "Forward and back: W and S. Turn: A and D. Sidestep: Q and E. Jump: Space. Faster: hold Shift. Change speed: Z, now it is {{pace}}\nLook around: drag with the right mouse button. Walk forward: hold both buttons. Keep walking: press the wheel\nGo out through the gate to visit the city. A drone stands on the pad by the workshop. It can fly in through the gate and the roof hatches. You can also fish in the river",
       "board": "View the task screen"
     },
     "drone": {

@@ -1,11 +1,11 @@
 // Сцена «Комната»: цех роботов с тремя этапами. Работники заняты делом, роборука перекладывает куб, а один робот ходит с кубом по янтарной дорожке и проходит в ворота.
-import * as THREE from 'three';import {Post} from './robot-post.js';import {Robodog} from './robodog.js';import {PACE} from './robot-pose.js';import {rounded} from './robot-parts.js';import {room} from './robot-room.js';import {arm} from './robot-arm.js';import {dress,outdoors} from './robot-hours.js';import {BAY} from './robot-walls.js';import {yard} from './drone-yard.js';
+import * as THREE from 'three';import {Post} from './robot-post.js';import {Robodog} from './robodog.js';import {PACE} from './robot-pose.js';import {rounded} from './robot-parts.js';import {room} from './robot-room.js';import {arm} from './robot-arm.js';import {dress,outdoors} from './robot-hours.js';import {BAY,HIGH} from './robot-walls.js';import {yard} from './drone-yard.js';
 const W=7*BAY,D=5*BAY,{hypot,atan2,PI}=Math;
 /** Участки этапов. */
 const ZONES=[['Спецификация',-6.35],['Код',-1.55],['Проверка',3.25]].map(([name,x])=>({name,x,z:-2.55,w:4.3,d:4.1}));
 const LANE=3.3,mid=z=>z.x+z.w/2;
 /** План комнаты. Буквы стен читаются слева направо, если стоять внутри лицом к стене. */
-const PLAN={W,D,zones:ZONES,walls:{back:'wwwswww',left:'Gwww',right:'wwwww',front:'wwwwwww'},ware:[['back',-.52,'utc'],['back',.52,'here']],
+const PLAN={W,D,zones:ZONES,skydoors:[],walls:{back:'wwwswww',left:'Gwww',right:'wwwww',front:'wwwwwww'},ware:[['back',-.52,'utc'],['back',.52,'here']],
  guides:[[[-W/2-1.2,LANE],[7.9,LANE],[7.9,-1.2]]],back:[[[mid(ZONES[2])-.5,ZONES[2].z+4.2],[mid(ZONES[2])-.5,2.35],[mid(ZONES[1])+.5,2.35],[mid(ZONES[1])+.5,ZONES[1].z+4.2]]]};
 /** Кто за каким столом и чем занят. */
 const CREW=[['worker','read',0],['worker','solder',1],['judge','scan',2]];
@@ -15,11 +15,11 @@ const spot=s=>{const {p,long}=LOOP,q=((s%long)+long)%long,i=p.findLastIndex(v=>v
 /** Ставит идущего на круг: он смотрит туда, где будет через шаг. */
 const walk=(place,s)=>{const [x,z]=spot(s),[a,b]=spot(s+.3);place.position.set(x,0,z);place.rotation.y=atan2(a-x,b-z)};
 /** Насколько человек далеко от стен цеха. */
-export const away=({x,y,z})=>hypot(Math.max(0,Math.abs(x)-W/2),Math.max(0,Math.abs(z)-D/2),Math.max(0,y-5));
+export const away=({x,y,z})=>hypot(Math.max(0,Math.abs(x)-W/2),Math.max(0,Math.abs(z)-D/2),Math.max(0,y-HIGH));
 /** Дальше этого роботов за столами сквозь окна уже не разглядеть. */
 const BLUR=55;
 /** Вся сцена. wear меняет тему и время суток и отдаёт вид для подиума. shut закрывает цех крышей и стенами, чтобы смотреть на него с улицы. */
 export const hall=(dressed,theme,hour)=>{const g=new THREE.Group(),shop=room(PLAN),posts=CREW.map(([role,work,i],n)=>{const p=new Post(dressed(role),'0'+(n+2));p.do(work,{things:'screens'});p.place.position.set(mid(ZONES[i])-.1,0,-1.45);g.add(p.place);return [p,role]}),carrier=new Post(dressed('worker'),'07'),dog=new Robodog(dressed('dog')),yellow=arm();carrier.do('carry');dog.do('trot');yellow.position.set(6.85,0,-4.05);yellow.rotation.y=-.35;const court=yard(PLAN,shop,dressed('worker')),{craft,flight}=court.userData;g.add(shop,carrier.place,dog.root,yellow,court);let t=0,gone=6.5;
  g.userData={wear:(theme,hour,shut=false)=>{const v=dress(theme,hour);g.userData.shut=shut;shop.userData.wear(v,shut?v.now.lights:0);return {...shut?outdoors(v):v,hall:[W/2,D/2]}},dress:dressed=>{for(const [p,role] of posts)p.dress(dressed(role));carrier.dress(dressed('worker'));craft.userData.dress(dressed('worker'));dog.dress(dressed('dog'))},paint:color=>{for(const p of [carrier,...posts.map(([p])=>p)])p.paint(color)},
   craft,flight,
-  live:(dt,eye,want)=>{t+=dt;court.userData.live(dt,want);gone+=PACE*dt;walk(carrier.place,gone);walk(dog.root,gone-1.7);const seen=away(eye)<BLUR;yellow.visible=seen;for(const [p] of posts){p.place.visible=seen;if(seen)p.update(dt,eye)}carrier.update(dt,eye);dog.update(dt);yellow.userData.live(t);shop.userData.live(t,dt,eye,[carrier.place.position,dog.root.position],g.userData.shut)}};return g};
+  live:(dt,eye,want)=>{t+=dt;court.userData.live(dt,want);gone+=PACE*dt;walk(carrier.place,gone);walk(dog.root,gone-1.7);const seen=away(eye)<BLUR;yellow.visible=seen;for(const [p] of posts){p.place.visible=seen;if(seen)p.update(dt,eye)}carrier.update(dt,eye);dog.update(dt);yellow.userData.live(t);const walkers=[carrier.place.position,dog.root.position];shop.userData.live(t,dt,eye,walkers,g.userData.shut);shop.userData.doors(dt,walkers)}};return g};

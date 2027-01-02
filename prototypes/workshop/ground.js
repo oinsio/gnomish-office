@@ -25,20 +25,22 @@ function relief(meshes){
 /** Выше этого столб уже не перепрыгнуть. */
 const WALL=3;
 export class Ground{
- /** kit: детали предмета по его роли, country: земля за стенами, size: мерки цеха.
+ /** kit: детали предмета по его роли, country: земля за стенами, size: мерки цеха, ajar: отдаёт, какая доля проёма двери свободна, от 0 до 1.
      belt: высота стекла над днищем ленты и половина её ширины. cube: размер куба. table: высота стола.
      gate: середина кольца арки, радиус дыры, низ сканера, половина толщины, дальний край опор и за сколько до арки посетитель начинает пригибаться.
-     wall: насколько стена толста внутрь и наружу от границы зала. door: половина ширины проёма и его высота. lid: низ потолка и балок.
+     wall: насколько стена толста внутрь и наружу от границы зала. door: половина ширины проёма, его высота и насколько створки отстоят от границы зала. lid: низ потолка и балок.
      posts: предметы, на которые не встают, и их радиус. spare: тумба, которая появляется там, где не хватило стола. */
- constructor(sim,kit,country,size){Object.assign(this,{sim,country,size});const maps={},items=sim.L.items;this.gates=items.filter(i=>i.role==='gate');this.posts=items.filter(i=>size.posts[i.role]);
+ constructor(sim,kit,country,size,ajar){Object.assign(this,{sim,country,size,ajar});const maps={},items=sim.L.items;this.gates=items.filter(i=>i.role==='gate');this.posts=items.filter(i=>size.posts[i.role]);
   this.things=items.filter(i=>i.role!=='gate'&&!size.posts[i.role]).map(({role,x,z,y=0,yaw=0})=>({x,z,y,s:sin(yaw),c:cos(yaw),map:maps[role]??=relief(kit(role))}))}
  /** Высота просвета в кольце арки, если отойти вбок от середины ленты. */
  hole(side){const {y,r,head}=this.size.gate;return side<r?min(head,y+Math.sqrt(r**2-side*side)):0}
  /** Под крышей ли эта точка. Стена тоже считается. */
  indoors(x,z){const {W,D}=this.sim.L;const {out}=this.size.wall;return abs(x)<=W/2+out&&abs(z)<=D/2+out}
  doorway(x,z){const {W,door}=this.sim.L;return abs(x+W/2)<this.size.wall.out+.9&&abs(z-door.z)<=this.size.door.half-BODY}
+ /** Не пускают ли створки двери: посетитель проходит, когда они разошлись на его ширину. */
+ closed(x,z){const {W,door}=this.sim.L,{half,leaf}=this.size.door;return abs(x+W/2-leaf)<BODY&&abs(z-door.z)+BODY>half*this.ajar()}
  /** Не пускает ли стена, а на улице сама земля. */
- wall(x,z,y){const {W,D}=this.sim.L,wide=abs(x)-W/2,deep=abs(z)-D/2,room=-this.size.wall.in-BODY,yard=this.size.wall.out+BODY;if(wide<=room&&deep<=room||this.doorway(x,z))return false;return wide<yard&&deep<yard||this.country.shut(x,z,y)}
+ wall(x,z,y){const {W,D}=this.sim.L,wide=abs(x)-W/2,deep=abs(z)-D/2,room=-this.size.wall.in-BODY,yard=this.size.wall.out+BODY;if(this.doorway(x,z))return this.closed(x,z);if(wide<=room&&deep<=room)return false;return wide<yard&&deep<yard||this.country.shut(x,z,y)}
  /** Всё, чего посетитель коснётся в этой точке: от какой высоты до какой, а у куба ещё и его задача. */
  touch(x,z){return this.indoors(x,z)?this.furniture(x,z):this.country.touch(x,z)}
  /** Мебель, лента, арки и кубы в круге радиуса r. Дрон берёт отсюда же, с чем он столкнётся в цехе. */

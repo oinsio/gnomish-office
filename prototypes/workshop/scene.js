@@ -6,8 +6,10 @@ import {make} from './shapes.js';
 import {CAST,CLOCK_PAIR,DECOR,SETS} from './catalog.js';import {look,theme as shades} from './themes.js';import {BELT,PLACE} from './moves.js';import {cubeLamps} from './cube.js';import {ui} from './i18n.js';import {setBench} from './brass.js';import {Outside} from './outside.js';import {outlook} from './daytime.js';import {BAY,DOORWAY,HIGH,arrowPlate,ceiling,cornerBlock,cornerCover,doorLeaf,foundation,setLamps,setRays,roofing,setOutdoors,setRoom,windowRays,zoneFloor} from './room.js';import {BOARD,boardFrame,floorSign,stageSign} from './wallware.js';import {beltway,returnTrail} from './belt.js';import {SIGN_COLORS,stopSign} from './signs.js';import {Ground} from './ground.js';import {Country} from './country.js';
 
 const FONT='"Yanone Kaffeesatz",sans-serif',texture=cv=>{const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
+/** На какой угол распахиваются створки двери. */
+const SWING=1.75;
 /** Мерки цеха для посетителя, который по нему ходит. Что значит каждая, сказано в ground.js. */
-const UNDERFOOT={belt:{half:BELT.half,thick:.24},cube:PLACE.cube,table:PLACE.top,gate:{y:1.24,r:.6,head:1.74,deep:.25,side:1.2,ahead:1.3},wall:{in:.55,out:.3},door:{half:DOORWAY.w,high:2.7},lid:HIGH-.1,posts:{plant:.6,scrolls:.45}};
+const UNDERFOOT={belt:{half:BELT.half,thick:.24},cube:PLACE.cube,table:PLACE.top,gate:{y:1.24,r:.6,head:1.74,deep:.25,side:1.2,ahead:1.3},wall:{in:.55,out:.3},door:{half:DOORWAY.w,high:2.7,leaf:.2},lid:HIGH-.1,posts:{plant:.6,scrolls:.45}};
 /** Глубина полосы с названием этапа на полу. */
 const NAME={h:1.05};
 export class Scene extends View{
@@ -33,7 +35,7 @@ export class Scene extends View{
   const kits={},kit=role=>kits[role]??=(()=>{const one=(p,into)=>{const o=p.parts?new THREE.Group():p.make?p.make():this.model('props').scene.getObjectByName('prop_'+p.model).clone();if(p.parts)p.parts.forEach(q=>one(q,o));const tint=p.model&&theme.tint[role]||p.tint;if(tint||p.paint)o.traverse(m=>{if(m.isMesh){m.material=m.material.clone();if(p.paint){m.material.map=null;m.material.color.set(theme[p.paint]).multiplyScalar(.75)}else Array.isArray(tint)?m.material.color.setRGB(...tint):m.material.color.set(tint)}});const w=new THREE.Group();w.add(o);w.scale.setScalar(p.scale??1);w.rotation.y=p.yaw??0;w.position.set(...(p.at??[0,0,0]));if(p.model&&/book/.test(p.model))w.position.y+=.25*(p.scale??1);into.add(w)};
    const g=new THREE.Group();one(set.props[role],g);g.updateMatrixWorld(true);const list=[];g.traverse(m=>m.isMesh&&list.push(m));return list})();
   // На что можно встать на прогулке. Высоты снимаются с моделей один раз, когда человек вышел погулять.
-  let ground;this.ground=()=>ground??=new Ground(sim,kit,new Country(this.out,sim.L),UNDERFOOT);
+  let ground;this.ground=()=>ground??=new Ground(sim,kit,new Country(this.out,sim.L),UNDERFOOT,()=>this.leaves.length?1-Math.cos(this.ajar*SWING):1);
   const place=(into,items,casts=true)=>{const batch=new Map(),at=new THREE.Object3D();for(const i of items){at.position.set(i.x,i.y||0,i.z);at.rotation.y=i.yaw||0;at.updateMatrix();for(const m of kit(i.role)){const k=m.uuid;if(!batch.has(k))batch.set(k,{m,role:i.role,list:[]});batch.get(k).list.push(at.matrix.clone().multiply(m.matrixWorld))}}
    for(const {m,role,list} of batch.values()){const o=new THREE.InstancedMesh(m.geometry,m.material,list.length);list.forEach((x,k)=>o.setMatrixAt(k,x));o.castShadow=casts&&role!=='floor';o.receiveShadow=true;o.userData.own=m.userData.own;into.add(o)}};
   const nx=W/4,nz=D/4,floor=[];for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)floor.push({role:'floor',x:-W/2+2+i*4,z:-D/2+2+j*4});place(room,[...floor,...L.items]);
@@ -84,9 +86,9 @@ export class Scene extends View{
    // Луч арки загорается быстро, чтобы успеть до куба, а гаснет плавно.
    if(gate){const on=sim.scans(q.gate);q.scan=ease(q.scan,on?1:0,on?7:3,dt)}
    q.o.userData.live(q.k,this.calm?0:dt,this.calm,gate?q.scan:sim.now-sim.rang)}
-  this.openDoor(sim,dt)}
- /** Дверь ждёт гостя: открывается, когда к ней подходят, и закрывается следом. */
- openDoor(sim,dt){if(!this.leaves.length)return;const {W}=this.L,z=this.L.door.z,near=(x,q,far)=>Math.hypot(x+W/2,q-z)<far,open=Object.values(sim.people).some(p=>near(p.x,p.z,2.7))||this.mode==='walk'&&near(this.cam.position.x,this.cam.position.z,4);this.ajar+=((open?1:0)-this.ajar)*(1-Math.exp(-5*dt));this.leaves.forEach(o=>o.userData.turn(this.ajar*1.75))}
+  this.openDoor(sim,real)}
+ /** Дверь ждёт гостя: открывается, когда к ней подходят, и закрывается следом. Она слушается и на паузе, поэтому dt здесь настоящее время. */
+ openDoor(sim,dt){if(!this.leaves.length)return;const {W}=this.L,z=this.L.door.z,near=(x,q,far)=>Math.hypot(x+W/2,q-z)<far,open=Object.values(sim.people).some(p=>near(p.x,p.z,2.7))||this.mode==='walk'&&near(this.cam.position.x,this.cam.position.z,4);this.ajar+=((open?1:0)-this.ajar)*(1-Math.exp(-5*dt));this.leaves.forEach(o=>o.userData.turn(this.ajar*SWING))}
  /** Цвет подписи над тем, кто ждёт человека. */
  hue(kind){return SIGN_COLORS[kind].glow}
  /** На какой высоте над полом висит подпись. */
