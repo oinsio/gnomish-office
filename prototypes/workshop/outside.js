@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {dice,mix,smooth} from './soft.js';import {LAKE,MILL,VILLAGE,bearing,calm,hash,inLake,noise} from './land.js';import {valley} from './valley.js';import {mynzhilki} from './mynzhilki.js';import {almaty} from './almaty.js';
-import {ball,cone,cube,placed,posy,shade,tinted,tube,tuft} from './facets.js';import {Marmots} from './marmots.js';import {Fishing,bamboo} from './fishing.js';import {PAD,POST,berth} from './gnome-pad.js';
+import {ball,cone,cube,placed,posy,shade,tinted,tube,tuft} from './facets.js';import {Marmots} from './marmots.js';import {Fishing,bamboo} from './fishing.js';import {PAD,POST,berth} from './gnome-pad.js';import {HOMES,STREETS,TRAILS,house,lineOf,spaced,vacant} from './village.js';
 
 const {PI,sin,cos,max,min,abs,hypot,floor}=Math,TURN=2*PI;
 /** Пол цеха выше земли, поэтому у двери есть ступени. */
@@ -134,11 +134,11 @@ const soft=g=>Object.assign(g,{userData:{soft:true}});
 const crowded=parts=>{const cells=new Map();for(const {attributes:{position:p}} of parts)for(let i=0;i<p.count;i++){const x=floor(p.getX(i)),z=floor(p.getZ(i));if(hypot(x,z)<CLEARING*1.75)cells.set(`${x} ${z}`,[x+.5,z+.5])}return [...cells.values()]};
 /** Телебашня на Кок-Тобе: бетонный ствол, две площадки и красно-белая мачта. */
 const tower=()=>[tinted(tube(.42,.62,7.4,8),'#cfc3b2'),tinted(tube(.95,.6,.5,10,4.3),'#e6ddcf'),tinted(tube(.95,.95,.35,10,4.8),'#8f8a88'),tinted(tube(1.05,.6,.5,10,6.9),'#e6ddcf'),tinted(tube(1.05,1.05,.4,10,7.4),'#8f8a88'),...[0,1,2,3,4].map(i=>tinted(tube(.2-i*.035,.235-i*.035,1.15,6,7.8+i*1.15),i%2?'#f0ebe2':'#c8452f'))];
-/** Домик гномов: круглые стены, высокая шапка крыши, труба и окна, которые вечером светятся. */
-const house=(r,big=1)=>{const w=mix(1.9,2.7,r())*big,h=mix(2,2.9,r())*big,roof=['#b5452f','#c26a2c','#2f7d7a','#7a4f9a','#a8622a'][floor(r()*5)],wall=['#f0e0bf','#e8d2a8','#f3e8d2'][floor(r()*3)],n=10,out=[tinted(tube(w*.94,w,h,n),wall),tinted(tube(w*1.02,w*1.06,h*.16,n),'#8f7f78'),tinted(cone(w*1.42,w*1.75,n,h*.93),roof),tinted(cone(w*.62,w*.95,n,h*.93+w*.98),shade(roof,1.18)),tinted(tube(.2*big,.24*big,w*1.2,6).translate(w*.72,h+w*.35,0),'#6b5a58'),tinted(cube(.9*big,1.5*big,.2,0,0,w*.96),'#7a4a2a')];
- for(let i=1;i<5;i++)out.push(tinted(cube(.62*big,.72*big,.2,0,h*.4,w*.95).rotateY(i*TURN/5),'#6f5a3c',1));return out};
-const village=({wood:{archa}},land)=>{const r=dice(5),low=dice(29),out=[],spots=[];for(let i=0;i<400&&spots.length<13;i++){const a=r()*TURN,d=r()**.6*VILLAGE.r*.86,x=VILLAGE.x+cos(a)*d,z=VILLAGE.z+sin(a)*d;if(spots.every(([p,q])=>hypot(p-x,q-z)>8.2)&&abs(z-VILLAGE.z)>3.4)spots.push([x,z])}
- spots.forEach(([x,z],i)=>out.push(...placed(house(r,i?1:1.5),x,-.1,z,{turn:bearing(-x,-z)+PI+mix(-.5,.5,r())})));for(let i=0;i<24;i++){const a=r()*TURN,d=VILLAGE.r*mix(.75,1.05,r()),x=VILLAGE.x+cos(a)*d,z=VILLAGE.z+sin(a)*d;const tree=placed(leafy(r),x,land(x,z).y-.1,z,{turn:r()*6,size:mix(.55,.85,r())});out.push(...(archa?thicket(low,land,x,z,1.6):tree))}return out};
+/** На сколько зелень отступает от улиц и крыш. */
+const GREENERY=1.9;
+/** Дома деревни и зелень за её околицей. Деревья не растут ни на улицах, ни под крышами. */
+const village=({wood:{archa}},land)=>{const r=dice(5),low=dice(29),out=HOMES.flatMap(h=>placed(house(h),h.x,-.1,h.z,{turn:h.turn}));let left=24;
+ while(left){const a=r()*TURN,d=VILLAGE.r*mix(.75,1.05,r()),x=VILLAGE.x+cos(a)*d,z=VILLAGE.z+sin(a)*d;if(!vacant(x,z,GREENERY))continue;left--;out.push(...(archa?thicket(low,land,x,z,1.6):placed(leafy(r),x,land(x,z).y-.1,z,{turn:r()*6,size:mix(.55,.85,r())})))}return out};
 /** Мельница. Крылья крутятся отдельно. */
 const mill=()=>[tinted(tube(1.9,2.9,8.5,10),'#eadcc0'),tinted(tube(2.95,3.05,1.1,10),'#8f7f78'),tinted(cone(2.5,3,10,8.4),'#a34a2c'),tinted(cube(1.2,2,.3,0,0,2.8),'#7a4a2a'),...[3.4,6].map(y=>tinted(cube(.8,1,.3,0,y,y>5?2.25:2.55),'#6f5a3c',1))];
 const sails=()=>[tinted(ball(.55,0),'#7a4a2a'),...[0,1,2,3].flatMap(i=>[tinted(cube(.22,6.2,.16).rotateZ(i*PI/2),'#7a4a2a'),tinted(cube(1.25,4.6,.06,.62,1.4,0).rotateZ(i*PI/2),'#f3e6c8')])];
@@ -150,12 +150,16 @@ const clouds=()=>{const r=dice(31),out=[];for(let i=0;i<17;i++){const a=(i+r()*.
 const smoothed=g=>{const p=g.attributes.position,n=g.attributes.normal,sum=new Map(),key=i=>[p.getX(i),p.getY(i),p.getZ(i)].map(v=>Math.round(v*1e3)).join();for(let i=0;i<p.count;i++){const v=sum.get(key(i))??sum.set(key(i),new THREE.Vector3()).get(key(i));v.x+=n.getX(i);v.y+=n.getY(i);v.z+=n.getZ(i)}for(let i=0;i<p.count;i++){const v=sum.get(key(i)).clone().normalize();n.setXYZ(i,v.x,v.y,v.z)}return g};
 
 // ─── Двор ───
-/** Плоская лента вдоль линии: дорожка от двери к деревне. */
-const ribbon=(points,w,y)=>{const c=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,y,z))),n=60,at=[],side=t=>{const p=c.getPointAt(t),d=c.getTangentAt(t),k=w/2*(1+.12*sin(t*47)+.08*sin(t*91));return [[p.x-d.z*k,y,p.z+d.x*k],[p.x+d.z*k,y,p.z-d.x*k]]};for(let i=0;i<n;i++){const [a,b]=side(i/n),[d,e]=side((i+1)/n);at.push(...a,...d,...b,...b,...d,...e)}return [c,sheet(at)]};
+/** Ширина дорожки от цеха, переулка и тропинки к двери. Они лежат одна над другой, чтобы на перекрёстках не мерцали. */
+const LANES={main:{w:2.3,y:.05},street:{w:1.9,y:.065},trail:{w:1.2,y:.08}};
+/** Плоская лента вдоль линии: дорожка от двери к деревне и улицы в ней. */
+const ribbon=(points,{w,y})=>{const c=lineOf(points,y),n=Math.ceil(c.getLength()/1.6),at=[],side=t=>{const p=c.getPointAt(t),d=c.getTangentAt(t),k=w/2*(1+.12*sin(t*47)+.08*sin(t*91));return [[p.x-d.z*k,y,p.z+d.x*k],[p.x+d.z*k,y,p.z-d.x*k]]};for(let i=0;i<n;i++){const [a,b]=side(i/n),[d,e]=side((i+1)/n);at.push(...a,...d,...b,...b,...d,...e)}return [c,sheet(at)]};
 /** Что растёт и стоит вокруг цеха: дорожка с фонарями, трава, цветы, кусты и камни. Всё низкое, чтобы не закрывать цех. Вместе с формой двор отдаёт места цветов и всего, что надо обходить: их спрашивают сурки. solids перечисляет то, что мешает посетителю. */
-const yard=({W,D,door,stretch})=>{const r=dice(9),out=[],flowers=[],busy=[],solids=[],w=W/2,d=D/2,gate=[-w-2.2,door.z],end=[-VILLAGE.x*stretch,-VILLAGE.z*stretch],bend=min(door.z,0)-6;
- const [way,path]=ribbon([gate,[-w-9,door.z],[-w-15,mix(door.z,bend,.45)],[mix(-w-15,end[0],.5),mix(bend,end[1],.55)],end],2.3,.05),line=Array.from({length:40},(_,i)=>way.getPointAt(i/39)),port=berth({W,door}),clear=(x,z,m=1.7)=>line.every(p=>hypot(p.x-x,p.z-z)>m)&&hypot(port.x-x,port.z-z)>PAD.r+1.2;busy.push({x:port.x,z:port.z,r:PAD.r+.6},...line.map(p=>({x:p.x,z:p.z,r:1.6})));
- out.push(tinted(path,(c,x,y,z)=>c.set('#d8bf90').multiplyScalar(.9+.2*hash(floor(x*2),floor(z*2),1))));
+const yard=({W,D,door,stretch})=>{const r=dice(9),out=[],flowers=[],busy=[],solids=[],w=W/2,d=D/2,gate=[-w-2.2,door.z],bend=min(door.z,0)-6,
+  // Деревня записана в дальнем пейзаже, а он повёрнут на пол-оборота и растянут.
+  here=list=>list.map(([x,z])=>[-x*stretch,-z*stretch]),[street,...alleys]=STREETS.map(here),[end]=street;
+ const [way,path]=ribbon([gate,[-w-9,door.z],[-w-15,mix(door.z,bend,.45)],[mix(-w-15,end[0],.5),mix(bend,end[1],.55)],...street],LANES.main),branches=[...alleys.map(s=>ribbon(s,LANES.street)),...TRAILS.map(t=>ribbon(here(t),LANES.trail))],line=[way,...branches.map(([c])=>c)].flatMap(c=>spaced(c,1.5)),port=berth({W,door}),clear=(x,z,m=1.7)=>line.every(p=>hypot(p.x-x,p.z-z)>m)&&hypot(port.x-x,port.z-z)>PAD.r+1.2;busy.push({x:port.x,z:port.z,r:PAD.r+.6},...line.map(p=>({x:p.x,z:p.z,r:1.6})));
+ for(const g of [path,...branches.map(([,g])=>g)])out.push(tinted(g,(c,x,y,z)=>c.set('#d8bf90').multiplyScalar(.9+.2*hash(floor(x*2),floor(z*2),1))));
  solids.push({x:port.x,z:port.z,r:PAD.r,top:PAD.high},{x:port.x,z:port.z+POST.z,r:POST.r,top:POST.high});
  const spot=(from,to)=>{for(;;){const a=r()*TURN,k=from+r()*(to-from),x=sin(a)*(w+k),z=cos(a)*(d+k);if((abs(x)>w+1||abs(z)>d+1)&&clear(x,z))return [x,z]}};
  for(let i=0;i<430;i++){const [x,z]=spot(1.2,34);out.push(...placed(tuft(r,['#5f9440','#8fbf57','#6fa648'][i%3],mix(.35,.75,r()),4),x,0,z))}
