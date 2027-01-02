@@ -14,12 +14,15 @@ const keepTrace = process.env.CI ? "off" : "retain-on-failure";
 
 /** В одном тесте бывает несколько долгих ожиданий подряд. */
 const longestTestMs = 120_000;
+/** Когда сломано общее, падают сотни тестов. Причину видно по первым, и ждать остальных незачем. */
+const mostFailures = 20;
 
 /** Сценарии из спецификаций и то, что видно только в настоящем браузере. */
 export default defineConfig({
   fullyParallel: true,
   forbidOnly: true,
   timeout: longestTestMs,
+  maxFailures: mostFailures,
   expect: { timeout: usualWaitMs },
   // Второй отчёт читает полная проверка, чтобы назвать сценарии, которые пропустил бы отбор.
   reporter: [["line"], ["json", { outputFile: resultsFile }]],
