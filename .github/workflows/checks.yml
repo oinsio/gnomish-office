@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 26, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium # браузером сжимает картинки сборка моделей
+      - run: npx playwright install chromium # браузером сжимает картинки сборка моделей
       - run: npm run check:code
 
   scenarios:
@@ -43,7 +43,9 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 26, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # Без ключа --with-deps, потому что библиотеки для браузера на сервере уже есть. С ним ставились
+      # бы ещё шрифты других языков, а их хранилище иногда отдаёт файлы по несколько минут.
+      - run: npx playwright install chromium
       - run: npm run build
       - run: npm run check:browser
         env: { PART: "${{ matrix.part }}/${{ strategy.job-total }}" }
