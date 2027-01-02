@@ -30,7 +30,7 @@ export const TUBS=()=>[[13.5,13],[13.5,22],[-13.5,21.5],[16,7.4],[-18.4,-2.6],[-
 /** Низкие грядки вдоль стен цеха: [x, z, ширина, глубина]. Напротив ворот их нет. */
 const RIMS=()=>{const X=9.1+site.x,Z=6.5+site.z,door=3.9+site.door,out=2.3,deep=1.1,row=(from,to)=>{const n=Math.max(1,round((to-from+1.8)/8.2)),w=(to-from+1.8)/n-1.8;return Array.from({length:n},(_,i)=>[from+w/2+i*(w+1.8),w])};return [...BOTH.flatMap(s=>row(-X+1,X-1).map(([x,w])=>[x,s*(Z+out),w,deep])),...row(-Z+1,Z-1).map(([z,w])=>[X+out,z,deep,w]),...[[-Z+1,door-4.5],[door+4.5,Z-1]].filter(([a,b])=>b-a>3).flatMap(([a,b])=>row(a,b)).map(([z,w])=>[-X-out,z,deep,w])]};
 /** Круглые клумбы на площади: [x, z, радиус]. */
-const ROUNDS=()=>{const X=9.1+site.x,Z=6.5+site.z;return [...BOTH.map(k=>[k*(X+5.5)/2,Z+10.2,1.9]),...BOTH.map(k=>[k*(X-4)*.55,-Z-11,1.7]),[0,-Z-11,1.9],...[[24.5,-11.2],[-25,-12.2],[-25.4,16.2]].map(([x,z])=>[...beside(x,z),1.6])]};
+export const ROUNDS=()=>{const X=9.1+site.x,Z=6.5+site.z;return [...[-1,0,1].map(k=>[k*(X+5.5)/2,Z+10.2,1.9]),...BOTH.map(k=>[k*(X-4)*.55,-Z-11,1.7]),[0,-Z-11,1.9],...[[24.5,-11.2],[-25,-12.2],[-25.4,16.2]].map(([x,z])=>[...beside(x,z),1.6])]};
 /** Клумба посередине каждой площадки в парке. */
 const HEARTS=()=>parks().flatMap(({x,z})=>(x?BOTH:[1]).map(k=>[k*x,z,2.1]));
 /** Ложится ли точка участка парка на дорожку, если отступить от неё на room. */

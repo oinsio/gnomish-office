@@ -1,5 +1,5 @@
 // Площадь перед цехом и парк: кадки, скамейки, фонари и светящаяся дорожка от улицы к воротам. Что на них растёт, знает city-green.js.
-import * as THREE from 'three';import {heap,ring} from './city-heap.js';import {SKIN,GROUND,air,underLamps,shadow} from './city-light.js';import {site,beside,between,parks} from './city-site.js';import {green,TUBS} from './city-green.js';import {bench,BENCH} from './city-bench.js';import {box} from './robot-props.js';import {PAD} from './drone-pad.js';
+import * as THREE from 'three';import {heap,ring} from './city-heap.js';import {SKIN,GROUND,air,underLamps,shadow} from './city-light.js';import {site,beside,between,parks} from './city-site.js';import {green,ROUNDS,TUBS} from './city-green.js';import {bench,BENCH} from './city-bench.js';import {box} from './robot-props.js';
 const {PI,sin,cos,atan2}=Math,G=GROUND,V=(...a)=>new THREE.Vector3(...a),WHITE='#dfe4e8',DARK='#39434f',LED='#7fdcff';
 /** Где заканчивается площадка перед воротами и на какой высоте по z идёт дорожка к ним. */
 const arrival=()=>({x:-16.9-site.x,z:3.9+site.door,wide:5,from:-34-site.x});
@@ -11,7 +11,7 @@ const lamp=(k,x,z)=>{k.prism(ring(x,z,.16,.16,12),G,G+.12,{color:DARK});k.prism(
 const rounds=(turns,far)=>parks().flatMap(q=>(q.x?[-1,1]:[1]).flatMap(k=>turns.map(t=>{const a=(t+.125)*2*PI;return [k*q.x+cos(a)*far,q.z+sin(a)*far,k*q.x,q.z]})));
 /** Фонари парка. Они только рисуют пятна света на земле. */
 const GLOWS=()=>rounds([0,.5],4.3).map(([x,z])=>[x,z]);
-const LAMPS=()=>[...[[-20.5,.6],[-20.5,7.2],[-27,.6],[-27,7.2],[-33,.6],[-33,7.2],[-9,16.5],[9,16.5],[-9,25],[9,25],[18,5.5],[18,-18.5],[-18,-19]].map(q=>beside(...q)),...[16.5,25].flatMap(z=>between(-9-site.x,9+site.x,16,x=>[x,z+site.z])).filter(([x,z])=>Math.hypot(x,z-PAD.z)>4),...between(-18.5-site.z,5.5+site.z,20,z=>[18+site.x,z])],
+const LAMPS=()=>[...[[-20.5,.6],[-20.5,7.2],[-27,.6],[-27,7.2],[-33,.6],[-33,7.2],[-9,16.5],[9,16.5],[-9,25],[9,25],[18,5.5],[18,-18.5],[-18,-19]].map(q=>beside(...q)),...[16.5,25].flatMap(z=>between(-9-site.x,9+site.x,16,x=>[x,z+site.z])).filter(([x,z])=>ROUNDS().every(([a,b,r])=>Math.hypot(x-a,z-b)>r+1)),...between(-18.5-site.z,5.5+site.z,20,z=>[18+site.x,z])],
 /** Скамейки: [x, z, поворот]. Человек на ней смотрит туда, куда она повёрнута. */
 BENCHES=()=>[...[[-23.7,.35,0],[-23.7,7.45,PI],[-13.5,17.5,PI/2],[13.5,17.5,-PI/2],[-5,24.7,PI],[5,24.7,PI],[16.6,-3.2,-PI/2],[16.6,-10.5,-PI/2]].map(([x,z,turn])=>[...beside(x,z),turn]),...rounds([.25,.75],4.1).map(([x,z,a,b])=>[x,z,atan2(a-x,b-z)])];
 /** Пятна света на земле под фонарями. lamps — где они лежат: [x, z, радиус]. */
