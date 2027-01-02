@@ -6,7 +6,7 @@ import {
   type Office,
   startOffice,
 } from "../fixtures/office-process.ts";
-import { drawRarely } from "../fixtures/rare-frames.ts";
+import { drawRarely, leaveCanvasEmpty } from "../fixtures/rare-frames.ts";
 
 type RunningOffice = {
   computer: Computer;
@@ -25,6 +25,7 @@ export const test = base.extend<{ paths: string[]; office: RunningOffice }>({
   paths: [[serve("bakery")], { option: true }],
   context: async ({ context }, use) => {
     await drawRarely(context);
+    await leaveCanvasEmpty(context);
     await use(context);
   },
   office: async ({ paths }, use) => {

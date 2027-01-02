@@ -5,7 +5,7 @@ import type { ModelData } from "../../models/build/inventory/model-document.ts";
 import type { OpenedModel } from "../fixtures/opened-model.ts";
 import "./task-document-values.ts";
 import { type CheckedProject, createCheckedProject } from "../fixtures/checked-project.ts";
-import { drawRarely } from "../fixtures/rare-frames.ts";
+import { drawRarely, leaveCanvasEmpty } from "../fixtures/rare-frames.ts";
 import { createTrialModels, type TrialModels } from "../fixtures/trial-models.ts";
 import { type Application, createApplication } from "./application.ts";
 import { type BuiltBefore, createBuiltBefore } from "./built-before.ts";
@@ -137,6 +137,7 @@ export type NamedStage = { stage: string; project: string };
 export const test = base.extend<World>({
   context: async ({ context }, use) => {
     await drawRarely(context);
+    await leaveCanvasEmpty(context);
     await use(context);
   },
   // biome-ignore lint/correctness/noEmptyPattern: Playwright требует разобрать первый параметр
