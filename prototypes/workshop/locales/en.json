@@ -50,7 +50,7 @@
   "walk": {
     "normal": "normal",
     "fast": "fast",
-    "hint": "Forward and back: W and S. Turn: A and D. Sidestep: Q and E. Jump: Space. Faster: hold Shift. Change speed: Z, now it is {{pace}}\nLook around: drag with the right mouse button. Walk forward: hold both buttons. Keep walking: press the wheel\nGo out through the door to visit the village and the lake. To fish, double-click the water",
+    "hint": "Forward and back: W and S. Turn: A and D. Sidestep: Q and E. Jump: Space. Faster: hold Shift. Change speed: Z, now it is {{pace}}\nLook around: drag with the right mouse button. Walk forward: hold both buttons. Keep walking: press the wheel\nGo out through the door to visit the village and the lake. To fish, double-click the water\nA drone stands on the pad by the door. It can fly in through the door and the roof hatches",
     "stand": "Stand up",
     "task": "View task {{n}}",
     "answer": "Look: {{name}} is waiting for you",

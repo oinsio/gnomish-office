@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {View,COLS} from './view.js';import {performer} from './performers.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {make} from './shapes.js';
-import {CAST,CLOCK_PAIR,DECOR,SETS} from './catalog.js';import {look,theme as shades} from './themes.js';import {BELT,PLACE} from './moves.js';import {cubeLamps} from './cube.js';import {ui} from './i18n.js';import {setBench} from './brass.js';import {Outside} from './outside.js';import {outlook} from './daytime.js';import {BAY,DOORWAY,HIGH,arrowPlate,ceiling,cornerBlock,cornerCover,doorLeaf,foundation,setLamps,setRays,roofing,setOutdoors,setRoom,windowRays,zoneFloor} from './room.js';import {BOARD,boardFrame,floorSign,stageSign} from './wallware.js';import {beltway,returnTrail} from './belt.js';import {SIGN_COLORS,stopSign} from './signs.js';import {Ground} from './ground.js';import {Country} from './country.js';
+import {CAST,CLOCK_PAIR,DECOR,SETS} from './catalog.js';import {look,theme as shades} from './themes.js';import {BELT,PLACE} from './moves.js';import {cubeLamps} from './cube.js';import {ui} from './i18n.js';import {setBench} from './brass.js';import {Outside} from './outside.js';import {outlook} from './daytime.js';import {BAY,DOORWAY,HIGH,arrowPlate,cornerBlock,cornerCover,doorLeaf,foundation,setLamps,setRays,setOutdoors,setRoom,windowRays,yardLight,zoneFloor} from './room.js';import {TILT,attic,roofPlan,roofing,upperWalls} from './attic.js';import {roofHatch} from './gnome-hatch.js';import {airfield} from './gnome-airfield.js';import {Pastime} from './pastime.js';import {BOARD,boardFrame,floorSign,stageSign} from './wallware.js';import {beltway,returnTrail} from './belt.js';import {SIGN_COLORS,stopSign} from './signs.js';import {Ground} from './ground.js';import {Country} from './country.js';
 
 const FONT='"Yanone Kaffeesatz",sans-serif',texture=cv=>{const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
 /** На какой угол распахиваются створки двери. */
@@ -12,11 +12,15 @@ const SWING=1.75;
 const UNDERFOOT={belt:{half:BELT.half,thick:.24},cube:PLACE.cube,table:PLACE.top,gate:{y:1.24,r:.6,head:1.74,deep:.25,side:1.2,ahead:1.3},wall:{in:.55,out:.3},door:{half:DOORWAY.w,high:2.7,leaf:.2},lid:HIGH-.1,posts:{plant:.6,scrolls:.45}};
 /** Глубина полосы с названием этапа на полу. */
 const NAME={h:1.05};
+/** Ниже этой высоты дрон пугает сурков. */
+const LOW=7;
+/** С какого расстояния дверь и люки открываются перед дроном. Он летит быстро, поэтому начинают они заранее. above: на столько выше и ниже люка. */
+const OPENS={door:8,hatch:6,above:7};
 export class Scene extends View{
- cube=PLACE.cube;
+ cube=PLACE.cube;indoors=0;
  constructor(el,model){
   const r=new THREE.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.shadowMap.enabled=true;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;super(el,r);
-  const {s}=this;this.model=model;this.air=new THREE.HemisphereLight('#fff1de','#6a5a78',1.35);this.out=new Outside();this.fun=this.out.fishing;s.add(this.air,this.out.g);
+  const {s}=this;this.model=model;this.air=new THREE.HemisphereLight('#fff1de','#6a5a78',1.35);this.out=new Outside();this.fun=new Pastime(this.cam,r.domElement,this.out.fishing);s.add(this.air,this.out.g);
   const d=this.sun=new THREE.DirectionalLight('#ffe2b8',2.7);d.castShadow=true;d.shadow.mapSize.set(4096,4096);d.shadow.bias=-.0006;d.shadow.normalBias=.03;s.add(d,d.target);
   const pm=new THREE.PMREMGenerator(r);s.environment=pm.fromScene(new RoomEnvironment(),.04).texture;s.environmentIntensity=.35;
   this.lamps=[0,1,2,3].map(()=>{const l=new THREE.PointLight('#ffa25c',9,9,1.7);s.add(l);return l});this.glow=cubeLamps(s,4);
@@ -35,7 +39,7 @@ export class Scene extends View{
   const kits={},kit=role=>kits[role]??=(()=>{const one=(p,into)=>{const o=p.parts?new THREE.Group():p.make?p.make():this.model('props').scene.getObjectByName('prop_'+p.model).clone();if(p.parts)p.parts.forEach(q=>one(q,o));const tint=p.model&&theme.tint[role]||p.tint;if(tint||p.paint)o.traverse(m=>{if(m.isMesh){m.material=m.material.clone();if(p.paint){m.material.map=null;m.material.color.set(theme[p.paint]).multiplyScalar(.75)}else Array.isArray(tint)?m.material.color.setRGB(...tint):m.material.color.set(tint)}});const w=new THREE.Group();w.add(o);w.scale.setScalar(p.scale??1);w.rotation.y=p.yaw??0;w.position.set(...(p.at??[0,0,0]));if(p.model&&/book/.test(p.model))w.position.y+=.25*(p.scale??1);into.add(w)};
    const g=new THREE.Group();one(set.props[role],g);g.updateMatrixWorld(true);const list=[];g.traverse(m=>m.isMesh&&list.push(m));return list})();
   // На что можно встать на прогулке. Высоты снимаются с моделей один раз, когда человек вышел погулять.
-  let ground;this.ground=()=>ground??=new Ground(sim,kit,new Country(this.out,sim.L),UNDERFOOT,()=>this.leaves.length?1-Math.cos(this.ajar*SWING):1);
+  let ground;this.ground=()=>ground??=new Ground(sim,kit,new Country(this.out,sim.L),UNDERFOOT,()=>this.entry.open);
   const place=(into,items,casts=true)=>{const batch=new Map(),at=new THREE.Object3D();for(const i of items){at.position.set(i.x,i.y||0,i.z);at.rotation.y=i.yaw||0;at.updateMatrix();for(const m of kit(i.role)){const k=m.uuid;if(!batch.has(k))batch.set(k,{m,role:i.role,list:[]});batch.get(k).list.push(at.matrix.clone().multiply(m.matrixWorld))}}
    for(const {m,role,list} of batch.values()){const o=new THREE.InstancedMesh(m.geometry,m.material,list.length);list.forEach((x,k)=>o.setMatrixAt(k,x));o.castShadow=casts&&role!=='floor';o.receiveShadow=true;o.userData.own=m.userData.own;into.add(o)}};
   const nx=W/4,nz=D/4,floor=[];for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)floor.push({role:'floor',x:-W/2+2+i*4,z:-D/2+2+j*4});place(room,[...floor,...L.items]);
@@ -55,10 +59,14 @@ export class Scene extends View{
   this.corners=set.own?[[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b])=>{const o=add(cornerBlock());o.position.set(a*(W/2-.2),0,b*(D/2-.2));add(cornerCover(),o).rotation.y=a>0?(b>0?0:Math.PI/2):b>0?-Math.PI/2:Math.PI;return {o,a,b}}):[];
   // Створки двери открываются наружу, когда к ней кто-нибудь подходит.
   this.leaves=set.own?[1,-1].map(s=>{const o=add(doorLeaf(),this.walls[2].g);o.position.set(-W/2+.2,0,L.door.z+s*DOORWAY.w);o.userData.turn=k=>o.rotation.y=Math.PI/2+(s>0?k:Math.PI-k);o.userData.turn(0);return o}):[];this.ajar=0;
+  /** Какая доля проёма двери свободна. В чужих наборах створок нет, и проход всегда открыт. */
+  const {leaves}=this,ajar=()=>this.ajar;this.entry={get open(){return leaves.length?1-Math.cos(ajar()*SWING):1}};
   if(set.own)add(windowRays(windows,L,lift+.022));
-  const roof=this.roof=add(ceiling(L));add(roofing(L),roof);
+  const plan=this.gable=roofPlan(L),roof=this.roof=add(attic(plan));add(roofing(plan),roof);if(!set.own)add(upperWalls(L),roof);
+  this.hatches=plan.hatches.map(({x,y,z})=>{const o=add(roofHatch(),roof);o.position.set(x,y,z);o.rotation.order='YXZ';o.rotation.set(TILT,z>0?0:Math.PI,0);return {x,y,z,o,open:0}});
+  const drone=airfield(L,plan,{entry:this.entry,hatches:this.hatches},()=>({out:this.out,country:this.ground().country}),{touch:(x,z,r)=>this.ground().furniture(x,z,r),folk:()=>Object.values(sim.people)});room.add(drone);this.fun.at(drone);
   // Каждый этап стоит на своём полу. Его название написано на полу перед верстаками, а для прогулки ещё и на вывеске под потолком.
-  add(zoneFloor(L.zones)).position.y=lift;sim.stages.forEach((s,i)=>{const z=L.zones[i],o=add(stageSign(i+1,s.name),roof);o.traverse(q=>q.userData.once=q.isMesh&&!!q.material.emissiveMap);o.position.set(z.x+z.w/2,.42,z.z+.15)});
+  add(zoneFloor(L.zones)).position.y=lift;sim.stages.forEach((s,i)=>{const z=L.zones[i],o=add(stageSign(i+1,s.name),roof);o.traverse(q=>q.userData.once=q.isMesh&&!!q.material.emissiveMap);o.position.set(z.x+z.w/2,0,z.z+.15)});
   this.names=sim.stages.map((s,i)=>{const z=L.zones[i],o=add(floorSign(i+1,s.name,z.w-.5,NAME.h,theme.letters));o.traverse(q=>q.userData.once=q.isMesh);o.position.set(z.x+z.w/2,lift+.03,z.z+z.d-NAME.h/2-.15);return o});
   // Куда задача идёт дальше, показывает лента, а без неё стрелки в полу. Узкая дорожка ведёт назад, к этапу, где переделывают.
   this.belt=L.belt&&add(beltway(L.belt));this.belt?.traverse(o=>o.castShadow=!!o.userData.casts||o.isMesh&&!o.isInstancedMesh);if(L.returns.length)add(returnTrail(L.returns)).position.y=lift;
@@ -75,7 +83,9 @@ export class Scene extends View{
  parcel(t){return (this.set.parcel||make.parcel)(t.color,t.n)}
  sign(kind){return stopSign(kind)}
  seated(p,a){const on=p.seat&&this.set.props[p.seat.role];if(!on)return [0,0];const f=a.fit(p.seat.pose);return [on.top-f.low,on.back!=null?on.back-f.back:-f.mid]}
- people(sim,dt){this.out.marmots.guest=this.mode==='walk'?this.cam.position:null;this.out.live(dt);super.people(sim,dt)}
+ /** Кого видят сурки: человека, а пока он летает, сам дрон, если тот летит низко. */
+ guest(){const {away,flyer}=this.fun;return !away?this.cam.position:flyer?.y<LOW?flyer:null}
+ people(sim,dt){this.out.marmots.guest=this.mode==='walk'?this.guest():null;this.out.live(dt);super.people(sim,dt)}
  cubes(sim,dt){super.cubes(sim,dt);this.glow(Object.values(this.parcels).filter(o=>o.userData.glow),this.mode==='walk'?this.cam.position:this.ctl.target,dt)}
  /** Названия на полу поворачиваются к человеку, когда он смотрит на цех с другой стороны. На прогулке они лежат неподвижно. */
  turnNames(){const side=this.mode==='walk'?1:this.cam.position.z-this.ctl.target.z;if(Math.abs(side)>.5)for(const o of this.names)o.rotation.y=side<0?Math.PI:0}
@@ -86,14 +96,18 @@ export class Scene extends View{
    // Луч арки загорается быстро, чтобы успеть до куба, а гаснет плавно.
    if(gate){const on=sim.scans(q.gate);q.scan=ease(q.scan,on?1:0,on?7:3,dt)}
    q.o.userData.live(q.k,this.calm?0:dt,this.calm,gate?q.scan:sim.now-sim.rang)}
-  this.openDoor(sim,real)}
+  this.openDoor(sim,real);this.openHatches(real);this.fun.live(real);this.fun.ride.court.userData.craft.userData.shade(this.droneLight(real))}
  /** Дверь ждёт гостя: открывается, когда к ней подходят, и закрывается следом. Она слушается и на паузе, поэтому dt здесь настоящее время. */
- openDoor(sim,dt){if(!this.leaves.length)return;const {W}=this.L,z=this.L.door.z,near=(x,q,far)=>Math.hypot(x+W/2,q-z)<far,open=Object.values(sim.people).some(p=>near(p.x,p.z,2.7))||this.mode==='walk'&&near(this.cam.position.x,this.cam.position.z,4);this.ajar+=((open?1:0)-this.ajar)*(1-Math.exp(-5*dt));this.leaves.forEach(o=>o.userData.turn(this.ajar*SWING))}
+ openDoor(sim,dt){if(!this.leaves.length)return;const {W}=this.L,z=this.L.door.z,near=(x,q,far)=>Math.hypot(x+W/2,q-z)<far,{away,flyer}=this.fun,open=Object.values(sim.people).some(p=>near(p.x,p.z,2.7))||this.mode==='walk'&&!away&&near(this.cam.position.x,this.cam.position.z,4)||!!flyer&&flyer.y<HIGH&&near(flyer.x,flyer.z,OPENS.door);this.ajar+=((open?1:0)-this.ajar)*(1-Math.exp(-5*dt));this.leaves.forEach(o=>o.userData.turn(this.ajar*SWING))}
+ /** Люки распахиваются только перед дроном, и на паузе тоже. */
+ openHatches(dt){const {flyer}=this.fun;for(const q of this.hatches){const near=!!flyer&&Math.abs(flyer.y-q.y)<OPENS.above&&Math.hypot(flyer.x-q.x,flyer.z-q.z)<OPENS.hatch;q.open+=((near?1:0)-q.open)*(1-Math.exp(-4*dt));q.o.userData.live(q.open)}}
+ /** Свет на дроне: в цехе его освещают лампы, на улице небо. Когда он влетает и вылетает, одно плавно сменяет другое. */
+ droneLight(dt){const {W,D}=this.L,{x,z}=this.fun.ride.court.userData.craft.position,inside=Math.abs(x)<W/2&&Math.abs(z)<D/2;this.indoors+=((inside?1:0)-this.indoors)*(1-Math.exp(-3*dt));return yardLight.map(v=>v+(1-v)*this.indoors)}
  /** Цвет подписи над тем, кто ждёт человека. */
  hue(kind){return SIGN_COLORS[kind].glow}
  /** На какой высоте над полом висит подпись. */
  crown(p){return p.kind==='cat'?1.75:p.kind==='worker'?(p.low||p.cmd==='rest'?2:2.3):2.15}
- stroll(walk){super.stroll(walk);this.out.fishing.pose(this.cam)}
+ stroll(walk,dt){if(this.fun.away)return this.fun.follow(dt);super.stroll(walk);this.fun.pose(this.cam)}
  show(){
   const c=this.cam.position,{W,D}=this.L;for(const w of this.walls)w.g.visible=this.mode==='walk'||(w.sx?c.x*w.sx<W/2-.8:c.z*w.sz<D/2-.8);for(const {o,a,b} of this.corners)o.visible=this.walls.some(w=>w.g.visible&&(w.sx?w.sx===a:w.sz===b));this.roof.visible=this.mode==='walk';this.out.follow(this.cam,this.r.getPixelRatio());
   this.turnNames();this.r.render(this.s,this.cam)}

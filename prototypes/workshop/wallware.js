@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import {block,bolt,canvas,collar,face,gear,hose,link,picture,pipe,put,sheet,turn,turned,wheel} from './metal.js';
 import {dial,gauge} from './gauge.js';
-import {FACE,HIGH,ball,cog,cubeMark,flat,glowSpot,paints,roomItem,wood} from './room.js';
-import {dice,mix,sag,smooth,soft} from './soft.js';
+import {FACE,ball,cog,cubeMark,flat,glowSpot,paints,roomItem,wood} from './room.js';
+import {dice,mix,sag,smooth,soft} from './soft.js';import {RAIL} from './attic.js';
 
 const {PI,sin,cos,abs,max,min}=Math,TURN=2*PI,BOTH=[-1,1],FONT='"Yanone Kaffeesatz",sans-serif';
 const up=part=>turn(part,PI/2);
@@ -79,8 +79,10 @@ export const boardFrame=()=>roomItem(()=>{const {w,h,y,z}=BOARD,t=.17,f=z+.02,ou
  out.push(...wood('beam',[2.6,.05,.22],[0,y-h/2-t-.02,f+.12]),...[[-.9,'red',.5],[-.3,'cyanPaint',.42],[.5,'paper',.36]].flatMap(([x,c,l])=>put(turn(collar(c,.022,l,{n:6}),0,.12,PI/2),x,y-h/2-t+.03,f+.13)));return out},null,PAINTS)();
 
 // ─── Вывеска этапа ───
-/** Вывеска висит на двух цепях под балкой: эмалевая табличка в латунной раме, слева шестерёнка с номером. Видна на прогулке. */
-export const stageSign=(n,name)=>roomItem(()=>{const w=2.75,h=.62,y=3.02,links=x=>Array.from({length:5},(_,i)=>put(turn(up(turned('brass',Array.from({length:7},(_,k)=>{const a=-k/3*PI;return [.045+cos(a)*.011,sin(a)*-.011]}),{n:8,edge:1})),0,i%2?PI/2:0),x,y+h/2+.09+i*.075,0)).flat();return [...block('steel',[w,h,.06],[0,y,0],{bevel:.012,tone:.6}),...put(up(canvas('sign',w-.12,h-.12)),0,y,.036),...put(turn(up(canvas('sign',w-.12,h-.12)),0,PI),0,y,-.036),...BOTH.flatMap(s=>[...block('brass',[w+.08,.07,.1],[0,y+s*h/2,0],{bevel:.014}),...block('brass',[.07,h+.06,.1],[s*w/2,y,0],{bevel:.014}),...links(s*1.05),...BOTH.flatMap(q=>bolt('brass',.036,[s*w/2,y+q*h/2,.05],'z'))]),...put(gear('brass',.4,{teeth:16,depth:.1,spokes:0}),-w/2+.02,y,0),...[1,-1].flatMap(s=>put(turn(up(canvas('badge',.5,.5)),0,s>0?0:PI),-w/2+.02,y,s*.115))]},null,{sign:picture(1052,200,x=>{x.fillStyle='#143a4a';x.fillRect(0,0,1052,200);x.strokeStyle='#e8c98a';x.lineWidth=5;x.strokeRect(14,14,1024,172);x.fillStyle='#fff1cf';x.font='700 118px '+FONT;x.textAlign='center';x.textBaseline='middle';x.fillText(name,565,106,830)},{glow:.32}),badge:picture(200,200,x=>{x.fillStyle='#fff1cf';x.beginPath();x.arc(100,100,99,0,7);x.fill();x.strokeStyle='#7a4a1c';x.lineWidth=8;x.beginPath();x.arc(100,100,88,0,7);x.stroke();x.fillStyle='#33211a';x.font='700 132px '+FONT;x.textAlign='center';x.textBaseline='middle';x.fillText(n,100,108)},{glow:.32})})();
+/** Вывеска этапа: ширина, высота и где её середина. */
+export const SIGN={w:2.75,h:.62,y:3.44};
+/** Вывеска висит на двух цепях под прогоном крыши: эмалевая табличка в латунной раме, слева шестерёнка с номером. Видна на прогулке. */
+export const stageSign=(n,name)=>roomItem(()=>{const {w,h,y}=SIGN,links=x=>Array.from({length:5},(_,i)=>put(turn(up(turned('brass',Array.from({length:7},(_,k)=>{const a=-k/3*PI;return [.045+cos(a)*.011,sin(a)*-.011]}),{n:8,edge:1})),0,i%2?PI/2:0),x,y+h/2+.09+i*.075,0)).flat();return [...block('steel',[w,h,.06],[0,y,0],{bevel:.012,tone:.6}),...put(up(canvas('sign',w-.12,h-.12)),0,y,.036),...put(turn(up(canvas('sign',w-.12,h-.12)),0,PI),0,y,-.036),...BOTH.flatMap(s=>[...block('brass',[w+.08,.07,.1],[0,y+s*h/2,0],{bevel:.014}),...block('brass',[.07,h+.06,.1],[s*w/2,y,0],{bevel:.014}),...links(s*1.05),...link('steel',[s*1.05,y+h/2+5*.075+.06,0],[s*1.05,RAIL.y-RAIL.h/2,0],.014),...block('brass',[.16,.04,.3],[s*1.05,RAIL.y-RAIL.h/2-.02,0],{bevel:.008}),...BOTH.flatMap(q=>bolt('brass',.036,[s*w/2,y+q*h/2,.05],'z'))]),...put(gear('brass',.4,{teeth:16,depth:.1,spokes:0}),-w/2+.02,y,0),...[1,-1].flatMap(s=>put(turn(up(canvas('badge',.5,.5)),0,s>0?0:PI),-w/2+.02,y,s*.115))]},null,{sign:picture(1052,200,x=>{x.fillStyle='#143a4a';x.fillRect(0,0,1052,200);x.strokeStyle='#e8c98a';x.lineWidth=5;x.strokeRect(14,14,1024,172);x.fillStyle='#fff1cf';x.font='700 118px '+FONT;x.textAlign='center';x.textBaseline='middle';x.fillText(name,565,106,830)},{glow:.32}),badge:picture(200,200,x=>{x.fillStyle='#fff1cf';x.beginPath();x.arc(100,100,99,0,7);x.fill();x.strokeStyle='#7a4a1c';x.lineWidth=8;x.beginPath();x.arc(100,100,88,0,7);x.stroke();x.fillStyle='#33211a';x.font='700 132px '+FONT;x.textAlign='center';x.textBaseline='middle';x.fillText(n,100,108)},{glow:.32})})();
 
 // ─── Название этапа на полу ───
 /** Сколько точек картинки приходится на единицу длины цеха. */

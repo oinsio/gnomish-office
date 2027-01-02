@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {dice,mix,smooth} from './soft.js';import {LAKE,MILL,VILLAGE,bearing,calm,hash,inLake,noise} from './land.js';import {valley} from './valley.js';import {mynzhilki} from './mynzhilki.js';import {almaty} from './almaty.js';
-import {ball,cone,cube,placed,posy,shade,tinted,tube,tuft} from './facets.js';import {Marmots} from './marmots.js';import {Fishing,bamboo} from './fishing.js';
+import {ball,cone,cube,placed,posy,shade,tinted,tube,tuft} from './facets.js';import {Marmots} from './marmots.js';import {Fishing,bamboo} from './fishing.js';import {PAD,POST,berth} from './gnome-pad.js';
 
 const {PI,sin,cos,max,min,abs,hypot,floor}=Math,TURN=2*PI;
 /** Пол цеха выше земли, поэтому у двери есть ступени. */
@@ -154,8 +154,9 @@ const smoothed=g=>{const p=g.attributes.position,n=g.attributes.normal,sum=new M
 const ribbon=(points,w,y)=>{const c=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,y,z))),n=60,at=[],side=t=>{const p=c.getPointAt(t),d=c.getTangentAt(t),k=w/2*(1+.12*sin(t*47)+.08*sin(t*91));return [[p.x-d.z*k,y,p.z+d.x*k],[p.x+d.z*k,y,p.z-d.x*k]]};for(let i=0;i<n;i++){const [a,b]=side(i/n),[d,e]=side((i+1)/n);at.push(...a,...d,...b,...b,...d,...e)}return [c,sheet(at)]};
 /** Что растёт и стоит вокруг цеха: дорожка с фонарями, трава, цветы, кусты и камни. Всё низкое, чтобы не закрывать цех. Вместе с формой двор отдаёт места цветов и всего, что надо обходить: их спрашивают сурки. solids перечисляет то, что мешает посетителю. */
 const yard=({W,D,door,stretch})=>{const r=dice(9),out=[],flowers=[],busy=[],solids=[],w=W/2,d=D/2,gate=[-w-2.2,door.z],end=[-VILLAGE.x*stretch,-VILLAGE.z*stretch],bend=min(door.z,0)-6;
- const [way,path]=ribbon([gate,[-w-9,door.z],[-w-15,mix(door.z,bend,.45)],[mix(-w-15,end[0],.5),mix(bend,end[1],.55)],end],2.3,.05),line=Array.from({length:40},(_,i)=>way.getPointAt(i/39)),clear=(x,z,m=1.7)=>line.every(p=>hypot(p.x-x,p.z-z)>m);busy.push(...line.map(p=>({x:p.x,z:p.z,r:1.6})));
+ const [way,path]=ribbon([gate,[-w-9,door.z],[-w-15,mix(door.z,bend,.45)],[mix(-w-15,end[0],.5),mix(bend,end[1],.55)],end],2.3,.05),line=Array.from({length:40},(_,i)=>way.getPointAt(i/39)),port=berth({W,door}),clear=(x,z,m=1.7)=>line.every(p=>hypot(p.x-x,p.z-z)>m)&&hypot(port.x-x,port.z-z)>PAD.r+1.2;busy.push({x:port.x,z:port.z,r:PAD.r+.6},...line.map(p=>({x:p.x,z:p.z,r:1.6})));
  out.push(tinted(path,(c,x,y,z)=>c.set('#d8bf90').multiplyScalar(.9+.2*hash(floor(x*2),floor(z*2),1))));
+ solids.push({x:port.x,z:port.z,r:PAD.r,top:PAD.high},{x:port.x,z:port.z+POST.z,r:POST.r,top:POST.high});
  const spot=(from,to)=>{for(;;){const a=r()*TURN,k=from+r()*(to-from),x=sin(a)*(w+k),z=cos(a)*(d+k);if((abs(x)>w+1||abs(z)>d+1)&&clear(x,z))return [x,z]}};
  for(let i=0;i<430;i++){const [x,z]=spot(1.2,34);out.push(...placed(tuft(r,['#5f9440','#8fbf57','#6fa648'][i%3],mix(.35,.75,r()),4),x,0,z))}
  // Цветы растут полянками.
@@ -178,7 +179,7 @@ export class Outside{
   far.rotation.y=PI;far.position.y=GROUND;this.lawn=new THREE.Group();this.marmots=new Marmots(land);this.fishing=new Fishing(bamboo,tackle,SHARED);this.lawn.position.y=this.marmots.g.position.y=GROUND;g.add(this.sky,far,this.lawn,this.marmots.g,this.fishing.g);g.traverse(o=>o.frustumCulled=false);this.time=40;this.built={};this.lane=128;this.live(0);
  }
  /** Показывает выбранные горы. Каждые горы строятся один раз, когда их выбрали впервые, поэтому переключать их можно сразу. */
- show(name){const m=MOUNTAINS[name]??MOUNTAINS.valley;if(!this.built[name]){const earth=overgrow(ground(m),m.patch??0),at=surface(earth),hill=at(MILL.x,MILL.z).y,grown=[...forest(m,at),...spruces(m,at),...litter(m,at),...(m.tower?placed(tower(),m.tower.x,at(m.tower.x,m.tower.z).y-.3,m.tower.z):[]),...village(m,at),...placed(mill(),MILL.x,hill-.3,MILL.z,{turn:PI-.75})],thick=m.marmots?crowded(grown):null,solids=pillars(grown,at),g=this.built[name]=new THREE.Mesh(mergeGeometries([earth,...grown,...(m.crags?[m.crags()]:[])]),land);Object.assign(g.userData,{hill,at,thick,solids});g.frustumCulled=false;this.far.add(g)}
+ show(name){const m=MOUNTAINS[name]??MOUNTAINS.valley;if(!this.built[name]){const earth=overgrow(ground(m),m.patch??0),at=surface(earth),hill=at(MILL.x,MILL.z).y,grown=[...forest(m,at),...spruces(m,at),...litter(m,at),...(m.tower?placed(tower(),m.tower.x,at(m.tower.x,m.tower.z).y-.3,m.tower.z):[]),...village(m,at),...placed(mill(),MILL.x,hill-.3,MILL.z,{turn:PI-.75})],thick=m.marmots?crowded(grown):null,solids=pillars(grown,at),g=this.built[name]=new THREE.Mesh(mergeGeometries([earth,...grown,...(m.crags?[m.crags()]:[])]),land);Object.assign(g.userData,{hill,at,thick,solids,mesh:g,bare:earth.attributes.position.count});g.frustumCulled=false;this.far.add(g)}
   for(const [n,g] of Object.entries(this.built))g.visible=n===name;this.arm.position.set(MILL.x+sin(.75)*2.6,this.built[name].userData.hill+8.6,MILL.z-cos(.75)*2.6);this.water=m.water;waterPaint.uniforms.mirror.value=m.water.mirror;SHARED.veil.value=m.veil;this.puffs.position.y=m.air.clouds;this.lane=m.air.ship;this.marmots.g.visible=!!m.marmots;this.fishing.kinds=m.fish;this.shown=this.built[name].userData;this.inhabit()}
  /** Готовит пейзаж к залу: растягивает его, чтобы камера не упёрлась в лес, и заново строит двор. */
  fit({W,D,door},reach){const k=this.stretch=max(1,reach/CLEARING);this.far.scale.setScalar(k);SHARED.stretch.value=k;SHARED.hall.value.set(W/2+.3,D/2+.3);this.lawn.children.forEach(o=>o.geometry.dispose());this.lawn.clear();const {shape,flowers,busy,solids}=yard({W,D,door,stretch:k});this.lawn.add(new THREE.Mesh(shape,land));this.around={W,D,flowers,busy,solids};this.settled=null;this.inhabit();return 2*SKY*k}

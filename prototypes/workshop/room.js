@@ -5,7 +5,9 @@ import {block,bolt,collar,face,gear,item,link,pipe,put,sheet,turn,turned} from '
 import {boxed,cord,dice,drawn,mix,sag,smooth,soft} from './soft.js';import {HOURS,outlook} from './daytime.js';
 
 const {PI,sin,cos,abs,max,min}=Math,TURN=2*PI,BOTH=[-1,1];
-export const BAY=4,HIGH=4,FACE=.2;
+export const BAY=4,HIGH=6.4,FACE=.2;
+/** Второй ярус стены: на какой высоте идёт пояс над окнами и где середина круглых окошек. */
+const BELT={y:3.84,h:.24},PORT={y:5.03,r:.62};
 
 // ─── Рисунки ───
 const gray=k=>{const v=Math.round(max(0,min(1,k))*255);return `rgb(${v},${v},${v})`};
@@ -72,9 +74,11 @@ export const setRoom=(room,accent)=>{for(const [name,c] of Object.entries(room))
 /** Как ярко горят лампы: от 0 до 1. */
 export const setLamps=(k,q=1)=>{paint('bulb').color.set('#ffb65c').multiplyScalar(mix(.62,1.25,k));paint('halo').uniforms.tone.value.copy(lampTone);paint('halo').uniforms.power.value=k*k*.8+.03;paint('spill').color.copy(lampTone).multiplyScalar(k*mix(.5,1,q)*1.1);paint('trail').emissiveIntensity=mix(.55,.9,k)};
 
+/** Во сколько раз двор темнее полудня сейчас, по красному, зелёному и синему. */
+export const yardLight=[1,1,1];
 /** Красит наружные стены под этот час. В цехе ночью почти так же светло, как днём, а на улице темно, поэтому наружная краска темнеет, пока на улице темнее, чем в цехе. Стены освещают ещё и лампы, поэтому краска темнеет сильнее, чем небо. */
 const under=({land:[sun,sky],sun:[c,p],air:[up,,k]})=>[[sun,.41,sky,.62],[c,p*.4,up,k]].map(([a,q,b,s])=>new THREE.Color(a).multiplyScalar(q).add(new THREE.Color(b).multiplyScalar(s))),NOON=under(outlook(HOURS.day));
-export const setOutdoors=look=>{const [yard,hall]=under(look),dim=['r','g','b'].map(q=>min(1,yard[q]/NOON[0][q]/(hall[q]/NOON[1][q]))**1.7);for(const name of OUTER){const {r,g,b}=paint(name).color;paint(outer(name)).color.setRGB(r*dim[0],g*dim[1],b*dim[2])}};
+export const setOutdoors=look=>{const [yard,hall]=under(look),dim=['r','g','b'].map(q=>min(1,yard[q]/NOON[0][q]/(hall[q]/NOON[1][q]))**1.7);yardLight.splice(0,3,...dim);for(const name of OUTER){const {r,g,b}=paint(name).color;paint(outer(name)).color.setRGB(r*dim[0],g*dim[1],b*dim[2])}};
 
 // ─── Детали ───
 const PALE={edge:1.14,bevel:.012};
@@ -95,7 +99,7 @@ export const ball=(name,r,at,tone=1)=>{const g=new THREE.SphereGeometry(r,16,12)
 const WINDOW={w:1.15,low:1.12,spring:2.3,rise:.82},DOOR={w:1.2,low:0,spring:2.15,rise:.95};
 /** Контур проёма против часовой стрелки. out расширяет его. */
 const arch=({w,low,spring,rise},out=0,down=out)=>{const n=20,p=[[-w-out,low-down],[w+out,low-down]];for(let i=0;i<=n;i++){const a=i/n*PI;p.push([cos(a)*(w+out),spring+sin(a)*(rise+out)])}return p};
-const shapeOf=p=>new THREE.Shape(p.map(q=>new THREE.Vector2(...q)));
+const shapeOf=(p,...holes)=>{const s=new THREE.Shape(p.map(q=>new THREE.Vector2(...q)));s.holes=holes;return s};
 const upright=part=>turn(part,PI/2);
 /** Рамка проёма толщиной thick вокруг контура, глубиной deep, серединой на z. */
 const surround=(name,hole,thick,deep,z,foot=thick)=>{const wood=!['brass','steel','copper'].includes(name),part=put(upright(sheet(name,arch(hole,thick,foot),deep,[arch(hole)])),0,0,z-deep/2);return wood?boxed(part,.55,1.1):part};
@@ -107,23 +111,33 @@ const frame=({gap=0,cyan=false}={})=>{const y=1.05,sides=gap?BOTH.map(s=>[s*(gap
  // Балка наверху и накладки на стыках. Сверху её видно всегда, потому что цех показан без крыши.
  parts.push(...wood('beam',[BAY,TOPBEAM.h,TOPBEAM.d],[0,HIGH-TOPBEAM.h/2,TOPBEAM.z],{bevel:.02}),...block('brass',[BAY,.03,.02],[0,HIGH-TOPBEAM.h+.05,TOPBEAM.z+TOPBEAM.d/2+.004],{bevel:.005}),...block('steel',[.5,.022,TOPBEAM.d+.05],[-2,HIGH+.006,TOPBEAM.z],{bevel:.006}),...block('steel',[.5,TOPBEAM.h+.02,.022],[-2,HIGH-TOPBEAM.h/2,TOPBEAM.z+TOPBEAM.d/2+.008],{bevel:.006}));
  for(const a of BOTH){for(const z of [-.16,.2])parts.push(...bolt('brass',.034,[-2+a*.17,HIGH+.017,z],'y'));for(const b of [-.1,.1])parts.push(...bolt('brass',.03,[-2+a*.17,HIGH-TOPBEAM.h/2+b,TOPBEAM.z+TOPBEAM.d/2+.019],'z'))}
+ // Пояс из бруса делит стену на два яруса.
+ parts.push(...wood('beam',[BAY,BELT.h,.16],[0,BELT.y,FACE+.06],{bevel:.016}),...block('brass',[BAY,.026,.016],[0,BELT.y-BELT.h/2+.05,FACE+.146],{bevel:.004}));
  // Столб с железным башмаком, капителью и подкосами.
- const z=FACE+.06,front=z+.12;parts.push(...wood('beam',[POST,HIGH-TOPBEAM.h,.22],[-2,(HIGH-TOPBEAM.h)/2,z],{bevel:.018}),...block('steel',[POST+.08,.34,.3],[-2,.17,z],{bevel:.014}),...block('brass',[POST+.11,.05,.33],[-2,.36,z],{bevel:.012}),...block('steel',[POST+.08,.2,.28],[-2,HIGH-TOPBEAM.h-.1,z],{bevel:.014}),...block('brass',[POST+.06,.07,.26],[-2,1.08,z],{bevel:.012}));
+ const z=FACE+.06,front=z+.12;parts.push(...block('steel',[POST+.08,BELT.h+.1,.28],[-2,BELT.y,z],{bevel:.014}),...wood('beam',[POST,HIGH-TOPBEAM.h,.22],[-2,(HIGH-TOPBEAM.h)/2,z],{bevel:.018}),...block('steel',[POST+.08,.34,.3],[-2,.17,z],{bevel:.014}),...block('brass',[POST+.11,.05,.33],[-2,.36,z],{bevel:.012}),...block('steel',[POST+.08,.2,.28],[-2,HIGH-TOPBEAM.h-.1,z],{bevel:.014}),...block('brass',[POST+.06,.07,.26],[-2,1.08,z],{bevel:.012}));
  for(const a of BOTH)parts.push(...bolt('brass',.036,[-2+a*.11,.17,front+.03],'z'),...bolt('brass',.028,[-2+a*.11,HIGH-TOPBEAM.h-.1,front+.02],'z'),...put(turn(wood('beam',[.7,.13,.12],[0,0,0]),0,0,-a*.85),-2+a*.36,HIGH-TOPBEAM.h-.26,FACE+.05));
  // Медная труба под балкой. На глухих стенах в ней есть голубое окошко.
  const Y=3.46,Z=FACE+.2,tube=(a,b,name)=>link(name,[a,Y,Z],[b,Y,Z],name==='cyan'?.044:.05);parts.push(...(cyan?[...tube(-2,-.3,'copper'),...tube(-.3,.3,'cyan'),...tube(.3,2,'copper')]:tube(-2,2,'copper')));for(const x of [-1.72,...(cyan?[-.3,.3]:[0]),1.72])parts.push(...put(turn(collar('brass',.072,.06),0,0,PI/2),x,Y,Z),...(abs(x)>1?link('brass',[x,Y,Z],[x,Y,FACE+.02],.02):[]));
  // Мягкие тени в углах: без них стена висит над полом.
  parts.push(...dimmed(4,.42,[0,HIGH-TOPBEAM.h-.21,FACE+.012],0,.34),...sides.flatMap(([x,w])=>dimmed(w,.2,[x,1.2,FACE+.012],.2,0)),...put(turn(dimmed(4,1.1,[0,0,0],0,.42,4),-PI/2),0,.016,FACE+.55));
  return parts};
-const wallBack=hole=>{const s=shapeOf([[-2,1.02],[2,1.02],[2,HIGH-.3],[-2,HIGH-.3]]);if(hole)s.holes.push(new THREE.Path(arch(hole,.04,0).map(p=>new THREE.Vector2(...p))));return flat('plaster',s,FACE)};
+/** Круглый проём второго яруса. */
+const portPath=out=>new THREE.Path().absarc(0,PORT.y,PORT.r+out,0,TURN,true);
+const wallBack=hole=>{const s=shapeOf([[-2,1.02],[2,1.02],[2,HIGH-.3],[-2,HIGH-.3]]);if(hole)s.holes.push(new THREE.Path(arch(hole,.04,0).map(p=>new THREE.Vector2(...p))),portPath(.04));return flat('plaster',s,FACE)};
 /** Меняет краски деталей на наружные. */
-const outdoor=part=>part.map(([name,g])=>[outer(CLEAN[name]??name),g]);
+export const outdoor=part=>part.map(([name,g])=>[outer(CLEAN[name]??name),g]);
 /** Наружная сторона куска стены: штукатурка, доски понизу, пояс и столб из бруса. Её видит посетитель, который вышел на улицу. plaster: штукатурка этого куска, gap: полуширина двери, у которой досок нет. */
 const facade=(plaster,gap=0)=>{const y=1.05,z=-.12,sides=gap?BOTH.map(s=>[s*(gap+.32+2)/2,2-gap-.32]):[[0,4]];return outdoor([...put(turn(plaster,0,PI),0,0,FACE-.06),...sides.flatMap(([x,w])=>[...panel([w,y,.06],[x,y/2,z+.03],{edge:1}),...wood('beam',[w,.13,.16],[x,y+.02,z-.02]),...wood('beam',[w,.17,.14],[x,.085,z-.02])]),
- ...wood('beam',[BAY,TOPBEAM.h+.02,.04],[0,HIGH-TOPBEAM.h/2,TOPBEAM.z-TOPBEAM.d/2-.015]),...wood('beam',[POST,HIGH-TOPBEAM.h,.2],[-2,(HIGH-TOPBEAM.h)/2,z-.04],{bevel:.018}),...block('steel',[POST+.08,.34,.26],[-2,.17,z-.05],{bevel:.014}),...BOTH.flatMap(a=>bolt('brass',.036,[-2+a*.11,.17,z-.18],'-z')),...BOTH.flatMap(a=>put(turn(wood('beam',[.8,.13,.12],[0,0,0]),0,0,-a*.85),-2+a*.4,HIGH-TOPBEAM.h-.29,z))])};
+ ...wood('beam',[BAY,TOPBEAM.h+.02,.04],[0,HIGH-TOPBEAM.h/2,TOPBEAM.z-TOPBEAM.d/2-.015]),...wood('beam',[BAY,BELT.h,.15],[0,BELT.y,z-.02],{bevel:.016}),...block('steel',[POST+.06,BELT.h+.08,.24],[-2,BELT.y,z-.05],{bevel:.012}),...wood('beam',[POST,HIGH-TOPBEAM.h,.2],[-2,(HIGH-TOPBEAM.h)/2,z-.04],{bevel:.018}),...block('steel',[POST+.08,.34,.26],[-2,.17,z-.05],{bevel:.014}),...BOTH.flatMap(a=>bolt('brass',.036,[-2+a*.11,.17,z-.18],'-z')),...BOTH.flatMap(a=>put(turn(wood('beam',[.8,.13,.12],[0,0,0]),0,0,-a*.85),-2+a*.4,HIGH-TOPBEAM.h-.29,z))])};
 /** Косой крест из бруса на глухом куске. */
 const crossed=()=>outdoor(BOTH.flatMap(s=>put(turn(wood('beam',[4.1,.15,.08],[0,0,0]),0,0,s*.58),0,2.38,-.1+s*.012)));
-const blind=()=>[...frame({cyan:true}),...wallBack(),...facade(wallBack()),...crossed()];
+/** Второй ярус глухого куска: два подкоса сходятся к середине балки, как в фахверковых домах. Они есть и в цехе, и снаружи. */
+const gable=()=>{const from=[1.72,BELT.y+.1],to=[.12,HIGH-TOPBEAM.h-.02],dx=to[0]-from[0],dy=to[1]-from[1],l=Math.hypot(dx,dy),strut=(s,z)=>put(turn(wood('beam',[l,.15,.09],[0,0,0]),0,0,s*Math.atan2(dy,dx)),s*(from[0]+to[0])/2,(from[1]+to[1])/2,z);
+ return BOTH.flatMap(s=>[...strut(s,FACE+.03),...outdoor(strut(s,-.1))])};
+const blind=()=>[...frame({cyan:true}),...wallBack(),...facade(wallBack()),...crossed(),...gable()];
+/** Круглое окошко второго яруса: латунное кольцо на болтах с обеих сторон, переплёт и стекло. */
+const porthole=()=>{const {y,r}=PORT,ring=turned('brass',[[r-.03,0],[r+.1,0],[r+.1,.035],[r+.06,.06],[r-.03,.06]],{n:32}),tube=boxed(turned('beam',[[r+.05,-.2],[r+.05,.2],[r-.01,.2],[r-.01,-.2]],{n:32}),.55,1.1),bar=a=>turn(block('brass',[2*r,.05,.05],[0,0,0],{bevel:.008}),0,0,a),copy=part=>part.map(([n,g])=>[n,g.clone()]),studs=Array.from({length:10},(_,i)=>{const a=i/10*TURN;return bolt('brass',.026,[cos(a)*(r+.035),sin(a)*(r+.035),.06],'z')}).flat();
+ return put([...put(upright(tube),0,0,.03),...put(upright(copy(ring)),0,0,FACE),...put(copy(studs),0,0,FACE),...outdoor(put(turn([...upright(ring),...studs],0,PI),0,0,-.15)),...[0,PI/3,-PI/3].flatMap(a=>put(bar(a),0,0,.02)),...put(turn(collar('brass',.13,.08,{n:20}),PI/2),0,0,.02),...flat('pane',new THREE.Shape().absarc(0,0,r,0,TURN),.01)],0,y,0)};
 
 // ─── Окно ───
 /** Занавеска, подхваченная сбоку. side: -1 слева, 1 справа. */
@@ -131,13 +145,13 @@ const drape=side=>{const tie=.6,wide=v=>v<tie?mix(.62,.17,smooth(0,tie,v)**1.2):
 /** Ставка окна: латунный переплёт, а в арке встаёт солнце из половины шестерёнки. */
 const sash=()=>{const {w,low,spring,rise}=WINDOW,z=.02,bar=(a,b,k=.045)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);return put(turn(block('brass',[l,k,.05],[0,0,0],{bevel:.008}),0,0,Math.atan2(dy,dx)),(a[0]+b[0])/2,(a[1]+b[1])/2,z)},ray=a=>bar([cos(a)*.3,spring+sin(a)*.3],[cos(a)*w,spring+sin(a)*rise],.034),half=[[-.32,0],[.32,0],...Array.from({length:28},(_,i)=>{const a=i/27*PI,q=i%4<2?.32:.265;return [cos(a)*q,sin(a)*q]})];
  return [...surround('brass',{...WINDOW,w:w-.05,low:low+.05,rise:rise-.05},.05,.07,z),...bar([-w,spring],[w,spring],.06),...bar([0,low],[0,spring]),...bar([-w,1.72],[w,1.72],.034),...BOTH.flatMap(s=>bar([s*w/2,low],[s*w/2,spring],.034)),...[30,60,90,120,150].flatMap(a=>ray(a/180*PI)),...put(upright(sheet('brass',half,.07)),0,spring,z+.035),...bolt('brass',.055,[0,spring+.09,z+.036],'z',{n:12}),...flat('pane',shapeOf(arch(WINDOW)),z-.02)]};
-const windowBay=()=>[...frame(),...wallBack(WINDOW),...facade(wallBack(WINDOW)),...outdoor(wood('beam',[2.75,.09,.24],[0,WINDOW.low-.02,-.22],{bevel:.02})),...surround('beam',WINDOW,.13,.5,.02),...surround('brass',WINDOW,.02,.52,.02),...sash(),
+const windowBay=()=>[...frame(),...porthole(),...wallBack(WINDOW),...facade(wallBack(WINDOW)),...outdoor(wood('beam',[2.75,.09,.24],[0,WINDOW.low-.02,-.22],{bevel:.02})),...surround('beam',WINDOW,.13,.5,.02),...surround('brass',WINDOW,.02,.52,.02),...sash(),
  // Подоконник на латунных кронштейнах и карниз для занавесок.
  ...wood('beam',[2.75,.08,.4],[0,WINDOW.low-.02,FACE+.12],{bevel:.02}),...block('brass',[2.77,.022,.012],[0,WINDOW.low-.02,FACE+.325],{bevel:.003}),...BOTH.flatMap(s=>[...pipe('brass',[[s*.95,WINDOW.low-.06,FACE+.24],[s*.95,WINDOW.low-.24,FACE+.2],[s*.95,WINDOW.low-.24,FACE+.06]],{r:.018,bend:.06,n:7,rings:null}),...drape(s),...ball('brass',.05,[s*1.74,3.24,FACE+.25],1.2),...link('brass',[s*1.66,3.24,FACE+.02],[s*1.66,3.24,FACE+.25],.016)]),...link('brass',[-1.74,3.24,FACE+.25],[1.74,3.24,FACE+.25],.024),
  ...dimmed(2.3,.6,[0,.2+WINDOW.low-1.05,FACE+.06],0,0)];
 
 // ─── Дверь ───
-const doorBay=()=>{const {w,spring,rise}=DOOR,plaster=()=>flat('plaster',shapeOf([[-2,0],[-w-.06,0],...arch(DOOR,.06,0).slice(2).reverse().map(([x,y])=>[x,y]),[w+.06,0],[2,0],[2,HIGH-.3],[-2,HIGH-.3]]),FACE-.004);return [...frame({gap:w}),...plaster(),...facade(plaster(),w),
+const doorBay=()=>{const {w,spring,rise}=DOOR,plaster=()=>flat('plaster',shapeOf([[-2,0],[-w-.06,0],...arch(DOOR,.06,0).slice(2).reverse().map(([x,y])=>[x,y]),[w+.06,0],[2,0],[2,HIGH-.3],[-2,HIGH-.3]],portPath(.04)),FACE-.004);return [...frame({gap:w}),...porthole(),...plaster(),...facade(plaster(),w),
  // Рама двери: толстый брус, медная труба по дуге, замковый камень с шестерёнкой и фонарь.
  ...surround('beam',{...DOOR,low:-.03},.2,.56,.03,.03),...surround('brass',{...DOOR,low:-.03},.025,.6,.03,.03),...pipe('copper',Array.from({length:15},(_,i)=>{const a=i/14*PI;return [cos(a)*(w+.3),spring+sin(a)*(rise+.27),FACE+.13]}),{r:.032,bend:.05,n:8,rings:null}),...BOTH.flatMap(s=>[...link('copper',[s*(w+.3),.36,FACE+.13],[s*(w+.3),spring,FACE+.13],.032),...[.5,1.3,2.1].flatMap(y=>put(collar('brass',.05,.05),s*(w+.3),y,FACE+.13)),...block('steel',[.3,.3,.66],[s*(w+.12),.15,.04],{bevel:.014}),...bolt('brass',.035,[s*(w+.12),.15,.375],'z')]),
  ...put(gear('brass',.27,{teeth:14,depth:.07,spokes:6}),0,spring+rise+.1,FACE+.26),
@@ -157,7 +171,7 @@ const cornerSkin=()=>outdoor([0,1].flatMap(i=>turn(wood('beam',[.66,HIGH-.02,.03
 
 // ─── Готовые куски ───
 const dusk=(x,y,z)=>mix(.74,1,smooth(0,.7,y)),gold=()=>paint('gold');MAKERS.gold=()=>new THREE.MeshStandardMaterial({color:'#d9a441',vertexColors:true,roughness:.7,metalness:.1});
-const CLEAN={brass:'shine',steel:'plate',copper:'coppery',iron:'chrome'},METALS=paints(...Object.values(CLEAN)),SHELL=paints(...OUTER.map(outer)),ALL={...paints('plaster','panel','trim','beam','cloth','gold','pane','dim','bulb','halo'),...SHELL};
+const CLEAN={brass:'shine',steel:'plate',copper:'coppery',iron:'chrome'},METALS=paints(...Object.values(CLEAN));export const SHELL=paints(...OUTER.map(outer)),ALL={...paints('plaster','panel','trim','beam','cloth','gold','pane','dim','bulb','halo'),...SHELL};
 /** Собирает предмет комнаты: детали те же, что у верстаков, а металл чистый. */
 export const roomItem=(parts,dusk,pictures)=>item(()=>parts().map(([name,g])=>[CLEAN[name]??name,g]),dusk,{...METALS,...pictures});
 const floorTile=()=>{const g=new THREE.PlaneGeometry(BAY,BAY).rotateX(-PI/2).toNonIndexed();g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(18).fill(1),3));return [['planks',g]]};
@@ -182,26 +196,6 @@ export const zoneFloor=zones=>roomItem(()=>zones.flatMap((z,i)=>{const g=new THR
  return [[i%2?'inlayB':'inlay',g],...[0,z.d].flatMap(d=>block('brass',[z.w,.022,t],[z.x+z.w/2,.012,z.z+d],{bevel:.006})),...[0,z.w].flatMap(w=>block('brass',[t,.022,z.d],[z.x+w,.012,z.z+z.d/2],{bevel:.006})),...[0,z.w].flatMap(w=>[0,z.d].flatMap(d=>[...block('brass',[.26,.026,.26],[z.x+w,.014,z.z+d],{bevel:.008}),...bolt('steel',.05,[z.x+w,.026,z.z+d],'y')]))]}),null,paints('inlay','inlayB'))();
 /** Стрелка в полу: латунная пластина и три светящихся уголка. Смотрит вдоль X. Уголки загораются по очереди. */
 export const arrowPlate=()=>roomItem(()=>{const s=.4,plate=[[-s*1.5,-s],[s*.75,-s],[s*1.7,0],[s*.75,s],[-s*1.5,s],[-s*.75,0]].reverse(),tip=x=>[[x-.13,-.24],[x,-.24],[x+.2,0],[x,.24],[x-.13,.24],[x+.07,0]].reverse();return [...put(sheet('steel',plate,.02),0,.014,0),...put(sheet('brass',plate,.012,[plate.map(([x,y])=>[x*.88+.03,y*.84])]),0,.026,0),...[[-s*1.18,-.3],[-s*1.18,.3],[s*.7,-.3],[s*.7,.3]].flatMap(([x,z])=>bolt('brass',.022,[x,.024,z],'y')),...[-.27,.03,.33].flatMap(x=>put(sheet('trail',tip(x),.014),0,.028,0))]},null,paints('trail'))();
-
-// ─── Потолок ───
-/** Потолок виден только на прогулке: доски, балки с железными накладками и висячие лампы. */
-export const ceiling=({W,D})=>{const nx=Math.round(W/BAY),nz=Math.round(D/BAY),g=new THREE.PlaneGeometry(W,D).rotateX(PI/2).translate(0,HIGH+.42,0).toNonIndexed(),m=g.attributes.uv,p=g.attributes.position;for(let i=0;i<p.count;i++)m.setXY(i,p.getZ(i)/BAY,p.getX(i)/BAY);g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(p.count*3).fill(1),3));
- const beam=()=>[...wood('lidbeam',[.34,.42,D-.4],[0,HIGH+.2,0],{bevel:.02}),...Array.from({length:nz+1},(_,j)=>{const z=-D/2+j*BAY;return [...block('steel',[.4,.46,.3],[0,HIGH+.2,max(-D/2+.35,min(D/2-.35,z))],{bevel:.012}),...BOTH.flatMap(s=>[-.1,.1].flatMap(y=>bolt('brass',.034,[s*.2,HIGH+.2+y,max(-D/2+.35,min(D/2-.35,z))],s>0?'x':'-x')))]}).flat()];
- const parts=[['lidwood',g],...BOTH.flatMap(s=>[...wood('lidbeam',[W,.5,.4],[0,HIGH+.22,s*(D/2-.2)]),...wood('lidbeam',[.4,.5,D],[s*(W/2-.2),HIGH+.22,0])])];for(let i=1;i<nx;i++)parts.push(...put(beam(),-W/2+i*BAY,0,0));
- for(let i=2;i<nx-1;i+=3)for(let j=1;j<nz;j+=3)parts.push(...put(pendant(),-W/2+i*BAY,HIGH,-D/2+j*BAY));
- return roomItem(()=>parts,null,{...ALL,...paints('lidwood','lidbeam')})()};
-/** Кровля с четырьмя скатами, медным коньком и трубами. Её видно с улицы, а сверху цех показан без неё. */
-export const roofing=({W,D})=>{const a=W/2+1.1,b=D/2+1.1,low=HIGH+.5,q=min(a,b),high=low+q*.4,rx=a-q,rz=b-q,steep=Math.hypot(1,.4),slope=points=>{const g=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(points.flat(),3)),n=points.length;g.computeVertexNormals();const across=abs(g.attributes.normal.getX(0))>abs(g.attributes.normal.getZ(0)),uv=points.flatMap(([x,y,z])=>[(across?z:x)/1.6,(y-low)/.4*steep/1.6]);
-  return g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)).setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(n*3).fill(1),3))},tops=BOTH.map(s=>rx>rz?[s*rx,high,0]:[0,high,s*rz]),end=(x,z)=>rx>rz?tops[x<0?0:1]:tops[z<0?0:1],
-  sides=[[[-a,b],[a,b]],[[a,b],[a,-b]],[[a,-b],[-a,-b]],[[-a,-b],[-a,b]]].map(([p,r])=>{const A=[p[0],low,p[1]],B=[r[0],low,r[1]],C=end(...r),E=end(...p);return ['tiles',slope([A,B,C,...(C===E?[]:[A,C,E])])]}),
-  eaves=new THREE.PlaneGeometry(2*a,2*b).rotateX(PI/2).translate(0,low-.03,0).toNonIndexed(),grain=eaves.attributes.uv;for(let i=0;i<6;i++)grain.setXY(i,grain.getX(i)*2*a/BAY,grain.getY(i)*2*b/BAY);eaves.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(18).fill(.8),3));
- const stack=(x,z,h)=>put([...put(collar('copper',.3,h,{n:18}),0,h/2,0),...[.35,.75].flatMap(k=>put(collar('brass',.35,.09,{n:18}),0,h*k,0)),...put(turned('brass',[[.32,0],[.42,.04],[.42,.12],[.3,.16]],{n:18}),0,h,0),...put(turned('steel',[[.5,0],[.52,.02],[.1,.26],[0,.28]],{n:18}),0,h+.34,0),...BOTH.flatMap(s=>link('steel',[s*.26,h+.1,0],[s*.26,h+.38,0],.025))],x,low+.4*min(a-abs(x),b-abs(z))-.5,z);
- return roomItem(()=>outdoor([...sides,['lidwood',eaves],...BOTH.flatMap(s=>[...wood('lidbeam',[2*a+.1,.24,.1],[0,low-.02,s*b]),...wood('lidbeam',[.1,.24,2*b+.1],[s*a,low-.02,0]),...wood('lidbeam',[W+.2,.5,.04],[0,HIGH+.22,s*(D/2+.06)]),...wood('lidbeam',[.04,.5,D+.2],[s*(W/2+.06),HIGH+.22,0])]),
-  // Конёк и рёбра закрыты медной трубой, а на концах конька стоят шестерёнки.
-  ...(rx||rz?link('copper',...tops,.1):[]),...BOTH.flatMap(s=>BOTH.flatMap(t=>link('copper',[s*a,low+.02,t*b],end(s*a,t*b),.08))),...tops.flatMap((p,i)=>[...link('brass',p,[p[0],p[1]+1.1,p[2]],.05),...put(turn(gear('brass',.5,{teeth:12,depth:.08}),0,rx>rz?0:PI/2),p[0],p[1]+1.3,p[2]),...ball('brass',.12,[p[0],p[1]+1.92,p[2]])]),
-  ...stack(rx*.7+rz*.1,-q*.3,2.6),...stack(rx*.7+rz*.1+1.1,-q*.3,2),...stack(-rx*.55-rz*.1-1.5,q*.35,2.4)]),null,SHELL)()};
-/** Лампа на трубе: эмалевый колпак с латунным кольцом. */
-const pendant=()=>[...put(collar('brass',.09,.05),0,-.02,0),...put(collar('steel',.022,.62),0,-.33,0),...put(turned('copper',[[.42,0],[.43,.012],[.36,.09],[.2,.18],[.1,.23],[.07,.3],[.05,.32],[0,.32]],{n:24}),0,-.93,0),...put(turned('brass',[[.4,-.012],[.44,-.012],[.44,.014],[.4,.014]],{n:24}),0,-.93,0),...ball('bulb',.12,[0,-.88,0]),...ball('halo',.62,[0,-.92,0])];
 
 // ─── Свет из окон ───
 /** Пятна света на полу и косые лучи от окон. windows — середины окон [x, z, поворот]. Пятно повторяет форму окна вместе с переплётом, а его место зависит от того, где стоит солнце или луна. */
