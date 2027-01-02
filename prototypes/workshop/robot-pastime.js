@@ -6,6 +6,8 @@ export class Pastime{
  constructor(cam,canvas){this.ride=new Ride(cam,canvas);this.fishing=new Fishing(carbon,foliage,{above:air.above,sunCol:air.beam});this.fishing.kinds=FISH;this.fishing.g.traverse(o=>o.frustumCulled=false)}
  /** Человек смотрит глазами дрона, а не своими. */
  get away(){return this.ride.away}
+ /** Где летит дрон. На площадке ответа нет. */
+ get flyer(){return this.ride.court.userData.flyer}
  get offer(){return this.ride.offer??this.fishing.offer}
  get busy(){return this.fishing.busy}
  get note(){return this.fishing.note}

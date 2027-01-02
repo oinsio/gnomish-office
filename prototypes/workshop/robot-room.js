@@ -9,6 +9,8 @@ const light=(body)=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,
 const sunlight=windows=>{const half=(BAY/2-GLASS.side).toFixed(3);return light(`float t=p.y/max(-to.z,.05),x=p.x+to.x*t,y=to.y*t,s=.02+.022*t,k=0.;${windows.map(c=>`k+=between(x-(${c.toFixed(3)}),-${half},${half},s);`).join('')}k*=between(y,${GLASS.low.toFixed(2)},${GLASS.high.toFixed(2)},s)*step(.05,-to.z)*exp(-t*.12);`)};
 /** Свет от стеклянного потолка. Он мягче, потому что стекло матовое, а на полу видна тень переплёта. */
 const skylight=(W,D)=>light(`vec2 q=p+to.xz*${ROOF.toFixed(2)}/max(to.y,.2),e=abs(fract(q/${BAY.toFixed(2)})-.5)*${BAY.toFixed(2)};float k=between(q.x,-${(W/2).toFixed(2)},${(W/2).toFixed(2)},.5)*between(q.y,-${(D/2).toFixed(2)},${(D/2).toFixed(2)},.5)*(.55+.45*smoothstep(0.,.14,${(BAY/2).toFixed(2)}-e.x)*smoothstep(0.,.14,${(BAY/2).toFixed(2)}-e.y))*.45;`);
+/** С какого расстояния ворота открываются перед тем, кто идёт, и перед дроном. Дрон быстрее, поэтому перед ним они открываются раньше. */
+const OPENS={walk:2.6,fly:8};
 /** Куда повёрнута стена и где её середина. */
 const SIDES={back:({D})=>[0,-D/2,0],front:({D})=>[0,D/2,PI],left:({W})=>[-W/2,0,PI/2],right:({W})=>[W/2,0,-PI/2]};
 /** Собирает комнату по плану: W и D — размеры, walls — буквы кусков каждой стены, ware — что на них висит [стена, место, вещь], zones — участки, guides — янтарные линии от ворот, back — дорожки, по которым задачу возвращают. */
@@ -27,13 +29,15 @@ export const room=plan=>{const {W,D,walls,ware,zones}=plan,g=new THREE.Group(),s
  let open=0;porch[0].position.z=door.z;
  // Площадка перед воротами снаружи: робот выходит на неё и возвращается.
  {const o=new THREE.Group();o.add(mesh(box(4.8,.3,4.8,.03,[0,-.165,-THICK-2.3]),paint.shell),mesh(box(4.83,.02,4.83,.004,[0,-.09,-THICK-2.3]),paint.cold));const slope=ramp(4.8,-.015,2.2);slope.rotation.y=PI/2;slope.position.set(0,0,-THICK-4.7);o.add(slope);o.position.copy(door);o.rotation.y=gate.parent.rotation.y;g.add(o)}const lid=roof(plan);g.add(lid);
- g.userData={door,solids:town.userData.solids,seats:town.userData.seats,cars:town.userData.cars,things:town.userData.things,
+ g.userData={door,get ajar(){return open},
+  /** Вывески этапов как коробки [x0, x1, y0, y1, z0, z1]. */
+  signs:boards.map(({position:{x,y,z},userData:{wide,low,high}})=>[x-wide/2,x+wide/2,y+low,y+high,z-.04,z+.04]),solids:town.userData.solids,seats:town.userData.seats,cars:town.userData.cars,things:town.userData.things,
   /** Ставит тему и время суток. view приходит из robot-hours.js. */
   wear:(view,night=0)=>{for(const o of porch)o.intensity=o.userData.k*night;town.userData.set(view.now);pad.color.set(view.pad[0]);pad.opacity=view.pad[1];for(const o of names)o.material.color.set(view.ink);for(const o of hoods){o.intensity=view.hood[0];o.color.set(view.hood[1])}const {now}=view,from=(now.sunAt.y>.02?now.sunAt:now.moonAt).clone(),[tone,k]=now.ray;from.setY(max(from.y,.34));for(const [o,turn] of rays){o.material.uniforms.to.value.copy(from).applyAxisAngle(new THREE.Vector3(0,1,0),-turn);o.material.uniforms.tone.value.set(tone).multiplyScalar(k*view.ray)}
    // Сквозь матовый потолок идёт рассеянный свет неба, поэтому он холоднее солнца.
    above.material.uniforms.to.value.copy(from);above.material.uniforms.tone.value.set(now.land[1]).multiplyScalar(k*view.ray)},
-  /** Один кадр: walkers — кто ходит по цеху, eye — откуда смотрит человек. У закрытого цеха (shut) видны все стены и крыша, а открытый показывает, что внутри. */
-  live:(t,dt,eye,walkers=[],shut=false)=>{const inside=shut||eye.y<HIGH;lid.visible=shut;for(const [name,o] of sides){const [x,z,turn]=SIDES[name](plan);show(o,shut||(eye.x-x)*Math.sin(turn)+(eye.z-z)*Math.cos(turn)>-.2)}for(const [o,of] of corners)show(o,of.some(n=>!sides.find(([m])=>m===n)[1].userData.layer));show(top,inside);show(lamps,inside);for(const o of boards)o.visible=inside;
-   const near=walkers.some(w=>hypot(w.x-door.x,w.z-door.z)<2.6);open+=((near?1:0)-open)*min(1,dt*3.4);gate.userData.live(open);for(const f of live)f(t);
+  /** Один кадр: walkers — кто ходит по цеху, eye — откуда смотрит человек, flyer — где летит дрон. У закрытого цеха (shut) видны все стены и крыша, а открытый показывает, что внутри. */
+  live:(t,dt,eye,walkers=[],shut=false,flyer=null)=>{const inside=shut||eye.y<HIGH;lid.visible=shut;for(const [name,o] of sides){const [x,z,turn]=SIDES[name](plan);show(o,shut||(eye.x-x)*Math.sin(turn)+(eye.z-z)*Math.cos(turn)>-.2)}for(const [o,of] of corners)show(o,of.some(n=>!sides.find(([m])=>m===n)[1].userData.layer));show(top,inside);show(lamps,inside);for(const o of boards)o.visible=inside;
+   const comes=(w,far)=>hypot(w.x-door.x,w.z-door.z)<far,near=walkers.some(w=>comes(w,OPENS.walk))||!!flyer&&flyer.y<HIGH&&comes(flyer,OPENS.fly);open+=((near?1:0)-open)*min(1,dt*3.4);gate.userData.live(open);for(const f of live)f(t);
    // Роботы до дороги не доходят, поэтому машинам важен только человек.
    town.userData.live(t,dt,walkers.includes(eye)?[eye]:[])}};return g};

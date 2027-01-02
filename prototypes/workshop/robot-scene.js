@@ -43,7 +43,7 @@ export class RobotScene extends View{
  adapt(){const {W,D}=this.L,k=soft(this.open);this.room.userData.wear(this.indoors,k*this.indoors.now.lights);this.view.wear({...between(this.indoors,this.street,k),hall:[W/2,D/2]})}
  build(sim){
   this.sim=sim;if(this.hallway)this.drop(this.hallway);const L=this.L=sim.L,g=this.hallway=new THREE.Group();this.s.add(g);const scheme=plan(L,sim.stages.map(s=>s.name));this.room=room(scheme);g.add(this.room);
-  const court=yard(scheme,this.room,{role:'worker',finish:'white',color:ROLES.worker.color});g.add(court);this.fun.at(court);let ground;this.ground=()=>ground??=this.underfoot();
+  const court=yard(scheme,this.room,{role:'worker',finish:'white',color:ROLES.worker.color},{touch:(x,z,r)=>this.ground().furniture(x,z,r),folk:()=>Object.values(sim.people)});g.add(court);this.fun.at(court);let ground;this.ground=()=>ground??=this.underfoot();
   // Каждая вещь стоит по своей роли. Одинаковые рисуются разом.
   const sets={},few=this.few=[],owner=new Map([['worker',L.rest],['judge',L.judges],['arbiter',L.arbiters]].flatMap(([who,list])=>list.map(h=>[h,who]))),seats=new Map([...owner.keys(),...L.cats].map(h=>[h.x+' '+h.z,h])),desks=new Map(L.zones.flatMap(z=>z.desks.map(d=>[d.gnome.x+' '+d.gnome.z,d])));
   for(const i of L.items){const at=i.x+' '+i.z,seat=seats.get(at),item={...i,seat,desk:desks.get(at)};if(FEW[i.role]){const o=ease(FEW[i.role]());o.applyMatrix4(place(i));g.add(o);few.push({...item,o})}else if(i.role!=='gate')(sets[i.role==='pod'?'pod '+owner.get(seat):i.role]??=[]).push(item)}
@@ -74,7 +74,7 @@ export class RobotScene extends View{
  /** Знак стоит над кубом, а луч под ним светит из куба вверх. Сам знак повёрнут к человеку, откуда бы тот ни смотрел. */
  face(){const {position:eye,quaternion}=this.cam;for(const n in this.signs){const o=this.signs[n],s=o.userData;o.position.copy(this.parcels[n].position);o.position.y+=this.cube;const size=min(max(1,eye.distanceTo(o.position)/SIGN.far),SIGN.most);o.scale.setScalar(max(.001,s.k)*size);o.children[0].quaternion.copy(quaternion);s.tip=o.position.clone().setY(o.position.y+(SIGN.up+.3)*size)}}
  enliven(sim,dt,real){const t=this.t+=dt,{L}=this,folk=Object.values(sim.people),eye=this.cam.position,at=(q,far)=>folk.some(p=>hypot(p.x-q.x,p.z-q.z)<far);
-  this.room.userData.live(t,dt,eye,this.mode==='walk'?[...folk,eye]:folk,this.open>0);this.fun.live(real);
+  this.room.userData.live(t,dt,eye,this.mode==='walk'&&!this.fun.away?[...folk,eye]:folk,this.open>0,this.fun.flyer);this.fun.live(real);
   // Капсула держит робота, пока он заряжается, и закрывается, когда он спит.
   for(const [role,{items,copies}] of Object.entries(this.many)){if(/^pod|^pad/.test(role))items.forEach((q,i)=>{const p=sim.people[q.seat.taken],home=p?.seat===q.seat,hangs=home&&(p.cmd==='rest'||p.cmd==='sleep'),asleep=home&&p.cmd==='sleep',s=q.state??={};s.grab=near(s.grab,+hangs,5,dt);s.up=near(s.up,+hangs,5,dt);s.door=near(s.door,+asleep,asleep?1.6:4,dt);s.moon=near(s.moon,+(asleep&&s.door>.8),6,dt);s.charge=s.grab;copies.set(i,{...s,t})});
    else if(items[0].desk){items.forEach((q,i)=>{const d=q.desk,a=d.t&&this.actors[d.t.who],mine=a&&a.p.task===d.t&&hypot(a.p.x-d.work.x,a.p.z-d.work.z)<.6,move=mine&&a.body.move,name=mine&&a.body.name;copies.set(i,{ready:{cube:d.t?.cube===d.cube,iron:move?.tool==='iron',scan:name==='scan'},t:mine?a.body.t:t,u:mine?a.body.t/move.long%1:0})});

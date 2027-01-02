@@ -41,18 +41,19 @@ export class Ground{
  wall(x,z,y){const {W,D}=this.sim.L,wide=abs(x)-W/2,deep=abs(z)-D/2,room=-this.size.wall.in-BODY,yard=this.size.wall.out+BODY;if(wide<=room&&deep<=room||this.doorway(x,z))return false;return wide<yard&&deep<yard||this.country.shut(x,z,y)}
  /** Всё, чего посетитель коснётся в этой точке: от какой высоты до какой, а у куба ещё и его задача. */
  touch(x,z){return this.indoors(x,z)?this.furniture(x,z):this.country.touch(x,z)}
- furniture(x,z){const out=[],{belt,zones}=this.sim.L,{size}=this,{gate:GATE}=size;
-  for(const q of this.things){const dx=x-q.x,dz=z-q.z,m=q.map;if(hypot(dx,dz)>m.far+BODY)continue;const u=dx*q.c-dz*q.s-m.x0,v=dx*q.s+dz*q.c-m.z0;let top=0;
-   for(let r=max(0,floor((v-BODY)/CELL));r<=min(m.h-1,(v+BODY)/CELL);r++)for(let c=max(0,floor((u-BODY)/CELL));c<=min(m.w-1,(u+BODY)/CELL);c++)if(m.top[r*m.w+c]>top&&hypot((c+.5)*CELL-u,(r+.5)*CELL-v)<BODY)top=m.top[r*m.w+c];
+ /** Мебель, лента, арки и кубы в круге радиуса r. Дрон берёт отсюда же, с чем он столкнётся в цехе. */
+ furniture(x,z,r=BODY){const out=[],{belt,zones}=this.sim.L,{size}=this,{gate:GATE}=size;
+  for(const q of this.things){const dx=x-q.x,dz=z-q.z,m=q.map;if(hypot(dx,dz)>m.far+r)continue;const u=dx*q.c-dz*q.s-m.x0,v=dx*q.s+dz*q.c-m.z0;let top=0;
+   for(let j=max(0,floor((v-r)/CELL));j<=min(m.h-1,(v+r)/CELL);j++)for(let c=max(0,floor((u-r)/CELL));c<=min(m.w-1,(u+r)/CELL);c++)if(m.top[j*m.w+c]>top&&hypot((c+.5)*CELL-u,(j+.5)*CELL-v)<r)top=m.top[j*m.w+c];
    if(top)out.push({low:0,top:top+q.y})}
-  for(const q of this.posts)if(hypot(x-q.x,z-q.z)<size.posts[q.role]+BODY)out.push({low:0,top:WALL});
-  for(const task of this.sim.tasks){const {cube}=task,half=size.cube/2;if(cube&&hypot(max(0,abs(x-cube.x)-half),max(0,abs(z-cube.z)-half))<BODY)out.push({low:cube.y,top:cube.y+size.cube,task})}
-  if(size.spare)for(const d of zones.flatMap(q=>q.floor??[]))if(d.t&&hypot(x-d.cube.x,z-d.cube.z)<size.spare+BODY)out.push({low:0,top:size.table});
+  for(const q of this.posts)if(hypot(x-q.x,z-q.z)<size.posts[q.role]+r)out.push({low:0,top:WALL});
+  for(const task of this.sim.tasks){const {cube}=task,half=size.cube/2;if(cube&&hypot(max(0,abs(x-cube.x)-half),max(0,abs(z-cube.z)-half))<r)out.push({low:cube.y,top:cube.y+size.cube,task})}
+  if(size.spare)for(const d of zones.flatMap(q=>q.floor))if(d.t&&hypot(x-d.cube.x,z-d.cube.z)<size.spare+r)out.push({low:0,top:size.table});
   if(!belt)return out;
-  let near=null,best=size.belt.half+.05+BODY;for(const d of belt.dots){const far=hypot(d[0]-x,d[2]-z);if(far<best){best=far;near=d}}
+  let near=null,best=size.belt.half+.05+r;for(const d of belt.dots){const far=hypot(d[0]-x,d[2]-z);if(far<best){best=far;near=d}}
   // Под горкой проходят там, где она высоко. Остальная лента стоит на опорах, и под неё не пролезть.
-  if(near)out.push({low:belt.bridges.some(b=>abs(b.x-near[0])<.01&&abs(near[2]-(b.from+b.to)/2)<b.free-BODY)?near[1]-size.belt.thick:0,top:near[1]});
-  for(const g of this.gates){const side=abs(z-g.z);if(abs(x-g.x)<GATE.deep+BODY&&side<GATE.side+BODY)out.push({low:this.hole(side),top:WALL})}
+  if(near)out.push({low:belt.bridges.some(b=>abs(b.x-near[0])<.01&&abs(near[2]-(b.from+b.to)/2)<b.free-r)?near[1]-size.belt.thick:0,top:near[1]});
+  for(const g of this.gates){const side=abs(z-g.z);if(abs(x-g.x)<GATE.deep+r&&side<GATE.side+r)out.push({low:this.hole(side),top:WALL})}
   return out}
  /** Что не пускает посетителя, если его ноги на высоте y. */
  stops(x,z,y){return this.touch(x,z).filter(q=>q.top>y+STEP&&q.low<y+DUCK)}
