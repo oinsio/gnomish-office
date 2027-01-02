@@ -1,6 +1,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
+import { fullNameOf } from "../../fixtures/checked-capabilities.ts";
 import { Given, Then, When } from "../scenario-test.ts";
 
 Given("все {int} части проверки в браузере выполнены", ({ checkedProject }, total: number) => {
@@ -31,10 +32,8 @@ When(
 );
 
 Then("каждый сценарий выполнен ровно в одной части", ({ checkedProject }) => {
-  const name = (each: { capability: string; scenario: string }) =>
-    `${each.capability} / ${each.scenario}`;
-  const all = checkedProject.capabilities.allScenarios().map(name).sort();
-  expect(checkedProject.checks.executedInParts().flat().map(name).sort()).toEqual(all);
+  const all = checkedProject.capabilities.allScenarios().map(fullNameOf).sort();
+  expect(checkedProject.checks.executedInParts().flat().map(fullNameOf).sort()).toEqual(all);
 });
 
 Then(

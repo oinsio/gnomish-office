@@ -13,11 +13,14 @@ const writtenName = /^\d+-of-(\d+)\.json$/;
 
 export const partFile = (part: Part) => join(partsFolder, fileName(part));
 
+const listResults = (folder: string) => globSync("*.json", { cwd: folder });
+/** Число частей из имени файла. У постороннего файла оно равно нулю. */
+const totalIn = (name: string) => Number(name.match(writtenName)?.[1] ?? 0);
+
 /** Убирает то, что итог частей принял бы за новое: прежние результаты этой части и другого деления. */
 export function forgetOldResults(part: Part, folder = partsFolder) {
-  const isOld = (name: string) =>
-    name === fileName(part) || name.match(writtenName)?.[1] !== String(part.total);
-  for (const name of globSync("*.json", { cwd: folder }).filter(isOld)) rmSync(join(folder, name));
+  const isOld = (name: string) => name === fileName(part) || totalIn(name) !== part.total;
+  for (const name of listResults(folder).filter(isOld)) rmSync(join(folder, name));
 }
 
 type PartResults = {
@@ -37,17 +40,10 @@ function readPartTests(file: string): BrowserTest[] | undefined {
   }
 }
 
-/** Число частей из имени любого файла. */
-function findTotal(folder: string): number {
-  const totals = globSync("*.json", { cwd: folder }).flatMap(
-    (name) => name.match(writtenName)?.[1] ?? [],
-  );
-  return Number(totals[0] ?? 0);
-}
-
 /** Собирает результаты всех частей. */
 export function readParts(folder = partsFolder): PartResults {
-  const total = findTotal(folder);
+  // Число частей называет каждый файл, поэтому хватит любого.
+  const total = listResults(folder).map(totalIn).find(Boolean) ?? 0;
   const parts = Array.from({ length: total }, (_, index) => {
     const number = index + 1;
     return { number, tests: readPartTests(join(folder, fileName({ number, total }))) };

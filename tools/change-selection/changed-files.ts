@@ -1,4 +1,4 @@
-import { askGit } from "./run-program.ts";
+import { askGit, listGitPaths } from "./run-program.ts";
 
 export type ChangedFile = { path: string; isDeleted: boolean };
 
@@ -30,9 +30,7 @@ const readRecords = (answer: string): ChangedFile[] =>
 /** Файлы на диске, которые отличаются от коммита. Прежний путь переименованного файла считается удалённым. */
 export function readEditSince(since: string): Edit {
   const changed = readRecords(askGit("diff", "--name-status", "--no-renames", "-z", since, "--"));
-  const added = askGit("ls-files", "--others", "--exclude-standard", "-z")
-    .split("\0")
-    .filter(Boolean);
+  const added = listGitPaths("ls-files", "--others", "--exclude-standard");
   return { since, files: [...changed, ...added.map((path) => ({ path, isDeleted: false }))] };
 }
 

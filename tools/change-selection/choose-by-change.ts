@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { markedCapabilities, readLinkComments } from "../requirement-links/link-comments.ts";
+import { allScenarios, type NeededScenarios } from "../scenarios/chosen-scenarios.ts";
 import { fullName, type Scenario } from "../scenarios/scenario-selection.ts";
 import { listRunnable, readSpecFiles, readSpecifications } from "../scenarios/spec-files.ts";
 import type { Edit } from "./changed-files.ts";
@@ -46,8 +47,8 @@ const firstOfEach = (runnable: Scenario[]): string[] =>
 export const withSamples = ({ linked, unknown }: ChosenByEdit, runnable: Scenario[]): string[] =>
   unknown ? [...new Set([...linked, ...firstOfEach(runnable)])] : linked;
 
-/** Полные названия сценариев, которые нужно выполнить. Если нужны все, списка нет. */
-export function chosenScenarios(choice: ChoiceByChange, runnable: Scenario[]) {
+/** Сценарии, которые нужно выполнить при таком выборе. */
+export function chosenScenarios(choice: ChoiceByChange, runnable: Scenario[]): NeededScenarios {
   switch (choice.kind) {
     case "some":
       return withSamples(choice, runnable);
@@ -55,6 +56,6 @@ export function chosenScenarios(choice: ChoiceByChange, runnable: Scenario[]) {
     case "noChanges":
       return [];
     case "failed":
-      return undefined;
+      return allScenarios;
   }
 }

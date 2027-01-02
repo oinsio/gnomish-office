@@ -7,6 +7,7 @@ import { createCheckedProject } from "../tests/fixtures/checked-project.ts";
 import { resultsFile } from "./browser-results/browser-results.ts";
 
 const bell = "src/bell/bell.ts";
+const bellSpec = "openspec/specs/app/bell/spec.md";
 const allSixBecause = "Сценарии по правке: все 6, потому что";
 
 /** Проект с тремя возможностями по два сценария. Код есть у колокольчика и запуска. */
@@ -63,7 +64,7 @@ test("Записан план будущего изменения: законч�
   }
   const moved =
     "\n#### Scenario: Новый пример\n- **WHEN** проходит минута\n- **THEN** ничего не меняется\n";
-  project.agent.edit("openspec/specs/app/bell/spec.md", (text) => text + moved);
+  project.agent.edit(bellSpec, (text) => text + moved);
   const { output } = project.checks.run("check-commit");
   expect(output).toContain("Сценарии по правке: 0 из 7\n");
   expect(project.checks.executedScenarios()).toEqual([]);
@@ -149,14 +150,14 @@ const executedIn = (project: Project, results = resultsFile) => {
 const executedRows = (project: Project, results = resultsFile) =>
   readFileSync(join(project.root, results), "utf8").match(/(?<="title": ")Example #\d/g);
 
-/** Запускает одну часть проверки в браузере и говорит, тесты из каких файлов она выполнила. */
-function executedInPart(project: Project, number: number, total: number) {
+/** Запускает одну часть проверки в браузере и говорит, в каком файле лежат её результаты. */
+function runPart(project: Project, number: number, total: number) {
   const { exitCode, output } = project.checks.runBrowser({
     ...realNpm,
     PART: `${number}/${total}`,
   });
   expect(exitCode, output).toBe(0);
-  return executedIn(project, `.features-gen/parts/${number}-of-${total}.json`);
+  return `.features-gen/parts/${number}-of-${total}.json`;
 }
 
 // Scenario: tooling/check-layers / Правка кода одной возможности
@@ -198,18 +199,19 @@ test("Сценарии разделены на части: остальные т
   const project = createProjectWithPlaywright();
   const door = 'import { test } from "@playwright/test";\ntest("Дверь открыта", () => {});\n';
   project.files.put("tests/browser/door.spec.ts", door);
-  expect(executedInPart(project, 1, 6)).toEqual([
+  expect(executedIn(project, runPart(project, 1, 6))).toEqual([
     "tests/browser/door.spec.ts",
     ".features-gen/tests/specs/app/bell.feature.spec.js",
   ]);
-  expect(executedInPart(project, 6, 6)).toEqual([
+  expect(executedIn(project, runPart(project, 6, 6))).toEqual([
     ".features-gen/tests/specs/app/volume.feature.spec.js",
   ]);
 });
 
 // Scenario: tooling/check-layers / Сценарии разделены на части
 test("Сценарии разделены на части: лишняя часть пуста и проходит", () => {
-  expect(executedInPart(createProjectWithPlaywright(), 7, 7)).toEqual([]);
+  const project = createProjectWithPlaywright();
+  expect(executedIn(project, runPart(project, 7, 7))).toEqual([]);
 });
 
 /** Единственный сценарий возможности, у которого есть таблица примеров из двух строк. */
@@ -231,18 +233,14 @@ const scenarioWithTable = `# Колокольчик
 // Scenario: tooling/check-layers / Сценарии разделены на части
 test("Сценарии разделены на части: все строки таблицы примеров выполняет одна", () => {
   const project = createProjectWithPlaywright();
-  project.files.put("openspec/specs/app/bell/spec.md", scenarioWithTable);
-  executedInPart(project, 1, 5);
-  expect(executedRows(project, ".features-gen/parts/1-of-5.json")).toEqual([
-    "Example #1",
-    "Example #2",
-  ]);
+  project.files.put(bellSpec, scenarioWithTable);
+  expect(executedRows(project, runPart(project, 1, 5))).toEqual(["Example #1", "Example #2"]);
 });
 
 // Scenario: tooling/check-layers / Влияние файла неизвестно
 test("Влияние файла неизвестно: у первого сценария выполнены все строки таблицы примеров", () => {
   const project = createProjectWithPlaywright();
-  project.files.put("openspec/specs/app/bell/spec.md", scenarioWithTable);
+  project.files.put(bellSpec, scenarioWithTable);
   project.agent.edit("package.json");
   const { output } = project.checks.run("check-commit", realNpm);
   expect(output).toContain("Сценарии по правке: 3 из 5. Из каждой возможности по одному, ");

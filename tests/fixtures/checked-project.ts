@@ -39,15 +39,14 @@ const describePhraseCode = (phrase: string) =>
 /** Правка, от которой меняется только размер файла. */
 const addLine = (text: string) => `${text}\n`;
 
-/** Создаёт хранилище с такой историей и вносит незаписанную правку. */
-function applyEdit(root: string, history: History, edit: () => void) {
+/** Создаёт в папке проекта хранилище с такой историей. */
+function createRepository(root: string, history: History) {
   const git = (...words: string[]) => runGit(root, ...words);
   function commit() {
     git("add", "--all");
     git("commit", "--quiet", "--allow-empty", "--message", "Правка");
   }
 
-  if (!history.hasRepository) return edit();
   git("init", "--quiet", `--initial-branch=${history.mainBranch}`);
   if (history.hasCommit) commit();
   if (history.changedInBranch.length > 0) git("checkout", "--quiet", "-b", branchName);
@@ -61,7 +60,6 @@ function applyEdit(root: string, history: History, edit: () => void) {
     git("checkout", "--quiet", "--detach");
     git("branch", "--quiet", "-D", "main");
   }
-  edit();
 }
 
 /**
@@ -160,7 +158,8 @@ export function createCheckedProject() {
     if (isWritten) return;
     isWritten = true;
     files.writeTo(root);
-    applyEdit(root, history, agent.applyAll);
+    if (history.hasRepository) createRepository(root, history);
+    agent.applyAll();
   }
   const checks = createProjectChecks(folder.path, { root, capabilities, writeToDisk });
   const shared = createSharedRepository(folder.path, { root, checks, writeToDisk });

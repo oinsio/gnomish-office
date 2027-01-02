@@ -19,8 +19,9 @@ const keepTrace = process.env.CI ? "off" : "retain-on-failure";
 const longestTestMs = 120_000;
 
 const part = readPart(process.env.PART);
-/** Эти тесты занимают меньше полуминуты, поэтому между частями их не делят. */
+/** Эти тесты занимают меньше полуминуты, поэтому их не делят, а целиком отдают первой части. */
 const otherTests = { name: "browser", testDir: "tests/browser" };
+const isFirstOrWhole = !part || part.number === 1;
 
 /** Сценарии из спецификаций и то, что видно только в настоящем браузере. */
 export default defineConfig({
@@ -39,7 +40,7 @@ export default defineConfig({
     launchOptions: { args: drawByGraphicsCard },
   },
   projects: [
-    ...(part && part.number > 1 ? [] : [otherTests]),
+    ...(isFirstOrWhole ? [otherTests] : []),
     // Сценарии из спецификаций. Файлы для них готовит `npm run check:browser`.
     defineBddProject({
       name: "scenarios",

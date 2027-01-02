@@ -5,6 +5,7 @@ import { alreadyPassedText, hasPassed } from "./check-memory/check-memory.ts";
 import { chooseForPush, type PushChoice } from "./push-selection/choose-for-push.ts";
 import { readPushed } from "./push-selection/pushed-refs.ts";
 import { runAllChecks } from "./run-all-checks.ts";
+import { allScenarios } from "./scenarios/chosen-scenarios.ts";
 import { listRunnable, readSpecFiles, readSpecifications } from "./scenarios/spec-files.ts";
 
 const handRunText =
@@ -16,7 +17,7 @@ const uncommittedText =
 
 function describeForPush({ scenarios, because }: PushChoice): string {
   const total = listRunnable(readSpecifications(readSpecFiles())).length;
-  const count = scenarios ? `${scenarios.length} из ${total}` : `все ${total}`;
+  const count = scenarios === allScenarios ? `все ${total}` : `${scenarios.length} из ${total}`;
   return `Сценарии перед отправкой: ${count}, потому что ${because}\n`;
 }
 
@@ -44,8 +45,9 @@ async function checkPush() {
   if (readUncommitted().files.length > 0) process.stdout.write(uncommittedText);
 }
 
-const [repository] = process.argv.slice(2);
-if (repository) {
+/** Git называет программе общее хранилище, а человек запускает её без слов. */
+const isStartedByGit = Boolean(process.argv[2]);
+if (isStartedByGit) {
   await checkPush();
 } else {
   process.stdout.write(handRunText);

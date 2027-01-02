@@ -1,6 +1,11 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
+/** Стоит на месте списка, когда нужны все сценарии. Пустой список значит, что не нужен ни один. */
+export const allScenarios = "all";
+/** Полные названия нужных сценариев. */
+export type NeededScenarios = string[] | typeof allScenarios;
+
 /** В этой переменной проверка называет файл со сценариями, которые нужно выполнить. */
 const listVariable = "SCENARIOS_FILE";
 /** Сам список в переменную окружения не помещается: в Linux она вмещает 128 килобайт. */

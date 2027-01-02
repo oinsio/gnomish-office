@@ -67,12 +67,13 @@ const findOfTask = (spec: Spec, ofTask: string[]): string[] =>
     ? findPossible(spec, all).filter((scenario) => ofTask.includes(scenario))
     : [];
 
-function writeFeature({ source, capability, text }: Spec, needed: string[]) {
+/** Сценарии, которых нет среди выполняемых, остаются в файле с меткой, и Cucumber их пропускает. */
+function writeFeature({ source, capability, text }: Spec, executed: string[]) {
   const target = join(featuresFolder, source.name, `${capability}.feature`);
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(
     target,
-    toFeatureText(capability, text, (scenario) => !needed.includes(scenario)),
+    toFeatureText(capability, text, (scenario) => !executed.includes(scenario)),
   );
 }
 

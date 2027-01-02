@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import { resultsFile } from "../../../tools/browser-results/browser-results.ts";
 import { partFile } from "../../../tools/browser-results/part-results.ts";
 import { readPart } from "../../../tools/scenarios/part.ts";
+import { fullNameOf } from "../checked-capabilities.ts";
 
 const executedFile = process.env.EXECUTED_FILE ?? "";
 // Пока сценарии не готовы, ни один из них не выполнен.
@@ -23,12 +24,12 @@ const executed = globSync(".features-gen/features/**/*.feature").flatMap((file) 
 writeFileSync(executedFile, JSON.stringify(executed));
 
 const failing = (process.env.FAILING_SCENARIOS ?? "").split("\n");
-const isFailing = ({ capability = "", scenario = "" }) =>
-  failing.includes(`${capability} / ${scenario}`);
+/** @param {import("../checked-capabilities.ts").ProjectScenario} each */
+const isFailing = (each) => failing.includes(fullNameOf(each));
 
 const seconds = new Map(JSON.parse(process.env.SCENARIO_SECONDS ?? "[]"));
-const durationOf = ({ capability = "", scenario = "" }) =>
-  (seconds.get(`${capability} / ${scenario}`) ?? 0) * 1000;
+/** @param {import("../checked-capabilities.ts").ProjectScenario} each */
+const durationOf = (each) => (seconds.get(fullNameOf(each)) ?? 0) * 1000;
 
 /** Отчёт в том виде, в каком его пишет Playwright. */
 const suites = executed.map((each) => ({

@@ -2,15 +2,16 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { z } from "zod";
 import { askGit } from "../change-selection/run-program.ts";
 import { type Check, runInOrder } from "../run-checks.ts";
-import { passToBrowser } from "../scenarios/chosen-scenarios.ts";
+import {
+  allScenarios,
+  type NeededScenarios,
+  passToBrowser,
+} from "../scenarios/chosen-scenarios.ts";
 import { readFingerprint } from "./project-fingerprint.ts";
-
-/** Полные названия нужных сценариев. Если нужны все, списка нет. */
-type Scenarios = string[] | undefined;
 
 const passedCheck = z.object({
   fingerprint: z.string(),
-  scenarios: z.array(z.string()).optional(),
+  scenarios: z.union([z.literal(allScenarios), z.array(z.string())]),
 });
 type PassedCheck = z.infer<typeof passedCheck>;
 
@@ -42,15 +43,18 @@ function identifyCheck(): string | undefined {
   }
 }
 
-const coversAll = (checked: Scenarios, needed: Scenarios) =>
-  !checked || (needed !== undefined && new Set(needed).isSubsetOf(new Set(checked)));
+function coversAll(checked: NeededScenarios, needed: NeededScenarios): boolean {
+  if (checked === allScenarios) return true;
+  if (needed === allScenarios) return false;
+  return new Set(needed).isSubsetOf(new Set(checked));
+}
 
 export const alreadyPassedText =
   "Эти файлы уже прошли проверку, поэтому она не повторяется. Проверить всё заново: npm run check:full\n";
 
 // Requirement: tooling/check-memory / Проверенное не проверяется снова
 /** Прошли ли эти же файлы проверку, в которой были все нужные сценарии. */
-export function hasPassed(needed: Scenarios): boolean {
+export function hasPassed(needed: NeededScenarios): boolean {
   const passed = recall();
   return (
     passed !== undefined &&
@@ -61,15 +65,15 @@ export function hasPassed(needed: Scenarios): boolean {
 
 // Requirement: tooling/check-memory / Запоминается только успех
 /**
- * Выполняет проверки и запоминает успех, если файлы за это время не изменились. Если назван список
- * сценариев, браузер получает только их.
+ * Выполняет проверки и запоминает успех, если файлы за это время не изменились. Браузер получает
+ * только нужные сценарии.
  */
-export async function runAndRemember(groups: Check[][], scenarios?: string[]): Promise<void> {
+export async function runAndRemember(groups: Check[][], needed: NeededScenarios): Promise<void> {
   const fingerprint = identifyCheck();
   if (fingerprint) forget();
-  if (scenarios) passToBrowser(scenarios);
+  if (needed !== allScenarios) passToBrowser(needed);
   const passed = await runInOrder(groups);
   if (passed && fingerprint && fingerprint === identifyCheck()) {
-    remember({ fingerprint, scenarios });
+    remember({ fingerprint, scenarios: needed });
   }
 }

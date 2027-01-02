@@ -1,28 +1,14 @@
 import { rmSync } from "node:fs";
-import {
-  type BrowserTest,
-  findFailed,
-  readLastRun,
-  resultsFile,
-} from "./browser-results/browser-results.ts";
-import { describeStop } from "./browser-results/describe-stop.ts";
-import { describeTime } from "./browser-results/describe-time.ts";
-import { readBranchEdit } from "./change-selection/changed-files.ts";
-import { chooseByChange } from "./change-selection/choose-by-change.ts";
-import { describeMissed } from "./change-selection/describe-missed.ts";
+import { readLastRun, resultsFile } from "./browser-results/browser-results.ts";
+import { describeRun } from "./browser-results/describe-run.ts";
 import { runAndRemember } from "./check-memory/check-memory.ts";
 import { commitChecks } from "./run-checks.ts";
+import type { NeededScenarios } from "./scenarios/chosen-scenarios.ts";
 
-/** Всё, что стоит сказать о тестах в браузере, которые выполнились целиком или по частям. */
-export const describeBrowserRun = (tests: BrowserTest[]): string =>
-  describeMissed(findFailed(tests), () => chooseByChange(readBranchEdit)) +
-  describeStop(tests) +
-  describeTime(tests);
-
-/** Выполняет все проверки и рассказывает о тестах в браузере. Без списка выполняет все сценарии. */
-export async function runAllChecks(scenarios?: string[]): Promise<void> {
+/** Выполняет все проверки, а из сценариев только нужные, и рассказывает о тестах в браузере. */
+export async function runAllChecks(needed: NeededScenarios): Promise<void> {
   // Отчёт прошлого запуска убираем: если до браузера дело не дойдёт, его приняли бы за новый.
   rmSync(resultsFile, { force: true });
-  await runAndRemember(commitChecks, scenarios);
-  process.stdout.write(describeBrowserRun(readLastRun()));
+  await runAndRemember(commitChecks, needed);
+  process.stdout.write(describeRun(readLastRun()));
 }

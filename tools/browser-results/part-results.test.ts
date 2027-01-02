@@ -112,6 +112,13 @@ test("Перед запуском части убраны её прежние р
   expect(readdirSync(folder)).toEqual(["1-of-2.json"]);
 });
 
+test("Посторонний файл в папке частей результатом не считается, и перед запуском его убирают", () => {
+  const folder = createResults({ "1-of-1.json": empty, "notes.json": report("Звонок", false) });
+  expect(describeParts(readParts(folder))).toEqual(passed());
+  forgetOldResults({ number: 2, total: 1 }, folder);
+  expect(readdirSync(folder)).toEqual(["1-of-1.json"]);
+});
+
 // Scenario: tooling/check-layers / Сломано общее
 test("Сломано общее: остановилась одна часть из двух, и итог об этом знает", () => {
   const stopped = report("Звонок").replace('"results":[{"duration":0}]', '"results":[]');

@@ -2,6 +2,10 @@ import type { CheckedFiles } from "./checked-files.ts";
 
 export type ProjectScenario = { capability: string; scenario: string };
 
+/** Так сценарий назван в списке исключений, в отчётах и в сообщениях программы. */
+export const fullNameOf = ({ capability, scenario }: ProjectScenario) =>
+  `${capability} / ${scenario}`;
+
 /** Сценарий пробного проекта. Если названа фраза, он с неё начинается. */
 type DescribedScenario = { name: string; phrase?: string | undefined };
 
@@ -30,30 +34,37 @@ export const describeChange = (change: string, capability: string) => [
 export const exceptionsFile = "openspec/test-exceptions.md";
 /** Строка списка исключений. */
 export const describeException = (capability: string, scenario: string) =>
-  `- ${capability} / ${scenario} => src/example.test.ts\n`;
+  `- ${fullNameOf({ capability, scenario })} => src/example.test.ts\n`;
 
-/** Сколько секунд работает каждый сценарий. Он назван так же, как в списке исключений. */
-function createScenarioTimes() {
+/** Чем кончатся сценарии в браузере: какие упадут и сколько секунд проработает каждый. */
+function createScenarioOutcomes() {
+  const failing = new Set<string>();
   const longScenarios = new Map<string, number>();
   let otherSeconds = 0;
 
-  const setSeconds = (scenario: string, duration: number) => longScenarios.set(scenario, duration);
+  const fail = (scenario: ProjectScenario) => failing.add(fullNameOf(scenario));
+  /** Агент исправил код, и больше ни один сценарий не падает. */
+  const repairAll = () => failing.clear();
+  const failingScenarios = () => [...failing];
+
+  const setSeconds = (scenario: ProjectScenario, duration: number) =>
+    longScenarios.set(fullNameOf(scenario), duration);
 
   /** Задаёт время каждому сценарию, о времени которого отдельно не сказано. */
   function setOtherSeconds(duration: number) {
     otherSeconds = duration;
   }
 
-  const secondsOf = (scenario: string) => longScenarios.get(scenario) ?? otherSeconds;
+  const secondsOf = (scenario: ProjectScenario) =>
+    longScenarios.get(fullNameOf(scenario)) ?? otherSeconds;
 
-  return { setSeconds, setOtherSeconds, secondsOf };
+  return { fail, repairAll, failingScenarios, setSeconds, setOtherSeconds, secondsOf };
 }
 
 /** Возможности пробного проекта и их сценарии. Спецификации сразу попадают в файлы проекта. */
 export function createCheckedCapabilities(files: CheckedFiles) {
   const scenarios = new Map<string, readonly DescribedScenario[]>();
-  const failing: string[] = [];
-  const times = createScenarioTimes();
+  const outcomes = createScenarioOutcomes();
 
   function describe(capability: string, described: readonly DescribedScenario[]) {
     scenarios.set(capability, described);
@@ -76,20 +87,20 @@ export function createCheckedCapabilities(files: CheckedFiles) {
   /** Добавляет возможности сценарий, который упадёт. */
   function addFailingScenario(capability: string, scenario: string) {
     addScenario(capability, scenario);
-    failing.push(`${capability} / ${scenario}`);
+    outcomes.fail({ capability, scenario });
   }
 
   /** Все сценарии возможности, которые в ней уже есть, упадут. */
   function failAll(capability: string) {
     for (const { name } of scenarios.get(capability) ?? []) {
-      failing.push(`${capability} / ${name}`);
+      outcomes.fail({ capability, scenario: name });
     }
   }
 
   /** Добавляет возможности сценарий, который работает столько секунд. */
   function addLongScenario(capability: string, scenario: string, duration: number) {
     addScenario(capability, scenario);
-    times.setSeconds(`${capability} / ${scenario}`, duration);
+    outcomes.setSeconds({ capability, scenario }, duration);
   }
 
   function addChange(change: string, capability: string) {
@@ -109,25 +120,21 @@ export function createCheckedCapabilities(files: CheckedFiles) {
     );
   }
 
-  const failingScenarios = () => failing;
-
   const scenarioSeconds = () =>
-    allScenarios().map(({ capability, scenario }) => {
-      const name = `${capability} / ${scenario}`;
-      return [name, times.secondsOf(name)] as const;
-    });
+    allScenarios().map((each) => [fullNameOf(each), outcomes.secondsOf(each)] as const);
 
   return {
     add,
     addScenario,
     addFailingScenario,
     failAll,
+    repairAll: outcomes.repairAll,
     addLongScenario,
-    setOtherSeconds: times.setOtherSeconds,
+    setOtherSeconds: outcomes.setOtherSeconds,
     addChange,
     addException,
     allScenarios,
-    failingScenarios,
+    failingScenarios: outcomes.failingScenarios,
     scenarioSeconds,
   };
 }

@@ -69,7 +69,7 @@ test("Перед отправкой упал сценарий: его испра
   const project = createProject("package.json");
   project.capabilities.addFailingScenario("app/launch", "Обычный запуск");
   expect(project.shared.push().exitCode).not.toBe(0);
-  project.capabilities.failingScenarios().pop();
+  project.capabilities.repairAll();
   pushSuccessfully(project);
   expect(project.checks.executedScenarios()).toHaveLength(5);
 });

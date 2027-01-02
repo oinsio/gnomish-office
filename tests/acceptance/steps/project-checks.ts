@@ -30,6 +30,10 @@ When("агент запускает полную проверку", ({ checkedPr
  */
 const oneByOneBecauseOfFile = /^Сценарии по правке: .+ потому что (?:изменён|удалён) (.+)\. Все /m;
 
+/** Например: `Сценарии по правке: все 8, потому что отбор не удался: нет ветки main`. */
+const allBecauseOfFailure = (count: number) =>
+  new RegExp(`^Сценарии по правке: все ${count}, потому что отбор не удался: \\S.+$`, "m");
+
 Then("остальные проверки выполнены", ({ checkedProject, lastCheck }) => {
   expect(checkedProject.checks.startedPrograms()).toEqual(otherChecks);
   expect(lastCheck.exitCode, lastCheck.output).toBe(0);
@@ -45,19 +49,13 @@ Then("программа пишет {text}", ({ lastCheck }, line: string) => {
 });
 
 Then("программа пишет, что отбор не удался, и называет причину", ({ lastCheck }) => {
-  expect(lastCheck.output).toMatch(
-    /^Сценарии по правке: все 4, потому что отбор не удался: \S.+$/m,
-  );
+  expect(lastCheck.output).toMatch(allBecauseOfFailure(4));
 });
 
 Then(
   "программа пишет, что выбраны все {int} сценариев, потому что отбор не удался",
   ({ lastCheck }, count: number) => {
-    const line = new RegExp(
-      `^Сценарии по правке: все ${count}, потому что отбор не удался: \\S.+$`,
-      "m",
-    );
-    expect(lastCheck.output).toMatch(line);
+    expect(lastCheck.output).toMatch(allBecauseOfFailure(count));
   },
 );
 

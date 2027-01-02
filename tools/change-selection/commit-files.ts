@@ -1,5 +1,5 @@
 import { isSpecFile, type SpecFiles } from "../scenarios/spec-files.ts";
-import { askGit, askProgram } from "./run-program.ts";
+import { askProgram, listGitPaths } from "./run-program.ts";
 
 /** Делит ответ Git на файлы. Перед каждым он пишет строку с размером в байтах, после него перенос. */
 export function splitContents(answer: string, paths: string[]): [path: string, text: string][] {
@@ -16,9 +16,8 @@ export function splitContents(answer: string, paths: string[]): [path: string, t
 
 /** Спецификации, файлы задач и исключения в том виде, в каком их записал коммит. */
 export function readSpecFilesAt(commit: string): SpecFiles {
-  const paths = askGit("ls-tree", "-r", "-z", "--name-only", "--full-tree", commit, "openspec/")
-    .split("\0")
-    .filter(isSpecFile);
+  const filesOfCommit = ["-r", "--name-only", "--full-tree", commit, "openspec/"];
+  const paths = listGitPaths("ls-tree", ...filesOfCommit).filter(isSpecFile);
   // Один вызов на все файлы, потому что вызов на каждый занял бы секунды.
   const answer = askProgram("git", ["cat-file", "--batch=%(objectsize)"], {
     input: paths.map((path) => `${commit}:${path}\n`).join(""),

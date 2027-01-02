@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import type { ProjectScenario } from "../../fixtures/checked-capabilities.ts";
+import { fullNameOf, type ProjectScenario } from "../../fixtures/checked-capabilities.ts";
 import type { CheckedProject } from "../../fixtures/checked-project.ts";
 import { Then } from "../scenario-test.ts";
 
@@ -14,8 +14,7 @@ function firstOfEach(project: CheckedProject): ProjectScenario[] {
   );
 }
 
-const namesOf = (scenarios: ProjectScenario[]) =>
-  scenarios.map(({ capability, scenario }) => `${capability} / ${scenario}`).sort();
+const namesOf = (scenarios: ProjectScenario[]) => scenarios.map(fullNameOf).sort();
 
 Then("выполнены сценарии возможности {value}", ({ checkedProject }, capability: string) => {
   const expected = scenariosOf(checkedProject, capability);
@@ -30,10 +29,10 @@ Then("сценарии возможности {value} не выполнены", 
 });
 
 Then("выполнены все сценарии", ({ checkedProject }) => {
-  const byName = (a: { capability: string }, b: { capability: string }) =>
+  const byCapability = (a: ProjectScenario, b: ProjectScenario) =>
     a.capability.localeCompare(b.capability);
-  expect(checkedProject.checks.executedScenarios().sort(byName)).toEqual(
-    checkedProject.capabilities.allScenarios().sort(byName),
+  expect(checkedProject.checks.executedScenarios().sort(byCapability)).toEqual(
+    checkedProject.capabilities.allScenarios().sort(byCapability),
   );
 });
 
