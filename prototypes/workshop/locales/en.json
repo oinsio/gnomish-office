@@ -334,7 +334,7 @@
       "up": "Up",
       "down": "Down",
       "keys": "Take off and land: F. Forward and back: W and S. Turn: A and D or the mouse. Sidestep: Q and E. Up: Space. Down: X. While flying forward, hold the right mouse button and the drone climbs or descends where you look. Faster: Shift. View: V.",
-      "marks": "The white circle shows where the nose will turn. The blue mark shows where the drone is flying now.",
+      "marks": "The circle shows where the nose will turn.",
       "meter": "Altitude {{high}} m, speed {{speed}} km/h, charge {{charge}}%",
       "goingHome": "The drone is flying back to the pad by itself.",
       "landing": "The drone is landing.",
