@@ -32,17 +32,21 @@ async function runTogether(checks: Check[]): Promise<boolean> {
   return results.every(({ passed }) => passed);
 }
 
-/** Выполняет группы проверок по очереди и останавливается на первой группе с ошибкой. */
-export async function runInOrder(groups: Check[][]): Promise<void> {
+/**
+ * Выполняет группы проверок по очереди и останавливается на первой группе с ошибкой. Говорит, все ли
+ * прошли, и от этого же зависит код завершения программы.
+ */
+export async function runInOrder(groups: Check[][]): Promise<boolean> {
   const startedAt = performance.now();
+  let passed = true;
   for (const group of groups) {
-    if (!(await runTogether(group))) {
-      process.exitCode = 1;
-      break;
-    }
+    passed = await runTogether(group);
+    if (!passed) break;
   }
+  if (!passed) process.exitCode = 1;
   const seconds = (performance.now() - startedAt) / 1000;
   process.stdout.write(`Всего ${seconds.toFixed(1)} с\n`);
+  return passed;
 }
 
 export const quickChecks: Check[] = [

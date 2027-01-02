@@ -25,3 +25,5 @@ export function askProgram(program: string, words: string[], limitMs = answerLim
   }
   return run.stdout;
 }
+
+export const askGit = (...words: string[]) => askProgram("git", words);

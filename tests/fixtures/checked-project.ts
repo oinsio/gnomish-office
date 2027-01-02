@@ -1,5 +1,5 @@
-import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { createCheckedCapabilities } from "./checked-capabilities.ts";
 import { type CheckedFiles, createCheckedFiles } from "./checked-files.ts";
 import { createProjectChecks } from "./project-checks.ts";
@@ -17,12 +17,14 @@ type History = {
   isDownloaded: boolean;
 };
 
+function runGit(root: string, ...words: string[]) {
+  const { status, stderr } = runInProject(root, "git", words);
+  if (status !== 0) throw new Error(`git ${words.join(" ")}\n${stderr}`);
+}
+
 /** Создаёт хранилище с такой историей и вносит правку. */
 function applyEdit(root: string, history: History, edit: () => void) {
-  function git(...words: string[]) {
-    const { status, stderr } = runInProject(root, "git", words);
-    if (status !== 0) throw new Error(`git ${words.join(" ")}\n${stderr}`);
-  }
+  const git = (...words: string[]) => runGit(root, ...words);
   function commit() {
     git("add", "--all");
     git("commit", "--quiet", "--allow-empty", "--message", "Правка");
@@ -42,31 +44,50 @@ function applyEdit(root: string, history: History, edit: () => void) {
 }
 
 /**
- * Правки агента. Их вносит только `applyAll`, потому что сценарий может дополнить исходный проект уже
- * после того, как назвал правку.
+ * Правки агента. Пока проекта нет на диске, они ждут `applyAll`, потому что сценарий может дополнить
+ * исходный проект уже после того, как назвал правку. Потом каждая правка вносится сразу.
  */
 function createAgentEdits(root: string, files: CheckedFiles) {
-  const edits: (() => void)[] = [];
+  const waiting: (() => void)[] = [];
+  let isOnDisk = false;
   const onDisk = (path: string) => join(root, path);
+
+  function perform(change: () => void) {
+    if (isOnDisk) change();
+    else waiting.push(change);
+  }
 
   function edit(path: string, change = (text: string) => `${text}\n`) {
     files.add(path);
-    edits.push(() => writeFileSync(onDisk(path), change(readFileSync(onDisk(path), "utf8"))));
+    perform(() => writeFileSync(onDisk(path), change(readFileSync(onDisk(path), "utf8"))));
   }
   function create(path: string, text: string) {
-    edits.push(() => writeFileSync(onDisk(path), text));
+    perform(() => {
+      mkdirSync(dirname(onDisk(path)), { recursive: true });
+      writeFileSync(onDisk(path), text);
+    });
   }
   function rename(from: string, to: string) {
-    edits.push(() => renameSync(onDisk(from), onDisk(to)));
+    perform(() => renameSync(onDisk(from), onDisk(to)));
   }
   function remove(path: string) {
-    edits.push(() => rmSync(onDisk(path)));
+    perform(() => rmSync(onDisk(path)));
+  }
+  /** Записывает коммитом только этот файл. */
+  function commit(path: string) {
+    runGit(root, "add", path);
+    runGit(root, "commit", "--quiet", "--message", "Правка", "--", path);
+  }
+  /** Отменяет последний коммит. Файлы на диске остаются прежними. */
+  function undoCommit() {
+    runGit(root, "reset", "--quiet", "--soft", "HEAD~1");
   }
   function applyAll() {
-    for (const apply of edits) apply();
+    for (const change of waiting) change();
+    isOnDisk = true;
   }
 
-  return { edit, create, rename, remove, applyAll };
+  return { edit, create, rename, remove, commit, undoCommit, applyAll };
 }
 
 /**
@@ -87,7 +108,12 @@ export function createCheckedProject() {
     isDownloaded: false,
   };
 
+  let isWritten = false;
+
+  /** Создаёт проект перед первым запуском проверки. Следующие запуски видят то, что осталось на диске. */
   function writeToDisk() {
+    if (isWritten) return;
+    isWritten = true;
     files.writeTo(root);
     applyEdit(root, history, agent.applyAll);
   }
