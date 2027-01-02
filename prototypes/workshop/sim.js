@@ -1,6 +1,6 @@
 // Логика макета: кто где стоит, что делает и что говорит. Ни Three.js, ни имён моделей, ни готовых фраз здесь нет: фразы заданы ключами, их переводит i18n.js.
 import {layout} from './layout.js';import {SHIFT,STAY,CUBE_COLORS} from './moves.js';
-import {titles} from './factories.js';
+import {titles} from './factories.js';import {Crowd} from './crowd.js';
 const NAMES=24;
 const KIND={worker:{home:'rest'},cat:{home:'cats',name:['who.cat']},judge:{home:'judges',name:['who.judge']},arbiter:{home:'arbiters',name:['who.arbiter']}};
 
@@ -14,7 +14,7 @@ export class Sim{
  /** belted: кубы едут по ленте, и на каждом этапе работает свой гном. Иначе один гном ведёт задачу от начала до конца и носит куб в руках.
      crew: кто здесь работает, гномы или роботы. Здесь лежат мерки цеха и скорости. Имена в этом файле гномьи, но роботы живут по тем же правилам. */
  constructor(f,belted,crew){
-  this.crew=crew;this.factory=f;this.stages=f.stages;this.cap=f.cap;this.backs=f.stages.flatMap((s,i)=>s.back==null?[]:[i]);const L=this.L=layout(f.stages,f.cap,belted,crew);this.more=titles();
+  this.crew=crew;this.factory=f;this.stages=f.stages;this.cap=f.cap;this.backs=f.stages.flatMap((s,i)=>s.back==null?[]:[i]);const L=this.L=layout(f.stages,f.cap,belted,crew);this.crowd=crew.WIDE&&new Crowd(L.nav,crew,(x,z)=>x<L.door.x&&Math.abs(z-L.door.z)<crew.porch.half,()=>L.zones.flatMap(z=>z.floor).filter(d=>d.t));this.more=titles();
   for(const k of ['cat','judge','arbiter'])for(const h of L[KIND[k].home])this.settle(this.spawn(k,h),h);
   if(f.stopped){f.tasks.forEach(t=>this.add(t.title,t.body,{...t}));this.fill();return}
   // К началу показа фабрика уже кое-что сдала.
@@ -49,14 +49,17 @@ export class Sim{
   const {SPEED}=this.crew;this.now+=dt;if(this.waits.some(w=>w.t<=this.now)){const due=this.waits.filter(w=>w.t<=this.now);this.waits=this.waits.filter(w=>w.t>this.now);due.forEach(w=>w.r())}
   for(const p of Object.values(this.people)){if(p.sleepAt<=this.now)this.nap(p);const o=p.hop;if(o){o.t=Math.min(1,o.t+dt/o.fly);const t=Math.max(0,o.t);p.x=o.x0+(o.x-o.x0)*t;p.z=o.z0+(o.z-o.z0)*t;p.y=o.y0+(o.y-o.y0)*t+Math.sin(t*Math.PI)*o.rise;if(t===1){p.y=o.y;p.hop=null;if(o.then)p.cmd=o.then}else continue}if(p.leap)continue;
    let left=(p.kind==='cat'?SPEED.cat:SPEED[p.cmd]??SPEED.walk)*dt;
-   while(p.path.length&&left>0){const [x,z,over]=p.path[0];if(over!=null){this.cross(p,x,z,over);break}const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);if(d>.01&&p.cmd!=='back')p.yaw=Math.atan2(dx,dz);
-    if(d<=left){p.x=x;p.z=z;left-=d;p.path.shift();if(!p.path.length){const f=p.arrive;p.arrive=null;f?.()}}else{p.x+=dx/d*left;p.z+=dz/d*left;left=0}}
+   if(this.crowd&&p.path.length&&p.cmd!=='back'&&p.path[0][2]==null){if(this.crowd.move(p,left,dt,Object.values(this.people)))this.arrived(p)}
+   else while(p.path.length&&left>0){const [x,z,over]=p.path[0];if(over!=null){this.cross(p,x,z,over);break}const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);if(d>.01&&p.cmd!=='back')p.yaw=Math.atan2(dx,dz);
+    if(d<=left){p.x=x;p.z=z;left-=d;p.path.shift();if(!p.path.length)this.arrived(p)}else{p.x+=dx/d*left;p.z+=dz/d*left;left=0}}
    if(p.carry&&p.path.length)this.heave(p);
-   // Земля ниже пола цеха, поэтому за крыльцом персонаж спускается по ступеням.
-   const down=-this.L.W/2-1.2-p.x;if(down>-.3)p.y=-.9*Math.max(0,Math.min(1,down/1.3))}
+   // Земля ниже пола цеха, поэтому за воротами персонаж спускается.
+   const out=-this.L.W/2-p.x;if(out>.9)p.y=this.crew.porch.height(out)}
   if(this.riding.length)this.roll(dt);
   if(!this.factory.stopped){this.feed();this.shift()}
  }
+ /** Персонаж дошёл до конца своей дороги. */
+ arrived(p){const f=p.arrive;p.arrive=null;f?.()}
  /** Лента везёт кубы друг за другом. Куб, который ещё не сняли, задерживает тех, кто едет за ним. */
  roll(dt){const {belt}=this.L,{BELT}=this.crew;let ahead=Infinity;for(const {ride} of this.riding.sort((a,b)=>b.ride.s-a.ride.s)){const was=ride.s,s=ride.s=Math.max(was,Math.min(was+BELT.speed*dt,ride.to,ahead-BELT.gap));Object.assign(ride,belt.at(s));ahead=s;
   for(const g of belt.gates)if(was<g.s&&s>=g.s)this.passed[g.i]=this.now;
@@ -70,8 +73,9 @@ export class Sim{
  scans(i){const {SCAN}=this.crew,{s}=this.L.belt.gates[i];return this.riding.some(({cube,ride})=>cube===ride&&ride.s>s-SCAN.before&&ride.s<s+SCAN.after)}
  walk(p,to,cmd='walk'){p.arrive?.();return new Promise(r=>{p.arrive=r;if(p.leap){p.leap.then(()=>{if(p.arrive===r)this.setOff(p,to,cmd)});return}if(p.cmd!=='sleep'||p.kind==='cat')return this.setOff(p,to,cmd);p.cmd='idle';p.low=true;p.path=[];this.wait(this.crew.NAP.wake).then(()=>{if(p.arrive===r)this.setOff(p,to,cmd)})})}
  /** Встаёт с места и отправляется в путь. С дивана спрыгивает, а с места, на которое входят (enter), просто сходит. */
- setOff(p,to,cmd){const go=p.carry?p.high>this.now?'hoist':'carry':cmd,seat=p.seat,from=seat?seat.front:p,out=[];p.seat=null;p.low=false;p.pace=go;if(seat&&!seat.enter){this.hop(p,from.x,from.z,0);p.hop.then=go}else{p.y=0;p.cmd=go;if(seat)out.push([from.x,from.z])}
-  out.push(...this.L.nav.path(from,to.front||to,p.kind==='cat')||[]);if(to.front)out.push([to.front.x,to.front.z]);else if(!out.length)out.push([to.x,to.z]);if(to.enter)out.push([to.x,to.z]);p.path=out}
+ setOff(p,to,cmd){const go=p.carry?p.high>this.now?'hoist':'carry':cmd,seat=p.seat,from=seat?seat.front:p;p.seat=null;p.low=false;p.pace=go;if(seat&&!seat.enter){this.hop(p,from.x,from.z,0);p.hop.then=go}else{p.y=0;p.cmd=go;p.path=seat?[[from.x,from.z]]:[]}
+  p.route=from=>{const out=this.L.nav.path(from,to.front||to,p.kind==='cat',this.crowd?.standing(p,Object.values(this.people)))||[];if(to.front)out.push([to.front.x,to.front.z]);else if(!out.length)out.push([to.x,to.z]);if(to.enter)out.push([to.x,to.z]);return out};
+  p.path.push(...p.route(from))}
  /** Прыжок по дуге: на верстак, на лежанку, на диван и обратно, а у котёнка ещё и через ленту (leap). Перед прыжком приседают. */
  hop(p,x,z,y,cmd='jump'){const {LEAP,JUMP}=this.crew,{ready,fly,rise,after=.05}=cmd==='leap'?LEAP.over:p.kind==='cat'?LEAP.up:JUMP;p.cmd=cmd;p.yaw=toward(p,{x,z});p.hop={x0:p.x,z0:p.z,y0:p.y,x,z,y,rise,fly,t:-ready/fly};return this.wait(ready+fly+after)}
  say(p,text,tone='work'){p.say=text?{text,tone}:null}
@@ -92,7 +96,7 @@ export class Sim{
   const p=rest.find(p=>!p.home.flat)??rest[0];p.home.taken=null;p.home=null;this.out(p)}
  async out(p){const job=++p.job;p.leaving=true;p.sleepAt=Infinity;await this.walk(p,this.L.door);if(p.job!==job)return;
   // За дверью крыльцо и дорожка: гном уходит по ней домой.
-  p.path=[[this.L.door.out.x,this.L.door.out.z]];p.cmd='walk';await new Promise(r=>p.arrive=r);if(p.job===job)delete this.people[p.id]}
+  p.route=null;p.path=[[this.L.door.out.x,this.L.door.out.z]];p.cmd='walk';await new Promise(r=>p.arrive=r);if(p.job===job)delete this.people[p.id]}
  /** Идёт на своё место и отдыхает там. На диван гном запрыгивает, а на курпешку садится и потом ложится. Туда, куда входят, он просто приходит и поворачивается. */
  async occupy(p,h,job){p.leaving=false;p.home=h;h.taken=p.id;await this.walk(p,h);if(p.job!==job)return;
   if(h.front){p.seat=h;let ready;if(h.enter){p.cmd='idle';p.low=true;ready=this.wait(this.crew.NAP.lie)}else ready=this.hop(p,h.x,h.z,0);if(p.kind!=='cat')p.yaw=h.yaw;await ready;if(p.job!==job)return}this.relax(p,h)}
@@ -102,7 +106,11 @@ export class Sim{
  async stay(p,at){if(!this.expects(p.trade))return this.leave(p);this.say(p,null);p.task=null;p.free=true;p.low=false;const job=++p.job;await this.walk(p,at);if(p.job!==job)return;p.yaw=0;p.cmd='idle';await this.wait(STAY);if(p.job===job)this.leave(p)}
  /** Гном давно сидит без работы, поэтому идёт спать на курпешку. Если все заняты, он посидит ещё. Робот засыпает там же, где заряжается. */
  nap(p){if(p.home.naps){p.sleepAt=Infinity;p.cmd='sleep';return}const mat=this.L.mats.find(h=>!h.taken);if(!mat){p.sleepAt=this.now+this.crew.NAP.after;return}p.sleepAt=Infinity;p.home.taken=null;this.occupy(p,mat,++p.job)}
- claim(i,t){const z=this.L.zones[i];let d=z.desks.find(d=>!d.t);if(!d){z.floor??=[];d=z.floor.find(d=>!d.t);if(!d){const k=z.floor.length;d=this.crew.spill(z,k);Object.assign(d,z.stop?.(d.cube.x));z.floor.push(d)}}d.t=t;t.desk=d;return d}
+ claim(i,t){const z=this.L.zones[i],d=z.desks.find(d=>!d.t)??this.stand(z)??this.borrow(z);d.t=t;t.desk=d;return d}
+ /** Тумба у ближайшего соседнего этапа, если у своего мест не осталось. */
+ borrow(z){const far=q=>Math.hypot(q.x+q.w/2-z.x-z.w/2,q.z-z.z);for(const q of this.L.zones.filter(q=>q!==z).sort((a,b)=>far(a)-far(b))){const d=this.stand(q);if(d)return d}}
+ /** Свободная тумба у этапа z. Если её ещё не было, она появляется. Когда места для новой нет, ответа нет. */
+ stand(z){const free=z.floor.find(d=>!d.t);if(free)return free;const d=this.crew.spill(z,z.floor.length);if(d){Object.assign(d,z.stop?.(d.cube.x));z.floor.push(d)}return d}
  async check(t,p,d){const c=this.call('cat',d),st=t.checks,bad=t.attempt===1?t.fail[t.stage]:null;t.phase=['phase.catRuns'];this.near(p,d.watch,'back');
   await this.walk(c,d.cat,'run');c.task=t;if(d.perch)await this.hop(c,d.perch.x,d.perch.z,d.perch.y);c.yaw=toward(c,d.cube);let ok=true;const n=st.filter(q=>q.by==='cat').length;
   for(let i=0;i<n&&ok;i++){const q=st[i];q.state='run';t.phase=q.name;c.cmd='inspect';this.say(c,short(q.name),'check');this.touch(t);await this.wait(1.7);ok=bad!==i;q.state=ok?'ok':'bad'}
@@ -122,7 +130,7 @@ export class Sim{
  /** Несёт куб к верстаку или к ленте. */
  async carryTo(p,to){p.toTable=true;await this.walk(p,to);p.toTable=false}
  /** Делает шаг, не разыскивая дорогу. */
- step(p,to,cmd){p.path=[[to.x,to.z]];p.cmd=cmd;return new Promise(r=>p.arrive=r)}
+ step(p,to,cmd){p.route=null;p.path=[[to.x,to.z]];p.cmd=cmd;return new Promise(r=>p.arrive=r)}
  /** Делает шаг к месту to, если стоит не на нём. */
  async near(p,to,cmd){if(Math.hypot(p.x-to.x,p.z-to.z)<.01)return;await this.step(p,to,cmd);p.cmd='idle'}
  /** Берёт куб со стола или с ленты: подходит, тянется и поднимает его выше края. С пола и из сундука берёт сразу. */

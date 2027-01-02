@@ -63,4 +63,6 @@ export const GNOMES={
  desk:(d,bench,n,put)=>{put(bench,d.x,d.z,0,[1.7,1.7]);for(const i of laid(bench,OUTFITS[bench][n%OUTFITS[bench].length]))put(i.role,d.x+i.x,d.z+i.z,i.yaw,null,i.y)},
  /** Размер арки над лентой на полу. */
  gate:[.6,1.9],
+ /** Крыльцо за дверью. height: высота земли на расстоянии out от середины стены. */
+ porch:{height:out=>-.9*Math.max(0,Math.min(1,(out-1.2)/1.3))},
  furnish};

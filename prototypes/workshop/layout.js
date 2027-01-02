@@ -5,7 +5,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function layout(stages,cap,belted,crew){
  const {deep,depth,floor,gap,top,sides,ends}=crew.rows(cap,belted),{DX,DZ}=crew,even=v=>Math.ceil(v/crew.step)*crew.step,sum=stages.reduce((a,s)=>a+s.sec,0);
  // Чем дольше этап, тем больше задач на нём скапливается, поэтому верстаков там больше.
- const zones=stages.map((s,i)=>{const n=Math.max(1,Math.ceil(cap*s.sec/sum*1.25)),cols=Math.ceil(n/deep);return {i,n,cols,w:cols*DX+1,d:floor,desks:[]}});
+ const zones=stages.map((s,i)=>{const n=Math.max(1,Math.ceil(cap*s.sec/sum*1.25)),cols=Math.ceil(n/deep);return {i,n,cols,w:cols*DX+1,d:floor,desks:[],floor:[]}});
  // Кроме этапов место в рядах занимают погрузка, где на ленту ставят новые кубы, и стеллаж, куда уносят готовые.
  const load={...crew.load},store={...crew.store},parts=[...belted?[load]:[],...zones,store],need=crew.need(cap);
  const total=parts.reduce((a,z)=>a+z.w,0),wide=row=>row.reduce((a,z)=>a+z.w+gap,-gap);let best;
@@ -17,7 +17,7 @@ export function layout(stages,cap,belted,crew){
  best.rows.forEach((row,r)=>{const w=wide(row);let x=-w/2;lines.push({z:B+top+spare/2+r*pitch,left:x,right:-x});for(const z of r%2?[...row].reverse():row){z.row=r;z.x=x;z.z=lines[r].z;x+=z.w+gap;if(!z.desks)continue;
   const {bench,cmd}=stages[z.i];for(let k=0;k<z.n;k++){const c=k%z.cols,q=Math.floor(k/z.cols),d=crew.workplace(z.x+.5+DX*(c+.5),z.z+2.3+q*DZ,false,cmd);z.desks.push(d);crew.desk(d,bench,benches++,put,block)}}});
  const belt=belted?lay(lines,zones,load,crew,(role,x,z,yaw,size,more)=>{put(role,x,z,yaw,size);Object.assign(items.at(-1),more)}):null;
- const trails=returns(stages,zones,lines,pitch,belt&&crew.BELT),places=crew.furnish({W,D,cap,store,load,belt},put,block);
+ const trails=returns(stages,zones,lines,pitch,belt&&crew.BELT,crew.lane),places=crew.furnish({W,D,cap,store,load,belt},put,block);
  const soft=zones.flatMap(z=>z.desks.map(d=>d.work)),walls=belt?[...solids,...belt.solids]:solids;
  return {...places,W,D,belt,zones,items,solids:walls,returns:trails,nav:nav(W,D,walls,soft,belt?crossings(belt,zones,W,crew):[],crew)}}
 
@@ -27,16 +27,16 @@ function lay(lines,zones,load,{BELT,gate},put){
  // Ряды разной длины, поэтому горка стоит за краем самого длинного из двух соседних.
  const turnAt=r=>forward(r)*(Math.max(used[r].right,used[r+1].right)+1.7),end=last.desks.at(forward(last.row)>0?-1:0).cube.x+forward(last.row)*.7;
  const belt=track(used.map((q,r)=>({z:q.z+2.3-BELT.back,from:r?turnAt(r-1):load.x+2.5,to:r<last.row?turnAt(r):end})),BELT);
- const stop=(x,r)=>({pick:{x,z:belt.rows[r].z+BELT.stand},s:belt.along(x,r)});
+ const stop=(x,r)=>({pick:{x,z:belt.rows[r].z+BELT.stand,enter:true},s:belt.along(x,r)});
  for(const z of zones){z.stop=x=>stop(x,z.row);for(const d of z.desks)Object.assign(d,z.stop(d.cube.x))}
  belt.load=stop(load.x+3,0);
  belt.gates=zones.slice(0,-1).map((z,i)=>{const d=forward(z.row),x=(d>0?z.x+z.w:z.x)+d*.65,at=belt.rows[z.row].z;put('gate',x,at,d>0?0:Math.PI,gate,{gate:i});return {i,s:belt.along(x,z.row)}});
  return belt}
 
-/** Куда возвращают задачу, которую не приняли. Путь идёт перед верстаками, а в другой ряд сворачивает у края цеха, под горкой ленты. */
-function returns(stages,zones,lines,pitch,BELT){const all=stages.flatMap((s,i)=>s.back==null?[]:[[i,s.back]]);return all.map(([i,j],n)=>{
+/** Куда возвращают задачу, которую не приняли. off: на сколько путь отходит от участка этапа. Если это не задано, он идёт посередине прохода. Путь идёт перед верстаками, а в другой ряд сворачивает у края цеха, под горкой ленты. */
+function returns(stages,zones,lines,pitch,BELT,off){const all=stages.flatMap((s,i)=>s.back==null?[]:[[i,s.back]]);return all.map(([i,j],n)=>{
   // Дорожки разных возвратов лежат рядом, а не друг на друге.
-  const aside=(n-(all.length-1)/2)*.55,a=zones[i],b=zones[j],lane=z=>z.z+z.d+(pitch-z.d-(BELT?BELT.back-2.3+BELT.half:0))/2+aside,x=z=>z.x+z.w/2+aside,out=[[x(a),a.z+a.d+.15],[x(a),lane(a)]];
+  const aside=(n-(all.length-1)/2)*.55,a=zones[i],b=zones[j],lane=z=>z.z+z.d+(off??(pitch-z.d-(BELT?BELT.back-2.3+BELT.half:0))/2)+aside,x=z=>z.x+z.w/2+aside,out=[[x(a),a.z+a.d+.15],[x(a),lane(a)]];
   if(a.row!==b.row){const side=(b.row%2?-1:1)*(Math.max(...lines.slice(b.row,a.row+1).map(q=>q.right))+(BELT?3:.9)+aside);out.push([side,lane(a)],[side,lane(b)])}
   return {from:i,to:j,path:[...out,[x(b),lane(b)],[x(b),b.z+b.d+.15]]}})}
 
@@ -48,25 +48,33 @@ function crossings(belt,zones,W,{BELT,LEAP}){
 
 /** Размер клетки, по которым ищут дорогу. */
 const CELL=.4;
-/** Сетка проходов и поиск пути. soft — места, где стоят работающие гномы: их обходят, если есть другая дорога. over — места, где ленту можно перепрыгнуть. */
+/** Мебель разложена по участкам пола, чтобы у каждой точки проверять только ту, что рядом. side: сторона участка. reach: дальше этого от мебели её край уже не важен. */
+const nearby=(solids,side=2,reach=.5)=>{const lots=new Map(),key=(x,z)=>Math.floor(x/side)*1e4+Math.floor(z/side);for(const s of solids)for(let x=Math.floor((s[0]-reach)/side);x<=Math.floor((s[2]+reach)/side);x++)for(let z=Math.floor((s[1]-reach)/side);z<=Math.floor((s[3]+reach)/side);z++){const k=x*1e4+z;if(!lots.has(k))lots.set(k,[]);lots.get(k).push(s)}return (x,z)=>lots.get(key(x,z))??[]};
+/** Сетка проходов и поиск пути. soft — места, где стоят работающие гномы: их обходят, если есть другая дорога. Так же обходят и тех, кого назвали при поиске. over — места, где ленту можно перепрыгнуть. */
 function nav(W,D,solids,soft,over,{GAP,LEAP}){
- const C=CELL,w=W/C|0,h=D/C|0,bad=new Uint8Array(w*h),busy=new Uint8Array(w*h),X=i=>(i%w+.5)*C-W/2,Z=i=>((i/w|0)+.5)*C-D/2;
- const hit=(x,z,r=.3)=>Math.abs(x)>W/2-.55-r||Math.abs(z)>D/2-.55-r||solids.some(([a,b,c,d])=>{const p=x-Math.max(a,Math.min(c,x)),q=z-Math.max(b,Math.min(d,z));return p*p+q*q<r*r});
+ const C=CELL,w=W/C|0,h=D/C|0,bad=new Uint8Array(w*h),busy=new Uint8Array(w*h),X=i=>(i%w+.5)*C-W/2,Z=i=>((i/w|0)+.5)*C-D/2,close=nearby(solids);
+ const hit=(x,z,r=.3)=>Math.abs(x)>W/2-.55-r||Math.abs(z)>D/2-.55-r||close(x,z).some(([a,b,c,d])=>{const p=x-Math.max(a,Math.min(c,x)),q=z-Math.max(b,Math.min(d,z));return p*p+q*q<r*r});
  const at=(x,z)=>Math.max(0,Math.min(h-1,(z+D/2)/C|0))*w+Math.max(0,Math.min(w-1,(x+W/2)/C|0));
  for(let i=0;i<w*h;i++)bad[i]=hit(X(i),Z(i),GAP)?1:0;
- for(const s of soft)for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)busy[at(s.x+a*C,s.z+b*C)]=1;
+ for(const s of soft)for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)busy[at(s.x+a*C,s.z+b*C)]=8;
+ /** Клетки вокруг тех, кто стоит, обходят ещё охотнее. */
+ const around=crowd=>{const map=busy.slice();for(const {x,z,r} of crowd)for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const i=at(x+a*C,z+b*C);if(Math.hypot(X(i)-x,Z(i)-z)<r)map[i]=40}return map};
  // Прыжок соединяет две свободные клетки по разные стороны ленты. Если рядом с лентой что-то стоит, прыгать там некуда.
  const leaps=new Map();for(const {x,z,s} of over){const [a,b]=[-1,1].map(q=>{for(let d=.9;d<1.35;d+=.1)if(!bad[at(x,z+q*d)])return at(x,z+q*d)});if(a!=null&&b!=null)for(const [i,to] of [[a,b],[b,a]])leaps.set(i,[...leaps.get(i)??[],{to,s}])}
  const cell=(x,z)=>{const s=at(x,z);if(!bad[s])return s;const c0=s%w,r0=s/w|0;let best=s,bd=1e9;for(let r=Math.max(0,r0-6);r<=Math.min(h-1,r0+6);r++)for(let c=Math.max(0,c0-6);c<=Math.min(w-1,c0+6);c++){const i=r*w+c,d=(X(i)-x)**2+(Z(i)-z)**2;if(!bad[i]&&d<bd){bd=d;best=i}}return best};
+ /** Не заденет ли идущий по прямой того, кто стоит. Если дорога начинается или кончается рядом с ним, ближе этого подходить нельзя. */
+ const apart=(a,b,crowd)=>crowd.every(({x,z,r})=>{const u=b[0]-a[0],v=b[1]-a[1],k=Math.max(0,Math.min(1,((x-a[0])*u+(z-a[1])*v)/(u*u+v*v||1))),far=([p,q])=>Math.hypot(p-x,q-z);return far([a[0]+u*k,a[1]+v*k])>=Math.min(r,far(a),far(b))-.02});
+ /** Можно ли пройти между двумя точками [x, z] по прямой: не мешает ли мебель и те, кто стоит. */
+ const clear=(a,b,crowd=[])=>{if(!apart(a,b,crowd))return false;const L=Math.hypot(a[0]-b[0],a[1]-b[1]),n=Math.ceil(L/.15);for(let k=1;k<n;k++)if(hit(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n,GAP-.1))return false;return true};
  const see=(a,b)=>{const L=Math.hypot(a[0]-b[0],a[1]-b[1]),n=Math.ceil(L/.15);for(let k=1;k<n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;if(hit(x,z,GAP-.04)||busy[at(x,z)]&&k/n*L>.7&&(1-k/n)*L>.7)return false}return true};
- /** Дорога по точкам [x, z]. Если nimble, то идущий умеет прыгать через ленту. У точки, до которой он прыгает, третьим числом стоит место на ленте. */
- const path=(from,to,nimble)=>{const s=cell(from.x,from.z),g=cell(to.x,to.z),G=new Float32Array(w*h).fill(1e9),P=new Int32Array(w*h).fill(-1),jumped=new Map(),done=new Uint8Array(w*h),heap=[];
+ /** Дорога по точкам [x, z]. Если nimble, то идущий умеет прыгать через ленту. У точки, до которой он прыгает, третьим числом стоит место на ленте. crowd: кто сейчас стоит на дороге, {x, z} и r, ближе которого к нему не подходят. */
+ const path=(from,to,nimble,crowd=[])=>{const taken=crowd.length?around(crowd):busy,s=cell(from.x,from.z),g=cell(to.x,to.z),G=new Float32Array(w*h).fill(1e9),P=new Int32Array(w*h).fill(-1),jumped=new Map(),done=new Uint8Array(w*h),heap=[];
   const push=(f,i)=>{let k=heap.push([f,i])-1;while(k){const p=(k-1)>>1;if(heap[p][0]<=heap[k][0])break;[heap[p],heap[k]]=[heap[k],heap[p]];k=p}},pop=()=>{const t=heap[0],e=heap.pop();if(heap.length){heap[0]=e;let k=0;for(;;){let m=k;for(const c of [2*k+1,2*k+2])if(c<heap.length&&heap[c][0]<heap[m][0])m=c;if(m===k)break;[heap[m],heap[k]]=[heap[k],heap[m]];k=m}}return t[1]};
   const H=i=>Math.hypot(i%w-g%w,(i/w|0)-(g/w|0));G[s]=0;push(H(s),s);
   while(heap.length){const i=pop();if(i===g)break;if(done[i])continue;done[i]=1;const c=i%w,r=i/w|0;
-   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){if(!a&&!b||c+a<0||c+a>=w||r+b<0||r+b>=h)continue;const n=i+a+b*w;if(bad[n]||a&&b&&(bad[i+a]||bad[i+b*w]))continue;const q=G[i]+(a&&b?1.414:1)+busy[n]*8;if(q<G[n]){G[n]=q;P[n]=i;jumped.delete(n);push(q+H(n),n)}}
+   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){if(!a&&!b||c+a<0||c+a>=w||r+b<0||r+b>=h)continue;const n=i+a+b*w;if(bad[n]||a&&b&&(bad[i+a]||bad[i+b*w]))continue;const q=G[i]+(a&&b?1.414:1)+taken[n];if(q<G[n]){G[n]=q;P[n]=i;jumped.delete(n);push(q+H(n),n)}}
    if(nimble)for(const {to:n,s} of leaps.get(i)??[]){const q=G[i]+Math.abs(Z(n)-Z(i))/C+LEAP.lazy/C;if(q<G[n]){G[n]=q;P[n]=i;jumped.set(n,s);push(q+H(n),n)}}}
   const raw=[];for(let i=g;i!==-1;i=P[i])raw.unshift(jumped.has(i)?[X(i),Z(i),jumped.get(i)]:[X(i),Z(i)]);if(raw.length===1&&s!==g)return null;
   // Спрямляем путь от настоящего места, а не от середины клетки, иначе персонаж срезает угол через мебель.
-  const all=[[from.x,from.z],...raw];if(!hit(to.x,to.z,GAP-.04))all.push([to.x,to.z]);const out=[];let k=0;while(k<all.length-1){let m=all.length-1;while(m>k+1&&!see(all[k],all[m]))m--;const [x,z,s]=all[m];out.push(s!=null&&m===k+1?[x,z,s]:[x,z]);k=m}return out};
- return {hit,path}}
+  const all=[[from.x,from.z],...crowd.length&&!bad[at(from.x,from.z)]?raw.slice(1):raw];if(!hit(to.x,to.z,GAP-.04))all.push([to.x,to.z]);const out=[];let k=0;while(k<all.length-1){let m=all.length-1;while(m>k+1&&!(see(all[k],all[m])&&apart(all[k],all[m],crowd)))m--;const [x,z,s]=all[m];out.push(s!=null&&m===k+1?[x,z,s]:[x,z]);k=m}return out};
+ return {hit,apart,clear,path}}

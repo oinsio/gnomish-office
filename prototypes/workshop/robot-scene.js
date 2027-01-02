@@ -80,7 +80,7 @@ export class RobotScene extends View{
     copies.play(copies.o,{ready:{},t,u:0})}}
   this.hatches(sim,dt);
   for(const q of this.few){const live=q.o.userData.live;if(q.role==='beacon'){q.k=near(q.k,+folk.some(p=>p.waiting),4,dt);live(t,q.k,sim.now-sim.rang)}
-   else if(q.role==='waiting')live(t,[-1,0,1].map(c=>L.wait.some(s=>s.taken&&abs(s.z+.1-q.z)<.5&&abs(s.x+.28-(q.x+c*1.9))<.5)));
+   else if(q.role==='waiting')live(t,[0,1,2].map(i=>L.wait.some(({taken,cube})=>taken&&abs(cube.z-q.z)<.5&&abs(cube.x-q.x-q.o.userData.at(i))<.5)));
    else if(q.role==='safe'||q.role==='vault'){const goal=this.opened===q.role?1:0;q.k=clamp((q.k??0)+Math.sign(goal-(q.k??0))*min(real/3.4,abs(goal-(q.k??0))));live(q.k)}
    else if(q.role==='dispenser'){const f=L.chest.fronts.find(f=>hypot(f.x-q.x,f.z-q.z)<.3),p=f?.taken&&sim.people[f.taken.who],open=p&&hypot(p.x-f.x,p.z-f.z)<1.6;q.k=clamp((q.k??0)+(open?1:-1)*dt*1.8);live({door:soft(q.k*2),lit:!!f?.taken},t,{hold:{at:[0,0,NICHE.in[2]+(NICHE.out[2]-NICHE.in[2])*soft(q.k*2-1)]},gear:{next:0}})}
    else if(q.role==='showcase'){const open=folk.some(p=>p.carry&&hypot(p.x-q.x,p.z-q.z)<2.2);q.k=near(q.k,+open,5,dt);q.o.userData.open(q.k)}
