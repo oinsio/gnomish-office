@@ -8,8 +8,8 @@ export const resultsFile = ".features-gen/results.json";
 /** Когда сломано общее, падают сотни тестов. Причину видно по первым, и ждать остальных незачем. */
 export const mostFailures = 20;
 
-/** Так в `playwright.config.ts` называется проект со сценариями из спецификаций. */
-const scenariosProject = "scenarios";
+/** Так в настройках Playwright называется проект со сценариями из спецификаций. */
+export const scenariosProject = "scenarios";
 
 /** Один тест в браузере. У сценария с таблицей примеров такой тест есть на каждую её строку. */
 export type BrowserTest = {

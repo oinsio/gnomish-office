@@ -1,7 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 import { defineBddProject } from "playwright-bdd";
 import { usualWaitMs } from "./tests/acceptance/usual-wait.ts";
-import { mostFailures, resultsFile } from "./tools/browser-results/browser-results.ts";
+import {
+  mostFailures,
+  resultsFile,
+  scenariosProject,
+} from "./tools/browser-results/browser-results.ts";
 import { partFile } from "./tools/browser-results/part-results.ts";
 import { stepFiles } from "./tools/change-selection/selection-rules.ts";
 import { readPart } from "./tools/scenarios/part.ts";
@@ -43,7 +47,7 @@ export default defineConfig({
     ...(isFirstOrWhole ? [otherTests] : []),
     // Сценарии из спецификаций. Файлы для них готовит `npm run check:browser`.
     defineBddProject({
-      name: "scenarios",
+      name: scenariosProject,
       featuresRoot: ".features-gen/features",
       features: ".features-gen/features/**/*.feature",
       // Метку получают исключения и сценарии, до которых работа ещё не дошла.

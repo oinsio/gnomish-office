@@ -2,6 +2,8 @@
   "$schema": "./node_modules/knip/schema-jsonc.json",
   // Файлы, которые запускает не наш код: их загружает playwright-bdd или команда внутри проверки.
   "entry": [
+    // Здесь knip только читает импорты, а сами настройки не выполняет. Почему, сказано ниже.
+    "playwright.config.ts",
     "tests/acceptance/scenario-test.ts",
     "tests/acceptance/steps/*.ts",
     "tools/texts/write-text-types.ts",
