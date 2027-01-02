@@ -90,7 +90,7 @@ export class Sim{
  shift(){const rest=this.resting(),spare=this.spare(),idle=Object.values(this.people).filter(p=>p.kind==='worker'&&p.free&&!p.leaving).length,need=rest.length>spare?-1:idle<spare?1:0;if(need!==this.need){this.need=need;this.shiftAt=this.now+SHIFT.after}if(!need||this.now<this.shiftAt||need>0&&this.L.rest.every(h=>h.taken))return;this.shiftAt=this.now+SHIFT.next;
   if(need>0)return this.leave(Object.values(this.people).find(p=>p.kind==='worker'&&p.leaving)??this.spawn('worker',this.L.door.out));
   const p=rest.find(p=>!p.home.flat)??rest[0];p.home.taken=null;p.home=null;this.out(p)}
- async out(p){const job=++p.job;p.leaving=true;await this.walk(p,this.L.door);if(p.job!==job)return;
+ async out(p){const job=++p.job;p.leaving=true;p.sleepAt=Infinity;await this.walk(p,this.L.door);if(p.job!==job)return;
   // За дверью крыльцо и дорожка: гном уходит по ней домой.
   p.path=[[this.L.door.out.x,this.L.door.out.z]];p.cmd='walk';await new Promise(r=>p.arrive=r);if(p.job===job)delete this.people[p.id]}
  /** Идёт на своё место и отдыхает там. На диван гном запрыгивает, а на курпешку садится и потом ложится. Туда, куда входят, он просто приходит и поворачивается. */
