@@ -9,7 +9,8 @@ export const THEMES={
  dark:{bench:'#5a4a48',glaze:['#2f2543',.65],letters:['#ffe3b0','#2b2742'],room:{plaster:'#31496e',panel:'#6b4632',beam:'#543726',planks:'#5a5468',inlay:'#5f74a8',inlayB:'#8f6a58',stone:'#5a5668',lidwood:'#4a3830',cloth:'#8c3a40'},
   tint:{floor:[.27,.31,.46],wall:[.27,.36,.6],window:[.27,.36,.6],doorway:[.27,.36,.6]},light:{sun:.8,air:.72,lamp:1,shine:.28,ray:.75}}};
 export const ACCENTS={'#ff7a2f':'orange','#f2b01e':'gold','#2fb8a6':'teal','#a07bf0':'violet'};
-const KEY='gnomish-office-look',start={lang:null,theme:'light',accent:'#ff7a2f',roof:'',time:'',set:'brass',mountains:'valley',path:'belt',crew:'gnomes',picture:'auto'};
+// run говорит, что человек ходит быстро, rush говорит, что дрон летает быстро. Их переключает клавиша Z.
+const KEY='gnomish-office-look',start={lang:null,theme:'light',accent:'#ff7a2f',roof:'',time:'',set:'brass',mountains:'valley',path:'belt',crew:'gnomes',picture:'auto',run:false,rush:false};
 export const look={...start};try{Object.assign(look,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 export const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(look))}catch{}};
 const system=matchMedia('(prefers-color-scheme:dark)');

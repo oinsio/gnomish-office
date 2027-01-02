@@ -1,8 +1,10 @@
-import {ui} from './i18n.js';import {STEP} from './ground.js';
+import {ui} from './i18n.js';import {look} from './themes.js';import {STEP} from './ground.js';
 // Прогулка по цеху и вокруг него от первого лица: шаги, прыжки, взгляд, «сесть» и «подойти и посмотреть». На что можно встать и что мешает пройти, знает ground.js.
 const STEPS={KeyW:[0,1],ArrowUp:[0,1],KeyS:[0,-1],ArrowDown:[0,-1],KeyQ:[-1,0],KeyE:[1,0]},TURNS={KeyA:1,ArrowLeft:1,KeyD:-1,ArrowRight:-1};
 /** Прыжок: скорость вверх и притяжение. Он поднимает на 1.2, поэтому с пола можно попасть и на ленту, и на верстак, и на куб. */
 const SPRING=5.4,FALL=12,REACH=SPRING**2/2/FALL+STEP;
+/** Скорость обычная и быстрая. Быстрой она становится, пока держат Shift или пока она включена клавишей Z. */
+const PACE={walk:4,run:7.5};
 /** Высота глаз сидя и там, где просвет самый низкий. Стоя она у каждого цеха своя, под рост его жителей. */
 const EYE={sit:1.25,low:.25};
 /** На что посетитель может сесть и как ему это предложить. В капсулу для зарядки он не садится. */
@@ -36,7 +38,7 @@ export class Walk{
   let [right,ahead]=this.stick;if(this.pushed||this.cruise)ahead++;for(const k of this.keys){const [r,f]=STEPS[k]??[0,0];right+=r;ahead+=f;this.yaw+=2.2*dt*(TURNS[k]??0)}
   const push=hypot(right,ahead),going=push>.1;if(going&&this.seat)this.stand();
   if(!this.seat){this.free(ground);this.ride(dt,ground,going);
-   if(going){const v=(this.keys.has('ShiftLeft')?7.5:4)*dt/max(1,push),s=sin(this.yaw),c=cos(this.yaw);this.shift((s*ahead-c*right)*v,(c*ahead+s*right)*v,ground);if(this.firm)this.bob+=dt*9}
+   if(going){const v=(look.run||this.keys.has('ShiftLeft')?PACE.run:PACE.walk)*dt/max(1,push),s=sin(this.yaw),c=cos(this.yaw);this.shift((s*ahead-c*right)*v,(c*ahead+s*right)*v,ground);if(this.firm)this.bob+=dt*9}
    this.fall(dt,ground)}
   // Под аркой, под горкой, под веткой и под потолком посетитель пригибается.
   this.lid=ground.lid(this.x,this.z);  const h=this.seat?EYE.sit:max(EYE.low,min(this.tall+(going&&this.firm?sin(this.bob)*.03:0),ground.roof(this.x,this.z,this.y)-.12-this.y));this.eye+=(h-this.eye)*min(1,dt*(h<this.eye?14:9))}
