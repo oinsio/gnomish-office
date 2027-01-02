@@ -35,6 +35,25 @@ test("Два коммита подряд: записаны все файлы, и
   expect(isCheckedAgain(project)).toBe(false);
 });
 
+// Scenario: tooling/check-memory / Два коммита подряд
+test("Два коммита подряд: первый записал новый файл", () => {
+  const project = createProject();
+  project.agent.create("docs/a-new-file.md", "Заметки\n");
+  passCheck(project);
+  project.agent.commit("docs/a-new-file.md");
+  expect(isCheckedAgain(project)).toBe(false);
+});
+
+// Scenario: tooling/check-memory / Два коммита подряд
+test("Два коммита подряд: первый записал удаление файла", () => {
+  const project = createProject();
+  project.files.put("docs/old.md", "Старое\n");
+  project.agent.remove("docs/old.md");
+  passCheck(project);
+  project.agent.commit("docs/old.md");
+  expect(isCheckedAgain(project)).toBe(false);
+});
+
 const chosenChange = { CHANGE: "add-bell" };
 
 function createProjectWithChange() {
