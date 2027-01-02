@@ -1097,3 +1097,7 @@
 - ui/workshop-fullscreen / Браузер не умеет полный экран => src/ui/workshop/fullscreen.test.tsx
 - ui/workshop-fullscreen / Браузер отказал => src/ui/workshop/fullscreen.test.tsx
 - ui/workshop-fullscreen / Вторая попытка после отказа => src/ui/workshop/fullscreen.test.tsx
+
+Остановка после многих падений есть только у настоящего Playwright, а пробный проект сценариев заменяет его простой программой. Поэтому тест запускает настоящий.
+
+- tooling/check-layers / Сломано общее => tools/check-layers.test.ts
