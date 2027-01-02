@@ -23,6 +23,8 @@ const pad=()=>{const g=new THREE.Group(),{r,top}=PAD,rim=light(CYAN,.4),plate=ne
  // По бокам три янтарные метки, как у капсулы.
  g.add(mesh(join([0,1,2,3,4,5].map(i=>{const a=(i+.5)*PI/3,q=r+.001;return box(.05,.0045,.006,.001,[0,0,0]).rotateX(-.75).rotateY(a).translate(q*sin(a),.0195,q*cos(a))})),pins));
  g.userData.live=({charge},t)=>{rim.emissiveIntensity=.16+charge*(1.7+.7*sin(t*1.6))};return g};
-const MAKE={belt:()=>segment(1.7),pad};
+/** Кусок ленты, через который прыгает собака. Кубов на нём нет, поэтому свет по краям не меняется. */
+const track=()=>{const o=segment(1.7);o.userData={};return o};
+const MAKE={belt:track,pad};
 /** Предмет для движения собаки: dogGear('belt'). */
 export const dogGear=name=>MAKE[name]();
